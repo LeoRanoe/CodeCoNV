@@ -5386,6 +5386,11 @@ export const changeApprovalStatuses: string[] = [
   "Closed"
 ];
 
+export const changeTimeUnits: string[] = [
+  "Calendar Days",
+  "Working Days"
+];
+
 export const instructionToProceed: string[] = [
   "Not Issued",
   "Issued",

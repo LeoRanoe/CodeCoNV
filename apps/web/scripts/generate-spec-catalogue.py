@@ -137,6 +137,8 @@ catalogue["instructionReasons"] = slash(cell("Technical Instructions", 10))
 catalogue["changeTypes"] = flat(cell("Change Order", 4))
 catalogue["changeCategories"] = grouped(cell("Change Order", 5))
 catalogue["changeApprovalStatuses"] = flat(cell("Change Order", 16))
+# Change Order row 14 (v5.0): its own time units, Calendar Days / Working Days only.
+catalogue["changeTimeUnits"] = flat(cell("Change Order", 14))
 catalogue["instructionToProceed"] = flat(cell("Change Order", 18))
 
 catalogue["ncrTypes"] = flat(cell("NCR", 4))

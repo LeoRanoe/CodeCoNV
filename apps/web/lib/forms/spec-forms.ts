@@ -540,9 +540,12 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "cost_currency", label: w("Currency", "Valuta"), kind: "select", options: ["SRD", "USD", "EUR"], required: true },
     { key: "cost_impact", label: w("Cost impact", "Kostenimpact"), kind: "number", required: true, hint: w("Estimated; the approved amount is recorded separately", "Geschat; het goedgekeurde bedrag wordt apart vastgelegd") },
     { key: "time_impact", label: w("Time impact", "Tijdsimpact"), kind: "number", required: true, hint: w("Estimated", "Geschat") },
-    { key: "time_impact_unit", label: w("Time unit", "Tijdseenheid"), kind: "select", options: catalogue.durationUnits, required: true },
+    // Change Order row 14 (v5.0): Calendar Days / Working Days only; an older "Hours" value stays readable.
+    { key: "time_impact_unit", label: w("Time unit", "Tijdseenheid"), kind: "select", options: catalogue.changeTimeUnits, required: true },
     { key: "assessment", label: w("Cost / schedule assessment", "Kosten- / planningsbeoordeling"), kind: "textarea" },
-    { key: "approval_status", label: w("Approval status", "Goedkeuringsstatus"), kind: "select", options: catalogue.changeApprovalStatuses, required: true, initial: "Draft", decision: decisionStatuses },
+    // Change Order row 16 (v5.0): not chosen in the form. Submitting sets Pending PM Approval; the Project
+    // Manager's approval action sets Approved / Rejected / Returned (record_signoff_action).
+    { key: "approval_status", label: w("Approval status", "Goedkeuringsstatus"), kind: "select", options: catalogue.changeApprovalStatuses, initial: "Draft", derived: true, decision: decisionStatuses, hint: w("Set by the submission and the Project Manager's approval action.", "Volgt uit de indiening en de goedkeuringsactie van de projectmanager.") },
     { key: "approved_by", label: w("Approved by", "Goedgekeurd door"), kind: "text", auto: true },
     { key: "approved_on", label: w("Approval date", "Datum goedkeuring"), kind: "date", auto: true, visible: when(filled("approved_on")) },
     { key: "instruction_to_proceed", label: w("Instruction to proceed", "Opdracht tot uitvoering"), kind: "select", options: catalogue.instructionToProceed, required: true, initial: "Not Issued" },

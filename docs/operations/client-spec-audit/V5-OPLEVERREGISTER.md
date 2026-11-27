@@ -1,0 +1,47 @@
+# CODECO v5 opleverregister
+
+Hervatbaar register voor de [opleveraudit](V5-OPLEVERAUDIT-2026-11-27.md) en de [formulierchecklist](V5-FORMULIER-CHECKLIST.md). Eén rij per bron-ID. Werk bij na elke batch.
+
+## Startstaat
+
+| Gegeven | Waarde |
+|---|---|
+| Branch | `audit/opus-inspection-start` (tracking `origin/audit/opus-inspection-start`) |
+| Basiscommit | `16c28f32085431cb449e5bca9f39aece4a09d23e` |
+| Werkboom bij start | Schoon op tracked bestanden; alleen ongetrackte `tmp/`, `.claude/launch.json` en de drie auditdocumenten |
+| Bron-ZIP | `C:/Users/lrano/Desktop/CODECO_Developer_Package_v5.zip`, SHA-256 `227ffdfae7857655529f088923cf4807259a6db1c3a7d96b814f5effc9f3b457` — komt overeen. Uitgepakt in de sessie-scratchpad (`pkg/`), 19 bestanden: README, Excel v5.0, Word v2.0, mockups 00–15 |
+| Lokale stack | Supabase CLI 2.109.1, container `supabase_db_CodeCoNV`; migraties via `migration up --local` (upgradepad op bestaande data) |
+
+Statussen: `geverifieerd` · `geïmplementeerd — verificatie open` · `open` · `n.v.t. volgens bron` · `externe input vereist`.
+
+## Auditpunten V5-01 … V5-11
+
+| ID | Bron | Status | Bewijs | Commit | Oorzaak / keuze | Eerstvolgende stap |
+|---|---|---|---|---|---|---|
+| V5-01 Photos-flow | Excel `Photos!B5,B10`, `Sign-off Workflow!A14:H14`, mockup 01 | open | — | — | — | Photos-create vanuit Workspace traceren; EXIF-opnametijd en PHOTO-LOG-SUPERVISION-profiel |
+| V5-02 WF-nummer | `START HERE!B29`, `Workforce!B3`, mockup 04 | open | — | — | — | Trigger WF-uitgifte op day_reports/attendance naar patroon `202611250014_photo_record_ids.sql` |
+| V5-03 Locatieblok tekening/pin | `Form Steps & Location`, Word §3/§4.3 | open | — | — | — | Gedeeld locatieblok in spec-fields voor 05–07, 09–12, 14 |
+| V5-04 WO/WC werkitems | `Works Ongoing!B16:I16`, `Activity Detail Guide` H/I | open | — | — | — | `work_item` → activiteitsafhankelijke multiselect + Remarks bij Other |
+| V5-05 MAT PO-link | `Materials Delivery!B7:I17` | open | — | — | — | Koppelbare projectgebonden PO-bron naast vrije tekst |
+| V5-06 Inspection classificatie server | `Inspections!B7:I22`, `Sign-off Workflow` r22 | open | — | — | — | `start_project_inspection` classificatie laten ontvangen en valideren |
+| V5-07 CO tijdseenheid en goedkeuringsstatus | `Change Order` r14 (E), r16 (F, I), r20, r31/34 CHANGE-APPROVAL-SUPERVISION; Word §3.1 | geïmplementeerd — verificatie open (browser) | Unit: `apps/web/tests/spec-server-rules.test.mjs` "V5-07" + 54 bestaande spec-tests groen. DB: `supabase/tests/049_change_order_v5.pgtap.sql` 9/9 op lokale DB na `migration up` (upgrade). | zie git log "V5-07" | (1) catalogus gebruikte PDR-eenheden incl. Hours → eigen `changeTimeUnits` uit CO r14. (2) `approval_status` was kiesbaar in het formulier → `derived`, server zet Pending PM Approval bij submit/resubmit en Returned bij return; Approved/Rejected bestond al. (3) Bestaande ingediende CO's krijgen Pending PM Approval via migratie. Oude waarde "Hours" blijft zichtbaar (tegel en dropdown). Zelfgoedkeuring was al geblokkeerd. | Browser: CO aanmaken, indienen, PM-dialoog retour/goedkeuring, status in auto bar en Form Log; plaats van de status in de auto bar tegen mockup 11 |
+| V5-08 INC eigen schaal | `HSE Incident Registration!B21:I21`, `Risk & Severity Scales` | open | — | — | — | Incidentschaal Level 1–5 uit `Risk & Severity Scales` in catalogus + server |
+| V5-09 Geplande rapporten | Word §11.1, §14, §17.5 | open | — | — | — | `run_due_report_schedules` → echte rapportsnapshot + lokale transportadapter |
+| V5-10 Rapid Verify | Word §10.1, §19 | open | — | — | — | Delivery/Inspection-bron, vereistenlijst per materiaalgroep, Issue/Return |
+| V5-11 Rapportfilters | Word §2, §11.1, §17.5 | open | — | — | — | 15 formulieren + Actions + Project Documents, preview, gebouw/niveau/contractor-filters |
+
+## Formulierchecklist
+
+De 333 rij-ID's staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md). Vinkjes worden pas gezet na bewijs op de betreffende commit. Stand: 0 rijen afgevinkt in deze run.
+
+## Uitgevoerde checks
+
+| Datum | Commit | Commando | Exit | Resultaat |
+|---|---|---|---|---|
+| 2026-11-27 | werkboom op `16c28f3` + V5-07 | `node --test tests/spec-forms.test.mjs tests/spec-server-rules.test.mjs tests/close-verify-approve.test.mjs tests/form-logs.test.mjs tests/auto-actions.test.mjs tests/spec-v5-defaults.test.mjs` | 0 | 54/54 |
+| 2026-11-27 | idem | `supabase migration up --local` | 0 | `202611270001` toegepast op bestaande lokale data |
+| 2026-11-27 | idem | pgTAP `049_change_order_v5.pgtap.sql` (los, in transactie) | 0 | 9/9 |
+
+## Uitrolbesluiten
+
+Productie, push, merge en uitrol zijn in deze run niet uitgevoerd; daarvoor is aparte autorisatie nodig.

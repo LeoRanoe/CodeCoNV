@@ -404,7 +404,8 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         <legend>{caption}</legend>
         {hint ? <p className="form-helper">{hint}</p> : null}
         <div className={`choice-tiles ${!asChips && (options.length <= 5 || segmentedFields.includes(field.key)) ? "choice-tiles--segmented" : "choice-tiles--chips"}`} role="radiogroup" aria-label={label} aria-required={required || undefined}>
-          {options.map((option) => {
+          {/* A value stored before the list changed (Change Order "Hours") stays shown and chosen. */}
+          {(single && !options.some((option) => option.value === single) ? [...options, { value: single, description: "" }] : options).map((option) => {
             const allowed = canChooseDecision(field, option.value, canDecide) || option.value === single;
             return (
               <label key={option.value} className={`choice-tile${option.value === single ? " is-chosen" : ""}`} title={allowed ? undefined : text("Reviewer only", "Alleen beoordelaar")}>
