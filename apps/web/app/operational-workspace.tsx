@@ -2488,7 +2488,7 @@ function ProjectOperations({
     : sheetRegister && registerForm.type === "technical_instruction"
     ? [sheetText("instruction_category") || sheetText("instruction_type"), registerForm.details.trim().split(/\r?\n/)[0]].filter(Boolean).join(" · ").slice(0, 120)
     : sheetRegister && (registerForm.type === "works_ongoing" || registerForm.type === "works_completed")
-    ? [sheetText("activity"), registerForm.type === "works_ongoing" ? sheetText("work_item") : (Array.isArray(registerSpecValues.completed_items) ? registerSpecValues.completed_items.filter((item): item is string => typeof item === "string").join(", ") : ""), sheetText("exact_location")].filter(Boolean).join(" · ").slice(0, 120)
+    ? [sheetText("activity"), registerForm.type === "works_ongoing" ? (Array.isArray(registerSpecValues.work_items) ? registerSpecValues.work_items.filter((item): item is string => typeof item === "string").join(", ") : "") || sheetText("work_item") : (Array.isArray(registerSpecValues.completed_items) ? registerSpecValues.completed_items.filter((item): item is string => typeof item === "string").join(", ") : ""), sheetText("exact_location")].filter(Boolean).join(" · ").slice(0, 120)
     : sheetRegister && delayReportRegister
     ? [sheetText("affected_activity") || sheetText("affected_activity_text"), sheetText("delay_cause_category") || sheetText("delay_cause_type")].filter(Boolean).join(" · ").slice(0, 120)
     : sheetRegister

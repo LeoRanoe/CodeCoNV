@@ -65,3 +65,33 @@ test("V5-08 HSE Incident row 21: the Level 1-5 scale is suggested from injury an
   values = setSpecValue("hse_incident", values, "injury_classification", "Medical Treatment");
   assert.equal(values.incident_severity, "Level 4 - Major");
 });
+
+test("V5-04 Works Ongoing row 16: the work items are Activity Detail Guide column H for the discipline and activity", async () => {
+  const { specForms: forms, fieldOptions, specMissing } = await import("../lib/forms/spec-forms.ts");
+  const { activities } = await import("../lib/forms/spec-catalogue.ts");
+  const field = forms.works_ongoing.find((item) => item.key === "work_items");
+  assert.equal(field.kind, "completion");
+  let values = setSpecValue("works_ongoing", {}, "discipline", "Concrete & Reinforced Concrete");
+  values = setSpecValue("works_ongoing", values, "activity", "Blinding / Lean Concrete");
+  const options = fieldOptions(field, values).map((option) => option.value);
+  assert.deepEqual(options, activities["Concrete & Reinforced Concrete"].find((item) => item.value === "Blinding / Lean Concrete").ongoingOptions);
+  assert.deepEqual(options, ["Blinding area", "Foundation formation", "Lean concrete layer", "Working surface", "Other"]);
+  // Works Completed keeps its own column D list for the same activity.
+  const completed = forms.works_completed.find((item) => item.key === "completed_items");
+  assert.notDeepEqual(fieldOptions(completed, values).map((option) => option.value), options);
+  assert.ok(specMissing("works_ongoing", values).includes("What exactly is being worked on?"));
+  values = setSpecValue("works_ongoing", values, "work_items", ["Lean concrete layer", "Other"]);
+  // "Other": the own description goes in Remarks (row 20), which is then required; no separate free-text field.
+  assert.ok(specMissing("works_ongoing", values).includes("Remarks"));
+  assert.ok(!forms.works_ongoing.some((item) => item.key === "work_item_other" || /Additional work details/.test(item.label.en)));
+  values = setSpecValue("works_ongoing", values, "remarks", "Edge formwork at the lift pit");
+  assert.ok(!specMissing("works_ongoing", values).includes("Remarks"));
+  // A new activity clears the items that belonged to the old one.
+  values = setSpecValue("works_ongoing", values, "activity", activities["Concrete & Reinforced Concrete"][1].value);
+  assert.deepEqual(values.work_items, ["Other"].filter((item) => fieldOptions(field, values).some((option) => option.value === item)));
+  // A record from before v5.0 keeps its typed description visible.
+  const legacy = forms.works_ongoing.find((item) => item.key === "work_item");
+  assert.equal(legacy.required, undefined);
+  assert.equal(legacy.visible({ work_item: "Column C4 shuttering" }), true);
+  assert.equal(legacy.visible({}), false);
+});

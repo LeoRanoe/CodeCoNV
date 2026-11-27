@@ -2,7 +2,7 @@
 // workbook (v5.0). Do not edit by hand: change the workbook and run the script again.
 
 export type SpecOption = { value: string; description: string };
-export type SpecActivity = SpecOption & { completionOptions: string[]; prompts: string[] };
+export type SpecActivity = SpecOption & { completionOptions: string[]; prompts: string[]; ongoingOptions: string[] };
 
 export const workDisciplines: string[] = [
   "Preliminaries & Site Establishment",
@@ -43,6 +43,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Vegetation / trees",
+        "Surface debris / waste",
+        "Existing obstructions",
+        "Work area / footprint",
+        "Other"
       ]
     },
     {
@@ -61,6 +68,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Structure / building element",
+        "Wall / partition / finish",
+        "Existing service / installation",
+        "Salvaged material / demolition waste",
+        "Other"
       ]
     },
     {
@@ -79,6 +93,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Site office / cabin",
+        "Welfare facility",
+        "Temporary building",
+        "Relocated / maintained facility",
+        "Other"
       ]
     },
     {
@@ -97,6 +118,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Temporary power supply",
+        "Temporary water supply",
+        "Temporary lighting",
+        "Temporary drainage / communications",
+        "Other"
       ]
     },
     {
@@ -115,6 +143,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Fence / hoarding section",
+        "Gate / access point",
+        "Vehicle / pedestrian barrier",
+        "Access-control point",
+        "Other"
       ]
     },
     {
@@ -133,6 +168,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Personnel / workforce",
+        "Plant / heavy equipment",
+        "Tools / small equipment",
+        "Materials / site resources",
+        "Other"
       ]
     },
     {
@@ -151,6 +193,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Access route / entrance",
+        "Traffic / pedestrian arrangement",
+        "Laydown / storage area",
+        "Loading / unloading zone",
+        "Other"
       ]
     }
   ],
@@ -171,6 +220,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Ground level / contour",
+        "Site feature / boundary",
+        "Survey control point",
+        "Existing structure / feature",
+        "Other"
       ]
     },
     {
@@ -189,6 +245,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Building grid / axis",
+        "Column / foundation position",
+        "Building line / offset",
+        "Structural reference point",
+        "Other"
       ]
     },
     {
@@ -207,6 +270,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Benchmark / datum",
+        "Reduced level",
+        "Transfer point",
+        "Level verification point",
+        "Other"
       ]
     },
     {
@@ -225,6 +295,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Underground service route",
+        "Above-ground service",
+        "Utility marker / chamber",
+        "Service crossing / conflict",
+        "Other"
       ]
     },
     {
@@ -243,6 +320,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Installed element / asset",
+        "As-built coordinate",
+        "As-built level",
+        "Measured dimension",
+        "Other"
       ]
     }
   ],
@@ -263,6 +347,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Topsoil area / layer",
+        "Stockpile location",
+        "Stripped boundary",
+        "Excluded / protected area",
+        "Other"
       ]
     },
     {
@@ -281,6 +372,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Excavation area / platform",
+        "Basement / formation area",
+        "Cut slope / batter",
+        "Excavated material / stockpile",
+        "Other"
       ]
     },
     {
@@ -299,6 +397,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Utility trench",
+        "Drainage trench",
+        "Foundation trench",
+        "Trench bottom / side",
+        "Other"
       ]
     },
     {
@@ -317,6 +422,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pad footing excavation",
+        "Strip footing excavation",
+        "Raft / pile-cap excavation",
+        "Formation / founding level",
+        "Other"
       ]
     },
     {
@@ -335,6 +447,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Rock face / outcrop",
+        "Hard material zone",
+        "Broken rock / spoil",
+        "Excavation boundary",
+        "Other"
       ]
     },
     {
@@ -353,6 +472,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Sump / wellpoint",
+        "Pumping system",
+        "Discharge line / outlet",
+        "Water level / excavation zone",
+        "Other"
       ]
     },
     {
@@ -371,6 +497,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Fill area / layer",
+        "Backfill around structure",
+        "Selected fill material",
+        "Compacted formation",
+        "Other"
       ]
     },
     {
@@ -389,6 +522,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Formation level",
+        "Subgrade area / section",
+        "Proof-roll section",
+        "Trimmed surface",
+        "Other"
       ]
     },
     {
@@ -407,6 +547,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Treated soil area",
+        "Lime / cement treatment",
+        "Geosynthetic layer",
+        "Mixing / curing zone",
+        "Other"
       ]
     },
     {
@@ -425,6 +572,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pile / treatment point",
+        "Vibro-compaction zone",
+        "Soil replacement area",
+        "Improved ground zone",
+        "Other"
       ]
     },
     {
@@ -443,6 +597,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Compacted layer / lot",
+        "Test location",
+        "Field density test point",
+        "Moisture conditioning area",
+        "Other"
       ]
     },
     {
@@ -461,6 +622,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Sand fill layer / lift",
+        "Building platform",
+        "Road / yard area",
+        "Settlement plate location",
+        "Other"
       ]
     },
     {
@@ -479,6 +647,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Surcharge / preload area",
+        "Settlement plate / marker",
+        "Settlement reading",
+        "Surcharge removal",
+        "Other"
       ]
     }
   ],
@@ -501,6 +676,14 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pile location / ID",
+        "Precast concrete driven pile",
+        "Timber pile",
+        "Bored / CFA pile",
+        "Pile head / cut-off",
+        "Other"
       ]
     },
     {
@@ -519,6 +702,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pile integrity test",
+        "Dynamic load test",
+        "Static load test",
+        "Test pile / reaction setup",
+        "Other"
       ]
     },
     {
@@ -537,6 +727,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pile cap",
+        "Ground beam",
+        "Tie beam",
+        "Reinforcement / formwork zone",
+        "Other"
       ]
     },
     {
@@ -555,6 +752,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pad footing",
+        "Strip footing",
+        "Combined footing",
+        "Reinforcement / formwork zone",
+        "Other"
       ]
     },
     {
@@ -573,6 +777,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Raft slab area",
+        "Raft edge / thickening",
+        "Reinforcement zone",
+        "Waterstop / construction joint",
+        "Other"
       ]
     },
     {
@@ -591,6 +802,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Basement base slab",
+        "Basement wall",
+        "Basement column / core",
+        "Below-ground joint / interface",
+        "Other"
       ]
     },
     {
@@ -609,6 +827,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Foundation wall",
+        "Pile cap / footing",
+        "Basement slab",
+        "Protection / drainage board",
+        "Other"
       ]
     },
     {
@@ -627,6 +852,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Retaining wall",
+        "Shoring / support",
+        "Anchorage / tieback",
+        "Drainage / waterproofing interface",
+        "Other"
       ]
     },
     {
@@ -645,6 +877,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Under-slab area",
+        "Foundation perimeter",
+        "Service penetration",
+        "Timber contact area",
+        "Other"
       ]
     }
   ],
@@ -665,6 +904,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Blinding area",
+        "Foundation formation",
+        "Lean concrete layer",
+        "Working surface",
+        "Other"
       ]
     },
     {
@@ -683,6 +929,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Slab formwork",
+        "Beam formwork",
+        "Column / wall formwork",
+        "Falsework / props",
+        "Other"
       ]
     },
     {
@@ -701,6 +954,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Slab reinforcement",
+        "Beam reinforcement",
+        "Column / wall reinforcement",
+        "Footing / foundation reinforcement",
+        "Other"
       ]
     },
     {
@@ -719,6 +979,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Sleeve / opening",
+        "Cast-in insert / anchor bolt",
+        "Waterstop",
+        "Embedded plate / cast-in component",
+        "Other"
       ]
     },
     {
@@ -740,6 +1007,16 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Slab",
+        "Beam",
+        "Column",
+        "Footing / foundation",
+        "Wall / core",
+        "Stair / ramp",
+        "Equipment base / plinth",
+        "Other"
       ]
     },
     {
@@ -759,6 +1036,14 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Slab surface",
+        "Screeded surface",
+        "Power-floated area",
+        "Trowel-finished area",
+        "Falls / edges",
+        "Other"
       ]
     },
     {
@@ -777,6 +1062,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Cured concrete element",
+        "Curing compound area",
+        "Wet-curing / covering area",
+        "Protected edge / surface",
+        "Other"
       ]
     },
     {
@@ -795,6 +1087,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Precast column / beam",
+        "Precast wall / panel",
+        "Precast slab / stair",
+        "Lifting / connection point",
+        "Other"
       ]
     },
     {
@@ -813,6 +1112,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Honeycombing / void",
+        "Crack",
+        "Spall / damaged edge",
+        "Repair patch / reinstatement",
+        "Other"
       ]
     },
     {
@@ -831,6 +1137,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Saw-cut line / joint",
+        "Core hole",
+        "Service opening",
+        "Concrete penetration",
+        "Other"
       ]
     },
     {
@@ -851,6 +1164,15 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Slump test",
+        "Concrete temperature",
+        "Cube / cylinder sample",
+        "Cube / cylinder crushing result (7 / 28 days)",
+        "Core sample",
+        "Test batch / delivery",
+        "Other"
       ]
     }
   ],
@@ -871,6 +1193,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Steel member / section",
+        "Cut / drilled plate",
+        "Welded assembly",
+        "Shop-fabricated connection",
+        "Other"
       ]
     },
     {
@@ -891,6 +1220,15 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Steel column",
+        "Steel beam",
+        "Truss",
+        "Bracing",
+        "Metal decking",
+        "Stair / platform",
+        "Other"
       ]
     },
     {
@@ -909,6 +1247,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Bolted connection",
+        "High-strength bolt group",
+        "Base plate / anchor bolt",
+        "Connection inspection point",
+        "Other"
       ]
     },
     {
@@ -927,6 +1272,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Site weld / joint",
+        "Weld preparation",
+        "Weld repair",
+        "Weld inspection location",
+        "Other"
       ]
     },
     {
@@ -945,6 +1297,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Decking sheet / bay",
+        "Decking support",
+        "Side-lap / end-lap",
+        "Shear stud / edge trim",
+        "Other"
       ]
     },
     {
@@ -963,6 +1322,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Stair flight",
+        "Landing / platform",
+        "Ladder",
+        "Guardrail / handrail",
+        "Other"
       ]
     },
     {
@@ -981,6 +1347,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Steel member / surface",
+        "Corrosion-protection coating",
+        "Intumescent coating",
+        "Fireproofing layer",
+        "Other"
       ]
     },
     {
@@ -999,6 +1372,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Member dimensions / alignment",
+        "Bolt connection",
+        "Weld",
+        "Coating thickness / condition",
+        "Other"
       ]
     }
   ],
@@ -1019,6 +1399,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "External block wall",
+        "Internal partition",
+        "Wall junction / corner",
+        "Lintel / bond beam",
+        "Other"
       ]
     },
     {
@@ -1037,6 +1424,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Brick wall / panel",
+        "Brick partition",
+        "Facade / facing brickwork",
+        "Lintel / opening",
+        "Other"
       ]
     },
     {
@@ -1055,6 +1449,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Reinforced block wall",
+        "Grouted core",
+        "Lintel / bond beam",
+        "Reinforcement bar",
+        "Other"
       ]
     },
     {
@@ -1073,6 +1474,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "AAC block wall",
+        "AAC partition",
+        "AAC panel / junction",
+        "Lintel / fixing",
+        "Other"
       ]
     },
     {
@@ -1091,6 +1499,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Lintel",
+        "Door opening",
+        "Window opening",
+        "Jamb / bearing",
+        "Other"
       ]
     },
     {
@@ -1109,6 +1524,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Electrical chase",
+        "Plumbing chase",
+        "Service opening",
+        "Made-good masonry surface",
+        "Other"
       ]
     }
   ],
@@ -1129,6 +1551,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Internal wall surface",
+        "External wall surface",
+        "Ceiling surface",
+        "Skim / finish coat",
+        "Other"
       ]
     },
     {
@@ -1147,6 +1576,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Floor screed area",
+        "Level datum / thickness",
+        "Falls to drain",
+        "Movement / construction joint",
+        "Other"
       ]
     },
     {
@@ -1165,6 +1601,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Floor tile area",
+        "Tile skirting",
+        "Threshold / transition",
+        "Floor drain / falls",
+        "Other"
       ]
     },
     {
@@ -1183,6 +1626,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Wall tile area",
+        "Splashback",
+        "Tile corner / edge trim",
+        "Niche / penetration",
+        "Other"
       ]
     },
     {
@@ -1201,6 +1651,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Stone floor / wall finish",
+        "Terrazzo area",
+        "Stone stair / tread",
+        "Joint / edge detail",
+        "Other"
       ]
     },
     {
@@ -1219,6 +1676,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Vinyl floor area",
+        "Rubber floor area",
+        "Carpet area",
+        "Skirting / transition",
+        "Other"
       ]
     },
     {
@@ -1237,6 +1701,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Suspended ceiling grid",
+        "Ceiling board / panel",
+        "Access panel",
+        "Perimeter trim",
+        "Other"
       ]
     },
     {
@@ -1255,6 +1726,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Metal stud partition",
+        "Gypsum board lining",
+        "Door / service opening",
+        "Joint / corner finish",
+        "Other"
       ]
     },
     {
@@ -1273,6 +1751,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Door frame",
+        "Door leaf",
+        "Ironmongery / hardware",
+        "Door closer / access control",
+        "Other"
       ]
     },
     {
@@ -1291,6 +1776,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Window frame",
+        "Glazing panel",
+        "Curtain wall section",
+        "Seal / perimeter interface",
+        "Other"
       ]
     },
     {
@@ -1309,6 +1801,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Surface preparation",
+        "Primer coat",
+        "Intermediate coat",
+        "Final / decorative coat",
+        "Other"
       ]
     },
     {
@@ -1327,6 +1826,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Cabinet / cupboard",
+        "Counter / worktop",
+        "Shelving",
+        "Built-in joinery / trim",
+        "Other"
       ]
     },
     {
@@ -1345,6 +1851,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Facade panel",
+        "Cladding support / bracket",
+        "Trim / flashing",
+        "Facade joint",
+        "Other"
       ]
     },
     {
@@ -1363,6 +1876,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Acoustic insulation",
+        "Thermal insulation",
+        "Fire-rated barrier",
+        "Vapour / acoustic layer",
+        "Other"
       ]
     },
     {
@@ -1381,6 +1901,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Perimeter sealant joint",
+        "Expansion joint",
+        "Movement joint",
+        "Fire / weather seal",
+        "Other"
       ]
     }
   ],
@@ -1401,6 +1928,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Roof truss",
+        "Rafter / purlin",
+        "Bracing / support",
+        "Roof edge / connection",
+        "Other"
       ]
     },
     {
@@ -1419,6 +1953,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Metal roof sheet",
+        "Roof tile / shingle",
+        "Ridge / hip / valley",
+        "Roof edge / eaves",
+        "Other"
       ]
     },
     {
@@ -1437,6 +1978,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Roof membrane area",
+        "Membrane upstand",
+        "Seam / lap",
+        "Penetration / termination",
+        "Other"
       ]
     },
     {
@@ -1455,6 +2003,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Roof insulation layer",
+        "Vapour-control layer",
+        "Thermal bridge / edge",
+        "Roof build-up section",
+        "Other"
       ]
     },
     {
@@ -1473,6 +2028,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Roof flashing",
+        "Gutter",
+        "Downpipe",
+        "Rainwater outlet",
+        "Other"
       ]
     },
     {
@@ -1491,6 +2053,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Bathroom floor",
+        "Shower area",
+        "Kitchen / wet-area floor",
+        "Balcony / terrace",
+        "Other"
       ]
     },
     {
@@ -1509,6 +2078,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Basement wall",
+        "Foundation wall",
+        "Retaining wall",
+        "Below-ground slab",
+        "Other"
       ]
     },
     {
@@ -1527,6 +2103,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Flood-test area",
+        "Ponding-test area",
+        "Membrane / joint inspection",
+        "Leak / water-ingress point",
+        "Other"
       ]
     }
   ],
@@ -1547,6 +2130,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Supply air duct",
+        "Return air duct",
+        "Exhaust duct",
+        "Duct support / insulation",
+        "Other"
       ]
     },
     {
@@ -1565,6 +2155,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Indoor unit",
+        "Outdoor unit / condenser",
+        "Chiller / packaged unit",
+        "Equipment connection",
+        "Other"
       ]
     },
     {
@@ -1583,6 +2180,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Ventilation fan",
+        "Exhaust fan",
+        "Louvre / grille",
+        "Air intake / discharge",
+        "Other"
       ]
     },
     {
@@ -1601,6 +2205,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Refrigerant pipe",
+        "Pipe insulation",
+        "Pressure-test section",
+        "Evacuation / charging point",
+        "Other"
       ]
     },
     {
@@ -1619,6 +2230,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Chilled-water pipe",
+        "Heating / hot-water pipe",
+        "Mechanical service pipe",
+        "Valve / pipe support",
+        "Other"
       ]
     },
     {
@@ -1638,6 +2256,14 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Mechanical pump",
+        "Motor / drive",
+        "Mechanical tank / vessel",
+        "Equipment base / alignment",
+        "Mechanical pipe / connection",
+        "Other"
       ]
     },
     {
@@ -1656,6 +2282,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Duct insulation",
+        "Pipe insulation",
+        "Equipment cladding",
+        "Vapour barrier / jacket",
+        "Other"
       ]
     },
     {
@@ -1674,6 +2307,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Air-side test point",
+        "Water-side test point",
+        "Airflow / waterflow balance",
+        "Control / performance test",
+        "Other"
       ]
     },
     {
@@ -1692,6 +2332,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Lift pit / shaft",
+        "Guide rails",
+        "Lift car / landing doors",
+        "Machine / controller",
+        "Other"
       ]
     }
   ],
@@ -1712,6 +2359,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Cold-water line",
+        "Hot-water line",
+        "Riser / branch",
+        "Valve / connection",
+        "Other"
       ]
     },
     {
@@ -1730,6 +2384,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Soil pipe",
+        "Waste pipe",
+        "Vent pipe",
+        "Trap / cleanout",
+        "Other"
       ]
     },
     {
@@ -1748,6 +2409,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Rainwater downpipe",
+        "Stormwater pipe",
+        "Roof drain connection",
+        "Catchpit / outlet",
+        "Other"
       ]
     },
     {
@@ -1766,6 +2434,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Toilet / WC",
+        "Wash basin",
+        "Sink / shower",
+        "Tap / accessory",
+        "Other"
       ]
     },
     {
@@ -1784,6 +2459,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Water heater",
+        "Storage tank",
+        "Safety / control valve",
+        "Pipe connection",
+        "Other"
       ]
     },
     {
@@ -1802,6 +2484,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Booster pump",
+        "Sewage / drainage pump",
+        "Pressure vessel",
+        "Pump control / manifold",
+        "Other"
       ]
     },
     {
@@ -1820,6 +2509,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pressure-test section",
+        "Leak-test joint",
+        "Flushing / disinfection section",
+        "Test record",
+        "Other"
       ]
     },
     {
@@ -1839,6 +2535,14 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "External water-main tie-in",
+        "External sewer tie-in",
+        "Boundary connection point",
+        "Inspection chamber / manhole connection",
+        "Connection testing point",
+        "Other"
       ]
     },
     {
@@ -1857,6 +2561,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Septic tank",
+        "Soakaway / zinkput",
+        "Inlet / outlet pipe",
+        "Vent / inspection cover",
+        "Other"
       ]
     },
     {
@@ -1875,6 +2586,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Tank stand / support structure",
+        "Water tank",
+        "Inlet / outlet / overflow",
+        "Float valve / pump connection",
+        "Other"
       ]
     }
   ],
@@ -1895,6 +2613,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Conduit",
+        "Trunking",
+        "Cable tray / ladder",
+        "Support / bracket",
+        "Other"
       ]
     },
     {
@@ -1913,6 +2638,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Power cable",
+        "Control cable",
+        "Cable gland / termination",
+        "Cable identification",
+        "Other"
       ]
     },
     {
@@ -1931,6 +2663,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Distribution board",
+        "Electrical panel",
+        "Circuit breaker / protective device",
+        "Panel label / circuit schedule",
+        "Other"
       ]
     },
     {
@@ -1949,6 +2688,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Internal light fitting",
+        "External light fitting",
+        "Emergency light",
+        "Lighting control",
+        "Other"
       ]
     },
     {
@@ -1967,6 +2713,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Socket outlet",
+        "Switch",
+        "Isolator",
+        "Small-power connection",
+        "Other"
       ]
     },
     {
@@ -1985,6 +2738,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Earth electrode",
+        "Earth conductor",
+        "Bonding connection",
+        "Test link / earth pit",
+        "Other"
       ]
     },
     {
@@ -2003,6 +2763,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Generator set",
+        "UPS unit / battery",
+        "Transfer switch",
+        "Fuel / exhaust connection",
+        "Other"
       ]
     },
     {
@@ -2021,6 +2788,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Air terminal",
+        "Down conductor",
+        "Earth connection",
+        "Bonding / test point",
+        "Other"
       ]
     },
     {
@@ -2040,6 +2814,14 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Structured data cable",
+        "Data outlet / faceplate",
+        "Network rack / patch panel",
+        "Fibre / communication link",
+        "Cable testing / certification point",
+        "Other"
       ]
     },
     {
@@ -2058,6 +2840,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "CCTV camera",
+        "Access reader",
+        "Intruder alarm device",
+        "Security panel / controller",
+        "Other"
       ]
     },
     {
@@ -2076,6 +2865,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Insulation-resistance test",
+        "Continuity test",
+        "Polarity / phase test",
+        "Earth / functional test",
+        "Other"
       ]
     },
     {
@@ -2095,6 +2891,14 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "PV panels / array",
+        "Mounting structure",
+        "Inverter",
+        "DC / AC cabling",
+        "Battery storage",
+        "Other"
       ]
     }
   ],
@@ -2115,6 +2919,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Smoke / heat detector",
+        "Manual call point",
+        "Sounder / beacon",
+        "Fire alarm panel / loop",
+        "Other"
       ]
     },
     {
@@ -2133,6 +2944,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Sprinkler main",
+        "Branch pipe",
+        "Sprinkler head",
+        "Valve / support",
+        "Other"
       ]
     },
     {
@@ -2151,6 +2969,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Hose reel",
+        "Hydrant",
+        "Hose cabinet",
+        "Associated pipework",
+        "Other"
       ]
     },
     {
@@ -2169,6 +2994,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Fire pump",
+        "Pump controller",
+        "Fire-water tank",
+        "Pump connection / test header",
+        "Other"
       ]
     },
     {
@@ -2187,6 +3019,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Portable extinguisher",
+        "Fire safety sign",
+        "Mounting bracket / cabinet",
+        "Emergency equipment point",
+        "Other"
       ]
     },
     {
@@ -2205,6 +3044,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Smoke extract fan",
+        "Smoke damper",
+        "Stair pressurization fan",
+        "Control / ductwork",
+        "Other"
       ]
     },
     {
@@ -2223,6 +3069,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Service penetration",
+        "Linear joint",
+        "Fire-rated sealant",
+        "Fire barrier / collar",
+        "Other"
       ]
     },
     {
@@ -2241,6 +3094,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Fire alarm test",
+        "Sprinkler / hydrant test",
+        "Fire pump test",
+        "Smoke-control / cause-effect test",
+        "Other"
       ]
     }
   ],
@@ -2261,6 +3121,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Road formation section",
+        "Subgrade level",
+        "Cut / fill section",
+        "Proof-roll area",
+        "Other"
       ]
     },
     {
@@ -2279,6 +3146,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Road base layer",
+        "Asphalt binder course",
+        "Asphalt wearing course",
+        "Compacted pavement section",
+        "Other"
       ]
     },
     {
@@ -2297,6 +3171,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Concrete road section",
+        "Sidewalk / footpath",
+        "Apron / hardstand",
+        "Joint / edge detail",
+        "Other"
       ]
     },
     {
@@ -2315,6 +3196,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Kerb line",
+        "Channel / gutter",
+        "Edge restraint",
+        "Kerb transition / inlet",
+        "Other"
       ]
     },
     {
@@ -2333,6 +3221,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Paving stone area",
+        "Interlocking block area",
+        "Bedding layer",
+        "Edge restraint / pattern",
+        "Other"
       ]
     },
     {
@@ -2351,6 +3246,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Open drain",
+        "Culvert",
+        "Catchpit",
+        "Manhole / headwall",
+        "Other"
       ]
     },
     {
@@ -2369,6 +3271,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Retaining wall section",
+        "Foundation / footing",
+        "Reinforcement / drainage",
+        "Backfill / weep hole",
+        "Other"
       ]
     },
     {
@@ -2387,6 +3296,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Bridge deck",
+        "Abutment / support",
+        "Ramp / access structure",
+        "Steps / handrail",
+        "Other"
       ]
     },
     {
@@ -2405,6 +3321,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Road marking",
+        "Traffic sign",
+        "Bollard",
+        "Road furniture",
+        "Other"
       ]
     },
     {
@@ -2423,6 +3346,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "External slab",
+        "Equipment base / plinth",
+        "Concrete apron",
+        "Concrete edge / joint",
+        "Other"
       ]
     }
   ],
@@ -2443,6 +3373,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Potable water main",
+        "Service water line",
+        "Valve / hydrant",
+        "Connection / chamber",
+        "Other"
       ]
     },
     {
@@ -2461,6 +3398,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Sewer main / gravity pipe",
+        "Rising main",
+        "Inspection chamber / manhole",
+        "Sewer tie-in / boundary point",
+        "Other"
       ]
     },
     {
@@ -2479,6 +3423,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Underground electrical duct",
+        "Cable chamber",
+        "External cable",
+        "Duct bank / drawpit",
+        "Other"
       ]
     },
     {
@@ -2497,6 +3448,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Communication duct",
+        "Fibre route",
+        "Telecom chamber",
+        "Drawpit / connection",
+        "Other"
       ]
     },
     {
@@ -2515,6 +3473,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Gas pipeline",
+        "Fuel pipeline",
+        "Storage tank",
+        "Valve / safety connection",
+        "Other"
       ]
     },
     {
@@ -2533,6 +3498,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Existing utility exposed",
+        "Utility diverted",
+        "Utility protection",
+        "Reinstated utility route",
+        "Other"
       ]
     },
     {
@@ -2551,6 +3523,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pressure / leakage test",
+        "Flushing / cleaning",
+        "Electrical energization",
+        "Network connection",
+        "Other"
       ]
     }
   ],
@@ -2571,6 +3550,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Topsoil area / bed",
+        "Spread topsoil layer",
+        "Graded planting area",
+        "Topsoil stockpile",
+        "Other"
       ]
     },
     {
@@ -2589,6 +3575,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Tree / shrub planting",
+        "Groundcover planting",
+        "Grass / turf area",
+        "Planting bed",
+        "Other"
       ]
     },
     {
@@ -2607,6 +3600,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Irrigation mainline",
+        "Lateral / dripline",
+        "Valve / sprinkler",
+        "Controller / zone",
+        "Other"
       ]
     },
     {
@@ -2625,6 +3625,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Planter",
+        "Garden wall",
+        "Pergola",
+        "Landscape feature",
+        "Other"
       ]
     },
     {
@@ -2643,6 +3650,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Bench / seating",
+        "Waste bin",
+        "Bollard / bike rack",
+        "External fixture",
+        "Other"
       ]
     },
     {
@@ -2661,6 +3675,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Watering / irrigation",
+        "Pruning",
+        "Plant replacement",
+        "Weeding / plant health",
+        "Other"
       ]
     }
   ],
@@ -2681,6 +3702,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Equipment / system cleanliness",
+        "Flushing / pressure readiness",
+        "Inspection / checklist item",
+        "Outstanding pre-start item",
+        "Other"
       ]
     },
     {
@@ -2699,6 +3727,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Equipment operation test",
+        "Control / sequence test",
+        "Safety interlock test",
+        "Test result / record",
+        "Other"
       ]
     },
     {
@@ -2717,6 +3752,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Fire alarm interface",
+        "HVAC / smoke-control interface",
+        "Access / security interface",
+        "Power / emergency interface",
+        "Other"
       ]
     },
     {
@@ -2735,6 +3777,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Airflow measurement point",
+        "Waterflow measurement point",
+        "System performance parameter",
+        "Balancing report / record",
+        "Other"
       ]
     },
     {
@@ -2753,6 +3802,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Workmanship defect",
+        "Material / installation defect",
+        "System / equipment defect",
+        "Snag / punch-list item",
+        "Other"
       ]
     },
     {
@@ -2771,6 +3827,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Building / room area",
+        "Floor / surface",
+        "Glazing / fixture",
+        "Waste / debris removal",
+        "Other"
       ]
     },
     {
@@ -2789,6 +3852,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Operator / client training",
+        "System demonstration",
+        "Operating procedure",
+        "Training attendance / record",
+        "Other"
       ]
     },
     {
@@ -2807,6 +3877,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "As-built drawing",
+        "O&M manual",
+        "Test / commissioning certificate",
+        "Asset / equipment register",
+        "Other"
       ]
     },
     {
@@ -2825,6 +3902,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Handover package",
+        "Completed area / facility",
+        "Keys / access credentials",
+        "Acceptance / handover record",
+        "Other"
       ]
     },
     {
@@ -2843,6 +3927,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Personnel demobilized",
+        "Plant / equipment removed",
+        "Temporary facility removed",
+        "Site reinstatement",
+        "Other"
       ]
     }
   ],
@@ -2863,6 +3954,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Sill / bottom plate",
+        "Posts / studs",
+        "Wall bracing",
+        "Top plate / ring beam",
+        "Other"
       ]
     },
     {
@@ -2881,6 +3979,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Floor beams / joists",
+        "Floor boards / decking",
+        "Blocking / bracing",
+        "Connection to posts / foundation",
+        "Other"
       ]
     },
     {
@@ -2899,6 +4004,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Roof truss",
+        "Rafter / purlin",
+        "Wall plate / uplift strap",
+        "Bracing",
+        "Other"
       ]
     },
     {
@@ -2917,6 +4029,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "External weatherboard / cladding",
+        "Internal boarding",
+        "Fascia / soffit",
+        "Trim / joint",
+        "Other"
       ]
     },
     {
@@ -2935,6 +4054,13 @@ export const activities: Record<string, SpecActivity[]> = {
         "Where relevant, capture the element / asset identifier, drawing or specification reference, material / system type, and a concise technical note.",
         "Do not force irrelevant technical fields for activities that do not need them.",
         "The separate 'Additional work details (optional)' text field remains available to Supervision for context not covered by the predefined selections."
+      ],
+      "ongoingOptions": [
+        "Pressure-treated timber check",
+        "Site-applied preservative",
+        "Cut-end treatment",
+        "Termite protection",
+        "Other"
       ]
     }
   ]

@@ -81,6 +81,8 @@ for r in list(wb["Activity Detail Guide"].iter_rows(values_only=True))[1:]:
         "description": clean(r[2] or ""),
         "completionOptions": flat(r[3] or ""),
         "prompts": flat(r[4] or ""),
+        # Column H (v5.0): the Works Ongoing options "What exactly is being worked on?" (Works Ongoing row 16).
+        "ongoingOptions": flat(r[7] or ""),
     })
 catalogue["activities"] = guide
 
@@ -188,7 +190,7 @@ lines = [
     "// workbook (v5.0). Do not edit by hand: change the workbook and run the script again.",
     "",
     "export type SpecOption = { value: string; description: string };",
-    "export type SpecActivity = SpecOption & { completionOptions: string[]; prompts: string[] };",
+    "export type SpecActivity = SpecOption & { completionOptions: string[]; prompts: string[]; ongoingOptions: string[] };",
     "",
 ]
 for key, value in catalogue.items():

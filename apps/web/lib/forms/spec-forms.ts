@@ -150,6 +150,8 @@ export type SpecField = {
   visible?: (values: SpecValues) => boolean;
   /** Choosing "Other" (or an option starting with it) reveals a required explanation. */
   otherExplanation?: boolean;
+  /** Activity Detail Guide column of a `completion` field: D (Works Completed, default) or H (Works Ongoing). */
+  guide?: "completed" | "ongoing";
   hint?: Words;
   min?: number;
   max?: number;
@@ -626,7 +628,11 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     discipline("secondary_discipline", false, w("Secondary discipline", "Tweede discipline")),
     { key: "activity", label: w("Activity", "Activiteit"), kind: "activity", parent: "discipline", required: true },
     ...locationFields(),
-    { key: "work_item", label: w("What exactly is being worked on?", "Waar wordt precies aan gewerkt?"), kind: "text", required: true },
+    // Works Ongoing row 16 (v5.0): click buttons, multi-select, the options of Activity Detail Guide column H for the chosen
+    // discipline and activity, with "Other". No separate free-text field: the own description goes in Remarks (row 20),
+    // which is required when "Other" is chosen. Records made before v5.0 keep their typed description (work_item).
+    { key: "work_items", label: w("What exactly is being worked on?", "Waar wordt precies aan gewerkt?"), kind: "completion", guide: "ongoing", parent: "activity", required: true },
+    { key: "work_item", label: w("Work description (before v5.0)", "Werkomschrijving (vóór v5.0)"), kind: "text", visible: when(filled("work_item")) },
     ...quantityFields(w("Quantity completed", "Hoeveelheid gereed")),
     { key: "progress_status", label: w("Progress status", "Voortgangsstatus"), kind: "select", options: catalogue.progressStatuses, required: true },
     { key: "progress_percent", label: w("Progress percentage", "Voortgangspercentage"), kind: "number", min: 0, max: 100, slider: true },
@@ -646,7 +652,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "inspection_reference", label: w("Inspection / test reference", "Inspectie- / testreferentie"), kind: "record", recordKinds: ["inspection", "register:test", "register:inspection_request"] },
     { key: "blocker", label: w("Blocker / issue", "Belemmering"), kind: "select", options: catalogue.workBlockers, otherExplanation: true, visible: when({ any: [is("progress_status", "On Hold"), filled("blocker")] }) },
     { key: "blocker_record", label: w("Linked issue or delay report", "Gekoppeld issue of vertragingsrapport"), kind: "record", recordKinds: ["finding", "ncr", "register:delay_report"], visible: when(all(filled("blocker"), not(is("blocker", "None")))) },
-    { key: "remarks", label: w("Remarks", "Opmerkingen"), kind: "text" },
+    { key: "remarks", label: w("Remarks", "Opmerkingen"), kind: "text", required: when(is("work_items", "Other")), hint: w("Describe the work yourself here; required when \"Other\" is chosen above", "Beschrijf hier zelf het werk; verplicht als hierboven \"Other\" is gekozen") },
     { ...recordStatus, label: w("Workflow status", "Workflowstatus") },
   ],
   works_completed: [
@@ -819,6 +825,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("location", "Building / area", "Gebouw / gebied", true),
     "exact_location",
     slot("drawing_location", "Drawing location (PDF + pin)", "Tekeninglocatie (PDF + pin)"),
+    "work_items",
     "work_item",
     row("quantity", ["quantity", "quantity_na"]),
     "quantity_unit",
@@ -1001,7 +1008,7 @@ export const sheetSections: Partial<Record<SpecFormKey, SheetSection[]>> = {
     { from: "title", title: w("General", "Algemeen") },
     { from: "discipline", title: w("Work", "Werk") },
     { from: "location", title: w("Location", "Locatie") },
-    { from: "work_item", title: w("Progress", "Voortgang") },
+    { from: "work_items", title: w("Progress", "Voortgang") },
     { from: "details", title: w("Technical", "Technisch") },
     { from: "photos", title: w("Blockers and photos", "Belemmeringen en foto's") },
     { from: "workflow_status", title: w("Sign-off", "Ondertekening") },
@@ -1128,7 +1135,10 @@ export function fieldOptions(field: SpecField, values: SpecValues, config?: Spec
   if (field.listKey) return projectList(field.listKey, config);
   if (field.kind === "dependent") return field.groups?.[field.parent === "__all" ? "all" : one(values, field.parent ?? "")] ?? [];
   if (field.kind === "activity") return activitiesFor(one(values, field.parent ?? ""));
-  if (field.kind === "completion") return (activityGuide(one(values, "discipline"), one(values, "activity"))?.completionOptions ?? []).map((value) => ({ value, description: "" }));
+  if (field.kind === "completion") {
+    const guide = activityGuide(one(values, "discipline"), one(values, "activity"));
+    return ((field.guide === "ongoing" ? guide?.ongoingOptions : guide?.completionOptions) ?? []).map((value) => ({ value, description: "" }));
+  }
   if (field.kind === "rating") return riskRatings(config).map((value) => ({ value, description: "" }));
   return (field.options ?? []).map((value) => ({ value, description: "" }));
 }
@@ -1540,9 +1550,9 @@ const placeHint: [string, string] = ["Where is it?", "Waar is het?"];
 const signOff: [string, string] = ["Sign-off / review workflow", "Ondertekening / beoordelingsproces"];
 
 arrange("works_ongoing",
-  ["drawing_location", "location", "exact_location", "shift", "weather", "rain", "discipline", "activity", "work_item", "crew", "report_date", "progress_status", "progress_percent", "quantity", "quantity_unit", "times", "details", "inspection_reference", "blocker", "photos", "remarks", "workflow_status"],
+  ["drawing_location", "location", "exact_location", "shift", "weather", "rain", "discipline", "activity", "work_items", "work_item", "crew", "report_date", "progress_status", "progress_percent", "quantity", "quantity_unit", "times", "details", "inspection_reference", "blocker", "photos", "remarks", "workflow_status"],
   [["drawing_location", "Location", "Locatie", ...locationHint], ["shift", "Work", "Werk", "What is being done and by whom?", "Wat gebeurt er en door wie?"], ["progress_status", "Progress", "Voortgang", "How far along is it today?", "Hoe ver is het vandaag?"], ["details", "Technical details", "Technische details", "Only shown for the selected activity", "Alleen getoond bij de gekozen activiteit"], ["blocker", "Blockers & evidence", "Belemmeringen en bewijs"], ["workflow_status", ...signOff]],
-  { drawing_location: 7, location: 5, exact_location: 5, report_date: 4, shift: 5, weather: 7, rain: 6, discipline: 12, activity: 6, work_item: 12, crew: 6, progress_status: 6, progress_percent: 6, quantity: 3, quantity_unit: 3, times: 6, details: 12, inspection_reference: 12, blocker: 12, photos: 6, remarks: 6, workflow_status: 12 });
+  { drawing_location: 7, location: 5, exact_location: 5, report_date: 4, shift: 5, weather: 7, rain: 6, discipline: 12, activity: 6, work_items: 12, work_item: 12, crew: 6, progress_status: 6, progress_percent: 6, quantity: 3, quantity_unit: 3, times: 6, details: 12, inspection_reference: 12, blocker: 12, photos: 6, remarks: 6, workflow_status: 12 });
 
 arrange("works_completed",
   ["based_on", "completion_date", "discipline", "activity", "completed_items", "details", "quantity", "quantity_unit", "crew", "drawing_location", "location", "exact_location", "inspection", "reference", "outstanding", "photos", "remarks", "workflow_status"],
