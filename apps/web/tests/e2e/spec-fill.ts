@@ -40,14 +40,12 @@ async function fillVisibleSpecFields(scope: Locator) {
         }
         continue;
       }
-      // A register picker that also takes a typed reference (Materials Delivery purchase order): the first record of
-      // the register, or a typed reference when the register has none.
+      // A register picker that also takes a typed reference (Materials Delivery purchase order): the typed reference,
+      // so the fields it would fill stay editable for the rest of the form (v5-delivery-po.spec.ts links a register PO).
       const typedOption = field.locator(".spec-record-search select option[value='__typed']");
       if (await typedOption.count()) {
-        const pick = field.locator(".spec-record-search select");
-        const values = await pick.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value).filter((value) => value && value !== "__typed"));
-        await pick.selectOption(values[0] ?? "__typed");
-        if (!values.length) await field.locator("input:not([type='search'])").first().fill("E2E-PO-1");
+        await field.locator(".spec-record-search select").selectOption("__typed");
+        await field.locator("input:not([type='search'])").first().fill("E2E-PO-1");
         changed = true;
         continue;
       }
