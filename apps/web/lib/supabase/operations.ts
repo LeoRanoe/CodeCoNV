@@ -359,7 +359,7 @@ export type ReportVersion = {
 export type ReportReview = { id: string; decision: string; comment: string; created_at: string };
 export type ReportSignature = { id: string; report_version_id: string; signer_name: string; signer_role: string; declaration: string; legal_level: string; signed_at: string; signature_image?: string | null };
 export type ReportDistribution = { id: string; recipient_name: string; recipient_address: string; channel: string; status: string; sent_at: string | null };
-export type DayReportSummary = { id: string; report_date: string; report_number: string; status: string; completeness_percent: number; created_at: string; updated_at: string };
+export type DayReportSummary = { id: string; report_date: string; report_number: string; workforce_number?: string | null; status: string; completeness_percent: number; created_at: string; updated_at: string };
 export type BackupRun = {
   id: string;
   /** Null for a whole-organization backup; set when one project was exported on its own. */
@@ -681,6 +681,7 @@ export async function loadProjectOperations(
   organizationId: string,
   reportId?: string | null,
 ): Promise<OperationSnapshot> {
+  const dayReportPage = (columns: string) => pageAll((from, to) => client.from("day_reports").select(columns).eq("project_id", projectId).order("report_date", { ascending: false }).order("id").range(from, to), 5000);
   const [templateResult, libraryResult, inspectionResult, findingResult, findingProgressResult, hseResult, registerResult, boqProgressResult, fileResult, settingsResult, backupResult, locationResult, readinessResult, visualCaptureResult, visualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, dayReportResult, fileLinkResult, dailyWorkResult, recordBuildingResult, attendanceResult] = await Promise.all([
     client.from("checklist_templates").select("id,project_id,module,code,name,description,version_number,status").or(`project_id.is.null,project_id.eq.${projectId}`).order("name"),
     client.from("checklist_library_templates").select("code,module,category,name,description,prompts,sort_order").eq("active", true).order("sort_order"),
@@ -701,7 +702,7 @@ export async function loadProjectOperations(
     pageAll((from, to) => client.from("drawing_markups").select("id,drawing_file_id,page_number,markup_type,geometry,color,stroke_width,text_content,status,created_at").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("media_folders").select("id,building_id,parent_id,name,folder_type,status,created_at").eq("project_id", projectId).eq("status", "active").order("name").order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("external_share_links").select("id,organization_id,project_id,building_id,source_type,source_id,source_number,title,summary,source_file_id,expires_at,revoked_at,view_count,last_viewed_at,created_by,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
-    pageAll((from, to) => client.from("day_reports").select("id,report_date,report_number,status,completeness_percent,created_at,updated_at").eq("project_id", projectId).order("report_date", { ascending: false }).order("id").range(from, to), 5000),
+    dayReportPage("id,report_date,report_number,status,completeness_percent,created_at,updated_at,workforce_number"),
     pageAll((from, to) => client.from("file_links").select("id,file_id,record_type,record_id,relationship,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 50000),
     pageAll((from, to) => client.from("day_closeouts").select("id,building_id,day_report_id,day_summary,work_ongoing,work_performed,progress_percent,delay_cause,delay_hours,delay_reason,contractor_company,contractor_signed_by,contractor_signed_at,contractor_signature_image,signed_by,signed_at,signature_image,tomorrow_plan,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("record_buildings").select("record_type,record_id,building_id").eq("project_id", projectId).order("id").range(from, to), 50000),
@@ -796,7 +797,11 @@ export async function loadProjectOperations(
   const compatibleSettingsResult = legacySettingsSchema
     ? await client.from("project_settings").select("id,project_id,report_prefix,default_language,max_file_size_mb,notification_lead_hours,email_notifications_enabled,push_notifications_enabled,retention_days,branding,modules,signing_workflow").eq("project_id", projectId).maybeSingle()
     : settingsResult;
-  [templateResult, libraryResult, compatibleInspectionResult, findingResult, findingProgressResult, compatibleHseResult, compatibleRegisterResult, compatibleBoqProgressResult, compatibleFileResult, compatibleSettingsResult, compatibleBackupResult, locationResult, readinessResult, compatibleVisualCaptureResult, compatibleVisualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, dayReportResult].forEach((result) => fail(result.error));
+  // V5-02: the Workforce Record ID arrived with migration 202611270003.
+  const compatibleDayReportResult = schemaFeatureMissing(dayReportResult.error, ["workforce_number"])
+    ? await dayReportPage("id,report_date,report_number,status,completeness_percent,created_at,updated_at")
+    : dayReportResult;
+  [templateResult, libraryResult, compatibleInspectionResult, findingResult, findingProgressResult, compatibleHseResult, compatibleRegisterResult, compatibleBoqProgressResult, compatibleFileResult, compatibleSettingsResult, compatibleBackupResult, locationResult, readinessResult, compatibleVisualCaptureResult, compatibleVisualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, compatibleDayReportResult].forEach((result) => fail(result.error));
   const templateRows = (templateResult.data ?? []) as Omit<ChecklistTemplate, "items">[];
   const itemResult = templateRows.length
     ? await client.from("checklist_items").select("id,template_id,section,prompt,response_type,required,sort_order,unit,minimum_value,maximum_value,failure_severity,guidance").in("template_id", templateRows.map((template) => template.id)).order("sort_order")
@@ -898,7 +903,7 @@ export async function loadProjectOperations(
     reportReviews: (reportFilters[1]?.data ?? []) as ReportReview[],
     reportSignatures: (signatureResult?.data ?? []) as ReportSignature[],
     reportDistributions: (reportFilters[3]?.data ?? []) as ReportDistribution[],
-    dayReports: (dayReportResult.data ?? []) as DayReportSummary[],
+    dayReports: (compatibleDayReportResult.data ?? []) as unknown as DayReportSummary[],
     locationNodes: (locationResult.data ?? []) as LocationNode[],
     productionReadiness: (readinessResult.data ?? []) as ProductionReadinessItem[],
     visualCaptures: [...storedVisualCaptureRows, ...historicalImageCaptures],

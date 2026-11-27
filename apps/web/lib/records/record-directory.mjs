@@ -127,7 +127,7 @@ export function buildRecordDirectory(snapshot) {
   }
   for (const day of workforceDays.values()) {
     const report = reportsById.get(day.reportId);
-    found.push(entry("workforce", day.id, report?.report_number ?? "", `Workforce ${report?.report_date ?? ""}`.trim(), `${day.headcount} · ${day.crews}`, {
+    found.push(entry("workforce", day.id, report?.workforce_number || report?.report_number || "", `Workforce ${report?.report_date ?? ""}`.trim(), `${day.headcount} · ${day.crews}`, {
       buildingIds: day.buildingId ? [day.buildingId] : [], date: report?.report_date ?? day.date, status: day.signedBy ? "signed" : "recorded", author: day.signedBy,
       partyId: day.parties.size === 1 ? [...day.parties][0] : null,
     }));

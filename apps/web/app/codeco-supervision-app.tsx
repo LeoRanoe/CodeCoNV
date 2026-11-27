@@ -1670,6 +1670,7 @@ export function CodecoSupervisionApp() {
         initialNote={attendanceNote}
         initialVisitors={attendanceVisitors}
         currentUserName={currentUserName}
+        recordNumber={typeof dayQuery.data?.report?.workforce_number === "string" ? dayQuery.data.report.workforce_number : undefined}
         busy={syncState === "saving"}
         copyPreviousWorkday={async (workforceBuildingId) => {
           const previous = await loadPreviousWorkdayAttendance(supabase, selectedProject.id, reportDate, workforceBuildingId);

@@ -331,7 +331,7 @@ export function recordsByForm(snapshot) {
     if (row.entry_type === "visitor") continue;
     const key = `${row.day_report_id ?? ""}:${row.building_id ?? ""}`;
     const report = reports.get(row.day_report_id);
-    const day = days.get(key) ?? { id: key, date: dayOf(report?.report_date ?? row.created_at), code: report?.report_number ?? "", total: 0, byDiscipline: {}, byContractor: {}, remarks: "", by: "", building_id: row.building_id, created_at: row.created_at };
+    const day = days.get(key) ?? { id: key, date: dayOf(report?.report_date ?? row.created_at), code: report?.workforce_number || report?.report_number || "", total: 0, byDiscipline: {}, byContractor: {}, remarks: "", by: "", building_id: row.building_id, created_at: row.created_at };
     const count = number(row.headcount);
     day.total += count;
     const discipline = first(row.discipline, row.trade, row.crew_name, row.role) || "-";

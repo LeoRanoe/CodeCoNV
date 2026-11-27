@@ -209,6 +209,7 @@ export function WorkforceForm({
   initialNote,
   initialVisitors,
   currentUserName,
+  recordNumber,
   busy,
   draftKey,
   close,
@@ -230,6 +231,8 @@ export function WorkforceForm({
   initialVisitors: VisitorRow[];
   /** Filled into the signature by default, exactly as every other record form does it. */
   currentUserName?: string;
+  /** V5-02: the day's Workforce Record ID, issued by the database with the first count of the day. */
+  recordNumber?: string;
   busy: boolean;
   /** Where today's unsaved count is kept on the device. */
   draftKey: string;
@@ -459,7 +462,7 @@ export function WorkforceForm({
           {/* Every form opens with the same system-filled head (Excel v5.0, START HERE "Record header"; mockup 04). */}
           <FormAutoBar items={autoBarItems({
             idLabel: text("Record ID", "Registratienummer"),
-            idValue: text("On submit", "Bij indienen"),
+            idValue: recordNumber || text("On submit", "Bij indienen"),
             dateLabel: text("Report date", "Rapportdatum"),
             dateValue: today,
             byLabel: text("Submitted by", "Ingediend door"),

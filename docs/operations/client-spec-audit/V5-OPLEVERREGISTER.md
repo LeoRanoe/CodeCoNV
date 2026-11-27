@@ -19,7 +19,7 @@ Statussen: `geverifieerd` · `geïmplementeerd — verificatie open` · `open` �
 | ID | Bron | Status | Bewijs | Commit | Oorzaak / keuze | Eerstvolgende stap |
 |---|---|---|---|---|---|---|
 | V5-01 Photos-flow | Excel `Photos!B5,B10`, `Sign-off Workflow!A14:H14`, mockup 01 | open | — | — | — | Photos-create vanuit Workspace traceren; EXIF-opnametijd en PHOTO-LOG-SUPERVISION-profiel |
-| V5-02 WF-nummer | `START HERE!B29`, `Workforce!B3`, mockup 04 | open | — | — | — | Trigger WF-uitgifte op day_reports/attendance naar patroon `202611250014_photo_record_ids.sql` |
+| V5-02 WF-nummer | `START HERE` r29, `Workforce` r3 (F, I), r17/20 WF-ATTENDANCE-SUPERVISION, mockup 04 | geïmplementeerd — verificatie open (browser, export, gelijktijdig opslaan via UI) | DB: `supabase/tests/051_workforce_record_ids.pgtap.sql` 7/7 (lege dag geen nummer, volgorde, zelfde dag houdt nummer, jaarwissel, onwijzigbaar). Upgrade: `migration up` nummerde de bestaande lokale dag `E2E-001-WF-2026-0001`. Zoeken: `search_project_archive(..., 'WF-2026', ...)` vindt die dag. Unit: `tests/form-logs.test.mjs` "V5-02". | zie git log "V5-02" | Keuze: de logische Workforce-record = de telling van één rapportdatum van het project; die staat als attendance-rijen op de day report en WF-ATTENDANCE tekent op de day report, dus `day_reports.workforce_number`, uitgegeven bij de eerste werknemersrij (niet bij een lege dag). Jaar = jaar van de rapportdatum. Gelijktijdigheid: `for update` op de day report + advisory lock per prefix. Form Log houdt rijen per gebouw (gebouwfilter, D-39) met hetzelfde WF-nummer; auto bar toont het nummer zodra het bestaat, anders "On submit". Lokaal is de archive-functie na de eerste `migration up` handmatig opnieuw toegepast; een schone installatie draait het volledige bestand. | Browser: Workforce openen, tellen, indienen → auto bar en Form Log tonen WF-nummer; `workforce-on-site.spec.ts` actualiseren op de nieuwe tabel; schone `db reset` |
 | V5-03 Locatieblok tekening/pin | `Form Steps & Location`, Word §3/§4.3 | open | — | — | — | Gedeeld locatieblok in spec-fields voor 05–07, 09–12, 14 |
 | V5-04 WO/WC werkitems | `Works Ongoing!B16:I16`, `Activity Detail Guide` H/I | open | — | — | — | `work_item` → activiteitsafhankelijke multiselect + Remarks bij Other |
 | V5-05 MAT PO-link | `Materials Delivery!B7:I17` | open | — | — | — | Koppelbare projectgebonden PO-bron naast vrije tekst |
@@ -43,6 +43,8 @@ De 333 rij-ID's staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md).
 | 2026-11-27 | idem | pgTAP `049_change_order_v5.pgtap.sql` (los, in transactie) | 0 | 9/9 |
 | 2026-11-27 | `f529f98` + V5-08 | `node --test tests/spec-v5-defaults.test.mjs tests/spec-server-rules.test.mjs tests/spec-forms.test.mjs tests/form-logs.test.mjs`; `npx tsc --noEmit`; eslint op gewijzigde bestanden | 0 | 45/45; geen type- of lintfouten |
 | 2026-11-27 | idem | `supabase migration up --local`; pgTAP `050_incident_severity_scale.pgtap.sql` | 0 | `202611270002` toegepast; 4/4 |
+| 2026-11-27 | `532b278` + V5-02 | `supabase migration up --local`; pgTAP `051_workforce_record_ids.pgtap.sql` | 0 | eerste poging: deadlock op TRUNCATE door gelijktijdige dev-server (poort 3000); herhaling 7/7 |
+| 2026-11-27 | idem | `node --test tests/form-logs.test.mjs tests/records-archive.test.mjs`; `npx tsc --noEmit`; eslint gewijzigde bestanden | 0 | 11/11; schoon |
 
 ## Uitrolbesluiten
 
