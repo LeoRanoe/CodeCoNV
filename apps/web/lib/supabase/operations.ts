@@ -490,7 +490,7 @@ export type DrawingPin = {
   page_number: number;
   x_ratio: number;
   y_ratio: number;
-  linked_record_type: "rfi" | "submittal" | "document" | "observation" | "inspection" | "visual" | "registration";
+  linked_record_type: "rfi" | "submittal" | "document" | "observation" | "inspection" | "visual" | "registration" | "register_entry" | "hse_event";
   linked_record_id: string;
   linked_record_number: string;
   linked_record_title: string;
@@ -2279,6 +2279,48 @@ export async function createDrawingPin(client: SupabaseClient, input: {
   });
   fail(result.error);
   return result.data as DrawingPin;
+}
+
+/**
+ * V5-03 · Form Steps & Location L3/L4: a form record keeps one active pin, on the drawing revision that was chosen.
+ * The same spot again changes nothing (a retry or a second save); a new spot on the same page moves the pin; another
+ * drawing, page or "no pin" voids the old one, so its history stays.
+ */
+export async function saveRecordDrawingPin(client: SupabaseClient, input: {
+  recordType: "observation" | "inspection" | "register_entry" | "hse_event";
+  recordId: string;
+  location: { fileId: string; pageNumber: number; xRatio: number; yRatio: number } | null;
+  pins: DrawingPin[];
+}) {
+  const active = input.pins.filter((pin) => pin.linked_record_type === input.recordType && pin.linked_record_id === input.recordId && pin.status === "active");
+  const location = input.location;
+  const same = location ? active.find((pin) => pin.drawing_file_id === location.fileId && pin.page_number === location.pageNumber) : undefined;
+  for (const pin of active) {
+    if (pin === same) continue;
+    await voidDrawingPin(client, { pinId: pin.id, reason: location ? "The record was placed on another drawing or page" : "The pin was removed from the record" });
+  }
+  if (!location) return null;
+  if (same) {
+    if (Math.abs(same.x_ratio - location.xRatio) < 1e-6 && Math.abs(same.y_ratio - location.yRatio) < 1e-6) return same;
+    return moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
+  }
+  return createDrawingPin(client, {
+    drawingFileId: location.fileId,
+    pageNumber: location.pageNumber,
+    xRatio: location.xRatio,
+    yRatio: location.yRatio,
+    linkedRecordType: input.recordType,
+    linkedRecordId: input.recordId,
+    idempotencyKey: `record-pin:${input.recordType}:${input.recordId}:${location.fileId}:${location.pageNumber}:${location.xRatio.toFixed(6)}:${location.yRatio.toFixed(6)}`.slice(0, 200),
+  });
+}
+
+/** The location a record's active pin gives back to its form (Form Steps & Location L4). */
+export function recordPinLocation(pins: DrawingPin[], files: FileRecord[], recordType: DrawingPin["linked_record_type"], recordId: string) {
+  const pin = pins.find((item) => item.linked_record_type === recordType && item.linked_record_id === recordId && item.status === "active");
+  if (!pin) return null;
+  const file = files.find((item) => item.id === pin.drawing_file_id);
+  return { fileId: pin.drawing_file_id, fileName: file?.original_name ?? pin.linked_record_number, pageNumber: pin.page_number, xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) };
 }
 
 export async function moveDrawingPin(client: SupabaseClient, input: { pinId: string; xRatio: number; yRatio: number }) {

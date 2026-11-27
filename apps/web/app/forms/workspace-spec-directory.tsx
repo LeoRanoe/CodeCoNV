@@ -44,9 +44,15 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
     queryKey: ["spec-document-revisions", projectId],
     queryFn: async () => {
       const [documents, revisions] = await Promise.all([
-        pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id").eq("project_id", projectId).order("id").range(from, to), 50000),
-        pageAll((from: number, to: number) => client.from("project_document_revisions").select("id,document_id,revision,review_status,uploaded_at,superseded_at").eq("project_id", projectId).order("id").range(from, to), 100000),
+        // V5-03: the Location block takes a drawing's building and level, and pins the file of the chosen revision.
+        pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,level_node_id,discipline").eq("project_id", projectId).order("id").range(from, to), 50000),
+        pageAll((from: number, to: number) => client.from("project_document_revisions").select("id,document_id,revision,review_status,uploaded_at,superseded_at,file_id").eq("project_id", projectId).order("id").range(from, to), 100000),
       ]);
+      // A database before migration 202611270007 has no level column: read the register without it.
+      if (documents.error && /level_node_id/.test(documents.error.message ?? "")) {
+        const older = await pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,discipline").eq("project_id", projectId).order("id").range(from, to), 50000);
+        return { documents: (older.data ?? []) as SpecDocument[], revisions: (revisions.data ?? []) as SpecRevision[] };
+      }
       // A database without the register (or a user without access) offers no documents.
       return { documents: (documents.data ?? []) as SpecDocument[], revisions: (revisions.data ?? []) as SpecRevision[] };
     },

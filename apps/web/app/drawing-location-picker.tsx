@@ -22,6 +22,10 @@ export type DrawingLocation = {
   pageNumber: number;
   xRatio: number;
   yRatio: number;
+  /** V5-03: the Project Documents entry and the revision the pin was placed on (Form Steps & Location L3). */
+  documentId?: string;
+  revisionId?: string;
+  revision?: string;
 };
 
 const supportedDrawingMimeTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -57,6 +61,8 @@ export function DrawingLocationPicker({
   initial,
   subject = "photo",
   inline = false,
+  labelFor,
+  onDrawingChange,
   close,
   save,
 }: {
@@ -69,6 +75,10 @@ export function DrawingLocationPicker({
   subject?: "photo" | "record";
   /** Shown inside the form (the mockups' Location card) instead of over it: a tap on the drawing saves the spot at once. */
   inline?: boolean;
+  /** V5-03: how a drawing reads in the list (document number, title and revision of the Project Documents register). */
+  labelFor?: (drawing: FileRecord) => string;
+  /** V5-03: a drawing was chosen (before the pin): the form takes its building and level. */
+  onDrawingChange?: (fileId: string) => void;
   close: () => void;
   save: (location: DrawingLocation) => void;
 }) {
@@ -128,11 +138,11 @@ export function DrawingLocationPicker({
             <>
               <label className="form-field drawing-inline-select">
                 <span>{text("Drawing", "Tekening")}</span>
-                <select value={activeId} onChange={(event) => { setActiveId(event.target.value); setPageNumber(1); setPoint(null); }}>
+                <select value={activeId} onChange={(event) => { setActiveId(event.target.value); setPageNumber(1); setPoint(null); onDrawingChange?.(event.target.value); }}>
                   <option value="">{drawings.length ? text("Choose the drawing first", "Kies eerst de tekening") : text("No drawings yet", "Nog geen tekeningen")}</option>
                   {drawings.map((drawing) => (
                     <option value={drawing.id} key={drawing.id}>
-                      {drawing.mime_type === "application/pdf" ? "PDF · " : ""}{drawing.original_name.replace(/\.[^.]+$/, "")}{drawing.document_code ? ` · ${drawing.document_code}` : ""} · {buildingName(drawing)}
+                      {drawing.mime_type === "application/pdf" ? "PDF · " : ""}{labelFor ? labelFor(drawing) : `${drawing.original_name.replace(/\.[^.]+$/, "")}${drawing.document_code ? ` · ${drawing.document_code}` : ""}`} · {buildingName(drawing)}
                     </option>
                   ))}
                 </select>

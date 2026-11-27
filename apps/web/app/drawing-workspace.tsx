@@ -123,6 +123,8 @@ const linkTypeLabels: Record<DrawingPin["linked_record_type"], { en: string; nl:
   inspection: { en: "Inspection", nl: "Inspectie" },
   visual: { en: "Photo / 360°", nl: "Foto / 360°" },
   registration: { en: "Daily works", nl: "Dagwerk" },
+  register_entry: { en: "Form record", nl: "Formulierregistratie" },
+  hse_event: { en: "HSE", nl: "HSE" },
 };
 
 export function DrawingWorkspace({ data, projectId, buildingId, buildings, client, busy, run, initialFindingId = "", initialInspectionId = "", pendingRecord = null, onPlaceRecordPin, onOpenLinkedRecord }: DrawingWorkspaceProps) {

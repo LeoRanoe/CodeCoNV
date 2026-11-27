@@ -3178,7 +3178,8 @@ test("gives every record form the width of the desktop it is opened on", async (
     assert.ok(workspace.includes(`<SheetCard number={`) && workspace.includes(title), `inspection card ${title}`);
   }
   assert.match(workspace, /const inspectionStartNeeded = \[\s*\.\.\.specMissing\("inspection", inspectionStartSpec, language, \["inspection_result"\]\)/);
-  assert.match(workspace, /await updateInspectionSpec\(client, started\.id, spec\)/);
+  // V5-06: the classification is sent with the start, which the server checks and stores in one transaction.
+  assert.match(workspace, /await startInspection\(client, \{[^}]*title: resolvedTitle, spec \}\)/);
   assert.match(workspace, /checklistFailCount \? "Re-inspection Required" : answeredChecklistItems === activeTemplate\.items\.length \? "Accepted" : ""/);
   assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*if \(!\["passed", "cancelled"\]/);
 

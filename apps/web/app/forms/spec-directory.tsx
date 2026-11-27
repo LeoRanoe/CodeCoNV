@@ -14,8 +14,8 @@ export type SpecParty = { id: string; name: string; type: string };
 export type SpecRecordOption = { id: string; kind: string; registerType?: string; code: string; title: string; linkSpec?: Record<string, string> | null; linkedRefs?: string[] | null };
 export type SpecLocation = { id: string; label: string };
 /** The Project Documents register, for exact revision references (F11). */
-export type SpecDocument = { id: string; document_number: string | null; title: string; current_revision_id: string | null };
-export type SpecRevision = { id: string; document_id: string; revision: string; review_status: string; uploaded_at: string; superseded_at: string | null };
+export type SpecDocument = { id: string; document_number: string | null; title: string; current_revision_id: string | null; document_type?: string | null; building_ids?: string[] | null; level_node_id?: string | null; discipline?: string | null };
+export type SpecRevision = { id: string; document_id: string; revision: string; review_status: string; uploaded_at: string; superseded_at: string | null; file_id?: string | null };
 
 export type SpecDirectoryValue = {
   people: SpecPerson[];

@@ -74,6 +74,7 @@ import { WorkspaceSpecDirectory } from "@/app/forms/workspace-spec-directory";
 import { SpecConfigurationPanel } from "@/app/forms/spec-configuration-panel";
 import { ProjectInformationPanel } from "@/app/project-information";
 import { CompanyRegister } from "@/app/company-register";
+import { LocationBlock } from "@/app/forms/location-block";
 import { PurchaseOrderRegister } from "@/app/purchase-order-register";
 import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner";
 import { SharedLessons } from "@/app/forms/shared-lessons";
@@ -83,7 +84,7 @@ import { loadSignoffHistory, signoffHistoryEntries, type SignoffEvent } from "@/
 import { decideIssue, type IssueDecision } from "@/lib/forms/issue-decision";
 import { contractorResponses, groupReportLines, reportGroupingLabels, reportGroupings, reportRecordLines, snapshotLookup } from "@/lib/reports/report-structure.mjs";
 import { IssueDecisionDialog } from "@/app/forms/issue-decision-dialog";
-import { cleanSpecValues, isOtherOption, sensitiveKeys, sheetLayouts, specFacts, specForms, specLinks, specMissing, traceableMaterial, workflowProfiles, type SpecFormKey, type SpecRow, type SpecValue, type SpecValues } from "@/lib/forms/spec-forms";
+import { cleanSpecValues, isOtherOption, sensitiveKeys, sheetItemName, sheetLayouts, specFacts, specForms, specLinks, specMissing, traceableMaterial, workflowProfiles, type SpecFormKey, type SpecRow, type SpecValue, type SpecValues } from "@/lib/forms/spec-forms";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { facetFilterActive, filterPeriodSnapshot, matchesSpecFacets, recordSpec, specFacets, type SpecFacetFilter } from "@/lib/forms/spec-facets";
 import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
@@ -117,7 +118,7 @@ import { RapidVerifyHome } from "@/app/rapid-verify-workspace";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { ReportPresets, ReportSchedules, ReportTemplates, type ReportBuilderSettings } from "@/app/report-builder-tools";
 import { addOpenFromBefore, reportPresetRange, reportTypeForms, reportTypes, reportTypeSections } from "@/lib/reports/report-builder.mjs";
-import { DrawingLocationPicker, drawingLocationLabel, pickableDrawings, type DrawingLocation } from "@/app/drawing-location-picker";
+import { type DrawingLocation } from "@/app/drawing-location-picker";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { detailsForEdit } from "@/lib/forms/edit-details.mjs";
 import { controlledDocumentSignatures, documentSignatureState } from "@/lib/reports/controlled-document-signatures.mjs";
@@ -182,6 +183,8 @@ import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { createFileOriginResolver, filesForRecord, type FileOriginKind, type FileOriginResolver } from "@/lib/supabase/file-origins";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
 import {
+  saveRecordDrawingPin,
+  recordPinLocation,
   buildPeriodReportSnapshot,
   createChecklist,
   createFinding,
@@ -1309,6 +1312,18 @@ function ProjectOperations({
   focusRecordId?: string;
   clearFocusedRecord?: () => void;
 }) {
+  // V5-03: a record is saved first; its pin on the chosen drawing revision follows. A pin that fails is said in the
+  // success message: the record itself is saved, so a retry would not duplicate it.
+  const pinWarning = useRef("");
+  const pinRecord = async (recordType: "observation" | "inspection" | "register_entry" | "hse_event", recordId: string, location: DrawingLocation | null) => {
+    pinWarning.current = "";
+    if (!recordId) return;
+    try {
+      await saveRecordDrawingPin(client, { recordType, recordId, location, pins: data.drawingPins ?? [] });
+    } catch (caught) {
+      pinWarning.current = ` ${text("The pin could not be placed on the drawing", "De pin kon niet op de tekening worden geplaatst")}: ${caught instanceof Error ? caught.message : String(caught)}`;
+    }
+  };
   const { language, locale, text } = useLanguage();
   // The weather at the moment the issue is written: the head of the client's HSE screen
   // carries it, and site work is weather driven.
@@ -1476,7 +1491,6 @@ function ProjectOperations({
   const [registerSignature, setRegisterSignature] = useState<HandwrittenSignature | null>(null);
   /** Excel v5.0 "Drawing location (PDF + pin)": the drawing, page and point the work is at. */
   const [registerDrawingLocation, setRegisterDrawingLocation] = useState<DrawingLocation | null>(null);
-  const [pickingRegisterDrawing, setPickingRegisterDrawing] = useState(false);
   /** The contractor's representative signs a register item at its end (19-11-2026). */
   const [registerContractorSignature, setRegisterContractorSignature] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
   const [registerFiles, setRegisterFiles] = useState<File[]>([]);
@@ -1486,8 +1500,14 @@ function ProjectOperations({
   const [boqItems, setBoqItems] = useState<BoqImportItem[]>([]);
   const [boqError, setBoqError] = useState("");
   const [inspectionLocationNodeId, setInspectionLocationNodeId] = useState("");
+  // V5-03: the inspection pin on the chosen drawing revision (Inspections row 6, mockup 09).
+  const [inspectionDrawing, setInspectionDrawing] = useState<DrawingLocation | null>(null);
   const [findingLocationNodeId, setFindingLocationNodeId] = useState("");
+  // V5-03: the Issue / NCR pin on the chosen drawing revision.
+  const [findingDrawing, setFindingDrawing] = useState<DrawingLocation | null>(null);
   const [hseLocationNodeId, setHseLocationNodeId] = useState("");
+  // V5-03: the HSE observation / incident pin on the chosen drawing revision.
+  const [hseDrawing, setHseDrawing] = useState<DrawingLocation | null>(null);
   const [registerLocationNodeId, setRegisterLocationNodeId] = useState("");
   const [inspectionBuildingId, setInspectionBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   const [findingBuildingId, setFindingBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
@@ -1885,6 +1905,7 @@ function ProjectOperations({
     setFindingPhotos([]);
     setFindingPhotoError("");
     setFindingLocationNodeId("");
+    setFindingDrawing(null);
     setFindingSpec({});
     setIssueLocationError("");
     setIssueManualPosition(false);
@@ -1900,6 +1921,7 @@ function ProjectOperations({
     setHseLocationError("");
     setHseManualPosition(false);
     setHseLocationNodeId("");
+    setHseDrawing(null);
     setHseSignature(null);
     setHseSpec({});
     const defaultId = resolveDefaultBuildingId(buildings, buildingId);
@@ -1943,6 +1965,10 @@ function ProjectOperations({
     meta: `${recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids)} · ${formatDate(inspection.completed_at ?? inspection.started_at ?? inspection.planned_at, locale)}`,
   });
   const viewInspection = (inspection: Inspection) => setViewedRecord(inspectionRecord(inspection));
+  const placeFindingFromDrawing = ({ buildingId: drawingBuilding, levelNodeId }: { buildingId: string; levelNodeId: string }) => {
+    if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) chooseFindingBuildings([drawingBuilding]);
+    setFindingLocationNodeId(levelNodeId);
+  };
   const editFinding = (finding: Finding) => {
     const issue = finding.issue_management ?? {};
     setFindingForm({
@@ -1984,6 +2010,7 @@ function ProjectOperations({
     setFindingBuildingId(finding.building_id);
     setFindingBuildingIds(finding.building_ids?.length ? finding.building_ids : [finding.building_id]);
     setFindingLocationNodeId(finding.location_node_id ?? "");
+    setFindingDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "observation", finding.id));
     setFindingPhotos([]);
     setFindingSpec({ ...(((issue as Record<string, unknown>).spec ?? {}) as SpecValues), __stored: "yes" });
     setEditingFindingId(finding.id);
@@ -2023,6 +2050,7 @@ function ProjectOperations({
     setHseBuildingId(event.building_id);
     setHseBuildingIds(event.building_ids?.length ? event.building_ids : [event.building_id]);
     setHseLocationNodeId(event.location_node_id ?? "");
+    setHseDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "hse_event", event.id));
     setHseSignature(signatureFromDetails(event.signed_by, event.signed_at, event.signature_image));
     setHsePhotos([]);
     setHseSpec({ ...((event.spec ?? {}) as SpecValues), __stored: "yes" });
@@ -2351,6 +2379,15 @@ function ProjectOperations({
   // used and the question is not asked a second time.
   // Delivery, TI, CO, PDR, Lessons Learned and Agreements Made are their workbook sheets, row by row.
   const sheetRegister = Boolean(registerSpecForm && sheetLayouts[registerSpecForm]);
+  // V5-03: Works Ongoing / Completed show the drawing as its own sheet row (mockups 02-03); the other forms have it in Location.
+  const registerHasDrawingSlot = Boolean(registerSpecForm && sheetLayouts[registerSpecForm]?.some((item) => sheetItemName(item) === "drawing_location"));
+  const placeRegisterFromDrawing = ({ buildingId, levelNodeId }: { buildingId: string; levelNodeId: string }) => {
+    if (buildingId && buildings.some((building) => building.id === buildingId)) {
+      setRegisterBuildingIds([buildingId]);
+      setRegisterBuildingId(buildingId);
+    }
+    setRegisterLocationNodeId(levelNodeId);
+  };
   // Works Ongoing 4.1 (v5.0): the weather is pre-filled from the first record of the same date and stays editable.
   const dayWeather = (date: string) => {
     if (!date) return "";
@@ -2630,8 +2667,9 @@ function ProjectOperations({
       // category and discipline and pins the checklist's revision (Excel Inspections 7-10 and 14; V5-06).
       const spec = cleanSpecValues("inspection", { ...inspectionStartSpec, checklist_version: template ? `Rev ${template.version_number}` : "" });
       const started = await startInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle, spec });
+      await pinRecord("inspection", started.id, inspectionDrawing);
       created = { ...started, spec: (started as Inspection).spec && Object.keys((started as Inspection).spec ?? {}).length ? (started as Inspection).spec : spec } as Inspection;
-    }, text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in."));
+    }, () => text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in.") + pinWarning.current);
     if (okay && created) {
       inspectionAutosave.clear();
       setActiveInspection(created);
@@ -2683,6 +2721,7 @@ function ProjectOperations({
     setInspectionBuildingId(inspection.building_id);
     setInspectionBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
     setInspectionLocationNodeId(inspection.location_node_id ?? "");
+    setInspectionDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "inspection", inspection.id));
     setInspectionTitle(inspection.title);
     setInspectionSpec((inspection.spec ?? {}) as SpecValues);
     setInspectionSignature(signatureFromDetails(inspection.signed_by, inspection.signed_at, inspection.signature_image));
@@ -3040,6 +3079,8 @@ function ProjectOperations({
         created = saved.record;
         createdRecordId = saved.id;
       }
+      // V5-03: the pin follows the saved record (an offline record is pinned when it is opened again online).
+      if (editingFindingId || (created && !queuedOffline)) await pinRecord("observation", createdRecordId, findingDrawing);
       if (findingPhotos.length) {
         const folderName = text("Findings", "Bevindingen");
         const findingFolderId = existingMediaFolderId(folderName, findingPhotoBuildingId);
@@ -3117,7 +3158,7 @@ function ProjectOperations({
         }
         if (navigator.onLine) await syncQueuedEvidenceNow();
       }
-    }, success);
+    }, () => success + pinWarning.current);
     if (okay) {
       // The issue is filed, so the parked draft of it has nothing left to protect.
       clearRecordDraft("issue", projectId);
@@ -3246,7 +3287,9 @@ function ProjectOperations({
             send: () => createHseEvent(client, input),
           });
           eventId = saved.id;
+          if (!saved.queued) await pinRecord("hse_event", eventId, hseDrawing);
         }
+        if (editingHseId) await pinRecord("hse_event", editingHseId, hseDrawing);
         if (hsePhotos.length && eventId) {
           const folderName = "HSE";
           const folderId = existingMediaFolderId(folderName, hsePhotoBuildingId);
@@ -3283,7 +3326,7 @@ function ProjectOperations({
       // Only a save that really waits on the device says so; online the server has it already.
       typeof navigator !== "undefined" && !navigator.onLine
         ? text("Saved on this device. Photos are sent when you're online.", "Opgeslagen op dit apparaat. Foto's worden verzonden zodra je online bent.")
-        : text("HSE saved.", "HSE opgeslagen."),
+        : () => text("HSE saved.", "HSE opgeslagen.") + pinWarning.current,
     );
     if (okay) {
       // The issue is filed, so the parked draft of it has nothing left to protect.
@@ -3472,6 +3515,8 @@ function ProjectOperations({
           // A queued item has no number yet; the database assigns it when the item is sent.
           entry = savedEntry.record ?? { id: savedEntry.id, entry_number: "" };
         }
+        // V5-03: the record's pin on the chosen drawing revision (kept in details.drawing_location for offline records).
+        if (editingRegisterId || entry.entry_number) await pinRecord("register_entry", entry.id, registerDrawingLocation);
         // The agreement's action (rows 11 and 12) becomes an action record of its own in the database (F08).
         // Site photos belong to a register item as much as documents do. The photos the
         // form asked for by name are filed the same way and in the same folder, but keep
@@ -3564,7 +3609,7 @@ function ProjectOperations({
         }
         return entry;
       },
-      text(`${registerNames[registerForm.type] ?? "Record"} saved.`, `${registerNames[registerForm.type] ?? "Registratie"} opgeslagen.`),
+      () => text(`${registerNames[registerForm.type] ?? "Record"} saved.`, `${registerNames[registerForm.type] ?? "Registratie"} opgeslagen.`) + pinWarning.current,
     );
     if (okay) {
       registerAutosave.clear();
@@ -4297,7 +4342,13 @@ function ProjectOperations({
                   <SheetCard number={1} title={text("Inspection", "Inspectie")} hint={text("What is inspected?", "Wat wordt er gekeurd?")}>
                     <SpecFields form="inspection" values={inspectionStartSpec} onChange={setInspectionStartSpec} text={text} language={language} grid={inspectionClassificationGrid} />
                   </SheetCard>
-                  <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Where is it?", "Waar is het?")}>
+                  <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Pick the drawing and tap the spot", "Kies de tekening en tik de plek aan")}>
+                    {/* V5-03: the shared Location block: drawing → building / level from the drawing → pin. */}
+                    <LocationBlock id="inspection" client={client} files={data.files} buildings={buildings} buildingId={inspectionBuildingId}
+                      value={inspectionDrawing} onChange={setInspectionDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
+                        if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setInspectionBuildingIds([drawingBuilding]); setInspectionBuildingId(drawingBuilding); }
+                        setInspectionLocationNodeId(levelNodeId);
+                      }}>
                     <div className="sheet-card-grid">
                       <div className="sheet-cell" style={{ "--span": 6 } as CSSProperties}>
                         <RecordBuildingsField id="inspection-buildings" buildings={buildings} value={inspectionBuildingIds} onChange={(next) => { setInspectionBuildingIds(next); setInspectionBuildingId(next[0] ?? inspectionBuildingId); setInspectionLocationNodeId(""); }} />
@@ -4306,6 +4357,7 @@ function ProjectOperations({
                         <LocationPicker id="inspection-location" nodes={data.locationNodes} buildingId={inspectionBuildingId} value={inspectionLocationNodeId} onChange={setInspectionLocationNodeId} requiredDepth={requiredLocationDepth} />
                       </div>
                     </div>
+                    </LocationBlock>
                   </SheetCard>
                   <SheetCard number={3} title={text("Checklist", "Checklist")} hint={text("Pick your checklist · its items appear when you start", "Kies je checklist · de punten verschijnen bij het starten")}>
                     <div className="sheet-card-grid">
@@ -4453,7 +4505,8 @@ function ProjectOperations({
                     </label>
                   ),
                   location: (
-                    <div className="sheet-location">
+                    <LocationBlock id="issue" client={client} files={data.files} buildings={buildings} buildingId={findingBuildingId}
+                      value={findingDrawing} onChange={setFindingDrawing} onPlace={placeFindingFromDrawing}>
                       <BuildingMultiPicker id="finding-buildings" buildings={buildings} value={findingBuildingIds} onChange={chooseFindingBuildings} />
                       <LocationPicker id="finding-location" nodes={data.locationNodes} buildingId={findingBuildingId} value={findingLocationNodeId} onChange={setFindingLocationNodeId} requiredDepth={requiredLocationDepth} />
                       <RecordLocationMap
@@ -4468,7 +4521,7 @@ function ProjectOperations({
                         onToggleManual={() => setIssueManualPosition(!issueManualPosition)}
                       />
                       {issueLocationError ? <p className="field-error" role="alert">{issueLocationError}</p> : null}
-                    </div>
+                    </LocationBlock>
                   ),
                   responsible: (
                     <ResponsiblePartyFields
@@ -4585,10 +4638,11 @@ function ProjectOperations({
                     </label>
                   ),
                   location: (
-                    <div className="sheet-location">
+                    <LocationBlock id="ncr" client={client} files={data.files} buildings={buildings} buildingId={findingBuildingId}
+                      value={findingDrawing} onChange={setFindingDrawing} onPlace={placeFindingFromDrawing}>
                       <BuildingMultiPicker id="ncr-buildings" buildings={buildings} value={findingBuildingIds} onChange={chooseFindingBuildings} />
                       <LocationPicker id="finding-location" nodes={data.locationNodes} buildingId={findingBuildingId} value={findingLocationNodeId} onChange={setFindingLocationNodeId} requiredDepth={requiredLocationDepth} />
-                    </div>
+                    </LocationBlock>
                   ),
                   attachments: (
                     <>
@@ -4789,7 +4843,11 @@ function ProjectOperations({
                     </label>
                   ),
                   location: (
-                    <div className="sheet-location">
+                    <LocationBlock id="hse" client={client} files={data.files} buildings={buildings} buildingId={hseBuildingId}
+                      value={hseDrawing} onChange={setHseDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
+                        if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setHseBuildingIds([drawingBuilding]); setHseBuildingId(drawingBuilding); }
+                        setHseLocationNodeId(levelNodeId);
+                      }}>
                       <RecordBuildingsField id="hse-buildings" buildings={buildings} value={hseBuildingIds} onChange={(next) => { setHseBuildingIds(next); setHseBuildingId(next[0] ?? hseBuildingId); setHseLocationNodeId(""); }} />
                       <LocationPicker id="hse-location" nodes={data.locationNodes} buildingId={hseBuildingId} value={hseLocationNodeId} onChange={setHseLocationNodeId} requiredDepth={requiredLocationDepth} />
                       <RecordLocationMap
@@ -4804,7 +4862,7 @@ function ProjectOperations({
                         onToggleManual={() => setHseManualPosition(!hseManualPosition)}
                       />
                       {hseLocationError ? <p className="field-error" role="alert">{hseLocationError}</p> : null}
-                    </div>
+                    </LocationBlock>
                   ),
                   photos: (
                     <>
@@ -5018,16 +5076,10 @@ function ProjectOperations({
                   language={language}
                   signoff={registerSignoffNode()}
                   slots={{
+                    // V5-03: the shared Location block (Form Steps & Location): drawing first, building and level follow it.
                     drawing_location: (
-                      <div className="sheet-drawing-location">
-                        <DrawingLocationPicker inline key={`inline-${registerBuildingId}`} drawings={pickableDrawings(data.files, registerBuildingId)} buildings={buildings} client={client} initial={registerDrawingLocation} subject="record" close={() => undefined} save={(location) => setRegisterDrawingLocation(location)} />
-                        <div className="sheet-drawing-tools">
-                          {registerDrawingLocation ? <span className="sheet-drawing-location-summary"><MapPin size={14} aria-hidden="true" /> {drawingLocationLabel(registerDrawingLocation, text("page", "pagina"))}</span> : <small>{text("Optional: point at the spot on the drawing.", "Optioneel: wijs de plek aan op de tekening.")}</small>}
-                          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPickingRegisterDrawing(true)}><MapPin size={14} /> {registerDrawingLocation ? text("Change on drawing", "Wijzigen op tekening") : text("Choose on drawing", "Kies op tekening")}</button>
-                          {registerDrawingLocation ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRegisterDrawingLocation(null)}><X size={14} /> {text("Remove", "Verwijderen")}</button> : null}
-                        </div>
-                        {pickingRegisterDrawing ? <DrawingLocationPicker drawings={pickableDrawings(data.files, registerBuildingId)} buildings={buildings} client={client} initial={registerDrawingLocation} subject="record" close={() => setPickingRegisterDrawing(false)} save={(location) => { setRegisterDrawingLocation(location); setPickingRegisterDrawing(false); }} /> : null}
-                      </div>
+                      <LocationBlock id="register" client={client} files={data.files} buildings={buildings} buildingId={registerBuildingId}
+                        value={registerDrawingLocation} onChange={setRegisterDrawingLocation} onPlace={placeRegisterFromDrawing} />
                     ),
                     title: <input aria-label={text("Title", "Titel")} placeholder={text("Short title", "Korte titel")} value={registerTitleEditable ? registerForm.title || registerTitleDerived : registerForm.title} maxLength={registerTitleEditable ? 120 : 160} onChange={(event) => setRegisterForm({ ...registerForm, title: event.target.value })} />,
                     description: (
@@ -5036,11 +5088,17 @@ function ProjectOperations({
                         <DictateButton onText={(transcript) => setRegisterForm((current) => ({ ...current, details: appendDictation(current.details, transcript) }))} />
                       </label>
                     ),
-                    location: (
+                    location: registerHasDrawingSlot ? (
                       <div className="sheet-location">
                         <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
                         <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />
                       </div>
+                    ) : (
+                      <LocationBlock id="register" client={client} files={data.files} buildings={buildings} buildingId={registerBuildingId}
+                        value={registerDrawingLocation} onChange={setRegisterDrawingLocation} onPlace={placeRegisterFromDrawing}>
+                        <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
+                        <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />
+                      </LocationBlock>
                     ),
                     photos: registerSheetPhotos,
                     certificate: registerForm.type === "delivery" ? (
