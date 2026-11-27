@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, MapPin, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { DrawingLocationPicker, drawingLocationLabel, type DrawingLocation } from "@/app/drawing-location-picker";
 import { useSpecDirectory } from "@/app/forms/spec-directory";
@@ -47,6 +47,9 @@ export function LocationBlock({
   const directory = useSpecDirectory();
   const [showAll, setShowAll] = useState(false);
   const [picking, setPicking] = useState(false);
+  // A drawing registered a moment ago is offered at once (the register may have changed since the form opened).
+  const refreshDocuments = directory.refreshDocuments;
+  useEffect(() => { refreshDocuments?.(); }, [refreshDocuments]);
   const choices = useMemo(
     () => drawingChoices(files, directory.documents, directory.revisions, { buildingId, includeAll: showAll, keepFileId: value?.fileId ?? "" }),
     [buildingId, directory.documents, directory.revisions, files, showAll, value?.fileId],

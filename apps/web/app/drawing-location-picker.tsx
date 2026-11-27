@@ -152,6 +152,7 @@ export function DrawingLocationPicker({
               </label>
               {activeDrawing ? (
                 <DrawingPointCanvas
+                  subject={subject}
                   key={`${activeDrawing.id}-${pageNumber}`}
                   file={activeDrawing}
                   pageNumber={pageNumber}
@@ -210,6 +211,7 @@ export function DrawingLocationPicker({
               </div>
 
               <DrawingPointCanvas
+                subject={subject}
                 key={`${activeDrawing.id}-${pageNumber}`}
                 file={activeDrawing}
                 pageNumber={pageNumber}
@@ -249,13 +251,14 @@ export function DrawingLocationPicker({
   );
 }
 
-function DrawingPointCanvas({ file, pageNumber, client, point, onPageCount, onPoint }: {
+function DrawingPointCanvas({ file, pageNumber, client, point, onPageCount, onPoint, subject = "photo" }: {
   file: FileRecord;
   pageNumber: number;
   client: SupabaseClient;
   point: { xRatio: number; yRatio: number } | null;
   onPageCount: (count: number) => void;
   onPoint: (clientX: number, clientY: number, target: HTMLElement) => void;
+  subject?: "photo" | "record";
 }) {
   const { text } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -352,7 +355,7 @@ function DrawingPointCanvas({ file, pageNumber, client, point, onPageCount, onPo
         style={{ aspectRatio }}
         role="button"
         tabIndex={0}
-        aria-label={text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.")}
+        aria-label={subject === "photo" ? text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.") : text("Drawing. Tap the spot of this record.", "Tekening. Tik de plek van dit record aan.")}
         onPointerDown={(event) => {
           if (loading || !event.isPrimary || event.button !== 0) return;
           pointerStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
