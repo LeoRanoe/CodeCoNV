@@ -45,6 +45,12 @@ De 333 rij-ID's staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md).
 | 2026-11-27 | idem | `supabase migration up --local`; pgTAP `050_incident_severity_scale.pgtap.sql` | 0 | `202611270002` toegepast; 4/4 |
 | 2026-11-27 | `532b278` + V5-02 | `supabase migration up --local`; pgTAP `051_workforce_record_ids.pgtap.sql` | 0 | eerste poging: deadlock op TRUNCATE door gelijktijdige dev-server (poort 3000); herhaling 7/7 |
 | 2026-11-27 | idem | `node --test tests/form-logs.test.mjs tests/records-archive.test.mjs`; `npx tsc --noEmit`; eslint gewijzigde bestanden | 0 | 11/11; schoon |
+| 2026-11-27 | `2606003` (werkboom) | `supabase test db` op opgewaardeerde DB | 1 | 49/51 bestanden. `037` 11–15 faalden: fixture maakte een nieuw incident met "Minor", door v5 r21 terecht geweigerd → fixture naar "Level 1 - Minor" (bron: `HSE Incident Registration` r21 E). `002` zonder plan: los herhaald groen; oorzaak gelijktijdige `npm test`-build/dev-server, niet reproduceerbaar |
+| 2026-11-27 | idem | `npm test` (productiebuild + 371 tests) | 1 | 370/371: `expectedSchemaVersion` in `lib/release.ts` → `202611270003` |
+| 2026-11-27 | werkboom met fixes | `supabase db reset` (schone installatie) → `db lint --level error` → `supabase test db` | 0 | lint schoon; 51 bestanden, 1018 assertions groen |
+| 2026-11-27 | idem | `npm test`; `npm run test:design`; `npx tsc --noEmit` | 0 | 371/371 incl. build; 9/9; schoon |
+| 2026-11-27 | idem | `node tests/e2e/seed-local-fixtures.mjs` na reset | 0 | lokale fixtures hersteld |
+| 2026-11-27 | idem | pgTAP 050 uitgebreid: oud incident met "Major" blijft bewerkbaar zolang de ernst gelijk blijft (`spec_violations` met `p_old`) | 0 | 5/5 |
 
 ## Uitrolbesluiten
 
