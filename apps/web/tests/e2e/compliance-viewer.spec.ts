@@ -57,10 +57,10 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   mkdirSync(dir, { recursive: true });
   const stamp = Date.now().toString(36);
   await page.setViewportSize({ width: 1280, height: 900 });
-  const project = await signIn(page);
+  await signIn(page);
 
   // Register the two documents (Project Documents opens on the register).
-  await page.goto(`/supervisie?project=${project}&nav=projectdocs`);
+  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
   const register = page.locator(".document-register");
   const registerDocument = async (title: string, kind: string, lines: string[]) => {
     await register.getByRole("button", { name: "Register document" }).click();
@@ -77,15 +77,20 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   await registerDocument(`Bestek ${stamp}`, "specification", ["Clause 5.2 Concrete", "Concrete strength class minimum 30 MPa", "Reinforcement cover minimum 40 mm", "Slump 80 mm"]);
   await registerDocument(`Datasheet ${stamp}`, "submittal", ["Supplier datasheet", "Concrete strength class 35 MPa", "Reinforcement cover 45 mm", "Slump 70 mm"]);
 
-  await page.goto(`/supervisie?project=${project}&nav=verify`);
-  await page.locator(".section-nav__trigger").first().click();
-  await page.getByRole("tab", { name: /Spec compliance check/i }).first().click();
+  await page.locator(".sidebar").getByRole("button", { name: "Rapid Verify", exact: true }).click();
+  const complianceTab = page.getByRole("tab", { name: /Spec compliance check/i }).first();
+  if (!(await complianceTab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
+  await complianceTab.click();
   const check = page.locator(".spec-compliance");
   await expect(check).toBeVisible();
   const subject = check.getByLabel(/Submittal \/ datasheet to check/);
-  await subject.selectOption(await subject.locator("option", { hasText: `Datasheet ${stamp}` }).first().getAttribute("value") ?? "");
+  const subjectOption = subject.locator("option", { hasText: `Datasheet ${stamp}` });
+  await expect(subjectOption).toHaveCount(1);
+  await subject.selectOption(await subjectOption.getAttribute("value") ?? "");
   const requirement = check.getByLabel(/Bestek \/ specification/);
-  await requirement.selectOption(await requirement.locator("option", { hasText: `Bestek ${stamp}` }).first().getAttribute("value") ?? "");
+  const requirementOption = requirement.locator("option", { hasText: `Bestek ${stamp}` });
+  await expect(requirementOption).toHaveCount(1);
+  await requirement.selectOption(await requirementOption.getAttribute("value") ?? "");
   await check.getByLabel(/Section \/ clause/).fill("5.2");
 
   const viewer = page.locator(".compliance-viewer");

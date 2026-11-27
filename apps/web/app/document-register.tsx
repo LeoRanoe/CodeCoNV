@@ -126,7 +126,11 @@ export function DocumentRegister({
   const [creating, setCreating] = useState(false);
   const queryKey = ["document-register", projectId];
   const query = useQuery({ queryKey, queryFn: () => loadRegister(client, projectId) });
-  const refresh = () => void queryClient.invalidateQueries({ queryKey });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey });
+    // Rapid Verify gets selectable files from the shared project snapshot.
+    void queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] });
+  };
 
   const rows = useMemo(() => {
     const base = registerRows(query.data?.documents ?? [], query.data?.revisions ?? []) as RegisterRow[];
