@@ -52,6 +52,11 @@ De 333 rij-ID's staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md).
 | 2026-11-27 | idem | `node tests/e2e/seed-local-fixtures.mjs` na reset | 0 | lokale fixtures hersteld |
 | 2026-11-27 | idem | pgTAP 050 uitgebreid: oud incident met "Major" blijft bewerkbaar zolang de ernst gelijk blijft (`spec_violations` met `p_old`) | 0 | 5/5 |
 | 2026-11-27 | `68ffa94` + V5-06 | `db reset` → `db lint` → `supabase test db`; reseed | 0 | 52 bestanden, 1029 assertions; lint schoon; fixtures hersteld |
+| 2026-11-27 | `f34f8c9` (build bevat ook ongecommitte wijzigingen van een ander proces in `document-register.tsx`) | `next build` + `next start -p 3100`; Playwright `desktop-office`, `CODECO_E2E_REQUIRED=1`, lokale fixtures: `inspection-workflow`, `sheet-forms`, `popup-stacking`, `v5-link-first` | 0 | 19/19 groen (eerste run 17 + 2 overgeslagen door ontbrekende Supabase-env in de runner; herhaald met env: 2/2) |
+
+## Werkomgeving
+
+Tijdens deze run wijzigde een ander proces in dezelfde checkout `apps/web/app/document-register.tsx` en `apps/web/tests/e2e/compliance-viewer.spec.ts` (Rapid Verify-terrein, V5-10). Die bestanden zijn niet door deze run aangeraakt of gecommit. Deze run voerde twee keer `supabase db reset` uit op de gedeelde lokale stack en zaaide daarna de fixtures opnieuw. Volgende batches horen in een eigen worktree en een eigen databank zodra het andere proces actief blijft.
 
 ## Uitrolbesluiten
 
