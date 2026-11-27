@@ -1072,29 +1072,38 @@ export async function setRecordBuildings(
   return (result.data ?? []) as RecordBuilding[];
 }
 
-export async function startInspection(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; templateId: string; title: string }) {
+export async function startInspection(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; templateId: string; title: string; spec?: Record<string, unknown> }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
-  let result = await client.rpc("start_project_inspection", {
+  // One key for every attempt below, so a retry or an older signature never starts a second inspection.
+  const idempotencyKey = `inspection:${crypto.randomUUID()}`;
+  const base = {
     p_project_id: input.projectId,
     p_building_id: input.buildingId,
     p_day_report_id: reportId,
     p_template_id: input.templateId,
     p_title: input.title,
-    p_idempotency_key: `inspection:${crypto.randomUUID()}`,
-    p_location_node_id: input.locationNodeId || null,
-  });
+    p_idempotency_key: idempotencyKey,
+  };
+  // V5-06: the classification of card 1 is checked and stored by the server with the start, together with
+  // the checklist revision (migration 202611270004).
+  let storedWithStart = Boolean(input.spec);
+  let result = input.spec
+    ? await client.rpc("start_project_inspection", { ...base, p_location_node_id: input.locationNodeId || null, p_spec: input.spec })
+    : await client.rpc("start_project_inspection", { ...base, p_location_node_id: input.locationNodeId || null });
+  if (input.spec && rpcSignatureMissing(result.error, "start_project_inspection")) {
+    storedWithStart = false;
+    result = await client.rpc("start_project_inspection", { ...base, p_location_node_id: input.locationNodeId || null });
+  }
   if (rpcSignatureMissing(result.error, "start_project_inspection")) {
-    result = await client.rpc("start_project_inspection", {
-      p_project_id: input.projectId,
-      p_building_id: input.buildingId,
-      p_day_report_id: reportId,
-      p_template_id: input.templateId,
-      p_title: input.title,
-      p_idempotency_key: `inspection:${crypto.randomUUID()}`,
-    });
+    result = await client.rpc("start_project_inspection", base);
   }
   fail(result.error);
-  const created = { ...(result.data as Inspection), location_node_id: (result.data as Inspection).location_node_id ?? input.locationNodeId ?? null };
+  let created = { ...(result.data as Inspection), location_node_id: (result.data as Inspection).location_node_id ?? input.locationNodeId ?? null };
+  // An older database: the form values follow in a second write, as before.
+  if (input.spec && !storedWithStart) {
+    await updateInspectionSpec(client, created.id, input.spec);
+    created = { ...created, spec: input.spec } as Inspection;
+  }
   await setRecordBuildings(client, { projectId: input.projectId, recordType: "inspection", recordId: created.id, buildingIds: input.buildingIds ?? [input.buildingId] });
   return { ...created, building_ids: input.buildingIds ?? [input.buildingId] };
 }

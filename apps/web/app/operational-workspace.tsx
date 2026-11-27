@@ -2625,11 +2625,11 @@ function ProjectOperations({
     if (!templateId || inspectionStartNeeded.length) return;
     let created: Inspection | null = null;
     const okay = await run(async () => {
-      const started = await startInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle });
-      // Card 1 of mockup 09 is stored with the inspection, with the checklist's revision (Excel Inspections 14).
+      // Card 1 of mockup 09 is stored with the inspection in the same server call; the server checks type,
+      // category and discipline and pins the checklist's revision (Excel Inspections 7-10 and 14; V5-06).
       const spec = cleanSpecValues("inspection", { ...inspectionStartSpec, checklist_version: template ? `Rev ${template.version_number}` : "" });
-      await updateInspectionSpec(client, started.id, spec);
-      created = { ...started, spec } as Inspection;
+      const started = await startInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle, spec });
+      created = { ...started, spec: (started as Inspection).spec && Object.keys((started as Inspection).spec ?? {}).length ? (started as Inspection).spec : spec } as Inspection;
     }, text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in."));
     if (okay && created) {
       inspectionAutosave.clear();
