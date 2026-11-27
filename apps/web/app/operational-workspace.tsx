@@ -2292,7 +2292,12 @@ function ProjectOperations({
       corrective_actions: hseSpec.corrective_actions ?? hseForm.correctiveAction,
       immediate_response: hseSpec.immediate_response ?? hseForm.immediateActionOther,
     };
-  const hseSeverityFrom = (value: string) => /catastrophic/i.test(value) ? "critical" : /major/i.test(value) ? "high" : /moderate/i.test(value) ? "medium" : /minor|insignificant/i.test(value) ? "low" : "";
+  const hseSeverityFrom = (value: string) => {
+    // HSE Incident row 21: Level 1-5 (Risk & Severity Scales rows 22-26); the observation scale uses words.
+    const level = Number(/^Level (\d)/i.exec(value)?.[1] ?? 0);
+    if (level) return level >= 5 ? "critical" : level >= 3 ? "high" : level === 2 ? "medium" : "low";
+    return /catastrophic/i.test(value) ? "critical" : /major/i.test(value) ? "high" : /moderate/i.test(value) ? "medium" : /minor|insignificant/i.test(value) ? "low" : "";
+  };
   const changeHseSpec = (next: SpecValues) => {
     const one = (key: string) => (typeof next[key] === "string" ? String(next[key]) : "");
     setHseSpec(next);

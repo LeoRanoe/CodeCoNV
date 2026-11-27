@@ -3991,6 +3991,14 @@ export const riskSeverities: string[] = [
   "Catastrophic"
 ];
 
+export const incidentSeverities: string[] = [
+  "Level 1 - Minor",
+  "Level 2 - Moderate",
+  "Level 3 - Serious",
+  "Level 4 - Major",
+  "Level 5 - Critical"
+];
+
 export const materialGroups: string[] = [
   "Cement & Binders",
   "Sand, Aggregates & Fill",

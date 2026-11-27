@@ -112,6 +112,8 @@ catalogue["hseCategories"] = grouped(cell("HSE", 5))
 catalogue["potentialConsequences"] = flat(cell("HSE", 10))
 catalogue["riskLikelihoods"] = flat(cell("HSE", 11))
 catalogue["riskSeverities"] = flat(cell("HSE", 12))
+# HSE Incident row 21 (v5.0): its own Level 1-5 scale, from the "Risk & Severity Scales" sheet.
+catalogue["incidentSeverities"] = [clean(str(r[1])) for r in wb["Risk & Severity Scales"].iter_rows(values_only=True) if r[0] == "Incident severity" and r[1]]
 
 catalogue["materialGroups"] = flat(cell("Materials Delivery", 7))
 catalogue["materialCategories"] = grouped(cell("Materials Delivery", 8))

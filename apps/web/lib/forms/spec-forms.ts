@@ -453,7 +453,9 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
       required: when(is("authorities_notified", "Notified")),
     },
     { key: "witnesses", label: w("Witnesses", "Getuigen"), kind: "people", sensitive: true },
-    { key: "incident_severity", label: w("Potential / actual severity", "Mogelijke / werkelijke ernst"), kind: "select", listKey: "risk_severities", required: true },
+    // HSE Incident row 21 (v5.0): the incident's own Level 1-5 scale (Risk & Severity Scales rows 22-26), suggested
+    // from the injury classification and the damage; editable. Older values of the observation scale stay shown.
+    { key: "incident_severity", label: w("Potential / actual severity", "Mogelijke / werkelijke ernst"), kind: "select", options: catalogue.incidentSeverities, required: true },
     { key: "investigation_required", label: w("Investigation required", "Onderzoek nodig"), kind: "select", options: catalogue.investigationRequired, required: true },
     { key: "investigation_findings", label: w("Investigation findings / root cause", "Onderzoeksbevindingen / grondoorzaak"), kind: "textarea", visible: when(is("investigation_required", "Yes")), required: when(is("investigation_required", "Yes")) },
     {
@@ -1293,6 +1295,12 @@ function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecV
       if (!current || current === previous) next.target_date = targetDateFromPriority(one(next, "priority"), from);
     }
   }
+  if (form === "hse_incident" && (changedKey === "injury_classification" || changedKey === "property_damage" || changedKey === "environmental_impact")) {
+    const previous = incidentSeveritySuggestion(before);
+    const current = one(next, "incident_severity");
+    const suggested = incidentSeveritySuggestion(next);
+    if (suggested && (!current || current === previous)) next.incident_severity = suggested;
+  }
   if (form === "hse" && (changedKey === "risk_likelihood" || changedKey === "risk_severity" || changedKey === "risk_rating")) {
     const rating = one(next, "risk_rating");
     const from = one(next, "observed_at").slice(0, 10) || today();
@@ -1300,6 +1308,18 @@ function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecV
     const current = one(next, "due_date");
     if (rating && (!current || current === previous)) next.due_date = dueDateFromRiskRating(rating, from);
   }
+}
+
+/**
+ * HSE Incident row 21 (v5.0): "No injury or First aid -> 1, Medical treatment or Restricted work -> 2, Lost time -> 3,
+ * Fatality -> 5, Major damage or Total loss -> 4". The highest level that applies is suggested. The sheet names no
+ * level for an environmental impact, so none is suggested from it.
+ */
+export function incidentSeveritySuggestion(values: SpecValues): string {
+  const injury: Record<string, number> = { "No Injury": 1, "First Aid": 1, "Medical Treatment": 2, "Restricted Work": 2, "Lost Time": 3, Fatality: 5 };
+  const damage: Record<string, number> = { Major: 4, "Total Loss": 4 };
+  const level = Math.max(injury[one(values, "injury_classification")] ?? 0, damage[one(values, "property_damage")] ?? 0);
+  return level ? catalogue.incidentSeverities[level - 1] : "";
 }
 
 /** The values with the starting value of every field that was never touched. */
