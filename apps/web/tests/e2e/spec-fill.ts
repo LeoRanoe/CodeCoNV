@@ -40,6 +40,17 @@ async function fillVisibleSpecFields(scope: Locator) {
         }
         continue;
       }
+      // A register picker that also takes a typed reference (Materials Delivery purchase order): the first record of
+      // the register, or a typed reference when the register has none.
+      const typedOption = field.locator(".spec-record-search select option[value='__typed']");
+      if (await typedOption.count()) {
+        const pick = field.locator(".spec-record-search select");
+        const values = await pick.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value).filter((value) => value && value !== "__typed"));
+        await pick.selectOption(values[0] ?? "__typed");
+        if (!values.length) await field.locator("input:not([type='search'])").first().fill("E2E-PO-1");
+        changed = true;
+        continue;
+      }
       // A document revision picker: choose the first revision, or type a reference when the register is empty.
       const typed = field.getByRole("button", { name: "Not in the register" });
       if (await typed.count()) {

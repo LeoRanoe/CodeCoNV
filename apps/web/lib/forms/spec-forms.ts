@@ -152,6 +152,10 @@ export type SpecField = {
   otherExplanation?: boolean;
   /** Activity Detail Guide column of a `completion` field: D (Works Completed, default) or H (Works Ongoing). */
   guide?: "completed" | "ongoing";
+  /** A `record` field that also takes a typed reference when the record is not in the register. */
+  freeText?: boolean;
+  /** Read-only while this key holds a register link: the value follows the linked record (Materials Delivery row 5). */
+  lockedBy?: string;
   hint?: Words;
   min?: number;
   max?: number;
@@ -477,11 +481,14 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   delivery: [
     { key: "delivery_at", label: w("Delivery date/time", "Datum/tijd levering"), kind: "datetime", required: true, defaultsToNow: true, hint: w("Actual arrival time", "Werkelijke aankomsttijd") },
     { key: "planned_delivery_at", label: w("Planned delivery date/time", "Geplande datum/tijd levering"), kind: "datetime", visible: when({ any: [is("delivery_status", "Scheduled"), filled("planned_delivery_at")] }), required: when(is("delivery_status", "Scheduled")) },
-    person("supplier", w("Supplier", "Leverancier"), { required: true, people: { users: false, partyTypes: ["supplier"] }, hint: w("From the project's supplier register (Management · Structure and parties)", "Uit het leveranciersregister van het project (Beheer · Structuur en partijen)") }),
-    { key: "purchase_order", label: w("Purchase order / requisition", "Inkooporder / aanvraag"), kind: "text", required: true },
+    person("supplier", w("Supplier", "Leverancier"), { required: true, lockedBy: "purchase_order_ref", people: { users: false, partyTypes: ["supplier"] }, hint: w("From the project's supplier register (Management · Structure and parties)", "Uit het leveranciersregister van het project (Beheer · Structuur en partijen)") }),
+    // Row 5 (v5.0): pick the purchase order first; one from the project register fills supplier, material group and
+    // category, description, the remaining ordered quantity and the unit, which then follow the order. A PO that is
+    // not in the register is typed, and those fields are entered by hand.
+    { key: "purchase_order", label: w("Purchase order / requisition", "Inkooporder / aanvraag"), kind: "record", recordKinds: ["register:purchase_order"], freeText: true, required: true, hint: w("Select the PO first · fills supplier, material and ordered quantity", "Kies eerst de inkooporder · vult leverancier, materiaal en bestelde hoeveelheid") },
     { key: "delivery_note_number", label: w("Delivery note number", "Pakbonnummer"), kind: "text" },
-    { key: "material_group", label: w("Material group", "Materiaalgroep"), kind: "select", options: catalogue.materialGroups, required: true, dropdown: true },
-    { key: "material_category", label: w("Material category", "Materiaalcategorie"), kind: "dependent", groups: catalogue.materialCategories, parent: "material_group", required: true, otherExplanation: true },
+    { key: "material_group", lockedBy: "purchase_order_ref", label: w("Material group", "Materiaalgroep"), kind: "select", options: catalogue.materialGroups, required: true, dropdown: true },
+    { key: "material_category", lockedBy: "purchase_order_ref", label: w("Material category", "Materiaalcategorie"), kind: "dependent", groups: catalogue.materialCategories, parent: "material_group", required: true, otherExplanation: true },
     { key: "batch_number", label: w("Batch / lot / heat number", "Batch- / partij- / smeltnummer"), kind: "text", visible: traceableMaterial, required: traceableMaterial, hint: w("Required for cement, reinforcement, structural steel, precast and piles (traceability)", "Verplicht voor cement, wapening, constructiestaal, prefab en palen (traceerbaarheid)") },
     { key: "ticket_number", label: w("Delivery ticket no.", "Leverbonnummer"), kind: "text", visible: readyMixConcrete, required: readyMixConcrete },
     { key: "truck_number", label: w("Truck no.", "Truck nr."), kind: "text", visible: readyMixConcrete },
@@ -499,10 +506,10 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
       warn: (values) => Number(one(values, "concrete_temperature")) > readyMixLimits.celsius ? w(`Above ${readyMixLimits.celsius} °C. Supervision decides acceptance.`, `Boven ${readyMixLimits.celsius} °C. Toezicht beslist over acceptatie.`) : null },
     { key: "water_added", label: w("Water added on site", "Water toegevoegd op de bouwplaats"), kind: "select", options: ["Yes", "No"], visible: readyMixConcrete },
     { key: "cubes_taken", label: w("Cubes / cylinders taken (pcs)", "Kubussen / cilinders genomen (stuks)"), kind: "number", min: 0, max: 99, visible: readyMixConcrete },
-    { key: "material_specification", label: w("Material description / specification", "Materiaalomschrijving / specificatie"), kind: "text", required: true },
-    { key: "ordered_quantity", label: w("Ordered quantity", "Bestelde hoeveelheid"), kind: "number", required: true, min: 0 },
+    { key: "material_specification", lockedBy: "purchase_order_ref", label: w("Material description / specification", "Materiaalomschrijving / specificatie"), kind: "text", required: true },
+    { key: "ordered_quantity", lockedBy: "purchase_order_ref", label: w("Ordered quantity", "Bestelde hoeveelheid"), kind: "number", required: true, min: 0 },
     { key: "delivered_quantity", label: w("Delivered quantity", "Geleverde hoeveelheid"), kind: "number", required: true, min: 0, hint: w("Zero when nothing was delivered", "Nul als niets is geleverd") },
-    { key: "unit", label: w("Unit", "Eenheid"), kind: "select", options: catalogue.sharedUnits, required: true, otherExplanation: true },
+    { key: "unit", lockedBy: "purchase_order_ref", label: w("Unit", "Eenheid"), kind: "select", options: catalogue.sharedUnits, required: true, otherExplanation: true },
     { key: "delivery_status", label: w("Delivery status", "Leveringsstatus"), kind: "select", options: catalogue.deliveryStatuses, required: true },
     { key: "revised_delivery_date", label: w("Revised delivery date", "Nieuwe leverdatum"), kind: "date", visible: when(is("delivery_status", "Delayed", "Partial Delivery")), required: when(is("delivery_status", "Delayed", "Partial Delivery")) },
     { key: "arrival_condition", label: w("Condition on arrival", "Staat bij aankomst"), kind: "select", options: catalogue.arrivalConditions, required: true, otherExplanation: true },

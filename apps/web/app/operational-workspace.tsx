@@ -74,6 +74,7 @@ import { WorkspaceSpecDirectory } from "@/app/forms/workspace-spec-directory";
 import { SpecConfigurationPanel } from "@/app/forms/spec-configuration-panel";
 import { ProjectInformationPanel } from "@/app/project-information";
 import { CompanyRegister } from "@/app/company-register";
+import { PurchaseOrderRegister } from "@/app/purchase-order-register";
 import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner";
 import { SharedLessons } from "@/app/forms/shared-lessons";
 import { InspectionSpecEditor } from "@/app/forms/inspection-spec-editor";
@@ -7159,7 +7160,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
           <ControlledDocumentList projectId={projectId} entries={externalSubmissions} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={text("Company / owner reviewer", "Reviewer bedrijf / eigenaar")} client={client} run={run} />
         <div className="management-context"><div><span>{text("Current report", "Huidig rapport")}</span><strong>{statusText(reportStatus, text)}</strong></div><div><span>{text("Rooms and areas", "Ruimtes en zones")}</span><strong>{data.locationNodes.length}</strong></div><div><span>{text("Published checklists", "Gepubliceerde checklists")}</span><strong>{data.templates.filter((item) => item.status === "published").length}</strong></div><div><span>{text("Controlled files", "Beheerde bestanden")}</span><strong>{data.files.length}</strong></div></div>
       </section> : null}
-      {section === "information" ? <><ProjectInformationPanel key={projectId} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><CompanyRegister key={`companies-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /></> : null}
+      {section === "information" ? <><ProjectInformationPanel key={projectId} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><CompanyRegister key={`companies-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><PurchaseOrderRegister key={`orders-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("records.create")} /></> : null}
       {section === "specification" && permissions.can("project.configure") ? (
         <SpecConfigurationPanel client={client} projectId={projectId} configuration={data.settings?.spec_configuration} busy={busy} run={run} />
       ) : null}

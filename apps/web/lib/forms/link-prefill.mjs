@@ -6,7 +6,7 @@
  */
 
 /** The form fields that link to a record and so start a prefill. */
-export const linkFirstFields = ["related_inspection", "related_record", "affected_activity"];
+export const linkFirstFields = ["related_inspection", "related_record", "affected_activity", "purchase_order"];
 
 /** What a linked record can give: its discipline, activity and exact location. */
 export const linkPrefillKeys = ["discipline", "secondary_discipline", "activity", "exact_location"];
@@ -50,6 +50,13 @@ export function linkPrefillPatch(source, formKeys, values) {
   const given = source?.linkSpec;
   if (!given) return {};
   const keys = new Set(formKeys);
+  // Materials Delivery row 5 (v5.0): a purchase order from the register fills supplier, material and the ordered
+  // quantity; those fields are then read-only (they follow the order), so they are replaced, not only filled.
+  if (source?.registerType === "purchase_order") {
+    const patch = {};
+    for (const [key, value] of Object.entries(given)) if (keys.has(key) || (key.endsWith("_ref") && keys.has(key.slice(0, -4)))) patch[key] = value;
+    return patch;
+  }
   const patch = {};
   for (const key of linkPrefillKeys) {
     if (!keys.has(key) || !given[key] || text(values?.[key])) continue;
@@ -61,4 +68,35 @@ export function linkPrefillPatch(source, formKeys, values) {
     patch[key] = given[key];
   }
   return patch;
+}
+
+/** Materials Delivery row 5: the fields a purchase order of the register fills (and locks) on the delivery. */
+export const purchaseOrderKeys = ["supplier", "material_group", "material_category", "material_specification", "ordered_quantity", "unit"];
+
+const amount = (value) => {
+  const parsed = Number(String(value ?? "").replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+/**
+ * What a purchase order of the project register gives a delivery that links to it (Materials Delivery rows 4, 7-10
+ * and 12). Row 10: the ordered quantity is what remains of the order, so deliveries already recorded against it
+ * are subtracted (cancelled ones are not).
+ * @param {{ id: string, details?: { spec?: Record<string, unknown> } | null }} order
+ * @param {Array<{ id: string, register_type?: string, status?: string, details?: { spec?: Record<string, unknown> } | null }>} entries
+ * @param {string} [exceptId] a delivery that is being edited, so its own quantity is not subtracted
+ */
+export function purchaseOrderLinkSpec(order, entries, exceptId = "") {
+  const spec = order?.details?.spec ?? {};
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const key of ["supplier", "supplier_ref", "material_group", "material_category", "material_specification", "unit"]) {
+    if (text(spec[key])) out[key] = text(spec[key]);
+  }
+  const ordered = amount(spec.ordered_quantity);
+  const delivered = (entries ?? [])
+    .filter((entry) => entry.register_type === "delivery" && entry.id !== exceptId && entry.status !== "cancelled" && entry.details?.spec?.purchase_order_ref === `register:${order.id}`)
+    .reduce((sum, entry) => sum + amount(entry.details?.spec?.delivered_quantity), 0);
+  if (text(spec.ordered_quantity)) out.ordered_quantity = String(Math.max(0, Math.round((ordered - delivered) * 1000) / 1000));
+  return out;
 }

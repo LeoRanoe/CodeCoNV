@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Lock, Plus, X } from "lucide-react";
 import {
   activityGuide,
   autoBarDateKey,
@@ -298,6 +298,18 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
       {label} {required ? <em className="record-section-required">*</em> : null}
     </span>
   );
+
+  // Materials Delivery row 5 (mockup 08): what a linked purchase order filled follows the order, read-only.
+  if (field.lockedBy && String(values[field.lockedBy] ?? "")) {
+    const lockedValue = many.map((item) => show(item)).join(", ");
+    return (
+      <div className="form-field spec-field spec-readonly spec-locked" data-spec-readonly={field.key} data-spec-field={field.key}>
+        <span>{label} {required ? <em className="record-section-required">*</em> : null} <span className="form-auto-tag">{text("Auto", "Auto")}</span></span>
+        <strong>{lockedValue || "—"} <Lock size={14} aria-label={text("Follows the purchase order", "Volgt de inkooporder")} /></strong>
+        <p className="form-helper">{text("From the purchase order", "Uit de inkooporder")}</p>
+      </div>
+    );
+  }
 
   // The workbook Status and the decisions the database records are shown, never typed.
   if (field.derived || field.auto) {
@@ -645,6 +657,8 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
   directory: SpecDirectoryValue;
 }) {
   const [query, setQuery] = useState("");
+  // A typed reference (field.freeText): a number without a register link, or the user chose to type one.
+  const [typing, setTyping] = useState(false);
   const candidates = useMemo(() => {
     const bare = query.toUpperCase().replace(/[^A-Z0-9]/g, "");
     const words = query.trim().toLowerCase();
@@ -655,6 +669,17 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
       .slice(0, 60);
   }, [directory.records, field.key, field.recordKinds, query, activity, reference]);
   const linked = directory.records.find((record) => `${record.kind}:${record.id}` === reference);
+  const typed = Boolean(field.freeText) && (typing || (Boolean(number) && !reference));
+  if (typed) {
+    return (
+      <div className="form-field spec-field spec-record" data-spec-field={field.key}>
+        <label htmlFor={id}>{label}</label>
+        <input id={id} value={number} maxLength={120} disabled={disabled} placeholder={text("Reference not in the register", "Referentie die niet in het register staat")} onChange={(event) => onChange(event.target.value, "")} />
+        <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={disabled} onClick={() => { setTyping(false); onChange("", ""); }}>{text("Choose from the register", "Kies uit het register")}</button>
+        {hint ? <p className="form-helper">{hint}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="form-field spec-field spec-record" data-spec-field={field.key}>
       <label htmlFor={id}>{label}</label>
@@ -669,11 +694,13 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
         <div className="spec-record-search">
           <input type="search" value={query} disabled={disabled} aria-label={text("Search by number or title", "Zoek op nummer of titel")} placeholder={text("Search by number or title", "Zoek op nummer of titel")} onChange={(event) => setQuery(event.target.value)} />
           <select id={id} value="" disabled={disabled} onChange={(event) => {
+            if (event.target.value === "__typed") { setTyping(true); return; }
             const record = candidates.find((item) => `${item.kind}:${item.id}` === event.target.value);
             if (record) { onChange(record.code, `${record.kind}:${record.id}`); setQuery(""); }
           }}>
             <option value="">{candidates.length ? text(`Choose (${candidates.length})…`, `Kies (${candidates.length})…`) : text("No matching records", "Geen passende registraties")}</option>
             {candidates.map((record) => <option key={`${record.kind}:${record.id}`} value={`${record.kind}:${record.id}`}>{record.code} · {record.title}</option>)}
+            {field.freeText ? <option value="__typed">{text("Not in the register · type the reference", "Niet in het register · typ de referentie")}</option> : null}
           </select>
         </div>
       )}
