@@ -63,7 +63,12 @@ for (const portal of [
       await page.keyboard.press("Escape");
     }
     // It survives a reload and leaves no view trace.
-    await page.reload();
+    // The preview writes its own address after opening; let that settle, and accept it replacing the reload.
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.reload().catch(async (error: Error) => {
+      if (!/ERR_ABORTED/.test(error.message)) throw error;
+      await page.waitForLoadState("load");
+    });
     await expect(page.getByRole("note").filter({ hasText: portal.banner })).toBeVisible();
     expect(await events(), "no portal event was written by looking").toBe(before);
     await page.screenshot({ path: testInfo.outputPath(`${portal.nav}.png`) });
