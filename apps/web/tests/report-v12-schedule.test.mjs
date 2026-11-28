@@ -82,7 +82,8 @@ test("§2 schedules: workday 18:00 and Monday 08:00, PDF + Word per recipient, i
   assert.deepEqual(weeklyMail.attachments.map((item) => item.contentType).sort(), ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
 
   const targets = readFileSync(auditLog, "utf8").slice(auditStart).split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.kind === "connect");
-  const outside = targets.filter((entry) => !/^(127\.0\.0\.1|localhost|::1):(56621|3410)$/.test(entry.target));
-  assert.ok(targets.some((entry) => entry.target.endsWith(":3410")), "the audit saw the converter");
+  const converterPort = new URL(env.REPORT_CONVERTER_URL).port;
+  const outside = targets.filter((entry) => !new RegExp(`^(127\\.0\\.0\\.1|localhost|::1):(56621|${converterPort})$`).test(entry.target));
+  assert.ok(targets.some((entry) => entry.target.endsWith(`:${converterPort}`)), "the audit saw the converter");
   assert.deepEqual(outside, [], "A17: scheduled generation reaches no external service");
 });
