@@ -205,7 +205,8 @@ export async function buildDataPackage(model, { docx, signoffs = new Map(), anon
   return { bytes, data, tooLarge: bytes.byteLength > packageTargetBytes, fileName: `${model.meta.fileStem}_data.zip` };
 }
 
-async function workbook(model, data) {
+/** report_data.xlsx: sheet KPI (this and the previous period) and one sheet per form; also the builder's Download Excel. */
+export async function workbook(model, data) {
   const flat = (value) => (value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : value);
   const kpiRows = [];
   const walk = (prefix, current, previous) => {

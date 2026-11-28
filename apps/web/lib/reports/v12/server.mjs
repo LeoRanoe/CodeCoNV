@@ -129,7 +129,11 @@ export function photoLoader(snapshot, readFileBytes) {
   };
 }
 
-/** Word + PDF of a built report (the PDF converted from exactly that Word file). */
+/**
+ * Word + PDF of a built report (the PDF converted from exactly that Word file).
+ * @param {any} built
+ * @param {{ readFileBytes?: (file: any) => Promise<Uint8Array | null>, env?: Record<string, string | undefined> }} [options]
+ */
 export async function renderServerReport(built, { readFileBytes, env = process.env } = {}) {
   const logo = built.settings.logo ?? (await defaultLogo());
   const assets = await prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes), font: env.REPORT_FONT_FAMILY || "Gadugi" });
@@ -138,7 +142,11 @@ export async function renderServerReport(built, { readFileBytes, env = process.e
   return { docx, pdf, assets, ms: Date.now() - started };
 }
 
-/** The §12.2 ZIP: report_rule_based.docx is the report without own text. */
+/**
+ * The §12.2 ZIP: report_rule_based.docx is the report without own text.
+ * @param {any} built
+ * @param {{ readFileBytes?: (file: any) => Promise<Uint8Array | null>, anonymize?: boolean, includePhotos?: boolean }} [options]
+ */
 export async function renderServerDataPackage(built, { readFileBytes, anonymize = false, includePhotos = true } = {}) {
   const ruleBased = { ...built.model, ownText: { executiveSummary: null, narrative: null } };
   const logo = built.settings.logo ?? (await defaultLogo());

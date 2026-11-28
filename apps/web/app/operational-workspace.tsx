@@ -183,6 +183,7 @@ import { isStorageGatewayConfigured, openProjectFile, uploadProjectFile } from "
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { createFileOriginResolver, filesForRecord, type FileOriginKind, type FileOriginResolver } from "@/lib/supabase/file-origins";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
+import { ReportTemplatesPanel, type ReportRecordOption } from "@/app/report-templates-panel";
 import {
   saveRecordDrawingPin,
   recordPinLocation,
@@ -7060,6 +7061,18 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
         />
       ) : null}
       {reportView === "create" ? (
+        <ReportTemplatesPanel
+          client={client}
+          projectId={projectId}
+          today={today}
+          filters={{ ...(periodFilter as Record<string, string | string[]>), ...Object.fromEntries(Object.entries(reportScope).filter(([key, value]) => value && !(key === "state" && value === "all"))) }}
+          records={reportRecordOptions(data)}
+          clientParties={parties.filter((party) => party.type === "client").map((party) => ({ id: party.id, name: party.name }))}
+          canIssue
+          canPublish
+        />
+      ) : null}
+      {reportView === "create" ? (
         <section className="period-report-card ui-panel">
           <div className="period-report-copy"><h2>{text("Choose what the client needs", "Kies wat de klant nodig heeft")}</h2></div>
           <div className="period-report-types" role="radiogroup" aria-label={text("Report type", "Rapporttype")}>{reportChoices.map((choice) => <button className={reportChoice === choice.id ? "active" : ""} type="button" role="radio" aria-checked={reportChoice === choice.id} onClick={() => chooseReportType(choice.id)} key={choice.id}><strong>{choice.title}</strong><span>{choice.sections.length} {text("automatic sections", "automatische onderdelen")}</span></button>)}</div>
@@ -7608,4 +7621,15 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
 
 function HistoryColumn({ title, empty, rows }: { title: string; empty: string; rows: React.ReactNode[] }) {
   return <div className="history-column"><h3>{title}</h3>{rows.length ? <ul>{rows.map((row, index) => <li key={index}>{row}</li>)}</ul> : <p>{empty}</p>}</div>;
+}
+
+/** Rapportsjablonen v1.2: the records a per-record report can be made of, by form (§7.4-7.8). */
+function reportRecordOptions(data: OperationSnapshot): ReportRecordOption[] {
+  const incident = new Set(["incident", "near_miss", "stop_work"]);
+  return [
+    ...data.findings.map((finding) => ({ id: finding.id, code: finding.finding_number, title: finding.title, form: finding.finding_type === "ncr" ? "ncr" : "issue" })),
+    ...data.hseEvents.map((event) => ({ id: event.id, code: event.event_number, title: event.title, form: incident.has(event.event_type) ? "hse_incident" : "hse" })),
+    ...data.inspections.map((inspection) => ({ id: inspection.id, code: inspection.inspection_number, title: inspection.title, form: "inspection" })),
+    ...data.registerEntries.map((entry) => ({ id: entry.id, code: entry.entry_number, title: entry.title, form: entry.register_type === "delay_report" ? "delay_report" : entry.register_type === "delivery" ? "delivery" : entry.register_type })),
+  ];
 }

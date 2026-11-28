@@ -105,3 +105,22 @@ end;
 $$;
 revoke all on function public.record_report_delivery_files(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.record_report_delivery_files(uuid, jsonb) to service_role;
+
+-- §7.2 Weekly Progress Report: "ISO-week maandag–zondag (standaard vorige week). Inplanbaar maandag 08:00." A weekly
+-- schedule reports the previous complete ISO week (V5-09 reported the current week up to the due day, which is only
+-- Monday itself on the source's Monday 08:00). Daily = the due day, monthly = the previous calendar month (unchanged).
+create or replace function app_private.report_schedule_period(p_frequency text, p_due_day date)
+returns table (period_start date, period_end date)
+language sql
+immutable
+set search_path = pg_catalog
+as $$
+  select case p_frequency
+      when 'weekly' then p_due_day - (extract(isodow from p_due_day)::integer - 1) - 7
+      when 'monthly' then (date_trunc('month', p_due_day) - interval '1 month')::date
+      else p_due_day end,
+    case p_frequency
+      when 'weekly' then p_due_day - (extract(isodow from p_due_day)::integer - 1) - 1
+      when 'monthly' then (date_trunc('month', p_due_day) - interval '1 day')::date
+      else p_due_day end;
+$$;

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authenticateStorageRequest, isBlobServerConfigured, storageErrorResponse, storageJson } from "@/lib/storage/server";
 import { buildServerReport, renderServerDataPackage, renderServerReport, reportKey } from "@/lib/reports/v12/server.mjs";
 import { ConverterUnavailableError } from "@/lib/reports/v12/convert.mjs";
+import { reportDataJson, workbook } from "@/lib/reports/v12/data-package.mjs";
 import { reportTypeById } from "@/lib/reports/v12/report-types.mjs";
 import { logEvent, requestIdFrom } from "@/lib/observability/log";
 
@@ -26,7 +27,7 @@ const requestSchema = z.object({
   type: z.string().min(2).max(40),
   period: z.object({ start: day, end: day }).optional(),
   recordId: z.string().min(2).max(120).optional(),
-  output: z.enum(["summary", "preview", "pdf", "docx", "zip", "issue"]),
+  output: z.enum(["summary", "preview", "pdf", "docx", "xlsx", "zip", "issue"]),
   idempotencyKey: z.string().min(8).max(200).optional(),
   publishToPartyId: z.uuid().optional(),
   options: z.object({
@@ -107,6 +108,13 @@ export async function POST(request: Request) {
         ruleBasedText: model.summary.sentences, keyFigures: model.summary.keyFigures, ownText: model.ownText, choices: model.summary.choices, libraryVersion: model.summary.libraryVersion,
       });
     }
+    if (body.output === "xlsx") {
+      const data = reportDataJson(model, { signoffs: built.signoffs, anonymize: Boolean(body.options.anonymize), includePhotos: false });
+      const bytes = new Uint8Array(await (await workbook(model, data)).arrayBuffer());
+      const name = model.meta.fileName("xlsx");
+      await log("xlsx", name, bytes);
+      return fileResponse(bytes, name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
     if (body.output === "zip") {
       const pack = await renderServerDataPackage(built, { readFileBytes, anonymize: Boolean(body.options.anonymize), includePhotos: body.options.includePhotos !== false });
       await log("zip", pack.fileName, pack.bytes);
@@ -116,7 +124,7 @@ export async function POST(request: Request) {
       return response;
     }
 
-    const rendered = await renderServerReport(built);
+    const rendered = await renderServerReport(built, { readFileBytes });
     const limit = (model.type.targetMb ?? 25) * 1024 * 1024;
     const warning = rendered.pdf.byteLength > limit || rendered.docx.byteLength > limit ? `The report is larger than ${model.type.targetMb} MB; choose thumbnails or fewer photos.` : "";
     if (body.output === "issue") {
