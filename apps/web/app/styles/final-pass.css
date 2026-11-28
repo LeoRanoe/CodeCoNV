@@ -1312,6 +1312,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 @container (min-width: 760px) {
   .sheet-card-grid > [data-sheet-cell="drawing_location"]:has(.drawing-location-inline),
   [data-sheet-cell="drawing_location"] > .sheet-slot:has(.drawing-location-inline),
+  [data-sheet-cell="drawing_location"] .location-block,
+  [data-sheet-cell="drawing_location"] .location-block-grid,
   [data-sheet-cell="drawing_location"] .sheet-drawing-location,
   [data-sheet-cell="drawing_location"] .drawing-location-inline,
   [data-sheet-cell="drawing_location"] .drawing-location-inline > .drawing-location-body { display: contents; }
@@ -1476,3 +1478,6 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .report-preview-counts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .report-preview-lines { margin: 0; padding-inline-start: var(--space-4); font-size: var(--text-sm); }
 .spec-compliance-follow-up { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Works Ongoing 16 / Works Completed 8.1: the activity's technical fields of the Technical Prompts sheet, several per row. */
+.spec-technical-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
+.spec-technical-grid > .spec-choices { grid-column: 1 / -1; }

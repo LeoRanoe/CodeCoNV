@@ -4,6 +4,8 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Check, Lock, Plus, X } from "lucide-react";
 import {
   activityGuide,
+  activityTechnicalPrompts,
+  promptSource,
   autoBarDateKey,
   canChooseDecision,
   fieldOptions,
@@ -42,6 +44,8 @@ import {
 import { ChoiceIcon } from "@/lib/forms/choice-icons";
 import { candidatesNotYetCompleted, linkFirstFields, linkPrefillPatch } from "@/lib/forms/link-prefill.mjs";
 import { validationLimits } from "@/lib/forms/record-defaults.mjs";
+import { withCalculatedAnswers } from "@/lib/forms/technical-calc.mjs";
+import type { TechnicalPrompt } from "@/lib/forms/technical-prompts";
 import { recordMatchesKinds, useSpecDirectory, type SpecDirectoryValue } from "@/app/forms/spec-directory";
 import { revisionRefId, revisionReferenceText, revisionStanding, statusMeta } from "@/lib/documents/document-register.mjs";
 
@@ -811,6 +815,101 @@ function newRowId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `row-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** One Technical Prompts row: Number with its unit, Dropdown, Multi-select, Short text, Date, Linked record or a calculated value. */
+function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, disabled }: {
+  id: string;
+  prompt?: TechnicalPrompt;
+  step: string;
+  value: string;
+  onChange: (answer: string) => void;
+  text: Text;
+  directory: SpecDirectoryValue;
+  disabled?: boolean;
+}) {
+  const required = prompt?.required === "yes";
+  const isCalculated = prompt?.control === "calculated";
+  const caption = <span>{directory.translate(step)} {required && !isCalculated ? <em className="record-section-required">*</em> : null}{isCalculated ? <> <span className="form-auto-tag">{text("Auto", "Auto")}</span></> : null}</span>;
+  const note = prompt?.notes ? <p className="form-helper">{prompt.notes}</p> : null;
+  const field = "activity_answers." + step;
+  const wrap = (control: ReactNode) => (
+    <div className="form-field spec-technical-answer" data-spec-field={field}>
+      <label htmlFor={id}>{caption}</label>
+      {control}
+      {note}
+    </div>
+  );
+  if (!prompt) {
+    // An answer to a point the sheet no longer lists is kept and stays editable.
+    return wrap(<input id={id} value={value} maxLength={400} disabled={disabled} onChange={(event) => onChange(event.target.value)} />);
+  }
+  const subject = prompt.source + " " + (prompt.hint ?? "");
+  switch (prompt.control) {
+    case "calculated":
+      return (
+        <div className="form-field spec-field spec-readonly spec-technical-answer" data-spec-field={field}>
+          <span>{caption}</span>
+          <strong id={id}>{value ? directory.translate(value) + (prompt.unit ? " " + prompt.unit : "") : "—"}</strong>
+          <p className="form-helper">{prompt.notes ?? text("Calculated from the answers above", "Berekend uit de antwoorden hierboven")}</p>
+        </div>
+      );
+    case "number":
+    case "whole":
+      return wrap(
+        <span className="spec-unit-input">
+          <input id={id} type="number" inputMode={prompt.control === "whole" ? "numeric" : "decimal"} step={prompt.control === "whole" ? 1 : "any"} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+          {prompt.unit ? <span className="spec-unit">{prompt.unit}</span> : null}
+        </span>,
+      );
+    case "select":
+      return wrap(
+        <select id={id} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <option value="">{text("Choose…", "Kies…")}</option>
+          {(prompt.options ?? []).map((option) => <option key={option} value={option}>{directory.translate(option)}</option>)}
+        </select>,
+      );
+    case "multi": {
+      const options = prompt.options ?? [];
+      const chosen = value ? value.split("; ") : [];
+      return (
+        <fieldset className="form-field spec-choices spec-technical-answer" disabled={disabled} data-spec-field={field}>
+          <legend>{caption}</legend>
+          <div className="choice-tiles choice-tiles--chips" role="group" aria-label={step}>
+            {options.map((option) => (
+              <label key={option} className={"choice-tile choice-tile-multi" + (chosen.includes(option) ? " is-chosen" : "")}>
+                <input type="checkbox" checked={chosen.includes(option)} onChange={(event) => onChange(options.filter((item) => (item === option ? event.target.checked : chosen.includes(item))).join("; "))} />
+                <span className="choice-tile-label">{option}</span>
+              </label>
+            ))}
+          </div>
+          {note}
+        </fieldset>
+      );
+    }
+    case "date":
+      return wrap(<input id={id} type="date" value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)} />);
+    case "record": {
+      const kinds = /inspection/i.test(subject) ? ["inspection"] : /materials delivery/i.test(subject) ? ["register:delivery"] : undefined;
+      const options = directory.records.filter((record) => recordMatchesKinds(record, kinds));
+      return wrap(
+        <select id={id} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <option value="">{prompt.hint ? text("Link: " + prompt.hint, "Koppel: " + prompt.hint) : text("Link a record", "Koppel een record")}</option>
+          {value && !options.some((record) => record.code === value) ? <option value={value}>{value}</option> : null}
+          {options.map((record) => <option key={record.kind + ":" + record.id} value={record.code}>{record.code} · {record.title}</option>)}
+        </select>,
+      );
+    }
+    case "file":
+      return wrap(
+        <>
+          <input id={id} value={value} maxLength={200} required={required} disabled={disabled} placeholder={text("Name of the attached file", "Naam van het bijgevoegde bestand")} onChange={(event) => onChange(event.target.value)} />
+          <p className="form-helper">{text("Attach it under the photos / evidence of this record (" + (prompt.hint ?? "file") + ").", "Voeg het toe bij de foto's / het bewijs van dit record (" + (prompt.hint ?? "bestand") + ").")}</p>
+        </>,
+      );
+    default:
+      return wrap(<input id={id} value={value} maxLength={400} required={required} disabled={disabled} placeholder={prompt.hint ?? ""} onChange={(event) => onChange(event.target.value)} />);
+  }
+}
+
 function SpecRows({ id, field, values, set, text, language, disabled, directory }: {
   id: string;
   field: SpecField;
@@ -824,8 +923,27 @@ function SpecRows({ id, field, values, set, text, language, disabled, directory 
   const rows = rowsFor(field, values);
   const shown: SpecRow[] = rows.length || field.rowsFrom ? rows : [{}];
   const required = isRequired(field, values);
-  const write = (next: SpecRow[]) => set(field.key, next);
+  // Works Ongoing 16 / Works Completed 8.1: the Technical Prompts of the activity, each with its own control.
+  const technical = field.rowsFrom === promptSource ? activityTechnicalPrompts(values) : null;
+  const calculated = (technical ?? []).filter((prompt) => prompt.control === "calculated").map((prompt) => prompt.label);
+  const write = (next: SpecRow[]) => set(field.key, calculated.length ? withCalculatedAnswers(next, calculated, { readings: directory.markerReadings ?? [] }) : next);
   const update = (index: number, patch: SpecRow) => write(shown.map((row, item) => (item === index ? { ...row, ...patch } : row)));
+  if (technical) {
+    if (!shown.length) return null;
+    const activity = String(values.activity ?? "");
+    return (
+      <fieldset className="form-field spec-rows spec-technical" disabled={disabled} data-spec-rows={field.key}>
+        <legend className="sr-only">{field.label[language]}</legend>
+        <p className="form-helper">{text("Shown because Activity = " + activity, "Getoond omdat Activiteit = " + directory.translate(activity))}</p>
+        <div className="spec-technical-grid">
+          {shown.map((row, index) => (
+            <TechnicalAnswer key={row.step} id={id + "-" + index} prompt={technical.find((prompt) => prompt.label === row.step)} step={row.step ?? ""} value={row.answer ?? ""}
+              onChange={(answer) => update(index, { answer })} text={text} directory={directory} disabled={disabled} />
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="form-field spec-rows" disabled={disabled} data-spec-rows={field.key}>
       <legend>{field.label[language]} {required ? <em className="record-section-required">*</em> : null}</legend>

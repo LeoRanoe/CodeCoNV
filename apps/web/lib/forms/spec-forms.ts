@@ -18,6 +18,7 @@
 import * as catalogue from "./spec-catalogue.ts";
 import { dueDateFromRiskRating, eventDateInFuture, targetDateFromPriority } from "./record-defaults.mjs";
 import type { SpecActivity, SpecOption } from "./spec-catalogue.ts";
+import { technicalPrompts, type TechnicalPrompt } from "./technical-prompts.ts";
 
 export type SpecRow = Record<string, string>;
 export type SpecValue = string | string[] | SpecRow[];
@@ -358,14 +359,18 @@ const minutesOf = (value: string) => { const [h, m] = value.split(":").map(Numbe
 /** The project limit for a truck's time from batching to arrival is typically 90 minutes; concrete above 32 °C is flagged. */
 export const readyMixLimits = { minutes: 90, celsius: 32 };
 
-/** F07: one answer per Activity Detail Guide prompt, stored with the prompt it answers. */
+/**
+ * Works Ongoing field 16 / Works Completed field 8.1 (Excel v5.0 `Technical Prompts`): the technical fields of the chosen
+ * Work discipline + Activity, each stored as a row with the label it answers. An activity the sheet does not list has
+ * none ("use only the general prompts in Activity Detail Guide column E", which are guidance for the developer).
+ */
 const activityAnswers: SpecField = {
   key: "activity_answers",
-  label: w("Activity details", "Activiteitgegevens"),
+  label: w("Technical details of the activity", "Technische gegevens van de activiteit"),
   kind: "rows",
   rowsFrom: "__activity_prompts",
   columns: [{ key: "answer", label: w("Answer", "Antwoord"), kind: "text" }],
-  hint: w("The Activity Detail Guide's points for this activity; answer those that apply.", "De punten uit de activiteitengids voor deze activiteit; vul in wat van toepassing is."),
+  hint: w("Only shown for the selected activity", "Alleen voor de gekozen activiteit"),
 };
 
 const concretePouring = when(is("activity", "Concrete Pouring"));
@@ -1151,12 +1156,38 @@ export const sheetKeys = (form: SpecFormKey): string[] => (sheetLayouts[form] ??
 export const promptSource = "__activity_prompts";
 
 /**
- * The Activity Detail Guide's prompts (column E) for the chosen activity, without the quantity
- * prompt, which the form asks as Quantity completed and Unit.
+ * Concrete Pouring keeps the form's own fields of mockup 02 (Element ID, grade, delivery ticket, slump and cube refs, all
+ * filled from the linked delivery ticket); the sheet's rows for the same values are not asked twice.
  */
+const ownConcreteFields: Record<string, string[]> = {
+  "Concrete Pouring": ["Element ID", "Concrete grade / mix", "Delivery ticket / batch ref.", "Slump (mm)", "Cube sample ref."],
+};
+
+/** The `Technical Prompts` rows of the chosen Work discipline + Activity. */
+export function activityTechnicalPrompts(values: SpecValues): TechnicalPrompt[] {
+  const activity = one(values, "activity");
+  const skip = ownConcreteFields[activity] ?? [];
+  return (technicalPrompts[one(values, "discipline")]?.[activity] ?? []).filter((prompt) => !skip.includes(prompt.label));
+}
+
+/**
+ * The technical fields the sheet marks "Yes", per Work discipline and Activity, as the server checks them
+ * (supabase/migrations/202611270013_technical_prompts_required.sql). Calculated and file rows are not typed.
+ */
+export function technicalRequiredMap(): Record<string, Record<string, string[]>> {
+  const out: Record<string, Record<string, string[]>> = {};
+  for (const [discipline, activities] of Object.entries(technicalPrompts)) {
+    for (const activity of Object.keys(activities)) {
+      const required = activityTechnicalPrompts({ discipline, activity }).filter((prompt) => prompt.required === "yes" && prompt.control !== "calculated" && prompt.control !== "file").map((prompt) => prompt.label);
+      if (required.length) (out[discipline] ??= {})[activity] = required;
+    }
+  }
+  return out;
+}
+
+/** The labels of those rows: one stored answer each. */
 export function activityPrompts(values: SpecValues): string[] {
-  return (activityGuide(one(values, "discipline"), one(values, "activity"))?.prompts ?? [])
-    .filter((prompt) => !/quantity and unit/i.test(prompt));
+  return activityTechnicalPrompts(values).map((prompt) => prompt.label);
 }
 
 /** The activities of one discipline, each with its Activity Detail Guide row. */
@@ -1411,6 +1442,14 @@ export function specMissing(form: SpecFormKey, rawValues: SpecValues, language: 
       const rows = rowsFor(field, values);
       const filled = field.rowsFrom ? rows : rows.filter(rowFilled);
       if (isRequired(field, values) && !filled.length) missing.push(label);
+      // A technical field the sheet marks "Yes" is required; a calculated one follows from the others.
+      if (field.rowsFrom === promptSource) {
+        const answers = new Map(rows.map((row) => [row.step, String(row.answer ?? "").trim()]));
+        for (const prompt of activityTechnicalPrompts(values)) {
+          if (prompt.required === "yes" && prompt.control !== "calculated" && prompt.control !== "file" && !answers.get(prompt.label)) missing.push(prompt.label);
+        }
+        continue;
+      }
       filled.forEach((row, index) => {
         for (const column of field.columns ?? []) {
           if (column.required && !String(row[column.key] ?? "").trim()) missing.push(`${label} ${field.rowsFrom ? `· ${row.step}` : index + 1} · ${column.label[language]}`);

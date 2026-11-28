@@ -10,6 +10,7 @@ import { specLabel } from "@/lib/forms/spec-labels-nl";
 import type { SpecFormKey } from "@/lib/forms/spec-forms";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { buildRecordDirectory, recordKindTabs } from "@/lib/records/record-directory.mjs";
+import { markerReadings as readingsOf } from "@/lib/forms/technical-calc.mjs";
 import { loadProjectPeople, type OperationSnapshot } from "@/lib/supabase/operations";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import type { SpecDocument, SpecRevision } from "@/app/forms/spec-directory";
@@ -68,7 +69,8 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
   }, [companyEmployees, peopleQuery.data, projectId]);
   const records = useMemo(() => buildRecordDirectory({ ...snapshot, buildings })
     .filter((entry) => ["finding", "ncr", "hse", "inspection", "register"].includes(entry.kind) && entry.code)
-    .map((entry) => ({ id: entry.id, kind: entry.kind, registerType: entry.kind === "register" ? entry.subtitle : undefined, code: entry.code, title: entry.title, linkSpec: entry.linkSpec, linkedRefs: entry.linkedRefs })), [buildings, snapshot]);
+    .map((entry) => ({ id: entry.id, kind: entry.kind, registerType: entry.kind === "register" ? entry.subtitle : undefined, code: entry.code, title: entry.title, linkSpec: entry.linkSpec, linkedRefs: entry.linkedRefs, partyId: entry.partyId ?? null })), [buildings, snapshot]);
+  const markerReadings = useMemo(() => readingsOf(snapshot.registerEntries), [snapshot.registerEntries]);
   const locations = useMemo(() => {
     const names = new Map(buildings.map((building) => [building.id, building.name]));
     return [
@@ -81,6 +83,7 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
     people,
     parties: parties.map((party) => ({ id: party.id, name: party.name, type: party.type })),
     records,
+    markerReadings,
     locations,
     documents: documentsQuery.data?.documents ?? [],
     revisions: documentsQuery.data?.revisions ?? [],
@@ -95,6 +98,6 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
       if (!id) return;
       openRecord((recordKindTabs as Record<string, string>)[kind] ?? "home", id);
     },
-  }), [documentsQuery.data, refreshDocuments, canReview, currentUserId, currentUserName, language, locations, openRecord, parties, people, permissions, records, snapshot.settings?.spec_configuration]);
+  }), [documentsQuery.data, refreshDocuments, canReview, currentUserId, currentUserName, language, locations, markerReadings, openRecord, parties, people, permissions, records, snapshot.settings?.spec_configuration]);
   return <SpecDirectoryProvider value={value}>{children}</SpecDirectoryProvider>;
 }

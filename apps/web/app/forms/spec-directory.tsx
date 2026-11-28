@@ -34,6 +34,8 @@ export type SpecDirectoryValue = {
   translate: (value: string) => string;
   /** Reloads the Project Documents register (a revision picker opening on a register that changed). */
   refreshDocuments?: () => void;
+  /** Earlier settlement readings of the project (Technical Prompts, Preloading & Settlement Monitoring). */
+  markerReadings?: Array<{ id: string; marker: string; level: number; at: string }>;
   /** Opens a linked record (`<kind>:<id>`). */
   openRecord?: (ref: string) => void;
 };

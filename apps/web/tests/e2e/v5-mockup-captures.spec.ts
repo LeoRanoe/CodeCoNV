@@ -112,7 +112,9 @@ test("every form opened from Workspace, captured empty and filled at the deliver
       if (seen.autoBars !== 1) problems.push(`${form.mockup} ${size.name} has ${seen.autoBars} auto bars`);
       if (seen.sections.length) {
         if (seen.sections.some((section, index) => section.n !== String(index + 1))) problems.push(`${form.mockup} ${size.name} sections are not numbered 1..n`);
-        if (!/Sign-off/.test(seen.sections.at(-1)!.t)) problems.push(`${form.mockup} ${size.name} does not end with the sign-off`);
+        // Inspections (decision D-40): the start screen asks the classification; Result and Sign-off follow once the
+        // checklist starts, which is captured below.
+        if (form.mockup !== "09-inspections" && !/Sign-off/.test(seen.sections.at(-1)!.t)) problems.push(`${form.mockup} ${size.name} does not end with the sign-off`);
       }
       await capture(page, `${dir}/${form.mockup}-empty-${size.name}.png`);
     }
@@ -123,6 +125,19 @@ test("every form opened from Workspace, captured empty and filled at the deliver
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.waitForTimeout(400);
       await capture(page, `${dir}/${form.mockup}-filled-${size.name}.png`);
+    }
+    if (form.mockup === "09-inspections") {
+      // Mockup 09 shows the inspection under way: checklist, Result and Sign-off (a local fixture inspection).
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.getByRole("button", { name: /^Start checklist$/ }).click();
+      await expect(page.locator("main .sheet-section-title").last()).toContainText("Sign-off", { timeout: 30_000 });
+      const started = await facts(page);
+      report.push(`${form.mockup} started 1366x768: sections=${started.sections.map((section) => `${section.n}.${section.t}`).join(" | ")}`);
+      for (const size of [sizes[1], sizes[4]]) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.waitForTimeout(400);
+        await capture(page, `${dir}/${form.mockup}-started-${size.name}.png`);
+      }
     }
   }
 
