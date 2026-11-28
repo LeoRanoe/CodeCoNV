@@ -30,7 +30,7 @@ const env = Object.fromEntries(readFileSync(new URL("../.env.local", import.meta
 const converterEnv = { REPORT_CONVERTER_URL: process.env.REPORT_CONVERTER_URL ?? env.REPORT_CONVERTER_URL };
 const now = new Date("2026-11-23T12:00:00Z");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const psql = (sql) => execFileSync("docker", ["exec", "-i", "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
+const psql = (sql) => execFileSync("docker", ["exec", "-i", env.REPORT_DB_CONTAINER ?? "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
 const q = (value) => (value === null ? "null" : `'${String(value).replace(/'/g, "''")}'`);
 async function signIn(key) {
   const client = createClient(seed.url, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });

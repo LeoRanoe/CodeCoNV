@@ -35,7 +35,7 @@ async function signIn(key) {
   if (result.error) throw result.error;
   return client;
 }
-const psql = (sql) => execFileSync("docker", ["exec", "-i", "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
+const psql = (sql) => execFileSync("docker", ["exec", "-i", env.REPORT_DB_CONTAINER ?? "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
 const issue = async (client, built, rendered, extra = {}) => {
   const model = built.model;
   const result = await client.rpc("issue_report_version", {

@@ -18,7 +18,7 @@ const appUrl = process.env.REPORT_APP_URL;
 const skip = !seedPath || !appUrl ? "REPORT_SEED and REPORT_APP_URL are required (local stack + running app)" : false;
 const seed = seedPath ? JSON.parse(readFileSync(seedPath, "utf8")) : null;
 const env = Object.fromEntries(readFileSync(new URL("../.env.local", import.meta.url), "utf8").split(/\r?\n/).filter((line) => line.includes("=")).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
-const psql = (sql) => execFileSync("docker", ["exec", "-i", "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
+const psql = (sql) => execFileSync("docker", ["exec", "-i", env.REPORT_DB_CONTAINER ?? "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
 const cron = async () => (await fetch(`${appUrl}/api/cron/reports`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })).json();
 const outbox = env.REPORT_OUTBOX_DIR;
 const converterContainer = process.env.REPORT_CONVERTER_CONTAINER ?? "codeco-rapport-gotenberg";
@@ -83,7 +83,8 @@ test("§2 schedules: workday 18:00 and Monday 08:00, PDF + Word per recipient, i
 
   const targets = readFileSync(auditLog, "utf8").slice(auditStart).split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.kind === "connect");
   const converterPort = new URL(env.REPORT_CONVERTER_URL).port;
-  const outside = targets.filter((entry) => !new RegExp(`^(127\\.0\\.0\\.1|localhost|::1):(56621|${converterPort})$`).test(entry.target));
+  const apiPort = new URL(env.NEXT_PUBLIC_SUPABASE_URL).port;
+  const outside = targets.filter((entry) => !new RegExp(`^(127\\.0\\.0\\.1|localhost|::1):(${apiPort}|${converterPort})$`).test(entry.target));
   assert.ok(targets.some((entry) => entry.target.endsWith(`:${converterPort}`)), "the audit saw the converter");
   assert.deepEqual(outside, [], "A17: scheduled generation reaches no external service");
 });
