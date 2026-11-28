@@ -75,7 +75,7 @@ function lifecycle(records, start, end, cutoff) {
  * @param {Record<string, any[]>} records canonical records (period plus earlier history up to the cut-off)
  * @param {{ start: string, end: string, cutoff: string, holidays?: string[], projectStart?: string }} period
  */
-export function computeKpis(records, { start, end, cutoff, holidays = [], projectStart = "" }) {
+export function computeKpis(records, { start, end, cutoff, holidays = [], projectStart = "", weatherAggregation = "max_per_day_shift" }) {
   const holidaySet = new Set(holidays);
   const r = (form) => records[form] ?? [];
   const days = daysBetween(start, end);
@@ -113,18 +113,32 @@ export function computeKpis(records, { start, end, cutoff, holidays = [], projec
 
   // Weather (§5 row 6, §9): first Works Ongoing of the day gives the weather; rainfall and hours lost are summed.
   const ongoing = r("works_ongoing").filter((row) => inRange(row.day, start, end));
+  // WB-15: rain and hours lost describe the site, so several Works Ongoing records of one day and shift report the same
+  // weather: the day's value is the highest per shift, summed over the shifts. "sum" (Project setting) adds every record,
+  // the literal reading of §5.
   const weatherDays = new Map();
   for (const row of [...ongoing].sort((left, right) => left.day.localeCompare(right.day) || String(left.spec.start_time ?? "").localeCompare(String(right.spec.start_time ?? "")) || String(left.raw.created_at ?? "").localeCompare(String(right.raw.created_at ?? "")))) {
-    const entry = weatherDays.get(row.day) ?? { day: row.day, weather: "", shift: "", rain: null, hoursLost: null, records: 0 };
+    const entry = weatherDays.get(row.day) ?? { day: row.day, weather: "", shift: "", rain: null, hoursLost: null, records: 0, shifts: new Map() };
     if (!entry.records) { entry.weather = String(row.spec.weather ?? ""); entry.shift = String(row.spec.shift ?? ""); }
     const rain = num(row.spec.rainfall);
     const lost = num(row.spec.weather_hours_lost);
-    if (rain !== null) entry.rain = (entry.rain ?? 0) + rain;
-    if (lost !== null) entry.hoursLost = (entry.hoursLost ?? 0) + lost;
+    const shift = String(row.spec.shift ?? "Day");
+    const perShift = entry.shifts.get(shift) ?? { rain: null, lost: null };
+    if (weatherAggregation === "sum") {
+      if (rain !== null) perShift.rain = (perShift.rain ?? 0) + rain;
+      if (lost !== null) perShift.lost = (perShift.lost ?? 0) + lost;
+    } else {
+      if (rain !== null) perShift.rain = Math.max(perShift.rain ?? 0, rain);
+      if (lost !== null) perShift.lost = Math.max(perShift.lost ?? 0, lost);
+    }
+    entry.shifts.set(shift, perShift);
+    const shifts = [...entry.shifts.values()];
+    entry.rain = shifts.some((item) => item.rain !== null) ? sum(shifts.map((item) => item.rain)) : null;
+    entry.hoursLost = shifts.some((item) => item.lost !== null) ? sum(shifts.map((item) => item.lost)) : null;
     entry.records += 1;
     weatherDays.set(row.day, entry);
   }
-  const weatherList = [...weatherDays.values()];
+  const weatherList = [...weatherDays.values()].map(({ shifts, ...day }) => day);
   const rainTotal = weatherList.some((day) => day.rain !== null) ? sum(weatherList.map((day) => day.rain)) : null;
   const hoursLost = weatherList.some((day) => day.hoursLost !== null) ? sum(weatherList.map((day) => day.hoursLost)) : (weatherList.length ? 0 : null);
 
@@ -301,4 +315,19 @@ export function previousPeriod(type, start, end) {
   }
   const length = dayDifference(start, end) + 1;
   return { start: addDays(start, -length), end: addDays(start, -1) };
+}
+
+/**
+ * §7.3 KPI dashboard "W1–W5 + maand" (WB-04/O-15): the weeks of a month are the day blocks 1–7, 8–14, 15–21, 22–28 and
+ * 29 to the month end, so a month always has at most five week columns, each named with its dates.
+ */
+export function monthWeeks(start, end) {
+  const weeks = [];
+  for (let first = 1; first <= 29; first += 7) {
+    const from = `${start.slice(0, 8)}${String(first).padStart(2, "0")}`;
+    if (from > end) break;
+    const lastDay = first === 29 ? Number(end.slice(8, 10)) : first + 6;
+    weeks.push({ start: from, end: `${start.slice(0, 8)}${String(Math.min(lastDay, Number(end.slice(8, 10)))).padStart(2, "0")}` });
+  }
+  return weeks;
 }

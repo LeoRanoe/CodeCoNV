@@ -51,12 +51,59 @@ export async function renderBarChart(chart, { font = "Gadugi", color = "#FFC000"
   return { bytes: new Uint8Array(data), width: info.width, height: info.height };
 }
 
+/** One page of a PDF drawing as PNG (pdf.js with @napi-rs/canvas on the server). */
+export async function renderPdfPage(bytes, pageNumber = 1, targetWidth = 2400) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { createRequire } = await import("node:module");
+  const { dirname, join } = await import("node:path");
+  const fonts = `${join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts")}/`;
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, standardFontDataUrl: fonts });
+  const document = await task.promise;
+  try {
+    const page = await document.getPage(Math.min(Math.max(1, pageNumber), document.numPages));
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: targetWidth / base.width });
+    const target = document.canvasFactory.create(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    target.context.fillStyle = "#ffffff";
+    target.context.fillRect(0, 0, target.canvas.width, target.canvas.height);
+    await page.render({ canvasContext: target.context, viewport, canvas: target.canvas }).promise;
+    return Buffer.from(target.canvas.toBuffer("image/png"));
+  } finally {
+    await task.destroy();
+  }
+}
+
+/**
+ * §7.4–7.7 "Location / element (tekening + pin)" (O-2): an excerpt of the drawing around the record's pin with a red
+ * marker. The excerpt is 45 % × 32 % of the sheet, moved inside the sheet near its edges.
+ */
+export async function drawingExcerpt({ bytes, mime, page = 1, x, y }) {
+  const sheet = /pdf/i.test(mime ?? "") ? await renderPdfPage(bytes, page) : Buffer.from(bytes);
+  const image = sharp(sheet, { failOn: "none" }).rotate();
+  const { width, height } = await image.metadata();
+  const cropWidth = Math.round(width * 0.45);
+  const cropHeight = Math.round(height * 0.32);
+  const pinX = Math.round(Math.min(Math.max(x, 0), 1) * width);
+  const pinY = Math.round(Math.min(Math.max(y, 0), 1) * height);
+  const left = Math.min(Math.max(0, pinX - Math.round(cropWidth / 2)), width - cropWidth);
+  const top = Math.min(Math.max(0, pinY - Math.round(cropHeight / 2)), height - cropHeight);
+  const outWidth = 1400;
+  const scale = outWidth / cropWidth;
+  const outHeight = Math.round(cropHeight * scale);
+  const markerX = Math.round((pinX - left) * scale);
+  const markerY = Math.round((pinY - top) * scale);
+  const marker = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${outWidth}" height="${outHeight}"><circle cx="${markerX}" cy="${markerY}" r="34" fill="none" stroke="#C62828" stroke-width="8"/><circle cx="${markerX}" cy="${markerY}" r="9" fill="#C62828"/></svg>`);
+  const { data, info } = await image.extract({ left, top, width: cropWidth, height: cropHeight }).resize(outWidth, outHeight).composite([{ input: marker }]).flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer({ resolveWithObject: true });
+  return { bytes: new Uint8Array(data), width: info.width, height: info.height };
+}
+
 /**
  * All images of a model. `loadPhoto(photo)` returns the stored original's bytes (null when the file is unavailable);
  * it is the caller's storage access, made with the same rights as the report.
  */
-export async function prepareReportAssets(model, { logo, loadPhoto, font } = {}) {
+export async function prepareReportAssets(model, { logo, loadPhoto, loadDrawing, font } = {}) {
   const photos = new Map();
+  const drawings = new Map();
   const signatures = new Map();
   const charts = new Map();
   let chartIndex = 0;
@@ -73,7 +120,11 @@ export async function prepareReportAssets(model, { logo, loadPhoto, font } = {})
         for (const box of block.boxes) if (box.image && !signatures.has(box.image)) signatures.set(box.image, await preparePng(box.image).catch(() => null));
       }
       if (block.kind === "chart") charts.set(chartIndex++, await renderBarChart(block, { font }));
+      if (block.kind === "drawing_pin" && loadDrawing && !drawings.has(block.id)) {
+        const file = await loadDrawing(block).catch(() => null);
+        if (file?.bytes) drawings.set(block.id, await drawingExcerpt({ ...file, page: block.page, x: block.x, y: block.y }).catch(() => null));
+      }
     }
   }
-  return { logo: logo ? await preparePng(logo) : null, photos, signatures, charts, font };
+  return { logo: logo ? await preparePng(logo) : null, photos, signatures, charts, drawings, font };
 }

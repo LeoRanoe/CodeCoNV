@@ -178,7 +178,13 @@ export async function renderReportDocx(model, assets = {}) {
       case "signatures": return renderSignatures(block, contentWidth);
       case "chart": return renderChart(block, contentWidth, chartIndex++);
       case "result": return [new Paragraph({ spacing: { before: 120, after: 160 }, children: [statusRun(block.text, block.status, 28)] })];
-      case "drawing_pin": return [para([run(`Location on drawing: ${block.caption}`, { size: 16 })])];
+      case "drawing_pin": {
+        const excerpt = assets.drawings?.get(block.id);
+        return [
+          ...(excerpt ? [new Paragraph({ keepNext: true, children: [new ImageRun({ type: "jpg", data: excerpt.bytes, transformation: fit(excerpt, contentWidth / 566.93, 8), altText: { name: "Drawing excerpt", description: block.caption, title: block.caption } })] })] : []),
+          para([run(`${model.meta.language === "nl" ? "Locatie op tekening" : "Location on drawing"}: ${block.caption}`, { size: 16, italics: !excerpt })]),
+        ];
+      }
       case "executive_summary": {
         const own = model.ownText.executiveSummary;
         return [marker("ExecutiveSummary", "BEGIN"), ...(own ? ownTextParagraphs(own) : [para(block.sentences.map((sentence, index) => run(`${index ? " " : ""}${sentence.text}`)))]), marker("ExecutiveSummary", "END")];

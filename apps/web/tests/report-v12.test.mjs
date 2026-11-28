@@ -27,8 +27,11 @@ test("A4 weekly totals equal the hand count (3 days, 2 contractors, 4 discipline
   assert.deepEqual(k.workforce.byDiscipline, { Mason: 18, "Carpenter / formwork": 13, Electrician: 10, Plumber: 4 });
   assert.deepEqual(k.workforce.byContractor, { "Alpha Bouw N.V.": 31, "Beta Installatie N.V.": 14 });
   assert.equal(k.weather.days[0].weather, "Light rain", "weather from the first Works Ongoing of the day");
-  assert.equal(k.weather.rain, 17);
-  assert.equal(k.weather.hoursLost, 3);
+  // WB-15: two Works Ongoing records of 16-11 in the same Day shift report the same weather: 12 mm / 2 h, not 17 / 3.
+  assert.equal(k.weather.rain, 12);
+  assert.equal(k.weather.hoursLost, 2);
+  const literal = kpisFor(week.start, week.end, week.end, { weatherAggregation: "sum" });
+  assert.deepEqual([literal.weather.rain, literal.weather.hoursLost], [17, 3], "the Project setting 'sum' is the literal §5 reading");
   assert.equal(k.progress.activities, 2);
   assert.equal(k.progress.rows.find((row) => row.activity === "Masonry Walls").endPercent, 55, "latest progress per activity + location");
   assert.deepEqual(k.progress.quantities, { m2: 60, m: 40 });
@@ -96,7 +99,7 @@ test("A5 drafts and rows of another project are not in totals, tables or exporte
   assert.ok(!all.includes("Other project must not count"));
   assert.ok(!all.includes("CDC-2026-014-CO-2026-0004"), "CO with approval status Draft");
   assert.ok(!all.includes("CDC-2026-014-ISS-2026-0099"));
-  assert.equal(model.kpis.weather.rain_mm, 17, "the draft's 100 mm and the other project's 77 mm are left out");
+  assert.equal(model.kpis.weather.rain_mm, 12, "the draft's 100 mm and the other project's 77 mm are left out");
   const text = JSON.stringify(model.sections);
   assert.ok(!text.includes("CO draft") && !text.includes("DRAFT"));
 });
@@ -277,3 +280,53 @@ test("§2 default periods: day = today, week = previous complete ISO week, month
 });
 
 test("thresholds B6 defaults", () => assert.deepEqual(defaultThresholds, { pass_good_pct: 90, pass_weak_pct: 75, trend_pct: 10, workforce_low_pct: 75, lti_milestone_days: 30 }));
+
+// ---------------------------------------------------------------- O-1 … O-16 (second round)
+import { monthWeeks } from "../lib/reports/v12/kpis.mjs";
+import { dutchLibrary } from "../lib/reports/v12/sentences.mjs";
+
+test("O-1 Dutch report: Dutch set (one variant per code, all 71), Dutch headings and empty sentences, NL number format", () => {
+  assert.equal(dutchLibrary.codes.length, 71);
+  assert.deepEqual(dutchLibrary.codes.map((code) => code.code), defaultLibrary.codes.map((code) => code.code));
+  for (const entry of dutchLibrary.codes) {
+    const en = defaultLibrary.codes.find((item) => item.code === entry.code);
+    const enPlaceholders = new Set(en.variants.flatMap((variant) => [...variant.text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1])));
+    for (const variant of entry.variants) for (const [, name] of variant.text.matchAll(/\{\{(\w+)\}\}/g)) assert.ok(enPlaceholders.has(name), `${entry.code} ${name}`);
+  }
+  const model = build("weekly", { options: { language: "nl" } });
+  assert.match(model.summary.sentences[0].text, /^Dit rapport vat de voortgang van Paramaribo Health Centre samen voor week 47/);
+  assert.ok(model.summary.sentences.every((sentence) => !/\{\{/.test(sentence.text)));
+  assert.equal(model.sections[1].title, "Weer en werktijd");
+  const co = model.sections.find((section) => section.id === "change_orders").blocks[0];
+  assert.equal(co.totals[3], "10.000,50", "NL: thousands with a point, decimals with a comma");
+  const empty = build("daily", { period: { start: "2026-11-19", end: "2026-11-19" }, options: { language: "nl" } });
+  assert.deepEqual(empty.sections.find((section) => section.id === "delays").blocks, [{ kind: "empty", text: "Geen vertragingen vastgelegd in deze periode." }]);
+  assert.equal(build("weekly").sections.find((section) => section.id === "change_orders").blocks[0].totals[3], "10,000.50", "EN unchanged");
+});
+
+test("O-15 the month's week columns are W1–W5 day blocks", () => {
+  assert.deepEqual(monthWeeks("2026-11-01", "2026-11-30").map((week) => `${week.start}/${week.end}`), ["2026-11-01/2026-11-07", "2026-11-08/2026-11-14", "2026-11-15/2026-11-21", "2026-11-22/2026-11-28", "2026-11-29/2026-11-30"]);
+  assert.equal(monthWeeks("2027-02-01", "2027-02-28").length, 4);
+  const dashboard = build("monthly", { period: { start: "2026-11-01", end: "2026-11-30" } }).sections.find((section) => section.id === "kpi_dashboard").blocks[0];
+  assert.deepEqual(dashboard.columns, ["Indicator", "W1 01–07", "W2 08–14", "W3 15–21", "W4 22–28", "W5 29–30", "Month"]);
+});
+
+test("O-16 a contractor appears only where the form's Sign-off Workflow profile has a contractor stage for that action", () => {
+  const signoffs = fixture.signoffs();
+  const co = fixture.registerEntries.find((row) => row.entry_number === "CDC-2026-014-CO-2026-0001");
+  signoffs.set(co.id, [...signoffs.get(co.id), { record_id: co.id, action: "acknowledge", actor_name: "K. Contractor", actor_role: "Contractor representative", actor_organization: "Alpha Bouw N.V.", created_at: "2026-11-18T16:00:00Z", sequence_number: 99, submitted_version: { version: 1 }, comments: "seen" }]);
+  const model = buildReportModel({ type: "change_order", project: fixture.project, recordId: co.entry_number, snapshot: fixture.snapshot(), signoffs, options: { generatedAt: "2026-11-23T12:00:00Z" } });
+  assert.deepEqual(model.sections.find((section) => section.id === "signature").blocks[0].boxes.map((box) => box.label), ["Prepared by", "Approved by"], "CHANGE-APPROVAL has no contractor stage");
+  const ncr = build("ncr", { recordId: "CDC-2026-014-NCR-2026-0001" });
+  assert.equal(ncr.sections.find((section) => section.id === "contractor_response").blocks[0].kind, "table", "NCR-CORRECTIVE stage 2 is the contractor's");
+});
+
+test("O-2 / O-3 the record's drawing pin and the document register reach the model", () => {
+  const ncr = buildReportModel({ type: "ncr", project: fixture.project, recordId: "CDC-2026-014-NCR-2026-0001", snapshot: fixture.snapshot(), signoffs: fixture.signoffs(), pins: fixture.pins(), options: { generatedAt: "2026-11-23T12:00:00Z" } });
+  const pin = ncr.sections.find((section) => section.id === "nonconformance").blocks.find((block) => block.kind === "drawing_pin");
+  assert.deepEqual([pin.fileId, pin.x, pin.y, pin.caption], [fixture.DRAWING_FILE, 0.46, 0.42, "S-201 rev B · CDC-2026-014-NCR-2026-0001 · slab edge grid C2"]);
+  const docs = buildReportModel({ type: "documents", project: fixture.project, period: week, snapshot: fixture.snapshot(), documents: [{ number: "S-201", title: "Slab", revision: "B", reviewStatus: "approved" }, { number: "A-101", title: "Plan", revision: "C", reviewStatus: "under_review" }], options: { generatedAt: "2026-11-23T12:00:00Z" } });
+  const blocks = docs.sections.find((section) => section.id === "documents").blocks;
+  assert.equal(blocks[0].rows.length, 2);
+  assert.deepEqual(blocks[2].rows.map((row) => row[0]), ["A-101"], "only the document still under review is outstanding");
+});

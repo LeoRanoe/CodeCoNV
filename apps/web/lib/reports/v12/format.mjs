@@ -102,20 +102,31 @@ function grouped(value, decimals, language) {
   return `${value < 0 ? "-" : ""}${body}`;
 }
 
+/**
+ * §4.3 number format per report language: the model sets the language of the report it builds (synchronously) so every
+ * table figure follows it; formatting without an explicit language uses this default.
+ */
+let defaultLanguage = "en";
+export function withReportLanguage(language, build) {
+  const previous = defaultLanguage;
+  defaultLanguage = language === "nl" ? "nl" : "en";
+  try { return build(); } finally { defaultLanguage = previous; }
+}
+
 const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 
 /** A count: whole number, or "–" without data. A real zero stays 0. */
-export const formatCount = (value, language = "en") => (isNumber(value) ? grouped(Math.round(value), 0, language) : missing);
+export const formatCount = (value, language = defaultLanguage) => (isNumber(value) ? grouped(Math.round(value), 0, language) : missing);
 
 /** A percentage on 0 decimals without the sign, or "–" (never 0 % for missing data). */
-export const formatPercent = (value, language = "en") => (isNumber(value) ? grouped(Math.round(value), 0, language) : missing);
+export const formatPercent = (value, language = defaultLanguage) => (isNumber(value) ? grouped(Math.round(value), 0, language) : missing);
 
 /** Money on 2 decimals. The currency is written by the caller (sentences) or by formatMoney. */
-export const formatAmount = (value, language = "en") => (isNumber(value) ? grouped(value, 2, language) : missing);
-export const formatMoney = (value, currency, language = "en") => (isNumber(value) ? `${currency} ${grouped(value, 2, language)}` : missing);
+export const formatAmount = (value, language = defaultLanguage) => (isNumber(value) ? grouped(value, 2, language) : missing);
+export const formatMoney = (value, currency, language = defaultLanguage) => (isNumber(value) ? `${currency} ${grouped(value, 2, language)}` : missing);
 
 /** A quantity with the decimals as entered (the text the field holds). */
-export function formatQuantity(raw, language = "en") {
+export function formatQuantity(raw, language = defaultLanguage) {
   if (raw === null || raw === undefined || raw === "") return missing;
   const text = String(raw).trim();
   if (!/^-?\d+(\.\d+)?$/.test(text)) return text;
@@ -124,7 +135,7 @@ export function formatQuantity(raw, language = "en") {
 }
 
 /** A decimal figure (days, hours, mm) without trailing zeros, at most 2 decimals. */
-export function formatDecimal(value, language = "en") {
+export function formatDecimal(value, language = defaultLanguage) {
   if (!isNumber(value)) return missing;
   const rounded = Math.round(value * 100) / 100;
   const decimals = Number.isInteger(rounded) ? 0 : Number.isInteger(rounded * 10) ? 1 : 2;

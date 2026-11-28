@@ -16,8 +16,11 @@
  */
 import { createHash } from "node:crypto";
 import defaultLibrary from "./sentence-library.en.json" with { type: "json" };
+import dutchLibrary from "./sentence-library.nl.json" with { type: "json" };
 
-export { defaultLibrary };
+export { defaultLibrary, dutchLibrary };
+/** The library of a report language (B1): English (approved start set) or the optional Dutch set. */
+export const libraryFor = (language) => (language === "nl" ? dutchLibrary : defaultLibrary);
 
 /** The placeholders that are counts (drive singular / plural). */
 export const countKeys = new Set([
@@ -193,6 +196,8 @@ const verbs = { were: "was", are: "is", have: "has", remain: "remains", fall: "f
 
 /** Fill in the values and make the counts agree (0 / 1 / more). */
 export function renderSentence(text, values, language = "en") {
+  // The Dutch set is written number-neutral ("Nieuwe issues: 3"); only the placeholders are filled.
+  if (language === "nl") return String(text).replace(placeholderPattern, (match, key) => String(values[key])).replace(/\s+/g, " ").trim();
   let output = String(text);
   // Counts followed by a noun phrase: singular when 1.
   output = output.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}((?:\s+[A-Za-z-]+){0,3}?)\s+([A-Za-z-]+?)\(s\)/g, (match, key, between, noun) => {
@@ -232,7 +237,7 @@ export function renderSentence(text, values, language = "en") {
  * variant. Returns the sentences in order plus the choices to store with the issued version.
  * @param {{ type: string, facts: Record<string, any>, values: Record<string, any>, key: { projectId: string, reportType: string, periodStart: string }, library?: any, thresholds?: Record<string, number>, previousChoices?: Record<string, string>, remark?: string }} input
  */
-export function ruleBasedSummary({ type, facts, values, key, library = defaultLibrary, thresholds = defaultThresholds, previousChoices = {}, remark = "" }) {
+export function ruleBasedSummary({ type, facts, values, key, library = defaultLibrary, thresholds = defaultThresholds, previousChoices = {}, remark = "", language = library.language === "nl" ? "nl" : "en" }) {
   const plan = summaryPlans[type] ?? summaryPlans.custom;
   const t = { ...defaultThresholds, ...thresholds };
   const sentences = [];
@@ -252,7 +257,7 @@ export function ruleBasedSummary({ type, facts, values, key, library = defaultLi
       const choice = forced ? forcedVariant(library, code, forced) : chooseVariant({ library, code, key, values, previous: previousChoices[code] });
       if (!choice) continue;
       choices[code] = choice.letter;
-      sentences.push({ code, letter: choice.letter, text: renderSentence(choice.text, values), literal: false });
+      sentences.push({ code, letter: choice.letter, text: renderSentence(choice.text, values, language), literal: false });
       break;
     }
   }

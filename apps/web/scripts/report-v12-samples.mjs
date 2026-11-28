@@ -38,11 +38,16 @@ for (const type of reportTypes.filter((item) => !only.length || only.includes(it
   const started = Date.now();
   const model = buildReportModel({
     type: type.id, project: fixture.project, period: periods[type.id] ?? { start: "2026-11-16", end: "2026-11-22" }, recordId: records[type.id],
-    snapshot: fixture.snapshot(), signoffs: fixture.signoffs?.() ?? new Map(), appUrl: "https://app.example.test", formFields: specForms,
+    snapshot: fixture.snapshot(), signoffs: fixture.signoffs?.() ?? new Map(), appUrl: "https://app.example.test", formFields: specForms, pins: fixture.pins(),
+    documents: [
+      { number: "S-201", title: "Ground floor slab reinforcement", revision: "B", discipline: "Structural", received: "2026-11-10", reviewStatus: "approved" },
+      { number: "A-101", title: "Ground floor plan", revision: "C", discipline: "Architectural", received: "2026-11-17", reviewStatus: "under_review" },
+      { number: "E-301", title: "Lighting layout", revision: "A", discipline: "Electrical", received: "2026-11-18", reviewStatus: "revise_and_resubmit" },
+    ],
     settings: { pmIssuedBy: type.id === "monthly", milestones: [{ name: "Ground floor slab Block A", planned_date: "2026-11-10", achieved_date: "2026-11-12" }] },
-    options: { generatedAt: "2026-11-23T12:00:00Z", version: 1, preparedBy: { name: "S. Supervisor", role: "Supervisor", company: "CODECO N.V." }, issuedBy: { name: "P. Manager", role: "Project Manager (Supervision)" }, remarks: { summary: "Contractor was reminded verbally about harness use on 18-11." } },
+    options: { generatedAt: "2026-11-23T12:00:00Z", version: 1, language: process.env.REPORT_LANGUAGE ?? "en", preparedBy: { name: "S. Supervisor", role: "Supervisor", company: "CODECO N.V." }, issuedBy: { name: "P. Manager", role: "Project Manager (Supervision)" }, remarks: { summary: "Contractor was reminded verbally about harness use on 18-11." } },
   });
-  const assets = await prepareReportAssets(model, { logo, loadPhoto: async (photo) => syntheticPhoto(photo.number), font: "Gadugi" });
+  const assets = await prepareReportAssets(model, { logo, loadPhoto: async (photo) => syntheticPhoto(photo.number), loadDrawing: async () => ({ bytes: fixture.drawingBytes(), mime: "application/pdf" }), font: "Gadugi" });
   const { docx, pdf } = await renderWordAndPdf(model, assets, { env });
   const docxName = model.meta.fileName("docx");
   const pdfName = model.meta.fileName("pdf");

@@ -5,11 +5,12 @@
  *
  * Input is the server-authorised snapshot (normalize.mjs drops drafts first) plus the report options of §2.
  */
-import { addDays, dayDifference, daysBetween, formatAmount, formatCount, formatDate, formatDateTime, formatDecimal, formatMoney, formatPercent, formatQuantity, isoWeek, isoWeekLabel, missing, monthName, reportFileName } from "./format.mjs";
+import { withReportLanguage, addDays, dayDifference, daysBetween, formatAmount, formatCount, formatDate, formatDateTime, formatDecimal, formatMoney, formatPercent, formatQuantity, isoWeek, isoWeekLabel, missing, monthName, reportFileName } from "./format.mjs";
 import { normalizeSnapshot, inspectionOutcome } from "./normalize.mjs";
-import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, approvedStatuses } from "./kpis.mjs";
+import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, approvedStatuses, monthWeeks } from "./kpis.mjs";
 import { periodFacts } from "./facts.mjs";
-import { ruleBasedSummary, defaultLibrary, defaultThresholds, renderSentence } from "./sentences.mjs";
+import { ruleBasedSummary, defaultThresholds, renderSentence, libraryFor } from "./sentences.mjs";
+import { signoffProfiles } from "../../forms/signoff.ts";
 import { reportTypeById } from "./report-types.mjs";
 
 export const modelSchemaVersion = "codeco.report-model.v1";
@@ -153,6 +154,23 @@ function signoffLogTable(events, ctx) {
 /** Contractor responses allowed by the Sign-off Workflow sheet (R4): acknowledge, respond, resubmit, witness. */
 const contractorActions = new Set(["acknowledge", "respond", "resubmit", "witness", "contractor_response"]);
 
+/**
+ * §8 / R4 (O-16): the Sign-off Workflow profile of each form (lib/forms/signoff.ts, the approved Excel v5.0 sheet, also
+ * the database's stage table). A contractor (or responsible party) appears in a report only with an action that one of
+ * the profile's contractor stages allows — never on Works Ongoing, Works Completed, Workforce or Change Order.
+ */
+export const formSignoffProfile = {
+  works_ongoing: "WO-DAILY", works_completed: "WC-COMPLETION", workforce: "WF-ATTENDANCE", delay_report: "PDR-REVIEW", issue: "ISSUE-CLOSEOUT",
+  hse: "HSE-OBSERVATION", delivery: "MAT-RECEIPT", inspection: "INSPECTION-WITNESS", technical_instruction: "TECH-INSTRUCTION",
+  change_order: "CHANGE-APPROVAL", ncr: "NCR-CORRECTIVE", agreement: "AGREEMENT-ACK", lessons_learned: "LESSON-REVIEW", hse_incident: "HSE-INCIDENT",
+};
+const contractorRoles = new Set(["Contractor", "Responsible party", "Party"]);
+export function contractorActionsAllowed(form) {
+  const profile = signoffProfiles[formSignoffProfile[form]];
+  if (!profile) return new Set();
+  return new Set(profile.stages.filter((stage) => contractorRoles.has(stage.role?.en)).flatMap((stage) => stage.actions));
+}
+
 // ---------------------------------------------------------------- the model
 /**
  * @param {{
@@ -162,6 +180,10 @@ const contractorActions = new Set(["acknowledge", "respond", "resubmit", "witnes
  * }} input
  */
 export function buildReportModel(input) {
+  return withReportLanguage(input.options?.language ?? input.settings?.language ?? "en", () => buildModel(input));
+}
+
+function buildModel(input) {
   const type = reportTypeById(input.type);
   if (!type) throw new Error(`Unknown report type ${input.type}`);
   const settings = input.settings ?? {};
@@ -182,12 +204,13 @@ export function buildReportModel(input) {
   if (!period?.start || !period?.end) throw new Error("REPORT_PERIOD_REQUIRED");
   const today = String(generatedAt).slice(0, 10);
   const cutoff = options.cutoff ?? (period.end < today ? period.end : today);
-  const kpis = computeKpis(records, { start: period.start, end: period.end, cutoff, holidays: settings.holidays ?? [], projectStart: input.project.startDate ?? "" });
+  const kpis = computeKpis(records, { start: period.start, end: period.end, cutoff, holidays: settings.holidays ?? [], projectStart: input.project.startDate ?? "", weatherAggregation: settings.weatherAggregation });
   const prevRange = previousPeriod(type.id === "monthly" ? "monthly" : "other", period.start, period.end);
-  const previous = computeKpis(records, { start: prevRange.start, end: prevRange.end, cutoff: prevRange.end, holidays: settings.holidays ?? [], projectStart: input.project.startDate ?? "" });
+  const previous = computeKpis(records, { start: prevRange.start, end: prevRange.end, cutoff: prevRange.end, holidays: settings.holidays ?? [], projectStart: input.project.startDate ?? "", weatherAggregation: settings.weatherAggregation });
   const ctx = {
     type, records, names, kpis, previous, period, cutoff, record, options, settings, language, anon, thresholds,
     project: input.project, appUrl: input.appUrl ?? "", signoffs: input.signoffs ?? new Map(), formFields: input.formFields ?? {},
+    pins: input.pins ?? new Map(), documents: input.documents ?? options.documents ?? [],
     photoLimit: { ...type.photoLimit, ...(settings.photoLimits?.[type.id] ?? {}) },
   };
 
@@ -202,7 +225,7 @@ export function buildReportModel(input) {
   const { facts, values } = type.record ? recordFacts(ctx) : periodFacts({ type: type.plan, kpis, previous, project: input.project, period, cutoffLabel, language, settings });
   values.section_ref = String(numbers.get(type.id === "daily" ? "issues_hse" : "hse") ?? numbers.get("issues_hse") ?? missing);
   const summary = ruleBasedSummary({
-    type: type.plan, facts, values, library: options.library ?? defaultLibrary, thresholds,
+    type: type.plan, facts, values, library: options.library ?? libraryFor(language), thresholds, language,
     key: { projectId: input.project.id, reportType: type.id, periodStart: period.start },
     previousChoices: options.previousChoices ?? {}, remark: String(options.remarks?.summary ?? "").slice(0, 1000),
   });
@@ -210,7 +233,8 @@ export function buildReportModel(input) {
   const sections = visible.map((section) => {
     const blocks = (builders[type.id]?.[section.id] ?? builders.common[section.id] ?? (() => []))(ctx, summary).filter(Boolean);
     const hasContent = blocks.some((block) => block.kind !== "remark");
-    const out = { id: section.id, number: numbers.get(section.id), title: section.title, landscape: Boolean(section.landscape), blocks: hasContent || !section.empty ? blocks : [empty(section.empty)] };
+    const nl = language === "nl" ? dutchSection[section.id] : null;
+    const out = { id: section.id, number: numbers.get(section.id), title: nl?.[0] ?? section.title, landscape: Boolean(section.landscape), blocks: hasContent || !section.empty ? blocks : [empty(nl?.[1] ?? section.empty)] };
     const remark = String(options.remarks?.[section.id] ?? "").slice(0, 1000);
     if (remark.trim() && section.id !== "summary") out.blocks.push({ kind: "remark", text: remark });
     return out;
@@ -254,6 +278,26 @@ export function buildReportModel(input) {
     records: recordsForExport(ctx),
   };
 }
+
+/** B1 optional Dutch report: section headings and the fixed empty-section sentence (§4.3). Field names stay Excel v5.0. */
+const geen = (items) => `Geen ${items} vastgelegd in deze periode.`;
+const dutchSection = {
+  summary: ["Samenvatting", null], weather: ["Weer en werktijd", geen("weergegevens")], workforce: ["Bezetting", geen("bezetting")],
+  works_ongoing: ["Werk in uitvoering", geen("werk in uitvoering")], works_completed: ["Afgerond werk", geen("afgerond werk")], materials: ["Materialen", geen("materiaalleveringen")],
+  inspections: ["Inspecties", geen("inspecties")], issues_hse: ["Issues, HSE en incidenten", geen("issues, HSE-observaties of incidenten")],
+  instructions: ["Instructies, NCR's, CO's, afspraken", geen("instructies, NCR's, change orders of afspraken")], delays: ["Vertragingen", geen("vertragingen")],
+  photos: ["Foto's", geen("foto's")], actions: ["Open acties", geen("open acties")], signature: ["Ondertekening", null], progress: ["Voortgang per activiteit / gebouw", geen("voortgang")],
+  quality: ["Kwaliteit: inspecties en NCR's", geen("inspecties of NCR's")], hse: ["HSE", geen("HSE-observaties of incidenten")], issues_ti: ["Issues en technische instructies", geen("issues of technische instructies")],
+  change_orders: ["Change orders", geen("change orders")], agreements: ["Gemaakte afspraken", geen("afspraken")], lookahead: ["Vooruitblik / open acties", geen("open acties")],
+  kpi_dashboard: ["KPI-overzicht", null], change_orders_agreements: ["Change orders en afspraken", geen("change orders of afspraken")], contractor_performance: ["Prestaties aannemers", geen("aannemersrecords")],
+  key_photos: ["Belangrijkste foto's", geen("foto's")], classification: ["Classificatie", null], description: ["Omschrijving", null], cost_time: ["Kosten- en tijdeffect", null],
+  instruction_status: ["Instructie en status", null], related: ["Gerelateerde records en bijlagen", "Geen gerelateerde records of bijlagen vastgelegd."], signoff_log: ["Ondertekeningslog", "Geen ondertekeningsacties vastgelegd."],
+  nonconformance: ["Non-conformance", null], containment: ["Beheersing en dispositie", null], root_cause: ["Grondoorzaak en corrigerende maatregel", null],
+  contractor_response: ["Reactie aannemer", "Geen reactie van de aannemer vastgelegd."], verification: ["Verificatie", "Geen verificatie vastgelegd."], photos_log: ["Foto's en ondertekeningslog", "Geen foto's of ondertekeningsacties vastgelegd."],
+  event: ["Beschrijving van de gebeurtenis", null], people: ["Personen en gevolgen", null], response: ["Reactie en melding", null], investigation: ["Onderzoek", null],
+  evidence_log: ["Bewijs en ondertekeningslog", "Geen bewijs of ondertekeningsacties vastgelegd."], scope: ["Scope", null], checklist: ["Checklist", "Geen checklistpunten vastgelegd."], result: ["Resultaat", null], follow_up: ["Opvolging", null],
+  fields: ["Record", null], documents: ["Documenten en openstaande indieningen", geen("documenten")],
+};
 
 export const brandColors = { heading1: "FFC000", heading2: "FFFF00", text: "000000", label: "E7E6E6", border: "A6A6A6", headerFooter: "595959", accent: "FFC000", green: "2E7D32", orange: "E07B00", red: "C62828" };
 
@@ -396,7 +440,7 @@ const normalizeAnswer = (value) => {
 // ---------------------------------------------------------------- section builders
 const summaryBlocks = (ctx, summary) => {
   const blocks = [{ kind: "executive_summary", sentences: summary.sentences }];
-  if (ctx.type.id === "weekly" || ctx.type.id === "monthly" || ctx.type.id === "custom") blocks.push(heading("Key figures"), kv(keyFigures(ctx)));
+  if (ctx.type.id === "weekly" || ctx.type.id === "monthly" || ctx.type.id === "custom") blocks.push(heading(ctx.language === "nl" ? "Kerncijfers" : "Key figures"), kv(keyFigures(ctx)));
   return blocks;
 };
 
@@ -609,19 +653,12 @@ function workforceWeekBlocks(ctx) {
 
 /** Monthly: a section's content per ISO week of the month, then month totals (§7.3 rows 5-12, WB-04). */
 function perWeek(ctx, build) {
-  const weeks = [];
-  let start = ctx.period.start;
-  while (start <= ctx.period.end) {
-    const weekday = (new Date(`${start}T12:00:00Z`).getUTCDay() + 6) % 7;
-    const end = [addDays(start, 6 - weekday), ctx.period.end].sort()[0];
-    weeks.push({ start, end });
-    start = addDays(end, 1);
-  }
+  const weeks = monthWeeks(ctx.period.start, ctx.period.end);
   const blocks = [];
   weeks.forEach((week, index) => {
-    const sub = { ...ctx, period: { start: week.start, end: week.end }, kpis: computeKpis(ctx.records, { start: week.start, end: week.end, cutoff: [week.end, ctx.cutoff].sort()[0], holidays: ctx.settings.holidays ?? [], projectStart: ctx.project.startDate ?? "" }) };
+    const sub = { ...ctx, period: { start: week.start, end: week.end }, kpis: computeKpis(ctx.records, { start: week.start, end: week.end, cutoff: [week.end, ctx.cutoff].sort()[0], holidays: ctx.settings.holidays ?? [], projectStart: ctx.project.startDate ?? "", weatherAggregation: ctx.settings.weatherAggregation }) };
     const inner = build(sub).filter(Boolean);
-    blocks.push(heading(`W${index + 1} · week ${isoWeek(week.start).week} (${formatDate(week.start)} – ${formatDate(week.end)})`), ...(inner.length ? inner : [empty("Nothing recorded in this week.")]));
+    blocks.push(heading(`W${index + 1} (${formatDate(week.start)} – ${formatDate(week.end)})`), ...(inner.length ? inner : [empty(ctx.language === "nl" ? "In deze week is niets vastgelegd." : "Nothing recorded in this week.")]));
   });
   const totals = build(ctx).filter(Boolean);
   if (totals.length) blocks.push(heading(`Month total (${monthName(ctx.period.start, ctx.language)})`), ...totals.filter((block) => block.kind !== "quote"));
@@ -630,17 +667,11 @@ function perWeek(ctx, build) {
 }
 
 function kpiDashboard(ctx) {
-  const weeks = [];
-  let start = ctx.period.start;
-  while (start <= ctx.period.end) {
-    const weekday = (new Date(`${start}T12:00:00Z`).getUTCDay() + 6) % 7;
-    const end = [addDays(start, 6 - weekday), ctx.period.end].sort()[0];
-    weeks.push(computeKpis(ctx.records, { start, end, cutoff: [end, ctx.cutoff].sort()[0], holidays: ctx.settings.holidays ?? [], projectStart: ctx.project.startDate ?? "" }));
-    start = addDays(end, 1);
-  }
+  const blocks = monthWeeks(ctx.period.start, ctx.period.end);
+  const weeks = blocks.map((week) => computeKpis(ctx.records, { start: week.start, end: week.end, cutoff: [week.end, ctx.cutoff].sort()[0], holidays: ctx.settings.holidays ?? [], projectStart: ctx.project.startDate ?? "", weatherAggregation: ctx.settings.weatherAggregation }));
   const columns = [...weeks, ctx.kpis];
   const row = (label, read) => [label, ...columns.map(read)];
-  return [table(["Indicator", ...weeks.map((_, index) => `W${index + 1}`), "Month"], [
+  return [table(["Indicator", ...blocks.map((week, index) => `W${index + 1} ${week.start.slice(8)}–${week.end.slice(8)}`), "Month"], [
     row("Workers average", (k) => formatCount(k.workforce.average)),
     row("Man-days", (k) => formatCount(k.workforce.manDays)),
     row("Pass rate (%)", (k) => formatPercent(k.inspections.passRate)),
@@ -698,12 +729,16 @@ function supervisorSignature(ctx) {
 
 function recordSignatures(ctx, roles) {
   const events = eventsFor(ctx, ctx.record);
-  const boxes = roles.map(({ label, role, match }) => signatureBox(label, role, signerFromEvent([...events].reverse().find((event) => match(event)), ctx)));
+  const allowed = contractorActionsAllowed(ctx.record.form);
+  // A contractor box only where the form's Sign-off Workflow profile has a contractor stage with that action (O-16).
+  const permitted = roles.filter((item) => !item.contractorActions || item.contractorActions.some((action) => allowed.has(action)));
+  const boxes = permitted.map(({ label, role, match }) => signatureBox(label, role, signerFromEvent([...events].reverse().find((event) => match(event)), ctx)));
   return [{ kind: "signatures", boxes }];
 }
 
 function contractorResponseBlock(ctx) {
-  const events = eventsFor(ctx, ctx.record).filter((event) => contractorActions.has(String(event.action)));
+  const allowed = contractorActionsAllowed(ctx.record.form);
+  const events = eventsFor(ctx, ctx.record).filter((event) => contractorActions.has(String(event.action)) && allowed.has(String(event.action)));
   if (!events.length) return [];
   return [table(["Date/time", "Name", "Company", "Action", "Response"], events.map((event) => [formatDateTime(event.created_at), event.actor_name || missing, event.actor_organization || missing, String(event.action).replace(/_/g, " "), ctx.anon.text(event.comments || "") || missing]))];
 }
@@ -823,7 +858,7 @@ const builders = {
     photos_log: (ctx) => [recordPhotos(ctx), signoffLogTable(eventsFor(ctx, ctx.record), ctx)],
     signature: (ctx) => recordSignatures(ctx, [
       { label: "Raised by", role: "Supervisor", match: (event) => /submit|raise|create|sign/i.test(String(event.action)) },
-      { label: "Acknowledged by", role: "Contractor", match: (event) => /acknowledge/i.test(String(event.action)) },
+      { label: "Acknowledged by", role: "Contractor", contractorActions: ["acknowledge"], match: (event) => /acknowledge/i.test(String(event.action)) },
       { label: "Verified by", role: "Supervisor", match: (event) => /verif|close/i.test(String(event.action)) },
     ]),
   },
@@ -841,7 +876,7 @@ const builders = {
     evidence_log: (ctx) => [recordPhotos(ctx), kv([["Related HSE observation", specValue(ctx.record.spec, "related_observation", ctx)]]), signoffLogTable(eventsFor(ctx, ctx.record), ctx)],
     signature: (ctx) => recordSignatures(ctx, [
       { label: "Reported by", role: "Supervisor / HSE Officer", match: (event) => /submit|report|create|sign/i.test(String(event.action)) },
-      ...(eventsFor(ctx, ctx.record).some((event) => contractorActions.has(String(event.action))) ? [{ label: "Contractor response", role: "Contractor", match: (event) => contractorActions.has(String(event.action)) }] : []),
+      ...(eventsFor(ctx, ctx.record).some((event) => contractorActions.has(String(event.action))) ? [{ label: "Contractor response", role: "Contractor", contractorActions: ["respond", "acknowledge"], match: (event) => contractorActions.has(String(event.action)) }] : []),
     ]),
   },
   inspection: {
@@ -865,7 +900,7 @@ const builders = {
     photos_log: (ctx) => [recordPhotos(ctx), signoffLogTable(eventsFor(ctx, ctx.record), ctx)],
     signature: (ctx) => recordSignatures(ctx, [
       { label: "Inspected by", role: "Supervisor", match: (event) => /submit|inspect|complete|sign/i.test(String(event.action)) && !/witness/i.test(String(event.action)) },
-      ...(eventsFor(ctx, ctx.record).some((event) => /witness/i.test(String(event.action))) ? [{ label: "Witness", role: "Contractor", match: (event) => /witness/i.test(String(event.action)) }] : []),
+      ...(eventsFor(ctx, ctx.record).some((event) => /witness/i.test(String(event.action))) ? [{ label: "Witness", role: "Contractor", contractorActions: ["witness"], match: (event) => /witness/i.test(String(event.action)) }] : []),
     ]),
   },
   ncr_summary: { table: (ctx) => ncrSummary(ctx) },
@@ -891,10 +926,18 @@ function ncrSummary(ctx) {
   return [table(["ID", "Title", "Severity", "Status", "Raised", "Age (days)", "Target date"], rows.map((record) => [linkCell(record, ctx), record.title || missing, status(record.severity || missing), status(record.isOpen && record.dueDay && record.dueDay < ctx.cutoff ? "Overdue" : record.status), formatDate(record.createdDay), formatCount(dayDifference(record.createdDay, record.isClosed && record.closedDay ? record.closedDay : ctx.period.end)), formatDate(record.dueDay)])), ...qualityBlocks(ctx).filter((block) => block.kind !== "quote").slice(-2)];
 }
 
+/** Word v2.0 §11.2 Document Register / Outstanding Submittals (O-3): current revision of every project document. */
+const finishedReview = /^(approved|accepted|approved_with_comments|for_information|superseded|issued)$/i;
 function documentRegister(ctx) {
-  const files = Array.isArray(ctx.options.documents) ? ctx.options.documents : [];
-  if (!files.length) return [];
-  return [table(["Document", "Revision", "Received", "Status"], files.map((file) => [val(file.name), val(file.revision), formatDate(file.received), status(val(file.status))]))];
+  const documents = Array.isArray(ctx.documents) ? ctx.documents : [];
+  if (!documents.length) return [];
+  const row = (doc) => [doc.number || missing, doc.title || missing, doc.revision || missing, doc.discipline || missing, formatDate(doc.received), status(String(doc.reviewStatus || "–").replace(/_/g, " "))];
+  const outstanding = documents.filter((doc) => !finishedReview.test(String(doc.reviewStatus ?? "")));
+  return [
+    table(["Document", "Title", "Revision", "Discipline", "Received", "Review status"], documents.map(row), { widths: [16, 30, 8, 14, 12, 14] }),
+    heading(ctx.language === "nl" ? "Openstaande indieningen" : "Outstanding submittals"),
+    ...(outstanding.length ? [table(["Document", "Title", "Revision", "Discipline", "Received", "Review status"], outstanding.map(row), { widths: [16, 30, 8, 14, 12, 14] })] : [empty(ctx.language === "nl" ? "Geen openstaande indieningen." : "No outstanding submittals.")]),
+  ];
 }
 
 function relatedBlocks(ctx) {
@@ -911,9 +954,10 @@ function relatedBlocks(ctx) {
 
 /** §7.4/7.5/7.6/7.7: location with drawing crop and pin where the record holds one (drawing pin of lib/drawings). */
 function locationPin(ctx) {
-  const pin = ctx.record.raw?.drawing_pin ?? ctx.record.spec?.location_pin ?? null;
-  if (!pin) return [];
-  return [{ kind: "drawing_pin", drawing: pin.drawing_name ?? pin.drawing ?? "", x: Number(pin.x ?? pin.x_ratio ?? 0.5), y: Number(pin.y ?? pin.y_ratio ?? 0.5), image: pin.crop ?? null, caption: `${pin.drawing_name ?? pin.drawing ?? "Drawing"} · pin ${ctx.record.recordId}` }];
+  // O-2: the drawing excerpt with the pin of this record (drawing_pins, read with the reader's rights).
+  const pins = ctx.pins?.get?.(ctx.record.id) ?? [];
+  return pins.map((pin) => ({ kind: "drawing_pin", id: pin.id, fileId: pin.fileId, page: pin.page ?? 1, x: Number(pin.x), y: Number(pin.y),
+    caption: `${pin.drawingName || "Drawing"}${pin.page > 1 ? `, page ${pin.page}` : ""} · ${ctx.record.recordId}${pin.note ? ` · ${pin.note}` : ""}` }));
 }
 
 const ncrDefinitions = { Minor: "Deviation with no effect on safety, function or durability; correctable within normal work.", Major: "Deviation that affects function, durability or compliance and needs a formal disposition.", Critical: "Deviation that affects structural safety or life safety; work stops until the disposition is agreed." };
@@ -942,7 +986,7 @@ function genericRecord() {
     signoff_log: (ctx) => [signoffLogTable(eventsFor(ctx, ctx.record), ctx)],
     signature: (ctx) => recordSignatures(ctx, [
       { label: "Prepared by", role: "Supervisor", match: (event) => /submit|create|sign|raise|issue/i.test(String(event.action)) },
-      ...(eventsFor(ctx, ctx.record).some((event) => /acknowledge/i.test(String(event.action))) ? [{ label: "Acknowledged by", role: "Contractor", match: (event) => /acknowledge/i.test(String(event.action)) }] : []),
+      ...(eventsFor(ctx, ctx.record).some((event) => /acknowledge/i.test(String(event.action))) ? [{ label: "Acknowledged by", role: "Contractor", contractorActions: ["acknowledge"], match: (event) => /acknowledge/i.test(String(event.action)) }] : []),
     ]),
   };
 }

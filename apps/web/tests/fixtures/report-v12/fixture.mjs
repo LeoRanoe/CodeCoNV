@@ -125,6 +125,7 @@ export const ids = { A, B, BLOCK_A, BLOCK_B, id };
 
 // ---------------------------------------------------------------- sign-off log (§8, A7)
 import sharp from "sharp";
+import { readFileSync } from "node:fs";
 const signatureSvg = (label) => `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="120"><path d="M10 90 C 60 10, 110 110, 160 50 S 260 20, 300 80 S 380 60, 410 30" stroke="#1f3a93" stroke-width="5" fill="none"/><text x="12" y="115" font-size="14" fill="#1f3a93" font-family="Arial">${label}</text></svg>`;
 const png = async (label) => `data:image/png;base64,${(await sharp(Buffer.from(signatureSvg(label))).png().toBuffer()).toString("base64")}`;
 export const SIGNATURES = { supervisor: await png("test signature supervisor"), pm: await png("test signature PM"), contractor: await png("test signature contractor"), hse: await png("test signature HSE officer") };
@@ -156,3 +157,11 @@ export function signoffs() {
   for (const item of signoffEvents()) map.set(item.record_id, [...(map.get(item.record_id) ?? []), item]);
   return map;
 }
+
+// ---------------------------------------------------------------- drawing pin (§7.4–7.7, O-2)
+export const DRAWING_FILE = "00000000-0000-4000-8000-000000001301";
+export function pins() {
+  const ncr = findings.find((row) => row.finding_number === "CDC-2026-014-NCR-2026-0001");
+  return new Map([[ncr.id, [{ id: "00000000-0000-4000-8000-000000001302", fileId: DRAWING_FILE, drawingName: "S-201 rev B", page: 1, x: 0.46, y: 0.42, note: "slab edge grid C2" }]]]);
+}
+export const drawingBytes = () => readFileSync(new URL("./drawing-S201.pdf", import.meta.url));
