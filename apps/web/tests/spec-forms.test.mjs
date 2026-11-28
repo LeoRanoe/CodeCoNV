@@ -336,6 +336,15 @@ test("every Workspace form is its workbook sheet, row by row", () => {
   // Issue row 11: the category's fixed discipline is locked; a category without one leaves the field open.
   assert.equal(field("issue", "discipline").lockedWhen.test({ issue_category: "Concrete Works" }), true);
   assert.equal(field("issue", "discipline").lockedWhen.test({ issue_category: "Design Clash" }), false);
+  // Column I "auto-filled, read-only": NCR row 10 follows the related inspection; Works Completed rows 4, 5, 10, 13
+  // follow the Works Ongoing record while it gives them.
+  assert.equal(field("ncr", "discipline").followsLink, "related_inspection");
+  for (const key of ["discipline", "activity", "quantity_unit", "crew"]) {
+    const locked = field("works_completed", key).lockedWhen;
+    assert.equal(locked.test({ based_on: "WO-1", [key]: key === "crew" ? ["Crew A"] : "x" }), true, key);
+    assert.equal(locked.test({ [key]: "x" }), false, `${key} is chosen by hand without a Works Ongoing record`);
+    assert.equal(locked.test({ based_on: "WO-1" }), false, `${key} stays open when the record does not give it`);
+  }
   // Works Ongoing rows 9-10: the literal labels; the unit of column C follows the input.
   assert.equal(field("works_ongoing", "rainfall").label.en, "Rainfall");
   assert.equal(field("works_ongoing", "rainfall").unit.en, "mm");

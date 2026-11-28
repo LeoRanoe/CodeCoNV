@@ -76,7 +76,9 @@ const linkInspection = async (page: Page) => {
   return picker;
 };
 
-test("an NCR linked to an inspection takes its discipline, and the person can still change it", async ({ page }, testInfo) => {
+// Excel v5.0 NCR row 10: "AUTO from the Related inspection (12) ... Editable dropdown only when neither gives a
+// discipline." The linked inspection's discipline is shown read-only, and it replaces one chosen before linking.
+test("an NCR linked to an inspection takes its discipline, read-only", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-office", "desktop route");
   await signIn(page);
   await openNcr(page);
@@ -85,14 +87,13 @@ test("an NCR linked to an inspection takes its discipline, and the person can st
   await picker.locator(".spec-record-search input").fill(inspection!.inspection_number);
   await picker.locator("select").selectOption({ index: 1 });
   await expect(picker.locator(".spec-record-chip")).toContainText(inspection!.inspection_number);
-  await expect(form.locator("[data-spec-field='discipline'] select")).toHaveValue(discipline);
-  // The copied value is a starting point: the person can pick another discipline.
-  const other = await form.locator("[data-spec-field='discipline'] select option").evaluateAll((options, current) => options.map((option) => (option as HTMLOptionElement).value).find((value) => value && value !== current), discipline);
-  await form.locator("[data-spec-field='discipline'] select").selectOption(other!);
-  await expect(form.locator("[data-spec-field='discipline'] select")).toHaveValue(other!);
+  const locked = form.locator("[data-spec-readonly='discipline']");
+  await expect(locked).toContainText(discipline);
+  await expect(locked).toContainText("From the linked record");
+  await expect(form.locator("[data-spec-field='discipline'] select")).toHaveCount(0);
 });
 
-test("a discipline chosen before linking is kept", async ({ page }, testInfo) => {
+test("a discipline chosen before linking gives way to the inspection's", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-office", "desktop route");
   await signIn(page);
   await openNcr(page);
@@ -101,5 +102,5 @@ test("a discipline chosen before linking is kept", async ({ page }, testInfo) =>
   const own = await select.locator("option").evaluateAll((options, wanted) => options.map((option) => (option as HTMLOptionElement).value).find((value) => value && value !== wanted), discipline);
   await select.selectOption(own!);
   await linkInspection(page);
-  await expect(select).toHaveValue(own!);
+  await expect(form.locator("[data-spec-readonly='discipline']")).toContainText(discipline);
 });

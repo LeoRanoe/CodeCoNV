@@ -526,7 +526,6 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
     if (field.unit) control = <span className="spec-unit-input">{control}<span className="spec-unit">{text(field.unit.en, field.unit.nl)}</span></span>;
   }
 
-  const prompts = field.key === "activity_details" ? activityGuide(String(values.discipline ?? ""), String(values.activity ?? ""))?.prompts ?? [] : [];
   const decisionNote = field.decision && !canDecide
     ? text("Only a reviewer can choose the decision values; the database records who and when.", "Alleen een beoordelaar kiest de besluitwaarden; de database legt vast wie en wanneer.")
     : "";
@@ -535,12 +534,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
       <label htmlFor={id}>{caption}</label>
       {control}
       {chosen?.description ? <p className="form-helper">{chosen.description}</p> : null}
-      {guide?.description ? <p className="form-helper">{guide.description}</p> : null}
-      {prompts.length ? (
-        <ul className="spec-prompts" aria-label={text("What to record for this activity", "Wat vast te leggen bij deze activiteit")}>
-          {prompts.map((prompt) => <li key={prompt}>{prompt}</li>)}
-        </ul>
-      ) : null}
+      {guide?.description && guide.description !== chosen?.description ? <p className="form-helper">{guide.description}</p> : null}
       {hint && !chosen?.description ? <p className="form-helper">{hint}</p> : null}
       {decisionNote ? <p className="form-helper">{decisionNote}</p> : null}
       {isOtherOption(single) ? other : null}

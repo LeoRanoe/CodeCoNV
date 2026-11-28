@@ -20,6 +20,27 @@ import type { FileRecord } from "@/lib/supabase/operations";
  * Layout of mockups 01-15: the drawing on the left; on the right the Drawing dropdown, then Building / area and
  * Level / floor "FROM DRAWING" (locked, with "Change" to correct them in the form's own pickers). One column under 760 px.
  */
+/**
+ * Building / area and Level / floor "FROM DRAWING" (Excel Form Steps & Location L3, mockups 01-15): read-only while the
+ * chosen drawing gives them; "Change building or level" opens the form's own pickers.
+ */
+export function PlaceFromDrawing({ building, level, disabled, onChange }: { building: string; level: string; disabled?: boolean; onChange: () => void }) {
+  const { text } = useLanguage();
+  return (
+    <div className="location-from-drawing" data-location-from-drawing>
+      {[[text("Building / area", "Gebouw / gebied"), building], [text("Level / floor", "Niveau / verdieping"), level]].map(([caption, shown]) => (
+        <div className="form-field spec-field spec-readonly spec-locked" key={caption}>
+          <span>{caption} <span className="form-auto-tag">{text("From drawing", "Uit tekening")}</span></span>
+          <strong>{shown || "—"} <Lock size={14} aria-hidden="true" /></strong>
+        </div>
+      ))}
+      <button className="ui-button ui-button--quiet ui-button--md location-from-drawing-change" type="button" disabled={disabled} onClick={onChange}>
+        {text("Change building or level", "Gebouw of niveau wijzigen")}
+      </button>
+    </div>
+  );
+}
+
 export function LocationBlock({
   id,
   client,
@@ -120,17 +141,7 @@ export function LocationBlock({
       {children ? (
         <div className="sheet-location">
           {lockedPlace ? (
-            <div className="location-from-drawing" data-location-from-drawing>
-              {[[text("Building / area", "Gebouw / gebied"), drawingBuilding], [text("Level / floor", "Niveau / verdieping"), drawingLevel]].map(([caption, shown]) => (
-                <div className="form-field spec-field spec-readonly spec-locked" key={caption}>
-                  <span>{caption} <span className="form-auto-tag">{text("From drawing", "Uit tekening")}</span></span>
-                  <strong>{shown || "—"} <Lock size={14} aria-hidden="true" /></strong>
-                </div>
-              ))}
-              <button className="ui-button ui-button--quiet ui-button--md location-from-drawing-change" type="button" disabled={disabled} onClick={() => setChanging(true)}>
-                {text("Change building or level", "Gebouw of niveau wijzigen")}
-              </button>
-            </div>
+            <PlaceFromDrawing building={drawingBuilding} level={drawingLevel} disabled={disabled} onChange={() => setChanging(true)} />
           ) : (
             <>
               {children}

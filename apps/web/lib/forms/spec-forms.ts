@@ -418,7 +418,10 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "raised_at", label: w("Date raised", "Datum gemeld"), kind: "datetime", required: true, defaultsToNow: true },
     { key: "ncr_type", label: w("NCR type", "NCR-soort"), kind: "select", options: catalogue.ncrTypes, required: true },
     { key: "ncr_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.ncrCategories, parent: "ncr_type", required: true },
-    discipline("discipline", true, w("Discipline / work package", "Discipline / werkpakket")),
+    // Row 10 (v5.0): "AUTO from the Related inspection (12); else from Category via the same Category → Discipline
+    // mapping as Issue (9). Editable dropdown only when neither gives a discipline." The mapping names Issue categories
+    // only, none of the NCR categories, so the related inspection is the source here.
+    { ...discipline("discipline", true, w("Discipline / work package", "Discipline / werkpakket")), followsLink: "related_inspection" },
     { key: "requirement_reference", label: w("Requirement reference", "Referentie eis"), kind: "document", required: true, hint: w("The exact revision from Project Documents; type number, revision and clause only when the document is not in the register. Name the clause in the description.", "De exacte revisie uit Projectdocumenten; typ nummer, revisie en artikel alleen als het document niet in het register staat. Noem het artikel in de omschrijving.") },
     { key: "detected_during", label: w("Detected during", "Vastgesteld tijdens"), kind: "select", options: catalogue.ncrDetectedDuring, required: true, otherExplanation: true },
     { key: "related_inspection", label: w("Related inspection", "Gekoppelde inspectie"), kind: "record", recordKinds: ["inspection"] },
@@ -565,7 +568,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "acknowledged_by", label: w("Acknowledged by / date", "Ontvangst bevestigd door / datum"), kind: "text", auto: true, visible: when(filled("acknowledged_by")), hint: w("Acknowledgement is not acceptance of cost or time impact.", "Ontvangstbevestiging is geen akkoord met kosten- of tijdsimpact.") },
     relatedRecord(),
     recordStatus,
-    person("closed_verified_by", w("Closed / verified by", "Gesloten / geverifieerd door"), { people: { users: true, partyTypes: [] }, visible: when(is("workflow_status", "Pending Verification", "Closed")) }),
+    // Row 21 (v5.0): "HIDDEN – auto, stored (record view / list / PDF only)": written by the Verify / Close action.
+    { key: "closed_verified_by", label: w("Closed / verified by", "Gesloten / geverifieerd door"), kind: "text", auto: true, visible: when(filled("closed_verified_by")) },
   ],
   change_order: [
     { key: "request_date", label: w("Request date", "Datum aanvraag"), kind: "date", required: true, defaultsToNow: true },
@@ -686,7 +690,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "concrete_volume", label: w("Volume (m³)", "Volume (m³)"), kind: "number", visible: concretePouring, required: concretePouring, min: 0 },
     { key: "delivery_tickets", label: w("Delivery ticket / batch references", "Leverbon- / batchreferenties"), kind: "text", visible: concretePouring },
     { key: "slump_cube_refs", label: w("Slump and cube sample references", "Referenties zetmaat en kubussen"), kind: "text", visible: concretePouring },
-    { ...activityAnswers, visible: when(all(filled("activity"), not(concretePouring.rule!))) },
+    { ...activityAnswers, visible: when(filled("activity")) },
     // Free-text details of records saved before the activity prompts; shown while they hold text.
     { key: "activity_details", label: w("Details for this activity", "Gegevens voor deze activiteit"), kind: "textarea", visible: when(filled("activity_details")) },
     { key: "inspection_reference", label: w("Inspection / test reference", "Inspectie- / testreferentie"), kind: "record", recordKinds: ["inspection", "register:test", "register:inspection_request"] },
@@ -697,7 +701,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   ],
   works_completed: [
     // Row 3.1 (v5.0): the Works Ongoing record this completion closes; it fills the fields below so nothing is typed twice.
-    { key: "based_on", label: w("Based on Works Ongoing record", "Gebaseerd op Werkzaamheden-gaande-record"), kind: "record", recordKinds: ["register:works_ongoing"], required: true, hint: w("Fills discipline, activity, location, unit and crew; you can still change them", "Vult discipline, activiteit, locatie, eenheid en ploeg in; u kunt ze nog aanpassen") },
+    { key: "based_on", label: w("Based on Works Ongoing record", "Gebaseerd op Werkzaamheden-gaande-record"), kind: "record", recordKinds: ["register:works_ongoing"], required: true, hint: w("Copies discipline, activity, location, contractor and unit · nothing has to be typed twice", "Neemt discipline, activiteit, locatie, aannemer en eenheid over · niets hoeft twee keer getypt") },
     { key: "completion_date", label: w("Completion date", "Datum gereed"), kind: "date", required: true, defaultsToNow: true },
     discipline("discipline", true),
     // Not a row of Excel v5.0 nor of mockups 02 / 03: kept only so an older record still shows the value it holds.
@@ -712,7 +716,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "concrete_volume", label: w("Volume (m³)", "Volume (m³)"), kind: "number", visible: concretePouring, min: 0 },
     { key: "delivery_tickets", label: w("Delivery ticket / batch references", "Leverbon- / batchreferenties"), kind: "text", visible: concretePouring },
     { key: "slump_cube_refs", label: w("Slump and cube sample references", "Referenties zetmaat en kubussen"), kind: "text", visible: concretePouring },
-    { ...activityAnswers, visible: when(all(filled("activity"), not(concretePouring.rule!))) },
+    { ...activityAnswers, visible: when(filled("activity")) },
     ...quantityFields(w("Quantity completed", "Hoeveelheid gereed")),
     { key: "inspection_status", label: w("Completion / inspection status", "Status gereed / keuring"), kind: "select", options: catalogue.completionInspectionStatuses, required: true, decision: ["Inspected - Accepted", "Inspected - Rejected"], hint: w("Completed is not the same as accepted; a reviewer records the inspection.", "Gereed is niet hetzelfde als geaccepteerd; een beoordelaar legt de keuring vast.") },
     { key: "inspected_by", label: w("Inspected by", "Gekeurd door"), kind: "text", auto: true, visible: when(filled("inspected_by")) },
@@ -747,6 +751,13 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     person("contractor_witness", w("Contractor witness", "Getuige aannemer"), { people: { users: true, partyTypes: ["contractor", "subcontractor"] } }),
   ],
 };
+
+// Works Completed rows 4, 5, 10 and 13 (v5.0, column I "auto-filled, read-only", mockup 03 "AUTO · From WO-…"): taken
+// from the Works Ongoing record the completion is based on, and read-only while that record gives them.
+for (const key of ["discipline", "activity", "quantity_unit", "crew"]) {
+  const field = specForms.works_completed.find((item) => item.key === key);
+  if (field) field.lockedWhen = { test: (values) => Boolean(one(values, "based_on")) && val(values, key).length > 0, source: w("From the Works ongoing record", "Uit het Werkzaamheden-gaande-record") };
+}
 
 /**
  * START HERE: "Use the relevant form sheet to build each screen in the stated field order."

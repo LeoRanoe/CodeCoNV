@@ -1453,6 +1453,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .photo-library-new { display: flex; justify-content: flex-end; margin-block-end: var(--space-3); }
 .photo-record-signoff { display: grid; gap: var(--space-2); max-width: 32rem; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .location-block { container-type: inline-size; }
+/* Works forms lay the block out in their own card grid (OPUS-D08): there it is not a container of its own. */
+[data-sheet-cell="drawing_location"] .location-block { container-type: normal; }
 .location-block-grid { display: grid; gap: var(--space-3); }
 .location-from-drawing { display: grid; gap: var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .location-from-drawing .location-from-drawing-change { grid-column: 1 / -1; justify-self: start; }
@@ -1481,3 +1483,4 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* Works Ongoing 16 / Works Completed 8.1: the activity's technical fields of the Technical Prompts sheet, several per row. */
 .spec-technical-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
 .spec-technical-grid > .spec-choices { grid-column: 1 / -1; }
+.sheet-row > .spec-technical, .sheet-cell > .spec-technical { grid-column: 1 / -1; }

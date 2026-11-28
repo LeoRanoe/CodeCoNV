@@ -73,7 +73,7 @@ import { WorkspaceSpecDirectory } from "@/app/forms/workspace-spec-directory";
 import { SpecConfigurationPanel } from "@/app/forms/spec-configuration-panel";
 import { ProjectInformationPanel } from "@/app/project-information";
 import { CompanyRegister } from "@/app/company-register";
-import { LocationBlock } from "@/app/forms/location-block";
+import { LocationBlock, PlaceFromDrawing } from "@/app/forms/location-block";
 import { PurchaseOrderRegister } from "@/app/purchase-order-register";
 import { PhotoRecordForm } from "@/app/photo-record-form";
 import { reportPreviewCounts, scopeReportSnapshot } from "@/lib/reports/report-scope.mjs";
@@ -1483,6 +1483,7 @@ function ProjectOperations({
     setRegisterCertificates([]);
     setRegisterSignature(null);
     setRegisterDrawingLocation(null);
+    setRegisterPlaceFromDrawing(null);
     setRegisterContractorSignature({ ...emptyContractorSignature });
     setRegisterOutcome("");
     setRegisterLines([{ quantity: "", unit: "", description: "" }]);
@@ -1540,6 +1541,8 @@ function ProjectOperations({
   // V5-03: the HSE observation / incident pin on the chosen drawing revision.
   const [hseDrawing, setHseDrawing] = useState<DrawingLocation | null>(null);
   const [registerLocationNodeId, setRegisterLocationNodeId] = useState("");
+  /** The building and level the chosen drawing gives a Works form (null: picked by hand). */
+  const [registerPlaceFromDrawing, setRegisterPlaceFromDrawing] = useState<{ buildingId: string; levelNodeId: string } | null>(null);
   const [inspectionBuildingId, setInspectionBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   const [findingBuildingId, setFindingBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   /**
@@ -2438,6 +2441,8 @@ function ProjectOperations({
   // V5-03: Works Ongoing / Completed show the drawing as its own sheet row (mockups 02-03); the other forms have it in Location.
   const registerHasDrawingSlot = Boolean(registerSpecForm && sheetLayouts[registerSpecForm]?.some((item) => sheetItemName(item) === "drawing_location"));
   const placeRegisterFromDrawing = ({ buildingId, levelNodeId }: { buildingId: string; levelNodeId: string }) => {
+    // Works Ongoing 6 / Works Completed 6 (v5.0): Building / area comes from the drawing; picked by hand only without one.
+    setRegisterPlaceFromDrawing(buildingId || levelNodeId ? { buildingId, levelNodeId } : null);
     if (buildingId && buildings.some((building) => building.id === buildingId)) {
       setRegisterBuildingIds([buildingId]);
       setRegisterBuildingId(buildingId);
@@ -5136,8 +5141,15 @@ function ProjectOperations({
                     ),
                     location: registerHasDrawingSlot ? (
                       <div className="sheet-location">
+                        {registerPlaceFromDrawing ? (
+                          <PlaceFromDrawing
+                            building={buildings.find((building) => building.id === registerPlaceFromDrawing.buildingId)?.name ?? ""}
+                            level={data.locationNodes.find((node) => node.id === registerPlaceFromDrawing.levelNodeId)?.name ?? ""}
+                            onChange={() => setRegisterPlaceFromDrawing(null)} />
+                        ) : <>
                         <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
                         <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />
+                        </>}
                       </div>
                     ) : (
                       <LocationBlock id="register" client={client} files={data.files} buildings={buildings} buildingId={registerBuildingId}
