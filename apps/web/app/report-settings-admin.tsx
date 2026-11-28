@@ -33,20 +33,25 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    const [row, defaults, own] = await Promise.all([
-      client.from("project_settings").select("report_template_settings").eq("project_id", projectId).maybeSingle(),
-      client.from("report_sentence_defaults").select("code,letter,text").eq("language", "en").order("code").order("letter"),
-      client.from("report_sentence_variants").select("code,letter,text,active,revision").eq("project_id", projectId).eq("language", "en").is("superseded_at", null),
-    ]);
+  const fetchAll = useCallback(() => Promise.all([
+    client.from("project_settings").select("report_template_settings").eq("project_id", projectId).maybeSingle(),
+    client.from("report_sentence_defaults").select("code,letter,text").eq("language", "en").order("code").order("letter"),
+    client.from("report_sentence_variants").select("code,letter,text,active,revision").eq("project_id", projectId).eq("language", "en").is("superseded_at", null),
+  ]), [client, projectId]);
+  const apply = useCallback(([row, defaults, own]: Awaited<ReturnType<typeof fetchAll>>) => {
     if (row.error || defaults.error || own.error) { setError((row.error ?? defaults.error ?? own.error)!.message); return; }
     setSettings((row.data?.report_template_settings ?? {}) as Settings);
     const ownMap = new Map((own.data ?? []).map((item) => [`${item.code}${item.letter}`, item]));
     const merged: Variant[] = (defaults.data ?? []).map((item) => { const mine = ownMap.get(`${item.code}${item.letter}`); return mine ? { ...mine, own: true } : { ...item, active: true, revision: 0, own: false }; });
     for (const item of own.data ?? []) if (!merged.some((variant) => variant.code === item.code && variant.letter === item.letter)) merged.push({ ...item, own: true });
     setVariants(merged.sort((left, right) => left.code.localeCompare(right.code) || left.letter.localeCompare(right.letter)));
-  }, [client, projectId]);
-  useEffect(() => { let alive = true; void load().then(() => { if (!alive) return; }); return () => { alive = false; }; }, [load]);
+  }, []);
+  const load = useCallback(async () => apply(await fetchAll()), [fetchAll, apply]);
+  useEffect(() => {
+    let alive = true;
+    void fetchAll().then((result) => { if (alive) apply(result); });
+    return () => { alive = false; };
+  }, [fetchAll, apply]);
 
   const saveSettings = async () => {
     setError(""); setMessage("");
@@ -74,6 +79,8 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
         <label className="form-field"><span>{text("Logo (PNG or JPEG)", "Logo (PNG of JPEG)")}</span>
           <input type="file" accept="image/png,image/jpeg" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => set({ logo: String(reader.result) }); reader.readAsDataURL(file); }} data-report-logo />
         </label>
+        {/* A data: URL preview of the uploaded logo; next/image does not serve data URLs. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         {settings.logo ? <img src={settings.logo} alt={text("Current report logo", "Huidig rapportlogo")} style={{ height: 46 }} /> : <span className="form-helper">{text("CODECO logo (project default)", "CODECO-logo (projectstandaard)")}</span>}
         <label className="form-field"><span>{text("Footer company line", "Bedrijfsregel voettekst")}</span><input value={settings.companyLine ?? ""} placeholder="CODECO Construction Designers & Consultants N.V. · Paramaribo, Suriname" onChange={(event) => set({ companyLine: event.target.value })} /></label>
         <label className="form-field"><span>{text("Extra company details (B5, one per line)", "Extra bedrijfsgegevens (B5, één per regel)")}</span><textarea rows={3} value={(settings.companyDetails ?? []).join("\n")} onChange={(event) => set({ companyDetails: event.target.value.split("\n").filter(Boolean) })} /></label>

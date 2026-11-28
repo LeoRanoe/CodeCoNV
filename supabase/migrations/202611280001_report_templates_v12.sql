@@ -559,3 +559,9 @@ end;
 $$;
 revoke all on function public.finish_report_generation_job(uuid, boolean, jsonb, text) from public, anon;
 grant execute on function public.finish_report_generation_job(uuid, boolean, jsonb, text) to authenticated;
+
+-- Only the grants above: no browser role writes these tables directly (default privileges would grant everything).
+revoke all on public.report_sentence_defaults, public.report_sentence_variants, public.report_issues, public.report_file_contents,
+  public.report_exports, public.report_generation_jobs from anon, authenticated;
+grant select on public.report_sentence_defaults, public.report_sentence_variants, public.report_issues, public.report_file_contents,
+  public.report_exports, public.report_generation_jobs to authenticated;

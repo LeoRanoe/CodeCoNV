@@ -26,7 +26,6 @@ const pageHeight = 16838;
 const margin = cm(2);
 const portraitContent = pageWidth - 2 * margin;
 const landscapeContent = pageHeight - 2 * margin;
-const emuPerCm = 360000;
 
 const words = {
   en: { generated: "Generated", dataUpTo: "data up to", page: "Page", of: "of", contents: "Contents", preparedBy: "Prepared by", project: "Project", projectCode: "Project code", client: "Client", contractors: "Contractor(s)", period: "Period", record: "Record", version: "Version", issueDate: "Issue date", filters: "Filters", weekday: "Day", reportNumber: "Report number", supervisor: "Supervisor", date: "Date", narrative: "Narrative" },
