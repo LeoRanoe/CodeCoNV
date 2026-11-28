@@ -21,6 +21,7 @@ const env = Object.fromEntries(readFileSync(new URL("../.env.local", import.meta
 const psql = (sql) => execFileSync("docker", ["exec", "-i", "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
 const cron = async () => (await fetch(`${appUrl}/api/cron/reports`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })).json();
 const outbox = env.REPORT_OUTBOX_DIR;
+const converterContainer = process.env.REPORT_CONVERTER_CONTAINER ?? "codeco-rapport-gotenberg";
 const auditLog = process.env.NET_AUDIT_LOG ?? join(tmpdir(), "codeco-net-audit.jsonl");
 
 test("§2 schedules: workday 18:00 and Monday 08:00, PDF + Word per recipient, idempotent, retry, no external service", { skip, timeout: 600_000 }, async () => {
@@ -52,9 +53,9 @@ test("§2 schedules: workday 18:00 and Monday 08:00, PDF + Word per recipient, i
 
   // Converter down: the attempt fails with a clear reason and is retried later.
   const auditStart = existsSync(auditLog) ? readFileSync(auditLog, "utf8").length : 0;
-  execFileSync("docker", ["stop", "codeco-rapport-gotenberg"]);
+  execFileSync("docker", ["stop", converterContainer]);
   const down = await cron();
-  execFileSync("docker", ["start", "codeco-rapport-gotenberg"]);
+  execFileSync("docker", ["start", converterContainer]);
   for (let index = 0; index < 30; index++) { try { if ((await fetch(`${env.REPORT_CONVERTER_URL}/health`)).ok) break; } catch { /* starting */ } await new Promise((resolve) => setTimeout(resolve, 1000)); }
   assert.ok(down.reportsFailed >= 1, JSON.stringify(down));
   const failed = JSON.parse(psql(`select json_agg(json_build_object('status', d.status, 'reason', d.failure_reason)) from public.report_schedule_deliveries d where d.project_id = '${project}' and d.status = 'failed';`)) ?? [];
