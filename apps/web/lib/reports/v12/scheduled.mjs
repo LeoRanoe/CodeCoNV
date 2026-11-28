@@ -8,7 +8,7 @@ import { buildReportModel } from "./model.mjs";
 import { reportTypeById } from "./report-types.mjs";
 import { prepareReportAssets } from "./assets.mjs";
 import { renderWordAndPdf } from "./convert.mjs";
-import { applyReportFilters, defaultLogo } from "./server.mjs";
+import { applyReportFilters, defaultLogo, photoLoader } from "./server.mjs";
 import { specForms } from "../../forms/spec-forms.ts";
 import { addDays } from "./format.mjs";
 
@@ -21,6 +21,25 @@ export function scheduledType(payload) {
   return payload.schedule?.frequency === "monthly" ? "monthly" : payload.schedule?.frequency === "weekly" ? "weekly" : "daily";
 }
 
+/**
+ * G05 · v1.2 §2: a scheduled report is the saved template, exactly as the builder would make it by hand: the same
+ * sections, photo mode and limit, language, anonymising and form selection (the filters are applied to the snapshot).
+ * @param {Record<string, any>} template  report_templates.settings
+ * @param {Record<string, any>} [settings]  the project's report settings
+ */
+export function scheduledOptions(template = {}, settings = {}) {
+  const v12 = template.v12 ?? {};
+  return {
+    language: v12.language ?? template.language ?? settings.language ?? "en",
+    ...(template.photoMode ? { photoMode: template.photoMode } : {}),
+    ...(Array.isArray(v12.sections) ? { sections: v12.sections } : {}),
+    ...(v12.maxPhotosPerRecord != null ? { maxPhotosPerRecord: v12.maxPhotosPerRecord } : {}),
+    ...(v12.photosPerPage ? { photosPerPage: v12.photosPerPage } : {}),
+    ...(v12.anonymize ? { anonymize: true } : {}),
+    ...(Array.isArray(v12.forms) ? { forms: v12.forms } : {}),
+  };
+}
+
 /** The history start the snapshot needs for the builder's calculations (project start, at most a year back). */
 export function scheduledHistoryStart(periodStart, projectStart) {
   const yearBack = addDays(periodStart, -365);
@@ -29,9 +48,9 @@ export function scheduledHistoryStart(periodStart, projectStart) {
 
 /**
  * @param {Record<string, any>} payload  scheduled_report_snapshot_v12 result
- * @param {{ env?: Record<string, string | undefined>, now?: Date, previousChoices?: Record<string, string>, library?: any }} [options]
+ * @param {{ env?: Record<string, string | undefined>, now?: Date, previousChoices?: Record<string, string>, library?: any, readFileBytes?: (file: any) => Promise<Uint8Array | null> }} [options]
  */
-export async function buildScheduledReportV12(payload, { env = process.env, now = new Date(), previousChoices = {}, library } = {}) {
+export async function buildScheduledReportV12(payload, { env = process.env, now = new Date(), previousChoices = {}, library, readFileBytes } = {}) {
   const type = scheduledType(payload);
   const template = payload.template ?? {};
   const project = payload.project ?? {};
@@ -44,9 +63,10 @@ export async function buildScheduledReportV12(payload, { env = process.env, now 
     type,
     project: { id: project.id, name: project.name, code: project.code, client: project.client_name ?? parties.find((party) => party.party_type === "client")?.name, contractors: parties.filter((party) => party.active && party.party_type === "contractor").map((party) => party.name), startDate: project.start_date },
     period: { start: payload.period.start, end: payload.period.end }, snapshot, signoffs, settings, formFields: specForms, appUrl: env.NEXT_PUBLIC_SITE_URL ?? "",
-    options: { generatedAt: now.toISOString(), language: settings.language ?? "en", photoMode: template.photoMode, previousChoices, ...(library ? { library } : {}) },
+    options: { generatedAt: now.toISOString(), ...scheduledOptions(template, settings), previousChoices, ...(library ? { library } : {}) },
   });
-  const assets = await prepareReportAssets(model, { logo: settings.logo ?? (await defaultLogo()), font: env.REPORT_FONT_FAMILY || "Gadugi" });
+  // G05: the photos of the recipient's snapshot (files read under the recipient's rights), as in a manual export.
+  const assets = await prepareReportAssets(model, { logo: settings.logo ?? (await defaultLogo()), loadPhoto: photoLoader(snapshot, readFileBytes), font: env.REPORT_FONT_FAMILY || "Gadugi" });
   const { docx, pdf } = await renderWordAndPdf(model, assets, { env });
   const files = [
     { fileName: model.meta.fileName("pdf"), bytes: pdf, contentType: "application/pdf", sha256: sha256(pdf) },

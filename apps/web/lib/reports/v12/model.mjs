@@ -155,7 +155,10 @@ const isSevere = (record) => (record.form === "issue" && ["Critical", "High"].in
 function selectPhotos(ctx, sourceRecords) {
   const limit = ctx.photoLimit;
   if (ctx.options.photoMode === "none" || limit.mode === "none" || limit.total === 0) return { photos: [], skipped: 0 };
-  const perRecord = Math.min(Number(ctx.options.maxPhotosPerRecord ?? limit.perRecord) || limit.perRecord, limit.perRecord || 50);
+  // A chosen maximum of 0 means no photos per record (the builder's and the template's setting alike).
+  const requested = ctx.options.maxPhotosPerRecord == null ? NaN : Number(ctx.options.maxPhotosPerRecord);
+  const perRecord = Number.isFinite(requested) ? Math.min(Math.max(0, requested), limit.perRecord || 50) : limit.perRecord || 50;
+  if (perRecord === 0) return { photos: [], skipped: 0 };
   const candidates = [];
   const counts = new Map();
   const perDayBuilding = new Map();
@@ -281,7 +284,8 @@ function buildModel(input) {
   };
 
   // Sections enabled, in source order, numbered consecutively (WB-03).
-  const enabled = new Set(options.sections?.length ? options.sections : type.sections.map((section) => section.id));
+  // G07: an explicit list is the selection, also when it is empty (only the sign-off then); no list means every section.
+  const enabled = new Set(Array.isArray(options.sections) ? options.sections : type.sections.map((section) => section.id));
   const visible = type.sections.filter((section) => enabled.has(section.id) || section.id === "signature");
   const numbers = new Map(visible.map((section, index) => [section.id, index + 1]));
   ctx.numbers = numbers;
