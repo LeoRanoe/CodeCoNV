@@ -8,7 +8,7 @@ import type { DrawingLocation } from "@/app/drawing-location-picker";
 import { AttachmentButtons } from "@/app/forms/attachment-buttons";
 import { FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
 import { formIcons } from "@/app/forms/form-icons";
-import { LocationBlock, LocationDetailContext } from "@/app/forms/location-block";
+import { LocationBlock, LocationDetailContext, LocationGridSinkContext } from "@/app/forms/location-block";
 import { RecordBuildingsField, RecordFormShell } from "@/app/forms/record-form-shell";
 import { RecordSignatures } from "@/app/forms/contractor-signature";
 import { SheetCard } from "@/app/forms/sheet-card";
@@ -147,7 +147,7 @@ export function PhotoRecordForm({
 
   const stillNeeded = [
     photos.length ? "" : text("Photo upload", "Foto uploaden"),
-    ...specMissing("photo", spec, language, ["building_area", "location_detail"]),
+    ...specMissing("photo", spec, language, ["building_area"]),
     buildingId ? "" : text("Work location", "Werklocatie"),
     effectiveTitle ? "" : text("Title", "Titel"),
     signature ? "" : text("Sign-off", "Ondertekening"),
@@ -208,7 +208,7 @@ export function PhotoRecordForm({
             signature_image: signature?.image ?? null,
             ...(photo.capturedAt ? { exif_capture_at: photo.capturedAt } : {}),
           },
-          drawingPin: drawing ? { fileId: drawing.fileId, pageNumber: drawing.pageNumber, xRatio: drawing.xRatio, yRatio: drawing.yRatio } : null,
+          drawingPin: drawing ? { fileId: drawing.fileId, pageNumber: drawing.pageNumber, xRatio: drawing.xRatio, yRatio: drawing.yRatio, ...(drawing.area?.length ? { area: drawing.area } : {}) } : null,
           recordLink: link ? { organizationId, ...link, relationship: "evidence" } : null,
         });
       }
@@ -286,6 +286,8 @@ export function PhotoRecordForm({
           </SheetCard>
 
           <SheetCard number={3} title={text("Location", "Locatie")} hint={text("Pick the drawing and tap the spot", "Kies de tekening en tik de plek aan")}>
+            {/* G03: a pin on a drawing with a grid fills the exact location (L3) while it is empty or still the suggestion. */}
+            <LocationGridSinkContext.Provider value={(fill, previous) => setSpec((current) => { const now = String(current.location_detail ?? "").trim(); return !now || now === previous ? { ...current, location_detail: fill.slice(0, 120) } : current; })}>
             <LocationDetailContext.Provider value={<SpecFields form="photo" values={spec} onChange={setSpec} text={text} language={language} only={["location_detail"]} />}>
             <LocationBlock id="photo" client={client} files={projectFiles} buildings={buildings} buildingId={buildingId} value={drawing} onChange={setDrawing}
               onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
@@ -296,6 +298,7 @@ export function PhotoRecordForm({
               <LocationPicker id="photo-location" nodes={locationNodes} buildingId={buildingId} value={nodeId} onChange={setNodeId} />
             </LocationBlock>
             </LocationDetailContext.Provider>
+            </LocationGridSinkContext.Provider>
           </SheetCard>
 
           <SheetCard number={4} title={text("Sign-off / review workflow", "Ondertekening / beoordelingsproces")} hint={<>PHOTO-LOG-SUPERVISION · {text("Workflow status", "Workflowstatus")}: <strong>{text("Draft", "Concept")}</strong> · AUTO</>}>

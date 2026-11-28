@@ -5,7 +5,7 @@
  *
  * Input is the server-authorised snapshot (normalize.mjs drops drafts first) plus the report options of §2.
  */
-import { withReportLanguage, addDays, dayDifference, daysBetween, formatAmount, formatCount, formatDate, formatDateTime, formatDecimal, formatMoney, formatPercent, formatQuantity, isoWeek, isoWeekLabel, missing, monthName, reportFileName } from "./format.mjs";
+import { withReportLanguage, projectDayOf, addDays, dayDifference, daysBetween, formatAmount, formatCount, formatDate, formatDateTime, formatDecimal, formatMoney, formatPercent, formatQuantity, isoWeek, isoWeekLabel, missing, monthName, reportFileName } from "./format.mjs";
 import { normalizeSnapshot, inspectionOutcome } from "./normalize.mjs";
 import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, approvedStatuses, monthWeeks, approvedAmount, approvedDays_ } from "./kpis.mjs";
 import { periodFacts } from "./facts.mjs";
@@ -267,7 +267,8 @@ function buildModel(input) {
   }
   const period = type.record ? { start: record.day, end: record.day } : input.period;
   if (!period?.start || !period?.end) throw new Error("REPORT_PERIOD_REQUIRED");
-  const today = String(generatedAt).slice(0, 10);
+  // G10: the issue date, cut-off and "today" are the project day (SRT), not the UTC date of the generation time.
+  const today = projectDayOf(generatedAt);
   const cutoff = options.cutoff ?? (period.end < today ? period.end : today);
   const kpis = computeKpis(records, { start: period.start, end: period.end, cutoff, holidays: settings.holidays ?? [], projectStart: input.project.startDate ?? "", weatherAggregation: settings.weatherAggregation });
   const prevRange = previousPeriod(type.id === "monthly" ? "monthly" : "other", period.start, period.end);

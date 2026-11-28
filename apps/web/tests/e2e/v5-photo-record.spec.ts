@@ -100,6 +100,8 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
   await choose("Work in progress");
   const title = `Photos ${stamp}`;
   await form.locator("[data-sheet-title] input").fill(title);
+  // G03 / D-59: the exact location is required (typed here: the record has no drawing with a grid).
+  await form.locator("[data-spec-field='location_detail'] input").fill("Level 1, grid C/4");
 
   // Sign-off (mockup 01): the taker signs by hand and confirms; then it can be saved.
   await expect(save).toBeDisabled();

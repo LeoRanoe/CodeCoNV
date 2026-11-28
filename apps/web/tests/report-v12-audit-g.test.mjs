@@ -85,3 +85,30 @@ test("G04 without the option the names are printed (internal report, B3)", async
   const data = reportDataJson(model, { signoffs: namedSignoffs() });
   assert.ok(JSON.stringify(data).includes("K. Contractor"));
 });
+
+// ---------------------------------------------------------------- G10
+test("G10 issue date and cut-off are the Paramaribo day: 23:59 SRT is still that day, 00:00 SRT the next", () => {
+  const late = build("daily", { period: { start: "2026-11-22", end: "2026-11-22" }, generatedAt: "2026-11-23T02:59:00Z" });
+  assert.equal(late.meta.issueDate, "2026-11-22", "23:59 on 22 November in Paramaribo, already 23 November UTC");
+  assert.equal(late.meta.cutoff, "2026-11-22");
+  const midnight = build("daily", { period: { start: "2026-11-23", end: "2026-11-23" }, generatedAt: "2026-11-23T03:00:00Z" });
+  assert.equal(midnight.meta.issueDate, "2026-11-23");
+  assert.equal(midnight.meta.cutoff, "2026-11-23");
+});
+
+test("G10 week and month boundaries are taken from the project day", async () => {
+  const { reportPresetRange } = await import("../lib/reports/report-builder.mjs");
+  const { defaultPeriodFor, reportTypeById } = await import("../lib/reports/v12/report-types.mjs");
+  const { projectDayOf } = await import("../lib/reports/v12/format.mjs");
+  // Sunday 29 November 23:30 SRT is Monday 30 November UTC: "last week" is still 16-22 November.
+  const sunday = projectDayOf("2026-11-30T02:30:00Z");
+  assert.equal(sunday, "2026-11-29");
+  assert.deepEqual(reportPresetRange("last_week", sunday), { start: "2026-11-16", end: "2026-11-22" });
+  assert.deepEqual(reportPresetRange("this_week", sunday), { start: "2026-11-23", end: "2026-11-29" });
+  // 30 November 23:59 SRT is 1 December UTC: "this month" is still November, "last month" October.
+  const lastOfMonth = projectDayOf("2026-12-01T02:59:00Z");
+  assert.equal(lastOfMonth, "2026-11-30");
+  assert.deepEqual(reportPresetRange("this_month", lastOfMonth), { start: "2026-11-01", end: "2026-11-30" });
+  assert.deepEqual(defaultPeriodFor(reportTypeById("monthly"), lastOfMonth), { start: "2026-10-01", end: "2026-10-31" });
+  assert.deepEqual(defaultPeriodFor(reportTypeById("monthly"), projectDayOf("2026-12-01T03:00:00Z")), { start: "2026-11-01", end: "2026-11-30" });
+});

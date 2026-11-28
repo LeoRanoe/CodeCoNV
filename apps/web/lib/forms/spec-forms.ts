@@ -705,7 +705,9 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { ...discipline("discipline", false, w("Work discipline", "Werkdiscipline")), defaultTag: true, visible: when(filled("photo_purpose")), hint: w("Taken from the related record when one is linked", "Uit het gekoppelde record als er een is") },
     { key: "building_area", label: w("Work location", "Werklocatie"), kind: "location" },
     // Mockup 01 "Exact location / grid / level": stored as location_detail (older photo records and the quick capture use it).
-    { key: "location_detail", label: w("Exact location / grid / level", "Exacte locatie / stramien / niveau"), kind: "text", maxLength: 120, hint: w("Grid / room, e.g. Level 1, grids B-C / 2-3, slab S1", "Stramien / ruimte, bv. Niveau 1, stramien B-C / 2-3, vloer S1") },
+    // G03 / D-59: Work location (row 6/9) is required; the detail text is filled from the pin when the drawing has a grid
+    // (L3), copied from a related record, or typed ("otherwise user completes text").
+    { key: "location_detail", label: w("Exact location / grid / level", "Exacte locatie / stramien / niveau"), kind: "text", maxLength: 120, required: true, hint: w("Grid / room, e.g. Level 1, grids B-C / 2-3, slab S1", "Stramien / ruimte, bv. Niveau 1, stramien B-C / 2-3, vloer S1") },
     relatedRecord(),
   ],
   works_ongoing: [

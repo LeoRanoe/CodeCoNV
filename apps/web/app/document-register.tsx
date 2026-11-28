@@ -28,12 +28,14 @@ import {
 } from "@/lib/documents/document-register.mjs";
 import { saveSpecConfiguration, type OperationSnapshot } from "@/lib/supabase/operations";
 import { projectList, type SpecConfiguration } from "@/lib/forms/spec-forms";
+import { parseGridLabels, type DrawingGrid } from "@/lib/forms/drawing-grid.mjs";
 
 type Party = { id: string; name: string; type: string };
 type Building = { id: string; name: string };
 type DocumentRow = {
   id: string; project_id: string; document_number: string | null; title: string; folder_code: string; discipline: string | null;
   document_type: string | null; originator_party_id: string | null; originator_name: string | null; building_ids: string[]; level_node_id?: string | null;
+  drawing_grid?: DrawingGrid | null;
   work_package: string | null; current_revision_id: string | null; latest_revision_id?: string | null; created_at: string; updated_at: string;
 };
 type RevisionRow = {
@@ -402,7 +404,26 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   useBackToClose(true, close);
   const canManage = permissions.can("documents.manage");
   const canReview = permissions.can("documents.review");
-  const [mode, setMode] = useState<"" | "revision" | "status" | "link" | "details">("");
+  const [mode, setMode] = useState<"" | "revision" | "status" | "link" | "details" | "grid">("");
+  // G03 · Form Steps & Location L3: the drawing's grid, so a pin fills the exact location ("Grid C/4").
+  const storedGrid = row.document.drawing_grid ?? null;
+  const percent = (value: number | undefined, fallback: number) => String(Math.round((value ?? fallback) * 1000) / 10);
+  const [grid, setGrid] = useState({
+    columns: storedGrid?.columns.join(", ") ?? "", rows: storedGrid?.rows.join(", ") ?? "",
+    left: percent(storedGrid?.left, 0), top: percent(storedGrid?.top, 0), right: percent(storedGrid?.right, 1), bottom: percent(storedGrid?.bottom, 1),
+  });
+  const saveGrid = async (clear = false) => {
+    const columns = parseGridLabels(grid.columns);
+    const rows = parseGridLabels(grid.rows);
+    if (!clear && (!columns.length || !rows.length)) { setError(text("Give the column and the row labels, e.g. A-H and 1-12.", "Geef de kolom- en rijlabels, bv. A-H en 1-12.")); return; }
+    const bound = (value: string) => Math.min(1, Math.max(0, Number(value.replace(",", ".")) / 100));
+    setBusy(true); setError("");
+    const result = await client.rpc("set_document_grid", { p_document_id: row.document.id, p_grid: clear ? null : { columns, rows, left: bound(grid.left), top: bound(grid.top), right: bound(grid.right), bottom: bound(grid.bottom) } });
+    setBusy(false);
+    if (result.error) { setError(result.error.message); return; }
+    setMode("");
+    changed();
+  };
   const [details, setDetails] = useState({ number: row.document.document_number ?? "", title: row.document.title, folder: row.document.folder_code, discipline: row.document.discipline ?? "", type: row.document.document_type ?? "drawing", originatorParty: row.document.originator_party_id ?? "", originatorName: row.document.originator_name ?? "", workPackage: row.document.work_package ?? "" });
   const [revision, setRevision] = useState(suggestNextRevision((row.latest ?? row.current)?.revision));
   // Review applies to the newer revision awaiting review; otherwise to the current one.
@@ -526,6 +547,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               </select>
             ) : (drawingLevels(data, []).find((item) => item.id === row.document.level_node_id)?.label ?? "–")}
           </dd></div> : null}
+          {row.document.document_type === "drawing" ? <div data-document-grid><dt>{text("Grid", "Stramien")}</dt><dd>{storedGrid ? `${storedGrid.columns[0]}-${storedGrid.columns[storedGrid.columns.length - 1]} / ${storedGrid.rows[0]}-${storedGrid.rows[storedGrid.rows.length - 1]}` : text("None: a pin does not fill the exact location", "Geen: een pin vult de exacte locatie niet")}</dd></div> : null}
           {row.document.work_package ? <div><dt>{text("Work package", "Werkpakket")}</dt><dd>{row.document.work_package}</dd></div> : null}
         </dl>
 
@@ -533,6 +555,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
           {canManage ? <button className={`ui-button ui-button--sm ${mode === "revision" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "revision" ? "" : "revision")}><FileUp size={14} /> {text("Upload new revision", "Nieuwe revisie uploaden")}</button> : null}
           {canReview && reviewTarget && !reviewTarget.superseded_at ? <button className={`ui-button ui-button--sm ${mode === "status" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "status" ? "" : "status")}>{text("Review status", "Beoordelingsstatus")}</button> : null}
           {canManage ? <button className={`ui-button ui-button--sm ${mode === "details" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "details" ? "" : "details")}>{text("Edit details", "Gegevens wijzigen")}</button> : null}
+          {canManage && row.document.document_type === "drawing" ? <button className={`ui-button ui-button--sm ${mode === "grid" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "grid" ? "" : "grid")}>{text("Drawing grid", "Stramien tekening")}</button> : null}
           {canManage || permissions.can("records.edit") ? <button className={`ui-button ui-button--sm ${mode === "link" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Record koppelen")}</button> : null}
         </div>
         {mode === "revision" ? (
@@ -568,6 +591,23 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
             </div>
             <p className="portal-note">{text("Changing the details does not change the revisions or their status. The change is kept in the document history.", "Wijzigen van de gegevens verandert de revisies en hun status niet. De wijziging blijft in de documenthistorie.")}</p>
             <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void saveDetails()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save details", "Gegevens opslaan")}</button></div>
+          </div>
+        ) : null}
+        {mode === "grid" ? (
+          <div className="portal-response-form" data-document-grid-edit>
+            <div className="form-grid form-grid-2">
+              <label className="form-field"><span>{text("Column labels (left to right)", "Kolomlabels (links naar rechts)")}</span><input value={grid.columns} maxLength={400} placeholder="A-H" onChange={(event) => setGrid({ ...grid, columns: event.target.value })} /></label>
+              <label className="form-field"><span>{text("Row labels (top to bottom)", "Rijlabels (boven naar beneden)")}</span><input value={grid.rows} maxLength={400} placeholder="1-12" onChange={(event) => setGrid({ ...grid, rows: event.target.value })} /></label>
+              <label className="form-field"><span>{text("Grid starts from the left (% of page width)", "Stramien begint vanaf links (% paginabreedte)")}</span><input inputMode="decimal" value={grid.left} onChange={(event) => setGrid({ ...grid, left: event.target.value })} /></label>
+              <label className="form-field"><span>{text("Grid ends at (% of page width)", "Stramien eindigt op (% paginabreedte)")}</span><input inputMode="decimal" value={grid.right} onChange={(event) => setGrid({ ...grid, right: event.target.value })} /></label>
+              <label className="form-field"><span>{text("Grid starts from the top (% of page height)", "Stramien begint vanaf boven (% paginahoogte)")}</span><input inputMode="decimal" value={grid.top} onChange={(event) => setGrid({ ...grid, top: event.target.value })} /></label>
+              <label className="form-field"><span>{text("Grid ends at (% of page height)", "Stramien eindigt op (% paginahoogte)")}</span><input inputMode="decimal" value={grid.bottom} onChange={(event) => setGrid({ ...grid, bottom: event.target.value })} /></label>
+            </div>
+            <p className="portal-note">{text("A pin or an area placed on this drawing then fills the exact location, e.g. Grid C/4. Labels: a range (A-H, 1-12) or a list (A, B, C).", "Een pin of gebied op deze tekening vult dan de exacte locatie, bv. Stramien C/4. Labels: een reeks (A-H, 1-12) of een lijst (A, B, C).")}</p>
+            <div className="portal-response-actions">
+              {storedGrid ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void saveGrid(true)}>{text("Remove grid", "Stramien verwijderen")}</button> : null}
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void saveGrid()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save grid", "Stramien opslaan")}</button>
+            </div>
           </div>
         ) : null}
         {mode === "status" ? (

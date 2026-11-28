@@ -499,6 +499,8 @@ export type DrawingPin = {
   created_at: string;
   updated_at?: string;
   version?: number;
+  /** G02 · L3: an area drawn on the page, [[x, y], ...] (0-1); x_ratio/y_ratio is its centre. */
+  area_points?: Array<[number, number]> | null;
 };
 
 export type NormalizedPoint = { x: number; y: number };
@@ -698,7 +700,7 @@ export async function loadProjectOperations(
     client.from("production_readiness_items").select("id,code,category,title,description,owner_hint,blocking,status,evidence,completed_at,sort_order").eq("organization_id", organizationId).order("sort_order"),
     pageAll((from, to) => client.from("visual_captures").select("id,building_id,file_id,location_node_id,day_report_id,capture_type,title,description,location_label,tour_name,tour_order,stack_id,spec,capture_number,captured_at,status,created_at").eq("project_id", projectId).order("captured_at", { ascending: false }).order("id").range(from, to), 10000),
     pageAll((from, to) => client.from("visual_annotations").select("id,capture_id,finding_id,coordinate_mode,x_ratio,y_ratio,yaw,pitch,title,description,severity,disposition,status,created_at").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
-    pageAll((from, to) => client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,linked_record_type,linked_record_id,linked_record_number,linked_record_title,note,status,created_at,updated_at,version").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,linked_record_type,linked_record_id,linked_record_number,linked_record_title,note,status,created_at,updated_at,version,area_points").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("drawing_markups").select("id,drawing_file_id,page_number,markup_type,geometry,color,stroke_width,text_content,status,created_at").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("media_folders").select("id,building_id,parent_id,name,folder_type,status,created_at").eq("project_id", projectId).eq("status", "active").order("name").order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("external_share_links").select("id,organization_id,project_id,building_id,source_type,source_id,source_number,title,summary,source_file_id,expires_at,revoked_at,view_count,last_viewed_at,created_by,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
@@ -2296,7 +2298,7 @@ export async function createDrawingPin(client: SupabaseClient, input: {
 export async function saveRecordDrawingPin(client: SupabaseClient, input: {
   recordType: "observation" | "inspection" | "register_entry" | "hse_event";
   recordId: string;
-  location: { fileId: string; pageNumber: number; xRatio: number; yRatio: number } | null;
+  location: { fileId: string; pageNumber: number; xRatio: number; yRatio: number; area?: Array<[number, number]> } | null;
   pins: DrawingPin[];
 }) {
   const active = input.pins.filter((pin) => pin.linked_record_type === input.recordType && pin.linked_record_id === input.recordId && pin.status === "active");
@@ -2307,11 +2309,17 @@ export async function saveRecordDrawingPin(client: SupabaseClient, input: {
     await voidDrawingPin(client, { pinId: pin.id, reason: location ? "The record was placed on another drawing or page" : "The pin was removed from the record" });
   }
   if (!location) return null;
+  const area = location.area?.length && location.area.length >= 3 ? location.area : null;
+  const sameArea = (pin: DrawingPin) => JSON.stringify(pin.area_points ?? null) === JSON.stringify(area);
+  // G02: the area is stored with the pin; its centre is the pin (set by the database from the corners).
+  const withArea = async (pin: DrawingPin) => (sameArea(pin) ? pin : setDrawingPinArea(client, { pinId: pin.id, points: area }));
   if (same) {
-    if (Math.abs(same.x_ratio - location.xRatio) < 1e-6 && Math.abs(same.y_ratio - location.yRatio) < 1e-6) return same;
-    return moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
+    if (Math.abs(same.x_ratio - location.xRatio) < 1e-6 && Math.abs(same.y_ratio - location.yRatio) < 1e-6 && sameArea(same)) return same;
+    if (area) return withArea(same);
+    const moved = await moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
+    return withArea(moved);
   }
-  return createDrawingPin(client, {
+  const created = await createDrawingPin(client, {
     drawingFileId: location.fileId,
     pageNumber: location.pageNumber,
     xRatio: location.xRatio,
@@ -2320,6 +2328,14 @@ export async function saveRecordDrawingPin(client: SupabaseClient, input: {
     linkedRecordId: input.recordId,
     idempotencyKey: `record-pin:${input.recordType}:${input.recordId}:${location.fileId}:${location.pageNumber}:${location.xRatio.toFixed(6)}:${location.yRatio.toFixed(6)}`.slice(0, 200),
   });
+  return area ? withArea(created) : created;
+}
+
+/** G02: gives a pin its area (or none); the database checks the corners and puts the pin at their centre. */
+export async function setDrawingPinArea(client: SupabaseClient, input: { pinId: string; points: Array<[number, number]> | null }) {
+  const result = await client.rpc("set_drawing_pin_area", { p_pin_id: input.pinId, p_points: input.points });
+  fail(result.error);
+  return result.data as DrawingPin;
 }
 
 /** The location a record's active pin gives back to its form (Form Steps & Location L4). */
@@ -2327,7 +2343,7 @@ export function recordPinLocation(pins: DrawingPin[], files: FileRecord[], recor
   const pin = pins.find((item) => item.linked_record_type === recordType && item.linked_record_id === recordId && item.status === "active");
   if (!pin) return null;
   const file = files.find((item) => item.id === pin.drawing_file_id);
-  return { fileId: pin.drawing_file_id, fileName: file?.original_name ?? pin.linked_record_number, pageNumber: pin.page_number, xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) };
+  return { fileId: pin.drawing_file_id, fileName: file?.original_name ?? pin.linked_record_number, pageNumber: pin.page_number, xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio), ...(pin.area_points?.length ? { area: pin.area_points } : {}) };
 }
 
 export async function moveDrawingPin(client: SupabaseClient, input: { pinId: string; xRatio: number; yRatio: number }) {

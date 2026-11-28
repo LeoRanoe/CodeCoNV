@@ -13,7 +13,7 @@
  *       entered in the approval dialog); without them the dialog's default, the requested cost / time impact.
  * WB-09 open at period end uses the record's close date (history), overdue is judged at the cut-off day.
  */
-import { addDays, dayDifference, daysBetween } from "./format.mjs";
+import { addDays, dayDifference, daysBetween, projectDayOf } from "./format.mjs";
 
 const inRange = (day, start, end) => Boolean(day) && day >= start && day <= end;
 const sum = (values) => values.reduce((total, value) => total + (Number(value) || 0), 0);
@@ -244,7 +244,7 @@ export function computeKpis(records, { start, end, cutoff, holidays = [], projec
   // Technical instructions (§5 row 17)
   const acknowledged = (row) => Boolean(String(row.spec.acknowledged_by ?? "").trim()) || row.acknowledged === true;
   const tiIssued = r("technical_instruction").filter((row) => inRange(row.day, start, end));
-  const tiOverdue = r("technical_instruction").filter((row) => row.day <= cutoff && row.isOpen && !acknowledged(row) && row.spec.response_required_by && String(row.spec.response_required_by).slice(0, 10) < cutoff);
+  const tiOverdue = r("technical_instruction").filter((row) => row.day <= cutoff && row.isOpen && !acknowledged(row) && row.spec.response_required_by && projectDayOf(row.spec.response_required_by) < cutoff);
 
   // Agreements (§5 row 18)
   const agreements = r("agreement");

@@ -1,6 +1,6 @@
 "use client";
 
-import { LocationDetailContext, LocationDrawingSinkContext } from "@/app/forms/location-block";
+import { LocationDetailContext, LocationDrawingSinkContext, LocationGridSinkContext } from "@/app/forms/location-block";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Check, Lock, Plus, X } from "lucide-react";
 import {
@@ -238,7 +238,13 @@ export function SpecFields({
     const drawingSink = fields.some((field) => field.key === "drawing_reference")
       ? (reference: string, revisionRef: string) => { if (!String(values.drawing_reference ?? "").trim()) setMany({ drawing_reference: reference, drawing_reference_ref: revisionRef }); }
       : null;
+    // G03: a pin on a drawing with a grid fills the exact location while it is empty or still the previous suggestion.
+    const gridKey = fields.some((field) => field.key === "exact_location") ? "exact_location" : fields.some((field) => field.key === "location_detail") ? "location_detail" : "";
+    const gridSink = gridKey
+      ? (fill: string, previous: string) => { const current = String(values[gridKey] ?? "").trim(); if (!current || current === previous) setMany({ [gridKey]: fill.slice(0, 120) }); }
+      : null;
     return (
+      <LocationGridSinkContext.Provider value={gridSink}>
       <LocationDrawingSinkContext.Provider value={drawingSink}>
       <LocationDetailContext.Provider value={locationDetail}>
       <section className="record-section spec-section sheet-form" aria-label={heading ?? text("Form", "Formulier")} data-spec-form={form} data-sheet-form={form}>
@@ -275,6 +281,7 @@ export function SpecFields({
       </section>
       </LocationDetailContext.Provider>
       </LocationDrawingSinkContext.Provider>
+      </LocationGridSinkContext.Provider>
     );
   }
   return (

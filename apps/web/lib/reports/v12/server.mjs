@@ -19,7 +19,7 @@ import { buildDataPackage } from "./data-package.mjs";
 import { filterPeriodSnapshot } from "../../forms/spec-facets.ts";
 import { scopeReportSnapshot } from "../report-scope.mjs";
 import { specForms } from "../../forms/spec-forms.ts";
-import { addDays } from "./format.mjs";
+import { addDays, projectDayOf } from "./format.mjs";
 
 const fail = (result) => { if (result?.error) throw Object.assign(new Error(result.error.message), { code: result.error.code }); return result?.data; };
 
@@ -72,7 +72,8 @@ export async function buildServerReport(client, request) {
   const type = reportTypeById(request.type);
   if (!type) throw new Error("REPORT_TYPE_UNKNOWN");
   const now = request.now ?? new Date();
-  const today = new Date(now.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+  // G10: "today" is the project day (America/Paramaribo), the same as the model's issue date and cut-off.
+  const today = projectDayOf(now.toISOString());
   const project = fail(await client.from("projects").select("id,code,name,client_name,start_date,organization_id").eq("id", request.projectId).maybeSingle());
   if (!project) throw new Error("REPORT_PROJECT_NOT_AVAILABLE");
   const settingsRow = fail(await client.from("project_settings").select("report_template_settings,report_header,report_footer").eq("project_id", request.projectId).maybeSingle());

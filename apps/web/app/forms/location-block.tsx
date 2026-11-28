@@ -2,11 +2,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, Lock, MapPin, X } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { DrawingLocationPicker, drawingLocationLabel, type DrawingLocation } from "@/app/drawing-location-picker";
 import { useSpecDirectory } from "@/app/forms/spec-directory";
 import { drawingChoices, hasOtherRevisions } from "@/lib/forms/drawing-choices.mjs";
+import { gridLocationText } from "@/lib/forms/drawing-grid.mjs";
 import { revisionReferenceText } from "@/lib/documents/document-register.mjs";
 import { useLanguage } from "@/lib/i18n";
 import type { FileRecord } from "@/lib/supabase/operations";
@@ -54,6 +55,13 @@ export const LocationDetailContext = createContext<ReactNode>(null);
  */
 export const LocationDrawingSinkContext = createContext<((reference: string, revisionRef: string) => void) | null>(null);
 
+/**
+ * G03 · Form Steps & Location L3: "Pin fills / suggests the Exact location text (grid / room) when the drawing has grid
+ * metadata; otherwise user completes text." The form takes the text (Grid C/4) while its exact location is empty or
+ * still holds the previous suggestion; a typed text is never overwritten.
+ */
+export const LocationGridSinkContext = createContext<((text: string, previous: string) => void) | null>(null);
+
 export function LocationBlock({
   id,
   client,
@@ -84,6 +92,8 @@ export function LocationBlock({
   const directory = useSpecDirectory();
   const detail = useContext(LocationDetailContext);
   const drawingSink = useContext(LocationDrawingSinkContext);
+  const gridSink = useContext(LocationGridSinkContext);
+  const lastGridText = useRef("");
   const [showAll, setShowAll] = useState(false);
   const [picking, setPicking] = useState(false);
   /** The drawing chosen in the dropdown (before the pin), so its building and level show at once. */
@@ -119,7 +129,10 @@ export function LocationBlock({
   const keep = (location: DrawingLocation) => {
     const choice = byFile.get(location.fileId);
     onChange({ ...location, documentId: choice?.documentId || undefined, revisionId: choice?.revisionId || undefined, revision: choice?.revision || undefined });
+    const fromGrid = gridLocationText(choice?.grid, location);
+    if (fromGrid && gridSink) { gridSink(fromGrid, lastGridText.current); lastGridText.current = fromGrid; }
   };
+  const gridText = value ? gridLocationText(byFile.get(value.fileId)?.grid, value) : "";
 
   return (
     <div className="location-block" data-location-block={id}>
@@ -138,13 +151,18 @@ export function LocationBlock({
           {drawings.length ? (
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => setPicking(true)}><MapPin size={14} /> {value ? text("Change on drawing", "Wijzigen op tekening") : text("Open the drawing", "Tekening openen")}</button>
           ) : null}
-          {value ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><X size={14} /> {text("Remove the pin", "Pin verwijderen")}</button> : null}
+          {value ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><X size={14} /> {value.area?.length ? text("Remove the area", "Gebied verwijderen") : text("Remove the pin", "Pin verwijderen")}</button> : null}
           {others ? (
             <label className="location-block-all">
               <input type="checkbox" checked={showAll} disabled={disabled} onChange={(event) => setShowAll(event.target.checked)} /> {text("Show other revisions", "Andere revisies tonen")}
             </label>
           ) : null}
         </div>
+        {gridText ? (
+          <p className="form-helper" data-location-grid>{text(`${gridText} · from the drawing grid; the exact location below is filled with it and stays editable.`, `${gridText} · uit het stramien van de tekening; de exacte locatie hieronder is ermee gevuld en blijft te wijzigen.`)}</p>
+        ) : value && !gridText && chosen ? (
+          <p className="form-helper" data-location-no-grid>{text("This drawing has no grid: type the exact location below.", "Deze tekening heeft geen stramien: typ de exacte locatie hieronder.")}</p>
+        ) : null}
         {value && chosen && !chosen.current ? (
           <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text(`Rev ${chosen.revision} is no longer the current revision. This record stays on Rev ${chosen.revision}; choose the drawing again for the current one.`, `Rev ${chosen.revision} is niet meer de geldende revisie. Dit record blijft op Rev ${chosen.revision}; kies de tekening opnieuw voor de geldende.`)}</p>
         ) : null}

@@ -46,10 +46,15 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
     queryFn: async () => {
       const [documents, revisions] = await Promise.all([
         // V5-03: the Location block takes a drawing's building and level, and pins the file of the chosen revision.
-        pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,level_node_id,discipline").eq("project_id", projectId).order("id").range(from, to), 50000),
+        // G03: and the drawing's grid, so a pin fills the exact location (Form Steps & Location L3).
+        pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,level_node_id,discipline,drawing_grid").eq("project_id", projectId).order("id").range(from, to), 50000),
         pageAll((from: number, to: number) => client.from("project_document_revisions").select("id,document_id,revision,review_status,uploaded_at,superseded_at,file_id").eq("project_id", projectId).order("id").range(from, to), 100000),
       ]);
       // A database before migration 202611270007 has no level column: read the register without it.
+      if (documents.error && /drawing_grid/.test(documents.error.message ?? "")) {
+        const withoutGrid = await pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,level_node_id,discipline").eq("project_id", projectId).order("id").range(from, to), 50000);
+        if (!withoutGrid.error) return { documents: (withoutGrid.data ?? []) as SpecDocument[], revisions: (revisions.data ?? []) as SpecRevision[] };
+      }
       if (documents.error && /level_node_id/.test(documents.error.message ?? "")) {
         const older = await pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,discipline").eq("project_id", projectId).order("id").range(from, to), 50000);
         return { documents: (older.data ?? []) as SpecDocument[], revisions: (revisions.data ?? []) as SpecRevision[] };

@@ -16,9 +16,9 @@ const supported = new Set(["application/pdf", "image/jpeg", "image/png", "image/
 
 /**
  * @typedef {{ id: string, building_id: string | null, original_name: string, mime_type: string, category: string, status: string, document_code?: string | null }} DrawingFile
- * @typedef {{ id: string, document_number: string | null, title: string, current_revision_id: string | null, document_type?: string | null, building_ids?: string[] | null, level_node_id?: string | null }} RegisterDocument
+ * @typedef {{ id: string, document_number: string | null, title: string, current_revision_id: string | null, document_type?: string | null, building_ids?: string[] | null, level_node_id?: string | null, drawing_grid?: import("./drawing-grid.mjs").DrawingGrid | null }} RegisterDocument
  * @typedef {{ id: string, document_id: string, revision: string, review_status: string, superseded_at: string | null, file_id?: string | null }} RegisterRevision
- * @typedef {{ file: DrawingFile, documentId: string, revisionId: string, revision: string, reviewStatus: string, current: boolean, standard: boolean, buildingId: string, levelNodeId: string, label: string }} DrawingChoice
+ * @typedef {{ file: DrawingFile, documentId: string, revisionId: string, revision: string, reviewStatus: string, current: boolean, standard: boolean, buildingId: string, levelNodeId: string, label: string, grid: import("./drawing-grid.mjs").DrawingGrid | null }} DrawingChoice
  */
 
 /**
@@ -56,11 +56,13 @@ export function drawingChoices(files, documents, revisions, { buildingId = "", i
       buildingId: document.building_ids?.[0] ?? file.building_id ?? "",
       levelNodeId: document.level_node_id ?? "",
       label: `${document.document_number ? `${document.document_number} · ` : ""}${document.title} · Rev ${revision.revision}`,
+      // G03: the grid of the drawing (register), so a pin or an area names its grid cell(s).
+      grid: document.drawing_grid ?? null,
     });
   }
   for (const file of usable.values()) {
     if (registered.has(file.id) || file.category !== "drawing") continue;
-    out.push({ file, documentId: "", revisionId: "", revision: "", reviewStatus: "", current: true, standard: true, buildingId: file.building_id ?? "", levelNodeId: "", label: file.original_name.replace(/\.[^.]+$/, "") });
+    out.push({ file, documentId: "", revisionId: "", revision: "", reviewStatus: "", current: true, standard: true, buildingId: file.building_id ?? "", levelNodeId: "", label: file.original_name.replace(/\.[^.]+$/, ""), grid: null });
   }
   const rank = (choice) => (buildingId && choice.buildingId === buildingId ? 0 : choice.buildingId ? 2 : 1);
   return out.sort((left, right) => rank(left) - rank(right) || Number(right.standard) - Number(left.standard) || left.label.localeCompare(right.label));

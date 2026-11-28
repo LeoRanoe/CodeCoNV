@@ -491,10 +491,12 @@ export function MediaLibraryWorkspace({
     if (!assetsMode && (!libraryBuildingId || pendingCapture.some(({ details }) =>
       !photoPurposes.includes(details.purpose ?? "") || (details.purpose === "Other" && !details.purposeOther?.trim())
         || !(photoPurposeCategories[details.purpose ?? ""] ?? []).some((option) => option.value === details.photoCategory)
+        // G03 / D-59: Photos row 9, the exact location is required; quick capture has no drawing, so it is typed.
+        || !details.locationDetail?.trim()
     ))) {
       setFieldError(text(
-        "Select a work location and a purpose for every photo. If you choose Other, explain it in the photo details.",
-        "Selecteer een werklocatie en een doel voor elke foto. Licht Overig toe in de fotodetails.",
+        "Select a work location, an exact location and a purpose for every photo. If you choose Other, explain it in the photo details.",
+        "Selecteer een werklocatie, een exacte locatie en een doel voor elke foto. Licht Overig toe in de fotodetails.",
       ));
       return;
     }
@@ -882,6 +884,18 @@ export function MediaLibraryWorkspace({
                   <option value="">{text("Choose for all photos…", "Kies voor alle foto's…")}</option>
                   {(photoPurposeCategories[pendingCapture[0].details.purpose] ?? []).map((option) => <option key={option.value} value={option.value}>{specLabel(option.value, language)}</option>)}
                 </select>
+              </label>
+            ) : null}
+            {/* G03 / D-59: the exact location, for all photos at once; a photo's own detail can still differ. */}
+            {!assetsMode ? (
+              <label className="form-field">
+                <span>{text("Exact location / grid / level", "Exacte locatie / stramien / niveau")} *</span>
+                <input maxLength={120} placeholder={text("Grid / room, e.g. Level 1, grids B-C / 2-3", "Stramien / ruimte, bv. Niveau 1, stramien B-C / 2-3")}
+                  value={pendingCapture.every(({ details }) => (details.locationDetail ?? "") === (pendingCapture[0]!.details.locationDetail ?? "")) ? pendingCapture[0]!.details.locationDetail ?? "" : ""}
+                  onChange={(event) => {
+                    const locationDetail = event.target.value;
+                    setPendingCapture((photos) => photos.map((photo) => ({ ...photo, details: { ...photo.details, locationDetail } })));
+                  }} />
               </label>
             ) : null}
             <PhotoEvidenceList

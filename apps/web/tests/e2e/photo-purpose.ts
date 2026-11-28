@@ -10,4 +10,7 @@ export async function choosePhotoPurpose(review: Locator, purpose: string) {
   await category.waitFor({ state: "visible" });
   const values = await category.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value).filter(Boolean));
   if (values.length) await category.selectOption(values[0]);
+  // G03 / D-59: the exact location is required on quick capture too.
+  const exact = review.getByLabel(/^Exact location \/ grid \/ level/);
+  if (await exact.count() && !(await exact.first().inputValue())) await exact.first().fill("Level 1, grid B/2");
 }
