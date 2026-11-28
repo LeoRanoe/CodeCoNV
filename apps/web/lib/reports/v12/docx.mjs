@@ -14,7 +14,7 @@
  * - Executive Summary and Narrative are Word content controls (w:sdt) named ExecutiveSummary and Narrative (§12.3).
  */
 import {
-  AlignmentType, BorderStyle, Bookmark, Document, ExternalHyperlink, Footer, Header, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak,
+  AlignmentType, BorderStyle, Bookmark, LineRuleType, Document, ExternalHyperlink, Footer, Header, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak,
   PageNumber, PageOrientation, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableOfContents, TableRow, TabStopType, TextRun, VerticalAlign, WidthType,
 } from "docx";
 import JSZip from "jszip";
@@ -44,6 +44,7 @@ export async function renderReportDocx(model, assets = {}) {
 
   const headerFor = () => new Header({
     children: [new Paragraph({
+      spacing: { line: 240, lineRule: LineRuleType.AUTO },
       border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: c.accent, space: 4 } },
       tabStops: [{ type: TabStopType.RIGHT, position: 20000 }],
       children: [
@@ -127,7 +128,7 @@ export async function renderReportDocx(model, assets = {}) {
       rows.push(new TableRow({ cantSplit: true, children: [...slice, ...Array(perRow - slice.length).fill(null)].map((photo) => new TableCell({
         borders: noBorders, width: { size: cellWidth, type: WidthType.DXA }, margins: { top: 60, bottom: 120, left: 60, right: 60 },
         children: photo ? [
-          new Paragraph({ alignment: AlignmentType.CENTER, children: assets.photos?.get(photo.id) ? [new ImageRun({ type: "jpg", data: assets.photos.get(photo.id).bytes, transformation: fit(assets.photos.get(photo.id), (cellWidth - 160) / 566.93, maxHeightCm), altText: { name: `Photo ${photo.number}`, description: photoCaption(photo), title: photo.recordId } })] : [run(`[photo ${photo.number} not available]`, { size: 16, italics: true })] }),
+          new Paragraph({ spacing: { line: 240, lineRule: LineRuleType.AUTO }, alignment: AlignmentType.CENTER, children: assets.photos?.get(photo.id) ? [new ImageRun({ type: "jpg", data: assets.photos.get(photo.id).bytes, transformation: fit(assets.photos.get(photo.id), (cellWidth - 160) / 566.93, maxHeightCm), altText: { name: `Photo ${photo.number}`, description: photoCaption(photo), title: photo.recordId } })] : [run(`[photo ${photo.number} not available]`, { size: 16, italics: true })] }),
           new Paragraph({ children: [photo.link ? new ExternalHyperlink({ link: photo.link, children: [run(photoCaption(photo), { size: 14, color: "404040" })] }) : run(photoCaption(photo), { size: 14, color: "404040" })] }),
         ] : [new Paragraph({ children: [] })],
       })) }));
@@ -143,7 +144,7 @@ export async function renderReportDocx(model, assets = {}) {
         borders: cellBorders, width: { size: width, type: WidthType.DXA }, margins: { top: 80, bottom: 80, left: 100, right: 100 },
         children: [
           new Paragraph({ shading: { type: ShadingType.CLEAR, fill: c.label, color: "auto" }, children: [run(box.label, { bold: true, size: 18 })] }),
-          new Paragraph({ spacing: { before: 80, after: 80 }, children: box.pending ? [run(box.pendingText, { italics: true, size: 18, color: c.orange })] : assets.signatures?.get(box.image) ? [new ImageRun({ type: "png", data: assets.signatures.get(box.image).bytes, transformation: fit(assets.signatures.get(box.image), 6, 1.6) })] : [run("(signed in the app; image not stored)", { size: 16, italics: true })] }),
+          new Paragraph({ spacing: { before: 80, after: 80, line: 240, lineRule: LineRuleType.AUTO }, children: box.pending ? [run(box.pendingText, { italics: true, size: 18, color: c.orange })] : assets.signatures?.get(box.image) ? [new ImageRun({ type: "png", data: assets.signatures.get(box.image).bytes, transformation: fit(assets.signatures.get(box.image), 6, 1.6) })] : [run("(signed in the app; image not stored)", { size: 16, italics: true })] }),
           new Paragraph({ children: [run(box.name || "", { bold: true, size: 18 })] }),
           new Paragraph({ children: [run([box.position, box.company].filter(Boolean).join(" · "), { size: 16 })] }),
           new Paragraph({ children: [run(box.at ? `${w.date}: ${box.at}` : "", { size: 16 })] }),
@@ -154,7 +155,7 @@ export async function renderReportDocx(model, assets = {}) {
   const renderChart = (block, contentWidth, index) => {
     const image = assets.charts?.get(index);
     if (!image) return [];
-    return [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ type: "png", data: image.bytes, transformation: fit(image, contentWidth / 566.93, 7), altText: { name: block.title, description: block.bars.map((bar) => `${bar.label}: ${bar.value}`).join(", "), title: block.title } })] }), para([run(block.title, { size: 16, italics: true })], { alignment: AlignmentType.CENTER })];
+    return [new Paragraph({ spacing: { line: 240, lineRule: LineRuleType.AUTO }, alignment: AlignmentType.CENTER, children: [new ImageRun({ type: "png", data: image.bytes, transformation: fit(image, contentWidth / 566.93, 7), altText: { name: block.title, description: block.bars.map((bar) => `${bar.label}: ${bar.value}`).join(", "), title: block.title } })] }), para([run(block.title, { size: 16, italics: true })], { alignment: AlignmentType.CENTER })];
   };
   const ownTextParagraphs = (text) => text.split(/\n{2,}|\n(?=[-•*] )/).flatMap((chunkText) => chunkText.split("\n")).filter((line) => line.trim()).map((line) => {
     const bullet = /^\s*[-•*]\s+/.test(line);
@@ -181,7 +182,7 @@ export async function renderReportDocx(model, assets = {}) {
       case "drawing_pin": {
         const excerpt = assets.drawings?.get(block.id);
         return [
-          ...(excerpt ? [new Paragraph({ keepNext: true, children: [new ImageRun({ type: "jpg", data: excerpt.bytes, transformation: fit(excerpt, contentWidth / 566.93, 8), altText: { name: "Drawing excerpt", description: block.caption, title: block.caption } })] })] : []),
+          ...(excerpt ? [new Paragraph({ spacing: { line: 240, lineRule: LineRuleType.AUTO }, keepNext: true, children: [new ImageRun({ type: "jpg", data: excerpt.bytes, transformation: fit(excerpt, contentWidth / 566.93, 8), altText: { name: "Drawing excerpt", description: block.caption, title: block.caption } })] })] : []),
           para([run(`${model.meta.language === "nl" ? "Locatie op tekening" : "Location on drawing"}: ${block.caption}`, { size: 16, italics: !excerpt })]),
         ];
       }
@@ -204,7 +205,7 @@ export async function renderReportDocx(model, assets = {}) {
   const firstChildren = [];
   if (model.type.cover) {
     firstChildren.push(
-      ...(assets.logo ? [new Paragraph({ spacing: { after: 400 }, children: [new ImageRun({ type: "png", data: assets.logo.bytes ?? assets.logo, transformation: fit(assets.logo, 7, 3) })] })] : []),
+      ...(assets.logo ? [new Paragraph({ spacing: { after: 400, line: 240, lineRule: LineRuleType.AUTO }, children: [new ImageRun({ type: "png", data: assets.logo.bytes ?? assets.logo, transformation: fit(assets.logo, 7, 3) })] })] : []),
       new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: c.accent, space: 4 } }, spacing: { after: 200 }, children: [run(meta.project.name, { size: 24, color: c.headerFooter })] }),
       new Paragraph({ heading: HeadingLevel.TITLE, spacing: { after: 300 }, children: [run(meta.title, { size: 40, bold: true })] }),
       ...renderKv({ rows: [
@@ -259,10 +260,12 @@ export async function renderReportDocx(model, assets = {}) {
     numbering: { config: [{ reference: "own-bullets", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: cm(0.75), hanging: cm(0.45) } } } }] }] },
     styles: {
       default: {
-        document: { run: { font, size: 20, color: c.text }, paragraph: { spacing: { after: 80, line: 264 } } },
-        heading1: { run: { font, size: 28, bold: true, color: c.text }, paragraph: { spacing: { before: 280, after: 140 }, shading: { type: ShadingType.CLEAR, fill: c.heading1, color: "auto" }, keepNext: true, outlineLevel: 0 } },
-        heading2: { run: { font, size: 24, bold: true, color: c.text }, paragraph: { spacing: { before: 200, after: 100 }, shading: { type: ShadingType.CLEAR, fill: c.heading2, color: "auto" }, keepNext: true, outlineLevel: 1 } },
-        title: { run: { font, size: 40, bold: true, color: c.text } },
+        // R3: exact line heights (12.5 pt for 10 pt text, which also holds the 9 pt table text) so Word and LibreOffice
+        // measure every line alike; paragraphs that hold an image keep an automatic height.
+        document: { run: { font, size: 20, color: c.text }, paragraph: { spacing: { after: 80, line: 250, lineRule: LineRuleType.EXACT } } },
+        heading1: { run: { font, size: 28, bold: true, color: c.text }, paragraph: { spacing: { before: 280, after: 140, line: 340, lineRule: LineRuleType.EXACT }, shading: { type: ShadingType.CLEAR, fill: c.heading1, color: "auto" }, keepNext: true, outlineLevel: 0 } },
+        heading2: { run: { font, size: 24, bold: true, color: c.text }, paragraph: { spacing: { before: 200, after: 100, line: 300, lineRule: LineRuleType.EXACT }, shading: { type: ShadingType.CLEAR, fill: c.heading2, color: "auto" }, keepNext: true, outlineLevel: 1 } },
+        title: { run: { font, size: 40, bold: true, color: c.text }, paragraph: { spacing: { line: 480, lineRule: LineRuleType.EXACT } } },
       },
       paragraphStyles: [{ id: "ReportFooter", name: "Report Footer", basedOn: "Normal", run: { font, size: 14, color: c.headerFooter }, paragraph: { spacing: { after: 0 } } }],
     },
