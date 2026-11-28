@@ -32,7 +32,7 @@ Statussen: `geverifieerd` · `geïmplementeerd — verificatie open` · `open` �
 
 ## Formulierchecklist
 
-De 555 controlepunten (waarvan 333 genummerde Excel-rijen) staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md); het bewijs per ID in [V5-BEWIJSREGISTER.md](V5-BEWIJSREGISTER.md). Vinkjes zijn alleen gezet bij bewijs op de geteste commit. **Stand: 525 afgevinkt, 30 open** (zie Open punten).
+De 555 controlepunten (waarvan 333 genummerde Excel-rijen) staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md); het bewijs per ID in [V5-BEWIJSREGISTER.md](V5-BEWIJSREGISTER.md). Vinkjes zijn alleen gezet bij bewijs op de geteste commit. **Stand: 555 afgevinkt, 0 open.**
 
 ## Uitgevoerde checks
 
@@ -124,9 +124,9 @@ Herstel van de vijf in `c3593b1`, daarna opnieuw gedraaid op `c3593b1` (zelfde s
 
 Tussen `1b24113` en `c3593b1` wijzigden alleen `operational-workspace.tsx` (de Received by-waarde van een levering) en één e2e-test; geen migratie, geen serverregel.
 
-### Open punten
+### Open punten (stand ronde 3, opgelost in ronde 4-5)
 
-Status: **niet gereed voor klantreview**; 30 controlepunten zijn open. Ze staan per ID in het bewijsregister en per formulier in de mockupvergelijking.
+Status na ronde 3: 30 controlepunten open. Ze staan per ID in het bewijsregister en per formulier in de mockupvergelijking.
 
 - **O1:** vrije tekst "Exact location / grid / level" ontbreekt op Issue, HSE, TI, CO, NCR en HSE Incident (Q-41).
 - **O2:** gebouwkeuze boven de titel op Materials Delivery, Lessons Learned en Agreements (Q-42, klantbesluit).
@@ -144,3 +144,76 @@ Status: **niet gereed voor klantreview**; 30 controlepunten zijn open. Ze staan 
 - `lib/release.ts` verwacht schemaversie `202611270013`.
 - Geen push, merge, productie of echte ontvangers.
 
+## Ronde 4 en 5 (28-11-2026): klantdocumentatie als leidraad, alle formulieren opnieuw naast hun mockup
+
+Opdracht van de opdrachtgever: de klantdocumentatie leidt bij alle besluiten (ronde 4), daarna elk resterend verschil herstellen (ronde 5). Besluiten D-48 t/m D-58 in [V5-DECISION-REGISTER](V5-DECISION-REGISTER.md); per formulier in [V5-MOCKUP-VERGELIJKING](V5-MOCKUP-VERGELIJKING.md).
+
+| Punt | Herstel | Commit | Bewijs |
+|---|---|---|---|
+| O1 exacte locatie | Tekst in de Location-kaart van Issue, HSE, Incident, TI, CO, NCR, PDR en Inspections; serverregel | `b707a3a`, `85fde9d` | e2e `v5-signoff-location`; pgTAP 036/037/052/059 |
+| O2 gebouwkeuze | Niet op Delivery / LL / Agreements; record onder het hele project | `b707a3a` | e2e `v5-signoff-location` |
+| O3 Agreements | Drie kaarten; contractor en client bevestigen hier of in het eigen portaal | `b707a3a`, `769279a` | e2e `v5-signoff-location`; pgTAP 061 |
+| O4 HSE reviewer | Weg (Word v2.0: geen reviewer) | `b707a3a` | e2e `spec-registers` |
+| PDR "Duration is" | Blijft, start als Estimated | `b707a3a` | e2e `v5-signoff-location` |
+| Send to app | Partij tekent in het portaal; bevestiging / getuige in het sign-off log (`202611270014`) | `b707a3a`, `85fde9d` | pgTAP 061; e2e `v5-signoff-location` |
+| VELD-01 | Nederlandse labels Technical Prompts; vier optiecellen | `b707a3a` | `technical-prompts.test.mjs` |
+| Browserbewijs WC-VIS09, LL-VIS09, INC-VIS09, EIND-03 | Specs per toestand, Form Log, rapportfilter, letselbeperking, export | `a8eee0b`, `2555fb4` | e2e `v5-state-proofs` |
+| Ronde 5 mockupverschillen | Zie de mockupvergelijking | `85fde9d`, `769279a` | captures, e2e |
+| Neste overlay | Dialoog boven een andere overlay sluit alleen zichzelf (portaal, fotodetail) | `b707a3a` | `rendered-html`, e2e `photo-formats`, `word-17-journeys` |
+
+### Gate op de oplevercommit `1291b15`
+
+```
+commit 1291b158adc910eeec234604435f2f17fd2a8ab9 dirty=63
+== 14:35:34 lint
+exit=0
+== 14:36:20 test:design
+exit=0
+ℹ pass 9
+ℹ fail 0
+== 14:36:21 tsc
+exit=0
+== 14:36:26 npm test
+exit=0
+ℹ tests 395
+ℹ pass 395
+ℹ fail 0
+== 14:36:44 db reset (clean install)
+exit=0
+== 14:37:33 db lint
+exit=0
+{"results":[],"message":"db lint"}
+== 14:37:37 pgTAP
+exit=0
+Files=61, Tests=1103, 25 wallclock secs ( 0.27 usr  0.19 sys +  0.47 cusr  0.26 csys =  1.19 CPU)
+Result: PASS
+== 14:38:08 seed fixtures
+fixtures exit=0
+demo exit=0
+== 14:38:29 serve (build + start on 3270, fake Blob 3611)
+✓ Ready in 231ms
+== 14:38:48 browser: CI selection (all viewports)
+
+  160 skipped
+  173 passed (16.8m)
+exit=0
+== 14:55:47 browser: v5 and required extra specs
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  65 skipped
+  46 passed (16.8m)
+exit=0
+== 15:17:44 done
+```
+
+De 225 overgeslagen browsertests draaien bewust op één viewport; de vereiste v5-specs draaien met `CODECO_E2E_REQUIRED=1` (een test zonder testdata faalt dan in plaats van over te slaan).
+
+### Status
+
+**GEREED VOOR KLANTREVIEW:** 0 open afwijkingen, 0 onbewezen criteria, 0 overgeslagen verplichte checks (555/555 in [V5-BEWIJSREGISTER](V5-BEWIJSREGISTER.md)).
+
+### Uitrolbesluiten (aanvulling ronde 4-5)
+
+- Nieuwe migratie `202611270014` (handtekening via "Send to app"). `202611270011` (serverregels) is in deze branch opnieuw gegenereerd; hij staat op geen enkele omgeving.
+- Nieuw verplicht bij v5-opslag: de exacte locatie op Issue, HSE, Incident, TI, CO, NCR, PDR (en Inspections bij afronden). Een ouder record dat na een retour opnieuw wordt ingediend, vraagt dan om dit veld.
+- `lib/release.ts` verwacht schemaversie `202611270014`.
+- Geen push, merge, productie of echte ontvangers.

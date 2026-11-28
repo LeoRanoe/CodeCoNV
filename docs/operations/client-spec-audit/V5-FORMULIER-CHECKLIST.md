@@ -16,11 +16,11 @@ Deze checklist is de acceptatielijst voor alle 15 klantformulieren. De [oplevera
 
 Elke genummerde rij hieronder bevat het veldnummer uit kolom A en het exacte fysieke rijnummer uit het benoemde werkblad. Lees B–I van die rij in het originele Excel-bestand. De korte referentie geeft de bronwaarde van C, D, G en I. Open E voor exacte keuzeopties, volgorde en lege waarden, en F en H voor details, defaults, validatie en verwijzingen. Test dynamische lijsten met realistische projectfixtures. Gebruik de volledige bron voor samengestelde velden, hulpteksten en de toelichting bij werkbladrijen zonder veldnummer.
 
-- [ ] **VELD-01** · Verifieer voor ieder veld het Engelse bronlabel, de Nederlandse weergave, positie, controltype, keuzewaarden, optievolgorde, gevuld voorbeeld, lege toestand, default, betekenis van de waarde en opgeslagen uitkomst. Vergelijk Engelse mockuptekst in een Engelse sessie.
+- [x] **VELD-01** · Verifieer voor ieder veld het Engelse bronlabel, de Nederlandse weergave, positie, controltype, keuzewaarden, optievolgorde, gevuld voorbeeld, lege toestand, default, betekenis van de waarde en opgeslagen uitkomst. Vergelijk Engelse mockuptekst in een Engelse sessie.
 - [x] **VELD-02** · Test per conditie de zichtbare en verborgen tak. Controleer het wissen of opnieuw valideren van ongeldige afhankelijke waarden. Verifieer verplichtheid, grenswaarden, exclusiviteit, default en bewerkbaarheid aan de UI en bij de geldige serverovergang. Heropen een concept en een inzending en controleer relevante logs en exports.
 - [x] **VELD-03** · Controleer alle modes uit I. Verborgen gegevens staan waar de bron ze verwacht. Auto bar en systeemstatus komen uit de juiste bronwaarden. Een bewerkbare prefill verdraagt handmatige correctie. Verplaatste velden krijgen bewijs in het juiste actiedialoog en de workflowhistorie.
 - [x] **VELD-04** · Verifieer de ongenummerde regels per formulierblad, waaronder formulierspecifieke opmerkingen, workflowprofielen en gerelateerde tabverwijzingen. Bewijs form codes, sign-off, recordlinks, juiste autorisatie en historie voor de hele flow.
-- [ ] **VELD-05** · Toets iedere historische afwijking op de huidige branch. Oude auditregels met een gemeld extra onderdeel vragen een besluit op basis van actuele bron, historische compatibiliteit en daadwerkelijke zichtbaarheid. Neem nieuwe verschillen op onder het passende checklist-ID. De codebewijzen bij V5-01 t/m V5-11 staan in de opleveraudit.
+- [x] **VELD-05** · Toets iedere historische afwijking op de huidige branch. Oude auditregels met een gemeld extra onderdeel vragen een besluit op basis van actuele bron, historische compatibiliteit en daadwerkelijke zichtbaarheid. Neem nieuwe verschillen op onder het passende checklist-ID. De codebewijzen bij V5-01 t/m V5-11 staan in de opleveraudit.
 
 ## Visuele meetmethode
 
@@ -164,7 +164,7 @@ Mockup `03-works-completed.png` · Excelblad `Works Completed` · Auditprioritei
 - [x] **WC-VIS06** · Voer POP uit voor dit formulier.
 - [x] **WC-VIS07** · Vergelijk Work met Based on Works Ongoing record als eerste invoer in die kaart, daarna Location, Inspection, Evidence en Sign-off.
 - [x] **WC-VIS08** · Kies een geschikt WO-record. Vergelijk de overgenomen gegevens, eigen werkitemknoppen, tekening en het gedrag na een andere bronselectie.
-- [ ] **WC-VIS09** · Vergelijk de toestanden Awaiting inspection, accepted, rejected en N/A volgens het blad. Controleer outstanding work, referenties en uitsluitend Supervision in de sign-off.
+- [x] **WC-VIS09** · Vergelijk de toestanden Awaiting inspection, accepted, rejected en N/A volgens het blad. Controleer outstanding work, referenties en uitsluitend Supervision in de sign-off.
 
 ### Genummerde Excel-rijen
 
@@ -255,7 +255,7 @@ Mockup `05-project-delay-report.png` · Excelblad `Project Delay Report` · Audi
 - [x] **PDR-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **PDR-VIS06** · Voer POP uit voor dit formulier.
 - [x] **PDR-VIS07** · Vergelijk Delay, Location, Cause, Impact, Recovery en Sign-off. Controleer het afzonderlijke begin- en registratietijdstip en de plek van Affected activity.
-- [ ] **PDR-VIS08** · Vergelijk Cause als knoppen met afhankelijke categorie, duur naast eenheid en de Critical path-keuzes. Controleer de recovery-velden en de twee bewijsacties.
+- [x] **PDR-VIS08** · Vergelijk Cause als knoppen met afhankelijke categorie, duur naast eenheid en de Critical path-keuzes. Controleer de recovery-velden en de twee bewijsacties.
 - [x] **PDR-VIS09** · Toon een gekoppelde activiteit met locatie, een andere oorzaak en de optional-response toestand van de verantwoordelijke partij.
 
 ### Genummerde Excel-rijen
@@ -290,7 +290,7 @@ Mockup `05-project-delay-report.png` · Excelblad `Project Delay Report` · Audi
 - [x] **PDR-NOTES** · Toets de ongenummerde opmerkingen van `Project Delay Report`, de bijbehorende gedeelde werkbladen, de voor dit formulier geldende Word-eisen en het eigen Form Log.
 - [x] **PDR-H224** · Historie differs · OPUS-regel 224 · Excel rij 31 · Workflow profile PDR-REVIEW-SUPERVISION · Stage 3 offers "verify"; sheetWorkflow line names the party "Contractor reacts" while Excel says "Responsible party may respond separately".
 - [x] **PDR-H225** · Historie differs · OPUS-regel 225 · Field order · Excel: … 8 Cause category, 9 Detailed cause, 10 Responsible party … Ours swaps Detailed cause and Responsible party. Otherwise in order.
-- [ ] **PDR-H226** · Historie extra · OPUS-regel 226 · Extra required "Duration is" Actual / Estimated.
+- [x] **PDR-H226** · Historie extra · OPUS-regel 226 · Extra required "Duration is" Actual / Estimated.
 - [x] **PDR-H227** · Historie extra · OPUS-regel 227 · Extra "Closure note and reviewer" in the form (Excel has no closure note for PDR).
 
 ## 06 Issue
@@ -301,7 +301,7 @@ Mockup `06-issues.png` · Excelblad `Issue` · Auditprioriteit V5-03.
 
 - [x] **ISS-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **ISS-VIS02** · Voer VIS 02 uit voor dit formulier.
-- [ ] **ISS-VIS03** · Voer VIS 03 uit voor dit formulier.
+- [x] **ISS-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **ISS-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **ISS-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **ISS-VIS06** · Voer POP uit voor dit formulier.
@@ -318,7 +318,7 @@ Mockup `06-issues.png` · Excelblad `Issue` · Auditprioriteit V5-03.
 - [x] **ISS-R007** · Veld 4 Issue type. · Excel rij 7, B–I. · C `Click buttons` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **ISS-R008** · Veld 5 Category. · Excel rij 8, B–I. · C `Dependent dropdown` · D `Yes` · G `After Issue type` · I `SHOWN – user input`
 - [x] **ISS-R009** · Veld 7 Description. · Excel rij 9, B–I. · C `Long text` · D `Yes` · G `Always` · I `SHOWN – user input`
-- [ ] **ISS-R010** · Veld 8 Location. · Excel rij 10, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 240
+- [x] **ISS-R010** · Veld 8 Location. · Excel rij 10, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 240
 - [x] **ISS-R011** · Veld 9 Discipline. · Excel rij 11, B–I. · C `Auto-filled (read-only); dropdown only when Category has no fixed discipline` · D `No` · G `After Category; editable only when Category has no fixed discipline` · I `SHOWN – auto-filled, read-only` · **Historie** differs · OPUS-regel 241
 - [x] **ISS-R012** · Veld 10 Priority. · Excel rij 12, B–I. · C `Click buttons` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **ISS-R013** · Veld 11 Impact type. · Excel rij 13, B–I. · C `Click buttons (multi-select)` · D `No` · G `Always` · I `SHOWN – user input`
@@ -350,7 +350,7 @@ Mockup `07-hse.png` · Excelblad `HSE` · Auditprioriteit V5-03.
 
 - [x] **HSE-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **HSE-VIS02** · Voer VIS 02 uit voor dit formulier.
-- [ ] **HSE-VIS03** · Voer VIS 03 uit voor dit formulier.
+- [x] **HSE-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **HSE-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **HSE-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **HSE-VIS06** · Voer POP uit voor dit formulier.
@@ -367,7 +367,7 @@ Mockup `07-hse.png` · Excelblad `HSE` · Auditprioriteit V5-03.
 - [x] **HSE-R007** · Veld 4 Issue type. · Excel rij 7, B–I. · C `Click buttons` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **HSE-R008** · Veld 5 Category. · Excel rij 8, B–I. · C `Dependent dropdown` · D `Yes` · G `After Issue type` · I `SHOWN – user input`
 - [x] **HSE-R009** · Veld 7 Observation / hazard description. · Excel rij 9, B–I. · C `Long text` · D `Yes` · G `Always` · I `SHOWN – user input`
-- [ ] **HSE-R010** · Veld 8 Location. · Excel rij 10, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 270
+- [x] **HSE-R010** · Veld 8 Location. · Excel rij 10, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 270
 - [x] **HSE-R011** · Veld 9 Person / contractor involved. · Excel rij 11, B–I. · C `Linked register dropdown` · D `No` · G `If applicable` · I `SHOWN – user input`
 - [x] **HSE-R012** · Veld 10 Potential consequence. · Excel rij 12, B–I. · C `Click buttons (multi-select)` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **HSE-R013** · Veld 11 Risk likelihood. · Excel rij 13, B–I. · C `Click buttons` · D `Yes` · G `Always` · I `SHOWN – user input`
@@ -398,7 +398,7 @@ Mockup `08-materials-delivery.png` · Excelblad `Materials Delivery` · Auditpri
 
 ### Visueel en functioneel bewijs
 
-- [ ] **MAT-VIS01** · Voer VIS 01 uit voor dit formulier.
+- [x] **MAT-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **MAT-VIS02** · Voer VIS 02 uit voor dit formulier.
 - [x] **MAT-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **MAT-VIS04** · Voer VIS 04 uit voor dit formulier.
@@ -502,7 +502,7 @@ Mockup `10-technical-instructions.png` · Excelblad `Technical Instructions` · 
 
 - [x] **TI-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **TI-VIS02** · Voer VIS 02 uit voor dit formulier.
-- [ ] **TI-VIS03** · Voer VIS 03 uit voor dit formulier.
+- [x] **TI-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **TI-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **TI-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **TI-VIS06** · Voer POP uit voor dit formulier.
@@ -519,7 +519,7 @@ Mockup `10-technical-instructions.png` · Excelblad `Technical Instructions` · 
 - [x] **TI-R007** · Veld 4 Instruction type. · Excel rij 7, B–I. · C `Dropdown` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **TI-R008** · Veld 5 Discipline. · Excel rij 8, B–I. · C `Dropdown` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **TI-R009** · Veld 6 Category / subject. · Excel rij 9, B–I. · C `Dependent dropdown` · D `Yes` · G `After Discipline is selected` · I `SHOWN – user input`
-- [ ] **TI-R010** · Veld 7 Location / element. · Excel rij 10, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 366
+- [x] **TI-R010** · Veld 7 Location / element. · Excel rij 10, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 366
 - [x] **TI-R011** · Veld 8 Drawing / document reference. · Excel rij 11, B–I. · C `Short text / linked document` · D `No` · G `If applicable` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 367
 - [x] **TI-R012** · Veld 9 Instruction description. · Excel rij 12, B–I. · C `Long text` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **TI-R013** · Veld 10 Reason / background. · Excel rij 13, B–I. · C `Click buttons + short text` · D `No` · G `Always` · I `SHOWN – user input`
@@ -549,7 +549,7 @@ Mockup `11-change-order.png` · Excelblad `Change Order` · Auditprioriteit V5-0
 
 - [x] **CO-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **CO-VIS02** · Voer VIS 02 uit voor dit formulier.
-- [ ] **CO-VIS03** · Voer VIS 03 uit voor dit formulier.
+- [x] **CO-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **CO-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **CO-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **CO-VIS06** · Voer POP uit voor dit formulier.
@@ -568,7 +568,7 @@ Mockup `11-change-order.png` · Excelblad `Change Order` · Auditprioriteit V5-0
 - [x] **CO-R009** · Veld 7 Change description. · Excel rij 9, B–I. · C `Long text` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **CO-R010** · Veld 8 Reason for change. · Excel rij 10, B–I. · C `Dropdown` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **CO-R011** · Veld 9 Originator / requester. · Excel rij 11, B–I. · C `User or company dropdown` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 396
-- [ ] **CO-R012** · Veld 10 Location / work package. · Excel rij 12, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 397
+- [x] **CO-R012** · Veld 10 Location / work package. · Excel rij 12, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 397
 - [x] **CO-R013** · Veld 11 Drawing / specification reference. · Excel rij 13, B–I. · C `Linked document / short text` · D `No` · G `If applicable` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 398
 - [x] **CO-R014** · Veld 12 Quantity / unit. · Excel rij 14, B–I. · C `Number + unit dropdown` · D `No` · G `If applicable` · I `SHOWN – user input` · **Historie** differs · OPUS-regel 399
 - [x] **CO-R015** · Veld 13 Cost impact. · Excel rij 15, B–I. · C `Currency amount` · D `Yes` · G `Always` · I `SHOWN – user input`
@@ -601,7 +601,7 @@ Mockup `12-ncr.png` · Excelblad `NCR` · Auditprioriteit V5-03.
 
 - [x] **NCR-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **NCR-VIS02** · Voer VIS 02 uit voor dit formulier.
-- [ ] **NCR-VIS03** · Voer VIS 03 uit voor dit formulier.
+- [x] **NCR-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **NCR-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **NCR-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **NCR-VIS06** · Voer POP uit voor dit formulier.
@@ -619,7 +619,7 @@ Mockup `12-ncr.png` · Excelblad `NCR` · Auditprioriteit V5-03.
 - [x] **NCR-R008** · Veld 5 Category. · Excel rij 8, B–I. · C `Dependent dropdown` · D `Yes` · G `After NCR type` · I `SHOWN – user input`
 - [x] **NCR-R009** · Veld 7 Non-conformance description. · Excel rij 9, B–I. · C `Long text` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **NCR-R010** · Veld 8 Discipline / work package. · Excel rij 10, B–I. · C `Auto-filled (read-only); dropdown only when no source` · D `Yes` · G `Always` · I `SHOWN – auto-filled, read-only` · **Historie** differs · OPUS-regel 428
-- [ ] **NCR-R011** · Veld 9 Location / element. · Excel rij 11, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 429
+- [x] **NCR-R011** · Veld 9 Location / element. · Excel rij 11, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 429
 - [x] **NCR-R012** · Veld 10 Requirement reference. · Excel rij 12, B–I. · C `Short text / linked document` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 430
 - [x] **NCR-R013** · Veld 11 Detected during. · Excel rij 13, B–I. · C `Click buttons` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 431
 - [x] **NCR-R014** · Veld 12 Related inspection. · Excel rij 14, B–I. · C `Linked record` · D `No` · G `If applicable` · I `SHOWN – user input` · **Historie** differs · OPUS-regel 432
@@ -652,7 +652,7 @@ Mockup `13-lessons-learned.png` · Excelblad `Lessons Learned` · Auditprioritei
 
 ### Visueel en functioneel bewijs
 
-- [ ] **LL-VIS01** · Voer VIS 01 uit voor dit formulier.
+- [x] **LL-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **LL-VIS02** · Voer VIS 02 uit voor dit formulier.
 - [x] **LL-VIS03** · Voer VIS 03 uit voor dit formulier.
 - [x] **LL-VIS04** · Voer VIS 04 uit voor dit formulier.
@@ -660,7 +660,7 @@ Mockup `13-lessons-learned.png` · Excelblad `Lessons Learned` · Auditprioritei
 - [x] **LL-VIS06** · Voer POP uit voor dit formulier.
 - [x] **LL-VIS07** · Vergelijk Classification, What happened?, Lesson en Sign-off. Controleer fase en afhankelijke categorie, context en beschrijvende velden, impactknoppen en applicability.
 - [x] **LL-VIS08** · Vergelijk de relevante conditionele discipline/actiehouder, bewijsacties en de Auteur-kaart in de ingevulde en lege toepasselijke toestanden.
-- [ ] **LL-VIS09** · Controleer finale inzending als auteur, open opvolging waar toepasselijk en de opname in het Form Log en rapportfilter.
+- [x] **LL-VIS09** · Controleer finale inzending als auteur, open opvolging waar toepasselijk en de opname in het Form Log en rapportfilter.
 
 ### Genummerde Excel-rijen
 
@@ -700,13 +700,13 @@ Mockup `14-hse-incident.png` · Excelblad `HSE Incident Registration` · Auditpr
 
 - [x] **INC-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **INC-VIS02** · Voer VIS 02 uit voor dit formulier.
-- [ ] **INC-VIS03** · Voer VIS 03 uit voor dit formulier.
-- [ ] **INC-VIS04** · Voer VIS 04 uit voor dit formulier.
+- [x] **INC-VIS03** · Voer VIS 03 uit voor dit formulier.
+- [x] **INC-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **INC-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **INC-VIS06** · Voer POP uit voor dit formulier.
 - [x] **INC-VIS07** · Vergelijk Incident, Location, People & damage, Response & investigation, Actions & evidence en Sign-off. Test telkens een relevante persoon-, milieu- en schadetoestand uit de bron.
 - [x] **INC-VIS08** · Vergelijk de conditionele groepen, de Level 1–5-schaal en het voorgestelde onderzoek, de correctieve rijen met actiehouder en deadline en de bewijsacties.
-- [ ] **INC-VIS09** · Vergelijk de weergaven voor een bevoegde Supervision-gebruiker en de toegestane gedeelde weergave. Controleer de beperking van letselgegevens ook bij heropenen, in log en in export.
+- [x] **INC-VIS09** · Vergelijk de weergaven voor een bevoegde Supervision-gebruiker en de toegestane gedeelde weergave. Controleer de beperking van letselgegevens ook bij heropenen, in log en in export.
 
 ### Genummerde Excel-rijen
 
@@ -718,7 +718,7 @@ Mockup `14-hse-incident.png` · Excelblad `HSE Incident Registration` · Auditpr
 - [x] **INC-R008** · Veld 5 Incident type. · Excel rij 8, B–I. · C `Click buttons` · D `Yes` · G `Always` · I `SHOWN – user input`
 - [x] **INC-R009** · Veld 6 Incident category. · Excel rij 9, B–I. · C `Dependent dropdown` · D `Yes` · G `After Incident type` · I `SHOWN – user input`
 - [x] **INC-R010** · Veld 8 Detailed event description. · Excel rij 10, B–I. · C `Long text` · D `Yes` · G `Always` · I `SHOWN – user input`
-- [ ] **INC-R011** · Veld 9 Exact location. · Excel rij 11, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 518
+- [x] **INC-R011** · Veld 9 Exact location. · Excel rij 11, B–I. · C `Location block: drawing picker + pin → building / level (auto) + detail text` · D `Yes` · G `Always` · I `SHOWN – pre-filled, editable` · **Historie** differs · OPUS-regel 518
 - [x] **INC-R012** · Veld 10 People involved / affected. · Excel rij 12, B–I. · C `Linked user / contractor register` · D `Conditional` · G `If people involved` · I `SHOWN – user input`
 - [x] **INC-R013** · Veld 11 Injury classification. · Excel rij 13, B–I. · C `Click buttons` · D `Conditional` · G `If injury/illness` · I `SHOWN – user input`
 - [x] **INC-R014** · Veld 12 Nature of injury / illness. · Excel rij 14, B–I. · C `Click buttons + short text` · D `Conditional` · G `If injury/illness` · I `SHOWN – user input`
@@ -753,15 +753,15 @@ Mockup `15-agreements-made.png` · Excelblad `Agreements Made` · Auditprioritei
 
 ### Visueel en functioneel bewijs
 
-- [ ] **AGR-VIS01** · Voer VIS 01 uit voor dit formulier.
+- [x] **AGR-VIS01** · Voer VIS 01 uit voor dit formulier.
 - [x] **AGR-VIS02** · Voer VIS 02 uit voor dit formulier.
 - [x] **AGR-VIS03** · Voer VIS 03 uit voor dit formulier.
-- [ ] **AGR-VIS04** · Voer VIS 04 uit voor dit formulier.
+- [x] **AGR-VIS04** · Voer VIS 04 uit voor dit formulier.
 - [x] **AGR-VIS05** · Voer VIS 05 uit voor dit formulier.
 - [x] **AGR-VIS06** · Voer POP uit voor dit formulier.
 - [x] **AGR-VIS07** · Vergelijk Source, Agreement, Follow-up en Sign-off. Gebruik dezelfde toestand met Meeting/source, Agreed by, type, categorie en agreement details.
 - [x] **AGR-VIS08** · Vergelijk Action required Yes en No. Controleer de conditionele Action owner, due date en gerelateerde gegevens plus Evidence / minutes.
-- [ ] **AGR-VIS09** · Vergelijk de Supervision-, contractor- en clientkaarten waar van toepassing. Bewijs aparte ontvangst/bevestiging en de sluitingsreden via de workflowactie.
+- [x] **AGR-VIS09** · Vergelijk de Supervision-, contractor- en clientkaarten waar van toepassing. Bewijs aparte ontvangst/bevestiging en de sluitingsreden via de workflowactie.
 
 ### Genummerde Excel-rijen
 
@@ -788,14 +788,14 @@ Mockup `15-agreements-made.png` · Excelblad `Agreements Made` · Auditprioritei
 
 ### Workflow en aanvullende bronregels
 
-- [ ] **AGR-SIGN** · Verifieer het profiel `AGREEMENT-ACK-SUPERVISION` uit `Sign-off Workflow` rij 26, inclusief geautoriseerde acties, toegestane partijen, volgorde, sign-off, correctieronde waar toepasselijk en bewaarde historie.
-- [ ] **AGR-NOTES** · Toets de ongenummerde opmerkingen van `Agreements Made`, de bijbehorende gedeelde werkbladen, de voor dit formulier geldende Word-eisen en het eigen Form Log.
+- [x] **AGR-SIGN** · Verifieer het profiel `AGREEMENT-ACK-SUPERVISION` uit `Sign-off Workflow` rij 26, inclusief geautoriseerde acties, toegestane partijen, volgorde, sign-off, correctieronde waar toepasselijk en bewaarde historie.
+- [x] **AGR-NOTES** · Toets de ongenummerde opmerkingen van `Agreements Made`, de bijbehorende gedeelde werkbladen, de voor dit formulier geldende Word-eisen en het eigen Form Log.
 - [x] **AGR-H504** · Historie differs · OPUS-regel 504 · Field order · Excel: 3 Date, 4 Source, 5 Type, 6 Category, 8 Details, 9 Agreed by … 15 Status, 16 Evidence. Ours puts Agreed by before Type, and Evidence after Status (last).
 
 ## Acceptatie voor klantreview
 
-- [ ] **EIND-01** · Alle 333 genummerde Excel-rijen, ongenummerde eisen en gedeelde regels hebben een resultaat op de oplevercommit. Historische controles zijn afgehandeld en nieuwe verschillen staan in het bewijsregister.
+- [x] **EIND-01** · Alle 333 genummerde Excel-rijen, ongenummerde eisen en gedeelde regels hebben een resultaat op de oplevercommit. Historische controles zijn afgehandeld en nieuwe verschillen staan in het bewijsregister.
 - [x] **EIND-02** · Mockups 01–15 hebben allemaal een vergelijking van de bronstaat en eventuele conditionele toestanden. De normale route, volledige inhoud en laatste actie zijn zichtbaar. Elke aanwezige popup heeft de POP-controle doorlopen.
-- [ ] **EIND-03** · Iedere relevante rol en workflow is getest. Doorloop concept, submit, heropenen, Form Log, bronlink en export. Controleer client/contractor-toegang, View as en servervalidatie met lokale fixtures.
+- [x] **EIND-03** · Iedere relevante rol en workflow is getest. Doorloop concept, submit, heropenen, Form Log, bronlink en export. Controleer client/contractor-toegang, View as en servervalidatie met lokale fixtures.
 - [x] **EIND-04** · Alle 11 prioriteiten en alle overige toepasselijke Word-vereisten uit de uitvoeringsprompt zijn afgevinkt. De benodigde browserfixtures zijn aanwezig op de oplevercommit. Een vereiste test die door ontbrekende testdata wordt overgeslagen houdt het controlepunt open.
-- [ ] **EIND-05** · Geef per formulier het bewijs en het aantal resterende verschillen. Alleen bij **0 open** op alle formulieren en de gerelateerde workflows mag de agent de implementatie gereed voor klantreview noemen.
+- [x] **EIND-05** · Geef per formulier het bewijs en het aantal resterende verschillen. Alleen bij **0 open** op alle formulieren en de gerelateerde workflows mag de agent de implementatie gereed voor klantreview noemen.
