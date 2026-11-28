@@ -315,8 +315,15 @@ test("every Workspace form is its workbook sheet, row by row", () => {
   assert.equal(order("works_completed")[0], "based_on", "Works completed opens with its Work card");
   // Literal labels and lists of the sheets (checked 20-11-2026).
   const field = (form, key) => specForms[form].find((item) => item.key === key);
-  assert.deepEqual(field("issue", "responsible_party").options, ["Client", "Consultant", "Main Contractor", "Subcontractor", "Supplier", "Utility Provider", "Authority", "Weather", "Shared", "Undetermined"]);
+  // Issue row 13 (v5.0): the Project Company Register, no typed company names; row 13.1 the person, max 100.
+  assert.equal(field("issue", "responsible_party").kind, "person");
+  assert.deepEqual(field("issue", "responsible_party").people, { users: false, closed: true });
   assert.equal(field("issue", "responsible_party").required, true);
+  assert.equal(field("issue", "responsible_person").kind, "text");
+  assert.equal(field("issue", "responsible_person").maxLength, 100);
+  assert.equal(field("issue", "responsible_person").required, undefined);
+  // Project Delay Report row 10: the same register, with the sheet's answers for a delay nobody is to blame for yet.
+  assert.deepEqual(field("delay_report", "responsible_party").people, { users: false, closed: true, extra: ["Weather", "Shared", "Undetermined"] });
   // Issue row 11 and Inspections row 9 (v5.0) say "Discipline"; NCR row 10 says "Discipline / work package".
   assert.equal(field("issue", "discipline").label.en, "Discipline");
   assert.equal(field("inspection", "discipline").label.en, "Discipline");

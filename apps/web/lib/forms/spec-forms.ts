@@ -163,6 +163,8 @@ export type SpecField = {
   hint?: Words;
   min?: number;
   max?: number;
+  /** The longest text the sheet allows (Issue row 13.1: max 100 characters). */
+  maxLength?: number;
   /** Column C's unit of a number, shown after the input (Works Ongoing rows 9-10: "Number (mm)", "Number (hours)"). */
   unit?: Words;
   /** A number between `min` and `max` shown as a slider with its value (mockup 02, "Progress percentage"). */
@@ -170,7 +172,13 @@ export type SpecField = {
   /** The value a new record starts with, e.g. a new issue is Open (workbook status lists). */
   initial?: string;
   /** Person pickers: which people are offered. Default: users and every party. */
-  people?: { users?: boolean; partyTypes?: string[]; listKey?: SpecListKey };
+  people?: {
+    users?: boolean; partyTypes?: string[]; listKey?: SpecListKey;
+    /** No typed names: only the registers (Issue row 13, "No free-text company names"). */
+    closed?: boolean;
+    /** Fixed answers beside the companies (Project Delay Report row 10: Weather, Shared, Undetermined). */
+    extra?: string[];
+  };
   /** Record pickers: which kinds of record are offered (`finding`, `ncr`, `hse`, `inspection`, `register:<type>`). */
   recordKinds?: string[];
   /** Values only a reviewer may choose ("any" = any value). The database enforces the same. */
@@ -383,8 +391,14 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
       ...discipline("discipline", false, w("Discipline", "Discipline")),
       lockedWhen: { test: (values) => Boolean(issueCategoryDisciplines[one(values, "issue_category")]), source: w("From the category", "Uit de categorie") },
     },
-    // Row 13: the sheet's own list; the name of the person or company follows in the same row.
-    { key: "responsible_party", label: w("Responsible party", "Verantwoordelijke partij"), kind: "select", options: catalogue.responsibleParties, required: true },
+    // Row 13 (v5.0): the responsible company by name from the Project Company Register, no free text; it defaults to
+    // the responsible company of the related record. Row 13.1: the person there, free text of at most 100 characters.
+    person("responsible_party", w("Responsible party", "Verantwoordelijke partij"), {
+      required: true,
+      people: { users: false, closed: true },
+      hint: w("The company that receives the issue for response", "Het bedrijf dat het issue ter reactie ontvangt"),
+    }),
+    { key: "responsible_person", label: w("Responsible person", "Verantwoordelijke persoon"), kind: "text", maxLength: 100, hint: w("The person at that company who follows it up", "De persoon bij dat bedrijf die het opvolgt") },
     { key: "priority", label: w("Priority", "Prioriteit"), kind: "select", options: catalogue.priorities, required: true, hint: w("Critical notifies the project team at once", "Kritiek meldt het projectteam direct") },
     { key: "impact_types", label: w("Impact type", "Soort impact"), kind: "multi", options: catalogue.impactTypes, otherExplanation: true },
     { key: "immediate_action", label: w("Immediate action taken", "Directe maatregel"), kind: "text" },
@@ -582,7 +596,9 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "delay_cause_type", label: w("Delay cause type", "Soort oorzaak"), kind: "select", options: catalogue.delayCauseTypes, required: true },
     { key: "delay_cause_category", label: w("Delay cause category", "Categorie oorzaak"), kind: "dependent", groups: catalogue.delayCauseCategories, parent: "delay_cause_type", required: true, otherExplanation: true },
     { key: "detailed_cause", label: w("Detailed cause", "Gedetailleerde oorzaak"), kind: "text", required: true, hint: w("What happened and why it delayed the activity", "Wat er gebeurde en waarom het de activiteit vertraagde") },
-    { key: "responsible_party", label: w("Responsible party", "Verantwoordelijke partij"), kind: "select", options: catalogue.responsibleParties },
+    // Row 10 (v5.0): "Same Project Company Register as Issue (13)", with the sheet's Weather / Shared / Undetermined for a
+    // delay nobody is to blame for yet.
+    person("responsible_party", w("Responsible party", "Verantwoordelijke partij"), { people: { users: false, closed: true, extra: ["Weather", "Shared", "Undetermined"] } }),
     { key: "delay_duration", label: w("Delay duration", "Duur vertraging"), kind: "number", required: true, min: 0 },
     { key: "duration_unit", label: w("Duration unit", "Eenheid duur"), kind: "select", options: catalogue.durationUnits, required: true },
     { key: "duration_basis", label: w("Duration is", "Duur is"), kind: "select", options: ["Actual", "Estimated"], required: true },
@@ -759,7 +775,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     "priority",
     "impact_types",
     "immediate_action",
-    row("responsible", ["responsible_party", slot("responsible", "Responsible person / company", "Verantwoordelijke persoon / bedrijf", true)]),
+    row("responsible", ["responsible_party", "responsible_person"]),
     "corrective_action",
     "target_date",
     "related_record",

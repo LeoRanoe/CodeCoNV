@@ -13,7 +13,8 @@ test("F03: the database's form rules are the rules of lib/forms/spec-forms.ts", 
 test("F03: the six workbook decisions are server rules", () => {
   const rules = specServerRules();
   assert.ok(rules.change_order.required.includes("change_reason"), "Change Order reason is required");
-  assert.equal(rules.issue.options.responsible_party.length, 10, "Issue has the ten responsible parties");
+  // v5.0 Issue row 13: the company comes from the project's register, so the server holds no fixed list for it.
+  assert.equal(rules.issue.options.responsible_party, undefined, "Issue's responsible party is a register company");
   assert.ok(rules.issue.required.includes("responsible_party"));
   assert.ok(rules.hse.required.includes("action_owner"), "HSE observation has a register Action owner");
   assert.ok(!rules.delay_report.required.includes("evidence") && !rules.delay_report.required.includes("photos"), "PDR evidence stays optional");

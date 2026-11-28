@@ -406,7 +406,13 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
           // Link first, then fill: the record that is linked gives its discipline, activity and location.
           const source = number && linkFirstFields.includes(field.key) ? directory.records.find((record) => `${record.kind}:${record.id}` === reference) : undefined;
           const follow = specForms[form].filter((item) => item.followsLink === field.key).map((item) => item.key);
-          setMany({ [field.key]: number, [refKey(field)]: reference, ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values, follow) : {}) });
+          // Issue row 13 (v5.0): the responsible company of the related record is the default.
+          const company = form === "issue" && source?.partyId && !String(values.responsible_party ?? "") ? directory.parties.find((party) => party.id === source.partyId) : undefined;
+          setMany({
+            [field.key]: number, [refKey(field)]: reference,
+            ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values, follow) : {}),
+            ...(company ? { responsible_party: company.name, responsible_party_ref: `party:${company.id}` } : {}),
+          });
         }} text={text} disabled={disabled} directory={directory} />
     );
   }
@@ -509,7 +515,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         value={single}
         required={required}
         disabled={disabled}
-        maxLength={field.kind === "text" ? validationLimits.shortText : undefined}
+        maxLength={field.kind === "text" ? field.maxLength ?? validationLimits.shortText : undefined}
         onChange={(event) => set(field.key, event.target.value)}
       />
     );
@@ -538,7 +544,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   );
 }
 
-type PersonChoice = { value: string; name: string; group: "people" | "companies" | "list" };
+type PersonChoice = { value: string; name: string; group: "people" | "companies" | "list" | "fixed" };
 
 function personChoices(field: SpecField | SpecColumn, directory: SpecDirectoryValue): PersonChoice[] {
   const scope = "people" in field && field.people ? field.people : { users: true, partyTypes: undefined as string[] | undefined, listKey: undefined };
@@ -550,6 +556,7 @@ function personChoices(field: SpecField | SpecColumn, directory: SpecDirectoryVa
     if (scope.partyTypes && !scope.partyTypes.includes(party.type)) continue;
     choices.push({ value: `party:${party.id}`, name: party.name, group: "companies" });
   }
+  if ("people" in field) for (const item of field.people?.extra ?? []) choices.push({ value: `fixed:${item}`, name: item, group: "fixed" });
   if ("people" in field && field.people?.listKey) {
     for (const item of directory.config?.lists?.[field.people.listKey]?.added ?? []) {
       if (!(directory.config?.lists?.[field.people.listKey]?.retired ?? []).includes(item)) choices.push({ value: `list:${item}`, name: item, group: "list" });
@@ -579,7 +586,8 @@ function PersonSelect({ id, field, name, reference, required, disabled, onChange
   const [typing, setTyping] = useState(false);
   const isOther = typing || reference === "other" || Boolean(name && !known);
   const selectValue = known ? known.value : isOther ? "other" : "";
-  const groups: Array<[PersonChoice["group"], string]> = [["people", text("People on this project", "Mensen op dit project")], ["companies", text("Companies", "Bedrijven")], ["list", text("Project list", "Projectlijst")]];
+  const groups: Array<[PersonChoice["group"], string]> = [["people", text("People on this project", "Mensen op dit project")], ["companies", text("Companies", "Bedrijven")], ["list", text("Project list", "Projectlijst")], ["fixed", text("No single company", "Geen enkel bedrijf")]];
+  const closed = "people" in field && Boolean(field.people?.closed);
   return (
     <div className={`spec-person${compact ? " spec-person--compact" : ""}`}>
       <select id={id} value={selectValue} required={required && !isOther} disabled={disabled} onChange={(event) => {
@@ -594,9 +602,11 @@ function PersonSelect({ id, field, name, reference, required, disabled, onChange
           const items = choices.filter((choice) => choice.group === group);
           return items.length ? <optgroup key={group} label={caption}>{items.map((choice) => <option key={choice.value} value={choice.value}>{choice.name}</option>)}</optgroup> : null;
         })}
-        <option value="other">{text("Other / not in the list", "Anders / niet in de lijst")}</option>
+        {closed ? null : <option value="other">{text("Other / not in the list", "Anders / niet in de lijst")}</option>}
       </select>
-      {isOther ? (
+      {isOther && closed ? (
+        <p className="form-helper">{text(`Recorded earlier: ${name}. Choose the company from the register.`, `Eerder vastgelegd: ${name}. Kies het bedrijf uit het register.`)}</p>
+      ) : isOther ? (
         <input aria-label={text("Name", "Naam")} value={name} maxLength={120} required={required} disabled={disabled} placeholder={text("Name", "Naam")} className="spec-other-name" onChange={(event) => onChange(event.target.value, "other")} />
       ) : null}
     </div>

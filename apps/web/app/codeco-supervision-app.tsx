@@ -1240,6 +1240,8 @@ export function CodecoSupervisionApp() {
   };
 
   const notificationPortalMode = Boolean(portalModeFor(permissions));
+  // A portal account opens the portal's screen: the link waits until the account's permissions are known.
+  const notificationPermissionsKnown = permissions.known;
   const notificationProjectId = selectedProject?.id;
   const notificationUserId = session?.user.id;
   useEffect(() => {
@@ -1249,7 +1251,7 @@ export function CodecoSupervisionApp() {
       setDeliveryLink(null);
       return;
     }
-    if (notificationProjectId !== deliveryLink.project) return;
+    if (notificationProjectId !== deliveryLink.project || !notificationPermissionsKnown) return;
     let cancelled = false;
     void (async () => {
       const { data } = await supabase.from("notifications").select("source_type,source_id")
@@ -1261,7 +1263,7 @@ export function CodecoSupervisionApp() {
       setDeliveryLink(null);
     })();
     return () => { cancelled = true; };
-  }, [applyScreen, deliveryLink, notificationPortalMode, notificationProjectId, notificationUserId, supabase, text, workspaceQuery.data]);
+  }, [applyScreen, deliveryLink, notificationPermissionsKnown, notificationPortalMode, notificationProjectId, notificationUserId, supabase, text, workspaceQuery.data]);
 
   const focusedAction = useQuery({
     queryKey: ["notification-action", notificationProjectId, focusRecordId, notificationUserId],
@@ -1895,6 +1897,7 @@ export function CodecoSupervisionApp() {
               </button>
             ) : null}
             <FieldGuide
+              autoOpen={permissions.known && !portalModeFor(permissions)}
               canManage={canManageMembers}
               onOpenDestination={(destination) => {
                 if (destination === "today") { navigate("vandaag"); return; }

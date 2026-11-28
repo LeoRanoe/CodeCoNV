@@ -35,6 +35,8 @@ type FieldGuideProps = {
   onOpenDestination: (destination: FieldGuideDestination) => void;
   /** Opens the real screen for a guided-tour step. It must only navigate, never submit anything. */
   onNavigateGuide?: (target: GuideTarget) => void;
+  /** Opens the first-use tour by itself once the account is known to be internal (default: yes). */
+  autoOpen?: boolean;
 };
 
 type GuideTask = {
@@ -54,7 +56,7 @@ type GuideReferenceSection = {
   items: Array<{ title: string; copy: string }>;
 };
 
-export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide }: FieldGuideProps) {
+export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, autoOpen = true }: FieldGuideProps) {
   const { text } = useLanguage();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"tours" | "quick">("tours");
@@ -62,6 +64,8 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide }: Fi
   const [activeTask, setActiveTask] = useState<GuideTask["id"]>("today");
 
   useEffect(() => {
+    // The first-use tour waits until the account is known to be an internal one: a portal account gets its own tour.
+    if (!autoOpen) return;
     let seen = false;
     try {
       seen = window.localStorage.getItem(guideStorageKey) === "yes";
@@ -72,7 +76,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide }: Fi
     // The shared dialog manager returns focus to whatever had it, so the Help button must have it.
     const timer = window.setTimeout(() => { triggerRef.current?.focus(); setOpen(true); }, 700);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [autoOpen]);
 
   useEffect(() => {
     if (!open) return;

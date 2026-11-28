@@ -46,7 +46,6 @@ import {
   Siren,
   Mail,
   Smartphone,
-  UserCheck,
   Users,
   Upload,
   WifiOff,
@@ -411,12 +410,13 @@ const responsibleRoleFor = (party: string): ResponsibleRole =>
     : party === "Consultant" ? "supervision"
       : ["Main Contractor", "Subcontractor", "Supplier"].includes(party) ? "contractor"
         : "";
+/** Issue row 13 (v5.0): the responsible company of the register; its kind decides who answers the issue. */
+const responsibleRoleForPartyType = (type: string): ResponsibleRole =>
+  type === "client" ? "client"
+    : type === "supervisor" || type === "consultant" ? "supervision"
+      : ["contractor", "subcontractor", "supplier"].includes(type) ? "contractor"
+        : "";
 
-const responsibleRoles = [
-  { id: "client", en: "Client", nl: "Opdrachtgever" },
-  { id: "contractor", en: "Contractor", nl: "Aannemer" },
-  { id: "supervision", en: "Supervision", nl: "Supervisie" },
-] as const;
 
 /**
  * The client's issue screen and their own non-conformance report fill the same record.
@@ -2282,8 +2282,13 @@ function ProjectOperations({
       corrective_action: findingForm.actionSteps,
       target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity),
       immediate_action: findingSpec.immediate_action ?? findingForm.immediateActionOther,
-      // Row 13 is the sheet's list; an older record only knew client / contractor / supervision.
-      responsible_party: findingSpec.responsible_party ?? ({ client: "Client", contractor: "Main Contractor", supervision: "Consultant" } as Record<string, string>)[findingForm.responsibleRole] ?? "",
+      // Row 13 (v5.0) is the company of the register; an older record only knew the party it was given or its role.
+      responsible_party: findingSpec.responsible_party
+        ?? parties.find((party) => party.id === findingForm.responsiblePartyId)?.name
+        ?? ({ client: "Client", contractor: "Main Contractor", supervision: "Consultant" } as Record<string, string>)[findingForm.responsibleRole] ?? "",
+      ...(findingSpec.responsible_party === undefined && findingForm.responsiblePartyId ? { responsible_party_ref: `party:${findingForm.responsiblePartyId}` } : {}),
+      // Row 13.1: the person at that company.
+      responsible_person: findingSpec.responsible_person ?? findingForm.responsiblePerson,
     }
     : {
       ...findingSpec,
@@ -2291,8 +2296,18 @@ function ProjectOperations({
       target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity),
     };
   const findingSpecSkip: string[] = [];
-  // Weather, a shared cause or an undetermined party has no one to name (Issue row 13).
-  const issueNeedsResponsibleName = !["Weather", "Shared", "Undetermined"].includes(String(findingSpecValues.responsible_party ?? ""));
+  // Issue rows 13 / 13.1: the chosen company routes the issue (its kind and id); the person is matched to an account
+  // when the name is one of the project's people.
+  const issueResponsibleFrom = (name: string, reference: string, person: string) => {
+    const company = reference.startsWith("party:") ? parties.find((party) => party.id === reference.slice(6)) : undefined;
+    const user = responsiblePeople.find((member) => member.name.trim().toLocaleLowerCase() === person.trim().toLocaleLowerCase());
+    return {
+      responsibleRole: company ? responsibleRoleForPartyType(company.type) : responsibleRoleFor(name),
+      responsiblePartyId: company?.id ?? "",
+      responsiblePerson: person,
+      responsibleUserId: person.trim() ? user?.id ?? "" : "",
+    };
+  };
   const changeFindingSpec = (next: SpecValues) => {
     const one = (key: string) => (typeof next[key] === "string" ? String(next[key]) : "");
     setFindingSpec(next);
@@ -2311,7 +2326,7 @@ function ProjectOperations({
         // A critical issue is escalated (Shared Dropdown Lists: Priority "escalation rules").
         escalationRequired: one("priority") === "Critical",
         dateIdentified: one("identified_at").slice(0, 10) || current.dateIdentified,
-        responsibleRole: responsibleRoleFor(one("responsible_party")),
+        ...issueResponsibleFrom(one("responsible_party"), one("responsible_party_ref"), one("responsible_person")),
       }));
       return;
     }
@@ -4556,17 +4571,6 @@ function ProjectOperations({
                       {issueLocationError ? <p className="field-error" role="alert">{issueLocationError}</p> : null}
                     </LocationBlock>
                   ),
-                  responsible: (
-                    <ResponsiblePartyFields
-                      showRole={false}
-                      idPrefix="issue"
-                      role={findingForm.responsibleRole}
-                      name={findingForm.responsiblePerson}
-                      people={responsiblePeople}
-                      partyNames={parties.map((party) => party.name)}
-                      onChange={(next) => setFindingForm((current) => ({ ...current, responsibleRole: next.role, responsiblePerson: next.name, responsibleUserId: next.userId }))}
-                    />
-                  ),
                   attachments: (
                     <>
                       <AttachmentButtons
@@ -4599,11 +4603,10 @@ function ProjectOperations({
                   !online && !findingPhotos.length ? text("a photo (you are offline)", "een foto (je bent offline)") : "",
                   !findingForm.issueCategory ? text("category", "categorie") : "",
                   findingForm.title.trim().length < 3 ? text("title", "titel") : "",
-                  issueNeedsResponsibleName && findingForm.responsiblePerson.trim().length < 2 ? text("responsible person", "verantwoordelijke") : "",
                   findingForm.description.trim().length < 3 ? text("description", "omschrijving") : "",
                   ...findingSpecProblems,
                 ]} />
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || !findingForm.issueCategory || findingForm.title.trim().length < 3 || (issueNeedsResponsibleName && findingForm.responsiblePerson.trim().length < 2) || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><Send size={15} /> {!online ? text("Add to sync queue", "In synchronisatiewachtrij") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{findingSigning.dialog}
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || !findingForm.issueCategory || findingForm.title.trim().length < 3 || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><Send size={15} /> {!online ? text("Add to sync queue", "In synchronisatiewachtrij") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{findingSigning.dialog}
               </div>
             </div>
           ) : null}
@@ -5974,40 +5977,6 @@ function BoqProgressRegister({
  * act; the name is written once beneath it. A name that matches a colleague in the app still
  * assigns the record to that colleague, so their notification keeps working.
  */
-function ResponsiblePartyFields({ idPrefix, role, name, people, partyNames, onChange, showRole = true }: {
-  idPrefix: string;
-  /** The Issue sheet asks the party in its own row; then only the name is asked here. */
-  showRole?: boolean;
-  role: ResponsibleRole;
-  name: string;
-  people: Array<{ id: string; name: string; role: string }>;
-  partyNames: string[];
-  onChange: (next: { role: ResponsibleRole; name: string; userId: string }) => void;
-}) {
-  const { text } = useLanguage();
-  const userIdFor = (typed: string) => people.find((person) => person.name.trim().toLocaleLowerCase() === typed.trim().toLocaleLowerCase())?.id ?? "";
-  const suggestions = Array.from(new Set([
-    ...(role === "client" || role === "contractor" ? partyNames : []),
-    ...(role === "" || role === "supervision" ? people.map((person) => person.name) : []),
-  ].filter(Boolean)));
-  return (
-    <div className="record-responsible-fields">
-      {showRole ? <label className="form-field record-responsible-field">
-        <UserCheck size={15} />
-        <select aria-label={text("Responsible party", "Verantwoordelijke partij")} value={role} onChange={(event) => onChange({ role: event.target.value as ResponsibleRole, name, userId: userIdFor(name) })}>
-          <option value="">{text("Client, contractor or supervision", "Opdrachtgever, aannemer of supervisie")}</option>
-          {responsibleRoles.map((option) => <option value={option.id} key={option.id}>{text(option.en, option.nl)}</option>)}
-        </select>
-      </label> : null}
-      <label className="form-field">
-        <span>{text("Name of the responsible person", "Naam van de verantwoordelijke")}</span>
-        <input list={suggestions.length ? `${idPrefix}-responsible-names` : undefined} value={name} onChange={(event) => onChange({ role, name: event.target.value, userId: userIdFor(event.target.value) })} placeholder={text("First and last name", "Voor- en achternaam")} />
-        {suggestions.length ? <datalist id={`${idPrefix}-responsible-names`}>{suggestions.map((option) => <option value={option} key={option} />)}</datalist> : null}
-      </label>
-    </div>
-  );
-}
-
 function StillNeeded({ items }: { items: string[] }) {
   const { text } = useLanguage();
   // The form's own checks and the workbook's rules can name the same field twice ("category", "Category"): list it once.

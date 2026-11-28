@@ -1139,9 +1139,10 @@ test("processes the third batch of annotated screens from 31 July", async () => 
   // section 8 is client / contractor / supervision and then the name.
   assert.match(workspace, /expectedResolutionDate: one\("target_date"\)/);
   assert.doesNotMatch(workspace, /Contractor · owner of the correction|Aannemer · eigenaar van de correctie/);
-  assert.match(workspace, /function ResponsiblePartyFields\(/);
-  assert.match(workspace, /\{ id: "client", en: "Client", nl: "Opdrachtgever" \}/);
-  assert.match(workspace, /\{ id: "supervision", en: "Supervision", nl: "Supervisie" \}/);
+  // Replaced by Excel v5.0 Issue rows 13 / 13.1 (27-11-2026): the company comes from the Project Company Register and
+  // its kind routes the issue; the person is a field of its own (lib/forms/spec-forms.ts).
+  assert.match(workspace, /const responsibleRoleForPartyType = \(type: string\): ResponsibleRole =>/);
+  assert.doesNotMatch(workspace, /function ResponsiblePartyFields\(/);
   // The NCR module keeps the client's own paper form, with its own columns.
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Date identified", "Datum vastgesteld"\)/);
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Expected resolution date", "Verwachte oplossingsdatum"\)/);
@@ -2326,7 +2327,8 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   // 19-11-2026, so emptying the name box is how a person is cleared again.
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(operations, /function deadlineDistanceLabel\(/);
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(operations, /className="record-due-distance"/);
-  assert.match(operations, /text\("Name of the responsible person", "Naam van de verantwoordelijke"\)/);
+  // Replaced by Excel v5.0 Issue row 13.1 (27-11-2026): "Responsible person", optional, at most 100 characters.
+  assert.match(operations, /responsible_person: findingSpec\.responsible_person \?\? findingForm\.responsiblePerson/);
 
   // Every control on the client's bar does something: the chip pushes what is still on
   // the device, the paperclip attaches, and the boxes read back where they are looked for.
