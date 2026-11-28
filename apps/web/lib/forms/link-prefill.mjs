@@ -9,7 +9,9 @@
 export const linkFirstFields = ["related_inspection", "related_record", "affected_activity", "purchase_order"];
 
 /** What a linked record can give: its discipline, activity and exact location. */
-export const linkPrefillKeys = ["discipline", "secondary_discipline", "activity", "exact_location"];
+// The linked record's drawing reference and inspection type feed "DEFAULT" fields (mockups 09-12): a form that has the same
+// key takes it; the NCR maps them to its requirement reference and "Detected during" (spec-fields).
+export const linkPrefillKeys = ["discipline", "secondary_discipline", "activity", "exact_location", "drawing_reference", "drawing_reference_ref", "inspection_type"];
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 

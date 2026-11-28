@@ -1334,7 +1334,7 @@ test("keeps the action centre and makes its deadlines and choices true on site",
   assert.match(workspace, /describe, mark or remove it|omschrijven, markeren of verwijderen/);
   // Three forms keep the list of photos and its sentence; the two record screens the
   // client drew show a strip of pictures, and say so in their own words.
-  assert.equal(workspace.match(/photoCaptureHint\}/g)?.length, 4);
+  assert.equal(workspace.match(/photoCaptureHint\}/g)?.length, 5);
   assert.match(workspace, /const photoStripHint = text\(/);
   assert.equal(workspace.match(/\{photoStripHint\}/g)?.length, 2);
 
@@ -2175,7 +2175,9 @@ test("processes the annotated screens of 5 August: one building field, a signed 
 
   // #26 and #26A: the checklist can be pinned on the drawing, is signed before it can be
   // completed, and can raise the NCR itself.
-  assert.match(operations, /Pin this location on the drawing|Locatie op de tekening pinnen/);
+  // Round 4 (mockup 09): the started checklist has the Location block itself; its pin is saved with the inspection.
+  assert.match(operations, /<LocationBlock id="active-inspection"/);
+  assert.match(operations, /await pinRecord\("inspection", activeInspection\.id, inspectionDrawing\)/);
   assert.match(drawings, /initialInspectionId\?: string;/);
   assert.match(drawings, /linkedRecordType: incomingFinding \? "observation" : "inspection"/);
   assert.match(operations, /<RecordSignatureField[\s\S]{0,500}By signing you confirm that you checked every point/);
@@ -2337,7 +2339,8 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   // Every control on the client's bar does something: the chip pushes what is still on
   // the device, the paperclip attaches, and the boxes read back where they are looked for.
   assert.match(operations, /const syncWaitingRecordsNow = \(\) => void run\(/);
-  assert.match(operations, /<label className="record-attachment-count">/);
+  // Mockups 06 and 07: the bar is Cancel, Save draft and the primary action; evidence is added in the form's own field.
+  assert.doesNotMatch(operations, /<label className="record-attachment-count">/);
   assert.match(operations, /event\.responsible_person \? text\(`for \$\{event\.responsible_person\}`/);
   assert.match(operations, /Already done:", "Al gedaan:/);
 
@@ -3185,7 +3188,8 @@ test("gives every record form the width of the desktop it is opened on", async (
   for (const title of ['title={text("Inspection", "Inspectie")}', 'title={text("Location", "Locatie")}', 'title={text("Checklist", "Checklist")}', 'title={text("Result", "Resultaat")}', 'title={text("Sign-off / review workflow"']) {
     assert.ok(workspace.includes(`<SheetCard number={`) && workspace.includes(title), `inspection card ${title}`);
   }
-  assert.match(workspace, /const inspectionStartNeeded = \[\s*\.\.\.specMissing\("inspection", inspectionStartSpec, language, \["inspection_result"\]\)/);
+  // Round 4: the exact location (row 8) is checked when the checklist completes, not when it starts.
+  assert.match(workspace, /const inspectionStartNeeded = \[[\s\S]*?\.\.\.specMissing\("inspection", inspectionStartSpec, language, \["inspection_result", "exact_location"\]\)/);
   // V5-06: the classification is sent with the start, which the server checks and stores in one transaction.
   assert.match(workspace, /await startInspection\(client, \{[^}]*title: resolvedTitle, spec \}\)/);
   assert.match(workspace, /checklistFailCount \? "Re-inspection Required" : answeredChecklistItems === activeTemplate\.items\.length \? "Accepted" : ""/);

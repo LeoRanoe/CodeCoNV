@@ -32,7 +32,6 @@ import {
   MessageCircle,
   MoreHorizontal,
   PackageCheck,
-  Paperclip,
   PersonStanding,
   Plus,
   RotateCcw,
@@ -73,7 +72,7 @@ import { WorkspaceSpecDirectory } from "@/app/forms/workspace-spec-directory";
 import { SpecConfigurationPanel } from "@/app/forms/spec-configuration-panel";
 import { ProjectInformationPanel } from "@/app/project-information";
 import { CompanyRegister } from "@/app/company-register";
-import { LocationBlock, PlaceFromDrawing } from "@/app/forms/location-block";
+import { LocationBlock, LocationDetailContext, LocationDrawingSinkContext, PlaceFromDrawing } from "@/app/forms/location-block";
 import { PurchaseOrderRegister } from "@/app/purchase-order-register";
 import { PhotoRecordForm } from "@/app/photo-record-form";
 import { reportPreviewCounts, scopeReportSnapshot } from "@/lib/reports/report-scope.mjs";
@@ -81,7 +80,7 @@ import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner
 import { SharedLessons } from "@/app/forms/shared-lessons";
 import { InspectionSpecEditor } from "@/app/forms/inspection-spec-editor";
 import { SignoffPanel } from "@/app/forms/signoff-panel";
-import { loadSignoffHistory, signoffHistoryEntries, type SignoffEvent } from "@/lib/forms/signoff";
+import { loadSignoffHistory, recordSignoffAction, signoffHistoryEntries, type SignoffEvent } from "@/lib/forms/signoff";
 import { decideIssue, type IssueDecision } from "@/lib/forms/issue-decision";
 import { contractorResponses, groupReportLines, reportGroupingLabels, reportGroupings, reportRecordLines, snapshotLookup } from "@/lib/reports/report-structure.mjs";
 import { IssueDecisionDialog } from "@/app/forms/issue-decision-dialog";
@@ -876,7 +875,6 @@ function isAutomaticWeatherItem(item: ChecklistItem) {
 const inspectionClassificationGrid = [["inspection_type", 6], ["inspection_category", 6], ["discipline", 6], ["related_record", 6], ["drawing_reference", 6]] as const;
 const inspectionResultGrid = [["inspection_result", 12]] as const;
 const inspectionFindingsGrid = [["finding_types", 12], ["findings", 6], ["corrective_action", 6], ["responsible_contractor", 4], ["reinspection_date", 4], ["ncr_reference", 4]] as const;
-const inspectionWitnessGrid = [["contractor_witness", 6]] as const;
 
 export function OperationalWorkspace({
   mode,
@@ -1384,7 +1382,7 @@ function ProjectOperations({
   const [visual360Intent, setVisual360Intent] = useState(false);
   const [drawingFindingId, setDrawingFindingId] = useState("");
   /** The checklist that was sent to the drawings screen to have its location pinned. */
-  const [drawingInspectionId, setDrawingInspectionId] = useState("");
+  const [drawingInspectionId] = useState("");
   const [dailyWorkView, setDailyWorkView] = useState<DailyWorkView>("works_ongoing");
   /** The block of the day log the tile asked for; none when the whole day was asked for. */
   const [dayLogFocus, setDayLogFocus] = useState<DayLogFocus | undefined>(undefined);
@@ -1514,6 +1512,12 @@ function ProjectOperations({
   // "Not on site? Send to … app" (Word v2.0 §7.3, §14): the party is asked to sign in its portal once the record is saved.
   const [registerSendToApp, setRegisterSendToApp] = useState({ contractor: false, client: false });
   const [findingSendToApp, setFindingSendToApp] = useState(false);
+  // Mockup 09: the contractor witness signs on the tablet (logged as a "witness" event) or is asked in the portal.
+  const [inspectionWitness, setInspectionWitness] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
+  const [inspectionSendToApp, setInspectionSendToApp] = useState(false);
+  // Mockup 09, the checklist toolbar: which points are shown and whether the groups are folded.
+  const [checklistView, setChecklistView] = useState<"all" | "open" | "fails">("all");
+  const [checklistCollapsed, setChecklistCollapsed] = useState(false);
   const [hseSendToApp, setHseSendToApp] = useState(false);
   const [registerFiles, setRegisterFiles] = useState<File[]>([]);
   /** Materials Delivery 9.2: the certificate of a traced material (cement, steel, precast, piles). */
@@ -1784,7 +1788,8 @@ function ProjectOperations({
   ] : [];
   const selectedInspectionTemplate = inspectionTemplates.find((template) => template.id === (inspectionTemplateId || inspectionTemplates[0]?.id));
   const inspectionStartNeeded = [
-    ...specMissing("inspection", inspectionStartSpec, language, ["inspection_result"]),
+    // The exact location (row 8) is required when the checklist is completed; a planned inspection may start without it.
+    ...specMissing("inspection", inspectionStartSpec, language, ["inspection_result", "exact_location"]),
     ...(exactLocationRequired && !inspectionLocationNodeId ? [text("Exact location", "Exacte locatie")] : []),
   ];
   // Excel Inspections 5: "<Type / Category> – <Location> – <date>", until the inspector writes a title of their own.
@@ -2449,6 +2454,17 @@ function ProjectOperations({
       setDelayForm((current) => ({ ...current, description: one("detailed_cause").slice(0, 250), durationDays: days || current.durationDays, recoveryPlan: one("recovery_action") }));
     } else if (registerForm.type === "lessons_learned") {
       setLessonForm((current) => ({ ...current, projectPhase: one("project_phase"), issue: one("what_happened"), cause: one("root_cause"), solution: one("lesson_learned"), expectedResults: one("recommendation"), followUpAction: one("recommendation"), responsiblePerson: one("action_owner") }));
+    } else if (registerForm.type === "works_ongoing" && !editingRegisterId && one("activity") && one("activity") !== String(registerSpec.activity ?? "")) {
+      // Mockup 02 "Crew / contractor · DEFAULT · Last used for this activity": the newest Works Ongoing record of the same
+      // activity gives the crew while none is chosen; it stays editable.
+      const crewEmpty = !Array.isArray(next.crew) || !(next.crew as unknown[]).length;
+      const last = crewEmpty ? data.registerEntries
+        .filter((entry) => entry.register_type === "works_ongoing")
+        .map((entry) => ({ entry, spec: ((entry.details as { spec?: Record<string, unknown> } | null)?.spec ?? {}) as Record<string, unknown> }))
+        .filter(({ spec }) => spec.activity === one("activity") && Array.isArray(spec.crew) && (spec.crew as unknown[]).length)
+        // Record IDs count up per project and year: the highest is the newest.
+        .sort((left, right) => String(right.entry.entry_number ?? "").localeCompare(String(left.entry.entry_number ?? "")))[0] : undefined;
+      if (last) setRegisterSpec({ ...next, crew: last.spec.crew as SpecValues[string], ...(last.spec.crew_refs ? { crew_refs: last.spec.crew_refs as SpecValues[string] } : {}) });
     } else if (registerForm.type === "works_completed") {
       // Row 3.1 (v5.0): choosing the Works Ongoing record fills what it already says; every field stays editable.
       const reference = one("based_on_ref");
@@ -2460,6 +2476,16 @@ function ProjectOperations({
         for (const key of ["discipline", "secondary_discipline", "activity", "exact_location", "quantity_unit", "quantity_unit_other", "crew", "crew_refs"] as const) {
           const value = spec[key];
           if (typeof value === "string" ? value : Array.isArray(value) && value.length) copy[key] = value as SpecValue;
+        }
+        // The quantity completed starts as the sum of the daily Works Ongoing quantities of the same work (same activity,
+        // same exact location, same unit); the supervisor may change it.
+        if (!String(next.quantity ?? "").trim()) {
+          const sameWork = data.registerEntries
+            .filter((entry) => entry.register_type === "works_ongoing")
+            .map((entry) => ((entry.details as { spec?: Record<string, unknown> } | null)?.spec ?? {}) as Record<string, unknown>)
+            .filter((other) => other.activity === spec.activity && (other.exact_location ?? "") === (spec.exact_location ?? "") && (other.quantity_unit ?? "") === (spec.quantity_unit ?? ""));
+          const total = sameWork.reduce((sum, other) => sum + (Number(other.quantity) || 0), 0);
+          if (total > 0) copy.quantity = String(Math.round(total * 1000) / 1000);
         }
         setRegisterSpec(copy);
         const buildings = source.building_ids?.length ? source.building_ids : source.building_id ? [source.building_id] : [];
@@ -2737,6 +2763,8 @@ function ProjectOperations({
     setInspectionTitle(inspection.title);
     setInspectionSpec((inspection.spec ?? {}) as SpecValues);
     setInspectionSignature(signatureFromDetails(inspection.signed_by, inspection.signed_at, inspection.signature_image));
+    setInspectionWitness({ ...emptyContractorSignature, name: typeof inspection.spec?.contractor_witness === "string" ? inspection.spec.contractor_witness : "" });
+    setInspectionSendToApp(false);
     // Resuming replaces whatever was being read; the reader closes with it.
     setViewedRecord(null);
     setShowForm(false);
@@ -2822,6 +2850,17 @@ function ProjectOperations({
         await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues));
         if (!["passed", "cancelled"].includes(activeInspection.status)) {
           await finishInspection(client, inspectionToFinish, inspectionAnswers);
+        }
+        await pinRecord("inspection", activeInspection.id, inspectionDrawing);
+        // INSPECTION-WITNESS stage 2: the contractor's witness signature on this tablet, as an external representative.
+        if (inspectionWitness.image && inspectionWitness.name.trim()) {
+          await recordSignoffAction(client, {
+            projectId, recordKind: "inspection", recordId: activeInspection.id, profile: "INSPECTION-WITNESS", stage: 2, action: "witness",
+            actorRole: text("Contractor witness", "Getuige aannemer"), attestation: "external_representative", actorName: inspectionWitness.name.trim(),
+            signatureImage: inspectionWitness.image,
+          });
+        } else if (inspectionSendToApp) {
+          await requestPortalSignatures("inspection", activeInspection.id, inspectionTitle.trim() || activeInspection.title, [{ audience: "contractor", name: inspectionWitness.name }]);
         }
         if (inspectionPhotos.length) {
           const folderName = text("Inspections", "Inspecties");
@@ -3361,7 +3400,7 @@ function ProjectOperations({
    * request goes to the named company, else the responsible company of the record, else the only eligible one.
    */
   const requestPortalSignatures = async (
-    recordType: "register_entry" | "finding" | "hse_event",
+    recordType: "register_entry" | "finding" | "hse_event" | "inspection",
     recordId: string,
     title: string,
     requests: Array<{ audience: "contractor" | "client"; name: string }>,
@@ -3386,7 +3425,7 @@ function ProjectOperations({
   const sendRegisterSignatureRequests = (recordId: string, title: string) => requestPortalSignatures("register_entry", recordId, title, [
     ...(registerSendToApp.contractor && registerContractorSignatureApplies && !registerContractorSignature.image ? [{ audience: "contractor" as const, name: registerContractorSignature.name }] : []),
     ...(registerSendToApp.client && agreementRegister && sheetRegister && !registerClientSignature.image ? [{ audience: "client" as const, name: registerClientSignature.name }] : []),
-  ], String(registerSpecValues.responsible_party_ref ?? ""));
+  ], String((registerForm.type === "delivery" ? registerSpecValues.supplier_ref : registerSpecValues.responsible_party_ref) ?? ""));
 
   const addRegisterEntry = async () => {
     if (registerTitle.length < 3) return;
@@ -3922,6 +3961,8 @@ function ProjectOperations({
                   />
                   <ContractorSignatureField
                     idPrefix="agreement"
+                    // Mockup 15 heads the contractor's card with the company.
+                    title={parties.find((party) => ["contractor", "subcontractor"].includes(party.type))?.name}
                     value={registerContractorSignature}
                     partyNames={parties.filter((party) => !["client", "supervisor"].includes(party.type)).map((party) => party.name)}
                     locked={Boolean(editingDocument?.details?.contractor_signature_image)}
@@ -4035,6 +4076,8 @@ function ProjectOperations({
                     <SignatureField
                       label={text("PM approval", "Goedkeuring PM")}
                       party={{ label: text("Project Manager", "Projectmanager"), tone: "supervision" }}
+                      badge={text("Pending", "Wacht")}
+                      padLabel={text("Signs after notification", "Tekent na de melding")}
                       declaration={text("The Project Manager approves or rejects this change.", "De projectmanager keurt deze wijziging goed of af.")}
                       disabled
                       disabledHint={text("Signs after notification · approves or rejects · status: Pending PM Approval", "Tekent na de melding · keurt goed of af · status: Wacht op goedkeuring PM")}
@@ -4046,11 +4089,13 @@ function ProjectOperations({
                     <ContractorSignatureField
                       idPrefix="register"
                       party={registerForm.type === "delivery" ? "supplier" : "contractor"}
+                      title={registerForm.type === "delay_report" ? text("Responsible party response", "Reactie verantwoordelijke partij") : registerForm.type === "technical_instruction" ? text("Contractor receipt", "Ontvangst aannemer") : undefined}
+                      note={registerForm.type === "technical_instruction" ? text("Required · receipt only, not commercial acceptance", "Verplicht · alleen ontvangst, geen commerciële acceptatie") : registerForm.type === "delivery" ? text("Optional · or attach signed delivery note", "Optioneel · of voeg de getekende pakbon toe") : registerForm.type === "delay_report" ? text("Optional · separate response", "Optioneel · aparte reactie") : undefined}
                       value={registerContractorSignature}
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
                       onChange={setRegisterContractorSignature}
-                      sendToApp={registerForm.type === "delivery" ? undefined : { checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
+                      sendToApp={{ checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
                     />
                   ) : null}
                 </RecordSignatures>
@@ -4076,11 +4121,13 @@ function ProjectOperations({
                     <ContractorSignatureField
                       idPrefix="register"
                       party={registerForm.type === "delivery" ? "supplier" : "contractor"}
+                      title={registerForm.type === "delay_report" ? text("Responsible party response", "Reactie verantwoordelijke partij") : registerForm.type === "technical_instruction" ? text("Contractor receipt", "Ontvangst aannemer") : undefined}
+                      note={registerForm.type === "technical_instruction" ? text("Required · receipt only, not commercial acceptance", "Verplicht · alleen ontvangst, geen commerciële acceptatie") : registerForm.type === "delivery" ? text("Optional · or attach signed delivery note", "Optioneel · of voeg de getekende pakbon toe") : registerForm.type === "delay_report" ? text("Optional · separate response", "Optioneel · aparte reactie") : undefined}
                       value={registerContractorSignature}
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
                       onChange={setRegisterContractorSignature}
-                      sendToApp={registerForm.type === "delivery" ? undefined : { checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
+                      sendToApp={{ checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
                     />
                   ) : null}
                 </RecordSignatures>
@@ -4271,7 +4318,15 @@ function ProjectOperations({
                 <SheetCard number={1} title={text("Inspection", "Inspectie")} hint={text("What is inspected?", "Wat wordt er gekeurd?")}>
                   <SpecFields form="inspection" values={inspectionSpecValues} onChange={setInspectionSpec} text={text} language={language} grid={inspectionClassificationGrid} />
                 </SheetCard>
-                <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Where is it?", "Waar is het?")}>
+                <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Pick the drawing and tap the spot", "Kies de tekening en tik de plek aan")}>
+                  {/* Mockup 09: the shared Location block, also while the checklist is filled in; the exact location ends it. */}
+                  <LocationDrawingSinkContext.Provider value={(reference, revisionRef) => setInspectionSpec((current) => String(current.drawing_reference ?? "").trim() ? current : { ...current, drawing_reference: reference, drawing_reference_ref: revisionRef })}>
+                  <LocationDetailContext.Provider value={<SpecFields form="inspection" values={inspectionSpecValues} onChange={setInspectionSpec} text={text} language={language} only={["exact_location"]} />}>
+                  <LocationBlock id="active-inspection" client={client} files={data.files} buildings={buildings} buildingId={inspectionBuildingId}
+                    value={inspectionDrawing} onChange={setInspectionDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
+                      if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setInspectionBuildingIds([drawingBuilding]); setInspectionBuildingId(drawingBuilding); }
+                      setInspectionLocationNodeId(levelNodeId);
+                    }}>
                   <div className="sheet-card-grid">
                     <div className="sheet-cell" style={{ "--span": 6 } as CSSProperties}>
                       <RecordBuildingsField
@@ -4284,16 +4339,27 @@ function ProjectOperations({
                     <div className="sheet-cell" style={{ "--span": 6 } as CSSProperties}>
                       <LocationPicker id="active-inspection-location" nodes={data.locationNodes} buildingId={inspectionBuildingId} value={inspectionLocationNodeId} onChange={setInspectionLocationNodeId} requiredDepth={requiredLocationDepth} />
                     </div>
-                    <div className="sheet-cell" style={{ "--span": 12 } as CSSProperties}>
-                      {/* "Locatie pinnen": the checklist itself gets its spot on the drawing. */}
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setDrawingInspectionId(activeInspection.id); setDrawingFindingId(""); switchTab("drawings"); }}>
-                        <MapPin size={15} /> {text("Pin this location on the drawing", "Locatie op de tekening pinnen")}
-                      </button>
-                    </div>
                   </div>
+                  </LocationBlock>
+                  </LocationDetailContext.Provider>
+                  </LocationDrawingSinkContext.Provider>
                 </SheetCard>
                 <SheetCard number={3} title={text("Checklist", "Checklist")} hint={text("Answer every point · a comment on Fail", "Beantwoord elk punt · een opmerking bij Fail")}>
                   <p className="inspection-checklist-name"><strong>{activeTemplate.code ? `${activeTemplate.code} · ` : ""}{activeTemplate.name}</strong> <span>{text(`Rev ${activeTemplate.version_number}`, `Rev ${activeTemplate.version_number}`)}</span> <span className="form-auto-tag">{text("Auto", "Auto")}</span></p>
+                  {/* Mockup 09: one tap for every open point, and filters for long checklists. */}
+                  <div className="checklist-toolbar" role="toolbar" aria-label={text("Checklist tools", "Checklisthulpmiddelen")}>
+                    <span className="checklist-tally">
+                      {text(`${activeTemplate.items.filter((item) => ["yes", "pass"].includes(inspectionAnswers[item.id]?.result ?? "")).length} Pass`, `${activeTemplate.items.filter((item) => ["yes", "pass"].includes(inspectionAnswers[item.id]?.result ?? "")).length} akkoord`)}
+                      {" · "}{text(`${checklistFailCount} Fail`, `${checklistFailCount} niet akkoord`)}
+                      {" · "}{text(`${activeTemplate.items.filter((item) => inspectionAnswers[item.id]?.result === "na").length} N/A`, `${activeTemplate.items.filter((item) => inspectionAnswers[item.id]?.result === "na").length} n.v.t.`)}
+                    </span>
+                    <button type="button" className="ui-button ui-button--secondary ui-button--md" disabled={answeredChecklistItems === activeTemplate.items.length} onClick={() => approveChecklistSection(activeTemplate.items)}>
+                      <CheckCircle2 size={14} /> {text("Set all open to Pass", "Alle open punten akkoord")}
+                    </button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}>{text("Show open only", "Alleen open")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "fails"} onClick={() => setChecklistView(checklistView === "fails" ? "all" : "fails")}>{text("Show fails only", "Alleen niet akkoord")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}>{checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
+                  </div>
                   <div className="checklist-progress" aria-label={text("Checklist progress", "Checklistvoortgang")}>
                     <span><b>{answeredChecklistItems}</b> / {activeTemplate.items.length} {text("answered", "beantwoord")}{checklistFailCount ? <> · <em className="checklist-fail-count">{checklistFailCount} {text("Fail", "Fail")}</em></> : null}</span>
                     <span className="checklist-progress-track"><i style={{ width: `${activeTemplate.items.length ? Math.round((answeredChecklistItems / activeTemplate.items.length) * 100) : 0}%` }} /></span>
@@ -4305,7 +4371,9 @@ function ProjectOperations({
                           <span><strong>{section}</strong><small>{items.filter((item) => checklistItemAnswered(item, inspectionAnswers[item.id])).length} / {items.length}</small></span>
                           {items.every((item) => item.response_type === "yes_no_na" || item.response_type === "pass_fail_na") && items.some((item) => !checklistItemAnswered(item, inspectionAnswers[item.id])) ? <button type="button" onClick={() => approveChecklistSection(items)}><CheckCircle2 size={14} /> {text("Approve section", "Sectie akkoord")}</button> : null}
                         </header>
-                        {items.map((item) => {
+                        {checklistCollapsed ? null : items.filter((item) => checklistView === "all"
+                          || (checklistView === "open" && !checklistItemAnswered(item, inspectionAnswers[item.id]))
+                          || (checklistView === "fails" && ["no", "fail"].includes(inspectionAnswers[item.id]?.result ?? ""))).map((item) => {
                           const current = inspectionAnswers[item.id] ?? { result: "", notes: "" };
                           const automaticWeather = isAutomaticWeatherItem(item);
                           const failed = current.result === "no" || current.result === "fail";
@@ -4371,10 +4439,9 @@ function ProjectOperations({
                     <span><span className="sheet-role sheet-role--other">{text("Contractor", "Aannemer")}</span> {text("acknowledges attendance / reacts", "bevestigt aanwezigheid / reageert")}<span aria-hidden="true"> →</span></span>
                     <span><span className="sheet-role sheet-role--supervision">{text("Supervision", "Supervisie")}</span> {text("accepts · or re-inspection", "accepteert · of herkeuring")}</span>
                   </p>
-                  <SpecFields form="inspection" values={inspectionSpecValues} onChange={setInspectionSpec} text={text} language={language} grid={inspectionWitnessGrid} />
-                  {/* "Geen optie om te ondertekenen! Naam etc." — the person who walked the
-                      checklist signs it, here, before it is completed. */}
-                  {activeInspection.signature_image ? (
+                  {/* Mockup 09: the Inspector card and the Contractor witness card. The person who walked the checklist signs;
+                      the witness signs here or in the contractor app. The witness signature does not change the result. */}
+                  {(
                     <div className="sheet-signoff">
                       <RecordSignatures>
                         <RecordSignatureField
@@ -4390,15 +4457,25 @@ function ProjectOperations({
                           onChange={setInspectionSignature}
                           required
                         />
+                        <ContractorSignatureField
+                          idPrefix="inspection-witness"
+                          title={text("Contractor witness", "Getuige aannemer")}
+                          value={inspectionWitness}
+                          partyNames={parties.filter((party) => !["client", "supervisor"].includes(party.type)).map((party) => party.name)}
+                          declaration={text("By signing, the contractor confirms attending this inspection. It does not change the result.", "Met deze handtekening bevestigt de aannemer aanwezig te zijn geweest bij deze inspectie. Het verandert het resultaat niet.")}
+                          note={text("Optional · does not change the result", "Optioneel · verandert het resultaat niet")}
+                          onChange={(next) => { setInspectionWitness(next); setInspectionSpec((current) => ({ ...current, contractor_witness: next.name })); }}
+                          sendToApp={{ checked: inspectionSendToApp, onChange: setInspectionSendToApp }}
+                        />
                       </RecordSignatures>
                     </div>
-                  ) : <p className="form-helper">{text("You sign the checklist when you complete it.", "Je ondertekent de checklist bij het afronden.")}</p>}
+                  )}
                 </SheetCard>
               </section>
               <div className="record-form-actions checklist-sticky-actions">
                 {inspectionStillNeeded.length ? <small className="confirm-needs"><strong>{text(`${inspectionStillNeeded.length} required left`, `Nog ${inspectionStillNeeded.length} verplicht`)}</strong>: {inspectionStillNeeded.join(" · ")}</small> : null}
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setActiveInspection(null)}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { setActiveInspection(null); return; } void run(async () => { await saveInspectionAnswers(client, activeInspection, inspectionAnswers); await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues)); }, text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.")).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { setActiveInspection(null); return; } void run(async () => { await saveInspectionAnswers(client, activeInspection, inspectionAnswers); await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues)); await pinRecord("inspection", activeInspection.id, inspectionDrawing); }, text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.")).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || inspectionStillNeeded.length > 0} onClick={inspectionSigning.request}>{busy ? <Loader2 className="spin" size={15} /> : <FileCheck2 size={15} />} {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>
               </div>
               {inspectionSigning.dialog}
@@ -4444,6 +4521,8 @@ function ProjectOperations({
                   </SheetCard>
                   <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Pick the drawing and tap the spot", "Kies de tekening en tik de plek aan")}>
                     {/* V5-03: the shared Location block: drawing → building / level from the drawing → pin. */}
+                    <LocationDrawingSinkContext.Provider value={(reference, revisionRef) => setInspectionStartSpec((current) => String(current.drawing_reference ?? "").trim() ? current : { ...current, drawing_reference: reference, drawing_reference_ref: revisionRef })}>
+                    <LocationDetailContext.Provider value={<SpecFields form="inspection" values={inspectionStartSpec} onChange={setInspectionStartSpec} text={text} language={language} only={["exact_location"]} />}>
                     <LocationBlock id="inspection" client={client} files={data.files} buildings={buildings} buildingId={inspectionBuildingId}
                       value={inspectionDrawing} onChange={setInspectionDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
                         if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setInspectionBuildingIds([drawingBuilding]); setInspectionBuildingId(drawingBuilding); }
@@ -4458,6 +4537,8 @@ function ProjectOperations({
                       </div>
                     </div>
                     </LocationBlock>
+                    </LocationDetailContext.Provider>
+                    </LocationDrawingSinkContext.Provider>
                   </SheetCard>
                   <SheetCard number={3} title={text("Checklist", "Checklist")} hint={text("Pick your checklist · its items appear when you start", "Kies je checklist · de punten verschijnen bij het starten")}>
                     <div className="sheet-card-grid">
@@ -4635,10 +4716,6 @@ function ProjectOperations({
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => writeRecordDraft("issue", projectId, findingForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
-                <label className="record-attachment-count">
-                  <Paperclip size={14} /> {text(`Attachments (${findingPhotos.length})`, `Bijlagen (${findingPhotos.length})`)}
-                  <input type="file" accept={photoAccept} capture="environment" onChange={(event) => { addFindingPhotos(event.target.files); event.currentTarget.value = ""; }} />
-                </label>
                 <StillNeeded items={[
                   exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !online && !findingPhotos.length ? text("a photo (you are offline)", "een foto (je bent offline)") : "",
@@ -4695,10 +4772,11 @@ function ProjectOperations({
                       signatureImage: signature?.image ?? "",
                     })}
                   />
-                  <label className="form-field ncr-signature-position"><span>{text("Position", "Functie")}</span><input value={findingForm.signedPosition} onChange={(event) => setFindingForm({ ...findingForm, signedPosition: event.target.value })} placeholder={text("Quality Engineer", "Quality Engineer")} /></label>
                   </div>
                   <ContractorSignatureField
                     idPrefix="ncr"
+                    title={text("Contractor receipt", "Ontvangst aannemer")}
+                    note={text("Required · receipt only, not admission of liability", "Verplicht · alleen ontvangst, geen erkenning van aansprakelijkheid")}
                     value={findingForm.contractorSignature}
                     partyNames={parties.map((party) => party.name)}
                     locked={Boolean(editingFindingId && data.findings.find((item) => item.id === editingFindingId)?.issue_management?.contractor_signature_image)}
@@ -4740,10 +4818,6 @@ function ProjectOperations({
                   ),
                 }}
               />
-              {/* "Gaat dit in de app gebeuren?" - yes: the contractor answers in the app through
-                  the link, without an account, and CODECO verifies and closes it here. */}
-              <div className="operation-alert warning"><RotateCcw size={17} /><div><strong>{text("The contractor answers in the app", "De aannemer antwoordt in de app")}</strong><span>{text("After submitting, send the NCR link to the action owner's company (no account needed). The contractor writes the corrective action in the app; CODECO verifies and closes it here.", "Stuur na het indienen de NCR-link naar het bedrijf van de actiehouder (geen account nodig). De aannemer schrijft de corrigerende maatregel in de app; CODECO verifieert en sluit hier af.")}</span></div></div>
-              <p className="form-helper">{text(`Entered by ${currentUserName}`, `Ingevoerd door ${currentUserName}`)}</p>
               <div className="record-form-actions">
               <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
               <StillNeeded items={[
@@ -4862,7 +4936,8 @@ function ProjectOperations({
                 idLabel: hseForm.issueType === "incident" || hseForm.issueType === "near_miss" ? text("Incident ID", "Incident-ID") : text("HSE report ID", "HSE-meldingsnummer"),
                 idValue: nextHseNumber,
                 idNote: text("Provisional · fixed on submit", "Voorlopig · vast bij indienen"),
-                dateLabel: text("Date/time observed", "Datum/tijd waargenomen"),
+                // Excel v5.0: the HSE observation's own date in the auto bar; the incident shows when it is reported (row 4).
+                dateLabel: hseSpecForm === "hse_incident" ? text("Reported date/time", "Datum/tijd gemeld") : text("Date/time observed", "Datum/tijd waargenomen"),
                 dateValue: <AutoBarDate form={hseSpecForm} values={hseSpecValues} onChange={changeHseSpec} fallback={`${issueDateLabel} · ${issueTime}`} />,
                 byLabel: text("Reported by", "Gemeld door"),
                 byValue: currentUserName,
@@ -4907,6 +4982,8 @@ function ProjectOperations({
                   locked={Boolean(data.hseEvents.find((item) => item.id === editingHseId)?.contractor_signature_image)}
                   onChange={(contractorSignature) => setHseForm((current) => ({ ...current, contractorSignature }))}
                   sendToApp={{ checked: hseSendToApp, onChange: setHseSendToApp }}
+                  title={hseSpecForm === "hse_incident" ? text("Responsible party response", "Reactie verantwoordelijke partij") : undefined}
+                  note={hseSpecForm === "hse_incident" ? text("Optional · action response", "Optioneel · reactie op acties") : text("If required · receipt and response", "Indien nodig · ontvangst en reactie")}
                 />
                 </RecordSignatures>
                 )}
@@ -4952,16 +5029,13 @@ function ProjectOperations({
                   ),
                 }}
               />
-              <label className="check-field"><input type="checkbox" checked={hseForm.confidential} onChange={(event) => setHseForm({ ...hseForm, confidential: event.target.checked })} /> {text("Restrict this sensitive incident to authorized HSE roles", "Beperk dit gevoelige incident tot bevoegde HSE-rollen")}</label>
+              {/* No Excel v5.0 row asks to mark an HSE record confidential (injury data is restricted by design): an older
+                  record keeps its flag; a new one does not offer it. */}
               {/* The bar of the client's screen: leave it, park it, count the evidence,
                   submit it. */}
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetHseForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => writeRecordDraft("hse", projectId, hseForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
-                <label className="record-attachment-count">
-                  <Paperclip size={14} /> {text(`Attachments (${hsePhotos.length})`, `Bijlagen (${hsePhotos.length})`)}
-                  <input type="file" accept={photoAccept} capture="environment" onChange={(event) => { addPhotosToStack(event.currentTarget.files, setHsePhotos, setHsePhotoError); event.currentTarget.value = ""; }} />
-                </label>
                 <StillNeeded items={[
                   exactLocationRequired && !hseLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !hseForm.issueCategory ? text("category", "categorie") : "",
@@ -5056,16 +5130,7 @@ function ProjectOperations({
                       : text("Draft", "Concept"),
                     text,
                   })} />
-                  {!registerForm.signedBy ? (
-                    <details className="controlled-document-author-edit">
-                      <summary>{text("Change author", "Opsteller wijzigen")}</summary>
-                      <label className="form-field">
-                        <span>{text("Document author", "Opsteller document")}</span>
-                        <input list="controlled-document-author-options" value={registerForm.issuerName || currentUserName} onChange={(event) => setRegisterForm({ ...registerForm, issuerName: event.target.value })} />
-                        <datalist id="controlled-document-author-options">{documentIssuerOptions.map((name) => <option value={name} key={name} />)}</datalist>
-                      </label>
-                    </details>
-                  ) : null}
+                  {/* Excel v5.0 "Issued by / Prepared by": auto-filled user, auto bar, read-only: the author is not changed here. */}
                 </>
               ) : controlledRegister ? (
                 <>
@@ -5181,39 +5246,40 @@ function ProjectOperations({
                     photos: registerSheetPhotos,
                     certificate: registerForm.type === "delivery" ? (
                       <>
-                        <label className="ui-button ui-button--secondary ui-button--md file-button controlled-document-upload">
-                          <Upload size={15} /> {registerCertificates.length
-                            ? text(`${registerCertificates.length} certificate(s) selected`, `${registerCertificates.length} certificaat/certificaten geselecteerd`)
-                            : text("Add a certificate", "Certificaat toevoegen")}
-                          <input type="file" multiple accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp,image/heic" hidden onChange={(event) => { setRegisterCertificates(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />
-                        </label>
+                        {/* Excel row 9.2: two buttons, "Take a picture" (camera) and "Add a file". */}
+                        <AttachmentButtons cameraAccept="image/*" fileAccept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp,image/heic"
+                          onFiles={(list) => setRegisterCertificates((current) => [...current, ...Array.from(list ?? [])])} />
                         {registerCertificates.length ? <div className="boq-preview">{registerCertificates.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
                       </>
                     ) : null,
                     attachments: (
                       <>
-                        {registerSheetPhotos}
-                        <label className="ui-button ui-button--secondary ui-button--md file-button controlled-document-upload">
-                          <Upload size={15} /> {registerFiles.length
-                            ? text(`${registerFiles.length} document(s) selected`, `${registerFiles.length} document(en) geselecteerd`)
-                            : text("Upload attachment", "Bijlage uploaden")}
-                          <input
-                            type="file"
-                            multiple
-                            accept=".pdf,.docx,.xlsx,.heic,image/jpeg,image/png"
-                            hidden
-                            onChange={(event) => {
-                              const picked = Array.from(event.currentTarget.files ?? []);
-                              // START HERE "Field validation": listed file types, 20 MB each.
-                              const refused = picked.filter((file) => fileProblem(file));
-                              setRegisterPhotoError(refused.length
-                                ? text(`Not added: ${refused.map((file) => file.name).join(", ")}. Allowed: JPG, PNG, HEIC, PDF, DOCX, XLSX up to 20 MB.`, `Niet toegevoegd: ${refused.map((file) => file.name).join(", ")}. Toegestaan: JPG, PNG, HEIC, PDF, DOCX, XLSX tot 20 MB.`)
-                                : "");
-                              setRegisterFiles(picked.filter((file) => !fileProblem(file)));
-                              event.currentTarget.value = "";
-                            }}
-                          />
-                        </label>
+                        {/* Mockups 10 and 11: "Take a picture" and "Add a file"; a photo joins the photos, a document the attachments. */}
+                        <AttachmentButtons
+                          cameraAccept={photoAccept}
+                          fileAccept={`${photoAccept},.pdf,.docx,.xlsx`}
+                          hint={registerPhotos.length || registerFiles.length
+                            ? text(`${registerPhotos.length} photos · ${registerFiles.length} documents ready`, `${registerPhotos.length} foto’s · ${registerFiles.length} documenten klaar`)
+                            : photoCaptureHint}
+                          onFiles={(list) => {
+                            const picked = Array.from(list ?? []);
+                            const images = picked.filter((file) => file.type.startsWith("image/") || /\.heic$/i.test(file.name));
+                            const documents = picked.filter((file) => !images.includes(file));
+                            // START HERE "Field validation": listed file types, 20 MB each.
+                            const refused = documents.filter((file) => fileProblem(file));
+                            setRegisterPhotoError(refused.length
+                              ? text(`Not added: ${refused.map((file) => file.name).join(", ")}. Allowed: JPG, PNG, HEIC, PDF, DOCX, XLSX up to 20 MB.`, `Niet toegevoegd: ${refused.map((file) => file.name).join(", ")}. Toegestaan: JPG, PNG, HEIC, PDF, DOCX, XLSX tot 20 MB.`)
+                              : "");
+                            if (documents.length) setRegisterFiles((current) => [...current, ...documents.filter((file) => !fileProblem(file))]);
+                            if (images.length) {
+                              const transfer = new DataTransfer();
+                              images.forEach((file) => transfer.items.add(file));
+                              addPhotosToStack(transfer.files, setRegisterPhotos, setRegisterPhotoError);
+                            }
+                          }}
+                        />
+                        <PhotoEvidenceList photos={registerPhotos} setPhotos={setRegisterPhotos} markupContext={{ ...markupOptions, defaultBuildingId: registerBuildingId }} />
+                        {registerPhotoError ? <p className="field-error" role="alert">{registerPhotoError}</p> : null}
                         {registerFiles.length ? <div className="boq-preview">{registerFiles.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
                       </>
                     ),

@@ -289,7 +289,8 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await expect(item.getByText("Response submitted").first()).toBeVisible();
   await portal.context().close();
 
-  const share = (await lead.from("portal_shares").select("id").eq("record_id", instruction.id).single()).data!;
+  // The contractor's own item (the instruction may also be assigned to the company it was issued to on submission).
+  const share = (await lead.from("portal_shares").select("id").eq("record_id", instruction.id).eq("party_id", partyId).single()).data!;
   expect((await lead.rpc("review_portal_share", { p_share_id: share.id, p_action: "accept", p_comment: "Method accepted.", p_file_ids: [] })).error).toBeNull();
   const rounds = (await lead.from("portal_events").select("action,actor_side").eq("share_id", share.id).not("action", "in", "(view,download)").order("sequence")).data!;
   expect(rounds.map((event) => `${event.actor_side}:${event.action}`)).toEqual(["codeco:assign", "contractor:acknowledge", "contractor:respond", "codeco:accept"]);
@@ -381,6 +382,9 @@ codeco-e2e-${suffix}-${index}`), Buffer.alloc(950_000)]));
   await markup.getByRole("button", { name: "Save markings on the photo" }).click();
   await expect(markup).toHaveCount(0);
   await expect(page.locator(".media-capture-review")).toContainText("1 marked");
+  // The details sheet stays open under the marking pad (back closes the pad first); it is closed before saving.
+  await photoDetail.getByRole("button", { name: "Close" }).click();
+  await expect(photoDetail).toHaveCount(0);
   await save.click();
   await expect.poll(async () => (await lead.from("visual_captures").select("id").eq("project_id", project).eq("spec->_original->>sha256", markedHash)).data?.length ?? 0, { timeout: 90_000 }).toBe(1);
   const marked = (await lead.from("visual_captures").select("file_id,spec,captured_at,description").eq("project_id", project).eq("spec->_original->>sha256", markedHash).single()).data!;

@@ -196,6 +196,8 @@ export type SpecField = {
   followUp?: boolean;
   /** One row per chosen value of this multi field (containment steps), or per Activity Detail Guide prompt (`activityPrompts`). */
   rowsFrom?: string;
+  /** Mockups 05-15 "DEFAULT": the value is suggested by the system and stays editable; the label carries the tag. */
+  defaultTag?: boolean;
   /** Starts with the signed-in user ("Auto-filled user … allow supervisor confirmation"). */
   defaultsToCurrentUser?: boolean;
   /** Shown in the auto bar only (Excel column I "AUTO BAR"): stored and checked, never asked in the form. */
@@ -421,16 +423,17 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     person("responsible_party", w("Responsible party", "Verantwoordelijke partij"), {
       required: true,
       people: { users: false, closed: true },
-      hint: w("The company that receives the issue for response", "Het bedrijf dat het issue ter reactie ontvangt"),
+      defaultTag: true,
+      hint: w("From the related record when linked · companies entered at project set-up or later", "Uit het gekoppelde record · bedrijven uit de projectinrichting of later toegevoegd"),
     }),
-    { key: "responsible_person", label: w("Responsible person", "Verantwoordelijke persoon"), kind: "text", maxLength: 100, hint: w("The person at that company who follows it up", "De persoon bij dat bedrijf die het opvolgt") },
+    { key: "responsible_person", label: w("Responsible person", "Verantwoordelijke persoon"), kind: "text", maxLength: 100, hint: w("Free text", "Vrije tekst") },
     { key: "priority", label: w("Priority", "Prioriteit"), kind: "select", options: catalogue.priorities, required: true, hint: w("Critical notifies the project team at once", "Kritiek meldt het projectteam direct") },
     { key: "impact_types", label: w("Impact type", "Soort impact"), kind: "multi", options: catalogue.impactTypes, otherExplanation: true },
     { key: "immediate_action", label: w("Immediate action taken", "Directe maatregel"), kind: "text" },
     // Responsible party (row 13, "Contractor / user dropdown") is the screen's own picker of
     // the project's people and companies; it is stored on the record, not here.
     { key: "corrective_action", label: w("Corrective action required", "Vereiste corrigerende maatregel"), kind: "textarea", required: true },
-    { key: "target_date", label: w("Target completion date", "Streefdatum gereed"), kind: "date", required: true },
+    { key: "target_date", label: w("Target completion date", "Streefdatum gereed"), kind: "date", required: true, defaultTag: true, hint: w("From Priority (Low +14 · Medium +7 · High +3 · Critical +1 days)", "Uit de prioriteit (Laag +14 · Middel +7 · Hoog +3 · Kritiek +1 dag)") },
     relatedRecord(),
     recordStatus,
   ],
@@ -438,13 +441,13 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     exactLocation,
     { key: "raised_at", label: w("Date raised", "Datum gemeld"), kind: "datetime", required: true, defaultsToNow: true },
     { key: "ncr_type", label: w("NCR type", "NCR-soort"), kind: "select", options: catalogue.ncrTypes, required: true },
-    { key: "ncr_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.ncrCategories, parent: "ncr_type", required: true },
+    { key: "ncr_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.ncrCategories, parent: "ncr_type", required: true, dropdown: true },
     // Row 10 (v5.0): "AUTO from the Related inspection (12); else from Category via the same Category → Discipline
     // mapping as Issue (9). Editable dropdown only when neither gives a discipline." The mapping names Issue categories
     // only, none of the NCR categories, so the related inspection is the source here.
     { ...discipline("discipline", true, w("Discipline / work package", "Discipline / werkpakket")), followsLink: "related_inspection" },
-    { key: "requirement_reference", label: w("Requirement reference", "Referentie eis"), kind: "document", required: true, hint: w("The exact revision from Project Documents; type number, revision and clause only when the document is not in the register. Name the clause in the description.", "De exacte revisie uit Projectdocumenten; typ nummer, revisie en artikel alleen als het document niet in het register staat. Noem het artikel in de omschrijving.") },
-    { key: "detected_during", label: w("Detected during", "Vastgesteld tijdens"), kind: "select", options: catalogue.ncrDetectedDuring, required: true, otherExplanation: true },
+    { key: "requirement_reference", label: w("Requirement reference", "Referentie eis"), kind: "document", required: true, defaultTag: true, hint: w("From the related inspection · or the exact revision from Project Documents", "Uit de gekoppelde inspectie · of de exacte revisie uit Projectdocumenten") },
+    { key: "detected_during", label: w("Detected during", "Vastgesteld tijdens"), kind: "select", options: catalogue.ncrDetectedDuring, required: true, otherExplanation: true, hint: w("Filled from the related inspection when linked", "Uit de gekoppelde inspectie als die er is") },
     { key: "related_inspection", label: w("Related inspection", "Gekoppelde inspectie"), kind: "record", recordKinds: ["inspection"] },
     { key: "severity", label: w("Severity / classification", "Ernst / classificatie"), kind: "select", options: catalogue.ncrSeverities, required: true },
     { key: "containment", label: w("Immediate containment", "Directe beheersmaatregel"), kind: "multi", options: catalogue.ncrContainment, required: true, otherExplanation: true },
@@ -482,15 +485,16 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "risk_rating", label: w("Risk rating", "Risicoklasse"), kind: "rating", required: true, visible: when(all(filled("risk_likelihood"), filled("risk_severity"))) },
     { key: "immediate_action", label: w("Immediate action taken", "Directe maatregel"), kind: "textarea" },
     { key: "corrective_action", label: w("Corrective / preventive action", "Corrigerende / preventieve maatregel"), kind: "textarea", required: true },
-    actionOwner,
-    { key: "due_date", label: w("Due date", "Uiterste datum"), kind: "date", required: true },
+    // Mockup 07: "DEFAULT · = Person / contractor involved" and "DEFAULT · From Risk rating"; both stay editable.
+    { ...actionOwner, defaultTag: true, hint: w("Change if someone else must fix it", "Wijzig als iemand anders het moet oplossen") },
+    { key: "due_date", label: w("Due date", "Uiterste datum"), kind: "date", required: true, defaultTag: true, hint: w("From Risk rating (Low +14 · Medium +7 · High +3 days · Critical today) · change if needed", "Uit de risicoklasse (Laag +14 · Middel +7 · Hoog +3 dagen · Kritiek vandaag) · wijzig zo nodig") },
     relatedRecord(w("Related incident", "Gekoppeld incident"), ["hse"]),
     recordStatus,
     closureNote(w("Verification / closure note", "Verificatie / afsluitnotitie")),
   ],
   hse_incident: [
     exactLocation,
-    { key: "incident_at", label: w("Incident date/time", "Datum/tijd incident"), kind: "datetime", required: true, hint: w("When it happened, not when it is reported", "Wanneer het gebeurde, niet wanneer het gemeld wordt") },
+    { key: "incident_at", label: w("Incident date/time", "Datum/tijd incident"), kind: "datetime", required: true, defaultsToNow: true, hint: w("When it happened, not when it is reported", "Wanneer het gebeurde, niet wanneer het gemeld wordt") },
     { key: "incident_type", label: w("Incident type", "Soort incident"), kind: "select", options: catalogue.incidentTypes, required: true },
     { key: "incident_category", label: w("Incident category", "Categorie incident"), kind: "dependent", groups: catalogue.incidentCategories, parent: "incident_type", required: true },
     { key: "people_involved", label: w("People involved / affected", "Betrokken personen"), kind: "people", sensitive: true, hint: w("Name and role only; only HSE managers see this", "Alleen naam en functie; alleen HSE-beheerders zien dit") },
@@ -517,8 +521,9 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "witnesses", label: w("Witnesses", "Getuigen"), kind: "people", sensitive: true },
     // HSE Incident row 21 (v5.0): the incident's own Level 1-5 scale (Risk & Severity Scales rows 22-26), suggested
     // from the injury classification and the damage; editable. Older values of the observation scale stay shown.
-    { key: "incident_severity", label: w("Potential / actual severity", "Mogelijke / werkelijke ernst"), kind: "select", options: catalogue.incidentSeverities, required: true },
-    { key: "investigation_required", label: w("Investigation required", "Onderzoek nodig"), kind: "select", options: catalogue.investigationRequired, required: true },
+    { key: "incident_severity", label: w("Potential / actual severity", "Mogelijke / werkelijke ernst"), kind: "select", options: catalogue.incidentSeverities, required: true, hint: w("Suggested from Injury classification · Risk & Severity Scales", "Voorgesteld uit de letselclassificatie · Risk & Severity Scales") },
+    // Risk & Severity Scales row 24: Level 3 and up "Investigation required" (mockup 14: "Set to Yes automatically when severity is 3 or higher").
+    { key: "investigation_required", label: w("Investigation required", "Onderzoek nodig"), kind: "select", options: catalogue.investigationRequired, required: true, hint: w("Set to Yes automatically when severity is 3 or higher", "Automatisch Ja bij ernst 3 of hoger") },
     { key: "investigation_findings", label: w("Investigation findings / root cause", "Onderzoeksbevindingen / grondoorzaak"), kind: "textarea", visible: when(is("investigation_required", "Yes")), required: when(is("investigation_required", "Yes")) },
     {
       key: "corrective_actions",
@@ -546,7 +551,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "purchase_order", label: w("Purchase order / requisition", "Inkooporder / aanvraag"), kind: "record", recordKinds: ["register:purchase_order"], freeText: true, required: true, hint: w("Select the PO first · fills supplier, material and ordered quantity", "Kies eerst de inkooporder · vult leverancier, materiaal en bestelde hoeveelheid") },
     { key: "delivery_note_number", label: w("Delivery note number", "Pakbonnummer"), kind: "text" },
     { key: "material_group", lockedBy: "purchase_order_ref", label: w("Material group", "Materiaalgroep"), kind: "select", options: catalogue.materialGroups, required: true, dropdown: true },
-    { key: "material_category", lockedBy: "purchase_order_ref", label: w("Material category", "Materiaalcategorie"), kind: "dependent", groups: catalogue.materialCategories, parent: "material_group", required: true, otherExplanation: true },
+    { key: "material_category", lockedBy: "purchase_order_ref", label: w("Material category", "Materiaalcategorie"), kind: "dependent", groups: catalogue.materialCategories, parent: "material_group", required: true, otherExplanation: true, dropdown: true },
     { key: "batch_number", label: w("Batch / lot / heat number", "Batch- / partij- / smeltnummer"), kind: "text", visible: traceableMaterial, required: traceableMaterial, hint: w("Required for cement, reinforcement, structural steel, precast and piles (traceability)", "Verplicht voor cement, wapening, constructiestaal, prefab en palen (traceerbaarheid)") },
     { key: "ticket_number", label: w("Delivery ticket no.", "Leverbonnummer"), kind: "text", visible: readyMixConcrete, required: readyMixConcrete },
     { key: "truck_number", label: w("Truck no.", "Truck nr."), kind: "text", visible: readyMixConcrete },
@@ -568,13 +573,16 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "ordered_quantity", lockedBy: "purchase_order_ref", label: w("Ordered quantity", "Bestelde hoeveelheid"), kind: "number", required: true, min: 0 },
     { key: "delivered_quantity", label: w("Delivered quantity", "Geleverde hoeveelheid"), kind: "number", required: true, min: 0, hint: w("Zero when nothing was delivered", "Nul als niets is geleverd") },
     { key: "unit", lockedBy: "purchase_order_ref", label: w("Unit", "Eenheid"), kind: "select", options: catalogue.sharedUnits, required: true, otherExplanation: true },
-    { key: "delivery_status", label: w("Delivery status", "Leveringsstatus"), kind: "select", options: catalogue.deliveryStatuses, required: true },
+    // Row 13 "Click buttons (suggested automatically)": from ordered vs delivered quantity; the supervisor may change it.
+    { key: "delivery_status", label: w("Delivery status", "Leveringsstatus"), kind: "select", options: catalogue.deliveryStatuses, required: true, hint: w("Suggested automatically from ordered vs delivered quantity", "Automatisch voorgesteld uit bestelde en geleverde hoeveelheid") },
     { key: "revised_delivery_date", label: w("Revised delivery date", "Nieuwe leverdatum"), kind: "date", visible: when(is("delivery_status", "Delayed", "Partial Delivery")), required: when(is("delivery_status", "Delayed", "Partial Delivery")) },
     { key: "arrival_condition", label: w("Condition on arrival", "Staat bij aankomst"), kind: "select", options: catalogue.arrivalConditions, required: true, otherExplanation: true },
     { key: "inspection_result", label: w("Inspection result", "Resultaat keuring"), kind: "select", options: catalogue.deliveryInspectionResults, required: true, decision: ["Accepted", "Accepted with Comments", "Rejected"], hint: w("Accepted only after the required checks; QA / supervision decides.", "Pas geaccepteerd na de vereiste controles; QA / supervisie beslist.") },
     { key: "accepted_by", label: w("Inspection decided by", "Keuring besloten door"), kind: "text", auto: true, visible: when(filled("accepted_by")) },
-    { key: "storage_location", label: w("Storage location", "Opslaglocatie"), kind: "select", listKey: "storage_locations", otherExplanation: true, visible: deliveryAccepted, required: when(is("stored_on_site", "yes")) },
-    { key: "stored_on_site", label: w("Stored on site", "Op locatie opgeslagen"), kind: "toggle", visible: deliveryAccepted },
+    // Row 16 "Location dropdown · No · If accepted and stored" (mockup 08: optional, "When accepted and stored").
+    { key: "storage_location", label: w("Storage location", "Opslaglocatie"), kind: "select", listKey: "storage_locations", otherExplanation: true, visible: deliveryAccepted, hint: w("When accepted and stored", "Bij acceptatie en opslag") },
+    // Not a row of Excel v5.0 nor of mockup 08: kept only so an older record still shows it.
+    { key: "stored_on_site", label: w("Stored on site", "Op locatie opgeslagen"), kind: "toggle", visible: when(all(filled("stored_on_site"), is("inspection_result", "Accepted", "Accepted with Comments"))) },
     { key: "discrepancy_type", label: w("Discrepancy type", "Soort afwijking"), kind: "multi", options: catalogue.deliveryDiscrepancies, visible: deliveryException, otherExplanation: true },
     { key: "discrepancy_remarks", label: w("Discrepancy / remarks", "Afwijking / opmerkingen"), kind: "text", required: deliveryException, visible: deliveryException },
     // Row 25 (v5.0): AUTO BAR only; filled with the signed-in user and stored, not asked in the form.
@@ -585,12 +593,13 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "instruction_date", label: w("Instruction date", "Datum instructie"), kind: "date", required: true, defaultsToNow: true },
     { key: "instruction_type", label: w("Instruction type", "Soort instructie"), kind: "select", options: catalogue.instructionTypes, required: true, otherExplanation: true },
     discipline("discipline", true, w("Discipline", "Discipline")),
-    { key: "instruction_category", label: w("Category / subject", "Categorie / onderwerp"), kind: "dependent", groups: catalogue.instructionCategories, parent: "discipline", required: true, otherExplanation: true },
-    { key: "drawing_reference", label: w("Drawing / document reference", "Tekening- / documentreferentie"), kind: "document", hint: w("The exact revision from Project Documents; type it only when the document is not in the register.", "De exacte revisie uit Projectdocumenten; typ alleen als het document niet in het register staat.") },
+    { key: "instruction_category", label: w("Category / subject", "Categorie / onderwerp"), kind: "dependent", groups: catalogue.instructionCategories, parent: "discipline", required: true, otherExplanation: true, dropdown: true },
+    { key: "drawing_reference", label: w("Drawing / document reference", "Tekening- / documentreferentie"), kind: "document", defaultTag: true, hint: w("Filled from the drawing below", "Uit de tekening hieronder") },
     { key: "reason", label: w("Reason / background", "Reden / achtergrond"), kind: "select", options: catalogue.instructionReasons, otherExplanation: true },
     { key: "reason_detail", label: w("Supporting explanation", "Toelichting"), kind: "text", visible: when(filled("reason")) },
     person("issued_to", w("Issued to", "Uitgegeven aan"), { required: true }),
-    actionOwner,
+    // Mockup 10: "DEFAULT · Contact of the Issued to company".
+    { ...actionOwner, defaultTag: true, hint: w("Defaults to the contractor the instruction is issued to", "Standaard de aannemer aan wie de instructie is uitgegeven") },
     { key: "response_required_by", label: w("Response required by", "Antwoord vereist voor"), kind: "date" },
     { key: "acknowledged_by", label: w("Acknowledged by / date", "Ontvangst bevestigd door / datum"), kind: "text", auto: true, visible: when(filled("acknowledged_by")), hint: w("Acknowledgement is not acceptance of cost or time impact.", "Ontvangstbevestiging is geen akkoord met kosten- of tijdsimpact.") },
     relatedRecord(),
@@ -602,14 +611,16 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     exactLocation,
     { key: "request_date", label: w("Request date", "Datum aanvraag"), kind: "date", required: true, defaultsToNow: true },
     { key: "change_type", label: w("Change type", "Soort wijziging"), kind: "select", options: catalogue.changeTypes, required: true },
-    { key: "change_category", label: w("Change category", "Categorie wijziging"), kind: "dependent", groups: catalogue.changeCategories, parent: "change_type", required: true },
+    { key: "change_category", label: w("Change category", "Categorie wijziging"), kind: "dependent", groups: catalogue.changeCategories, parent: "change_type", required: true, dropdown: true },
     // Workbook row 8. The client struck it on 19-11-2026; on 20-11-2026 they asked for every row of the sheet.
     { key: "change_reason", label: w("Reason for change", "Reden voor wijziging"), kind: "select", options: changeReasons, required: true, otherExplanation: true },
     person("originator", w("Originator / requester", "Aanvrager"), { required: true }),
-    { key: "drawing_reference", label: w("Drawing / specification reference", "Tekening- / bestekreferentie"), kind: "document", hint: w("The exact revision from Project Documents; type it only when the document is not in the register.", "De exacte revisie uit Projectdocumenten; typ alleen als het document niet in het register staat.") },
-    { key: "added_quantity", label: w("Added quantity", "Toegevoegde hoeveelheid"), kind: "number", min: 0 },
-    { key: "omitted_quantity", label: w("Omitted quantity", "Vervallen hoeveelheid"), kind: "number", min: 0 },
-    { key: "quantity_unit", label: w("Unit", "Eenheid"), kind: "select", listKey: "units", required: when({ any: [filled("added_quantity"), filled("omitted_quantity")] }), otherExplanation: true },
+    { key: "drawing_reference", label: w("Drawing / specification reference", "Tekening- / bestekreferentie"), kind: "document", defaultTag: true, hint: w("Filled from the drawing below", "Uit de tekening hieronder") },
+    // Row 12 "Quantity / unit · Number + unit dropdown" (mockup 11: Quantity, Unit). Added / omitted only on an older record.
+    { key: "quantity", label: w("Quantity", "Hoeveelheid"), kind: "number" },
+    { key: "added_quantity", label: w("Added quantity", "Toegevoegde hoeveelheid"), kind: "number", min: 0, visible: when(filled("added_quantity")) },
+    { key: "omitted_quantity", label: w("Omitted quantity", "Vervallen hoeveelheid"), kind: "number", min: 0, visible: when(filled("omitted_quantity")) },
+    { key: "quantity_unit", label: w("Unit", "Eenheid"), kind: "select", listKey: "units", required: when({ any: [filled("quantity"), filled("added_quantity"), filled("omitted_quantity")] }), otherExplanation: true },
     { key: "cost_currency", label: w("Currency", "Valuta"), kind: "select", options: ["SRD", "USD", "EUR"], required: true },
     { key: "cost_impact", label: w("Cost impact", "Kostenimpact"), kind: "number", required: true, hint: w("Estimated; the approved amount is recorded separately", "Geschat; het goedgekeurde bedrag wordt apart vastgelegd") },
     { key: "time_impact", label: w("Time impact", "Tijdsimpact"), kind: "number", required: true, hint: w("Estimated", "Geschat") },
@@ -630,13 +641,14 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     exactLocation,
     { key: "delay_start_at", label: w("Delay start date/time", "Begin vertraging"), kind: "datetime", required: true },
     { key: "affected_activity", label: w("Affected activity", "Getroffen activiteit"), kind: "record", recordKinds: ["register:works_ongoing", "register:works_completed"], hint: w("The planned or running work record; or write the activity below", "Het geplande of lopende werk; of schrijf de activiteit hieronder") },
-    { key: "affected_activity_text", label: w("Affected activity (not in the list)", "Getroffen activiteit (niet in de lijst)"), kind: "text", required: when(not(filled("affected_activity"))) },
+    // Mockup 05 shows one control: the typed activity is offered only while no work record is linked.
+    { key: "affected_activity_text", label: w("Affected activity (not in the list)", "Getroffen activiteit (niet in de lijst)"), kind: "text", required: when(not(filled("affected_activity"))), visible: when(not(filled("affected_activity"))) },
     { key: "delay_cause_type", label: w("Delay cause type", "Soort oorzaak"), kind: "select", options: catalogue.delayCauseTypes, required: true },
-    { key: "delay_cause_category", label: w("Delay cause category", "Categorie oorzaak"), kind: "dependent", groups: catalogue.delayCauseCategories, parent: "delay_cause_type", required: true, otherExplanation: true },
+    { key: "delay_cause_category", label: w("Delay cause category", "Categorie oorzaak"), kind: "dependent", groups: catalogue.delayCauseCategories, parent: "delay_cause_type", required: true, otherExplanation: true, dropdown: true },
     { key: "detailed_cause", label: w("Detailed cause", "Gedetailleerde oorzaak"), kind: "text", required: true, hint: w("What happened and why it delayed the activity", "Wat er gebeurde en waarom het de activiteit vertraagde") },
     // Row 10 (v5.0): "Same Project Company Register as Issue (13)", with the sheet's Weather / Shared / Undetermined for a
     // delay nobody is to blame for yet.
-    person("responsible_party", w("Responsible party", "Verantwoordelijke partij"), { people: { users: false, closed: true, extra: ["Weather", "Shared", "Undetermined"] } }),
+    person("responsible_party", w("Responsible party", "Verantwoordelijke partij"), { people: { users: false, closed: true, extra: ["Weather", "Shared", "Undetermined"] }, hint: w("Do not assign blame before responsibility is established", "Wijs geen schuld toe voordat de verantwoordelijkheid vaststaat") }),
     { key: "delay_duration", label: w("Delay duration", "Duur vertraging"), kind: "number", required: true, min: 0 },
     { key: "duration_unit", label: w("Duration unit", "Eenheid duur"), kind: "select", options: catalogue.durationUnits, required: true },
     // Excel v5.0 PDR rows 11-12 F: "Capture actual or estimated duration … Mark as estimated if not confirmed" and "make clear
@@ -653,7 +665,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   lessons_learned: [
     { key: "recorded_on", label: w("Date recorded", "Datum vastgelegd"), kind: "date", required: true, defaultsToNow: true },
     { key: "project_phase", label: w("Project phase", "Projectfase"), kind: "select", options: catalogue.lessonPhases, required: true },
-    { key: "lesson_category", label: w("Lesson category", "Categorie les"), kind: "dependent", groups: catalogue.lessonCategories, parent: "project_phase", required: true },
+    { key: "lesson_category", label: w("Lesson category", "Categorie les"), kind: "dependent", groups: catalogue.lessonCategories, parent: "project_phase", required: true, dropdown: true },
     { key: "situation", label: w("Situation / context", "Situatie / context"), kind: "textarea", required: true },
     { key: "what_happened", label: w("What happened?", "Wat is er gebeurd?"), kind: "textarea", required: true },
     { key: "impact_types", label: w("Impact / consequence", "Impact / gevolg"), kind: "multi", options: catalogue.impactTypes, required: true, otherExplanation: true },
@@ -675,7 +687,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // Not a row of Excel v5.0 Agreements Made nor of mockup 15: kept only so an older record still shows its reference.
     { key: "meeting_reference", label: w("Meeting number / reference", "Overlegnummer / referentie"), kind: "text", visible: when(filled("meeting_reference")) },
     { key: "agreement_type", label: w("Agreement type", "Soort afspraak"), kind: "select", options: catalogue.agreementTypes, required: true },
-    { key: "agreement_category", label: w("Agreement category", "Categorie afspraak"), kind: "dependent", groups: catalogue.agreementCategories, parent: "agreement_type", required: true },
+    { key: "agreement_category", label: w("Agreement category", "Categorie afspraak"), kind: "dependent", groups: catalogue.agreementCategories, parent: "agreement_type", required: true, dropdown: true },
     { key: "agreed_by", label: w("Agreed by", "Overeengekomen door"), kind: "people", required: true, hint: w("Every party that explicitly agreed; attendance alone is not agreement", "Elke partij die uitdrukkelijk akkoord ging; aanwezigheid alleen is geen akkoord") },
     { key: "action_required", label: w("Action required", "Actie nodig"), kind: "select", options: ["Yes", "No"], required: true },
     { ...actionOwner, required: actionRequired, visible: actionRequired, hint: w("One accountable owner; the action becomes its own action record.", "Eén verantwoordelijke; de actie wordt een eigen actie.") },
@@ -690,9 +702,10 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // v5.0 (25-11-2026) separates what D05 (21-11-2026) had joined: row 4 is the Photo category, filtered by the
     // purpose; row 5 is the optional Work discipline, for photos of construction work.
     { key: "photo_category", label: w("Photo category", "Fotocategorie"), kind: "dependent", groups: catalogue.photoCategories, parent: "photo_purpose", required: true, dropdown: true, hint: w("Options depend on Photo purpose", "Keuzes hangen af van het doel van de foto") },
-    { ...discipline("discipline", false, w("Work discipline", "Werkdiscipline")), visible: when(filled("photo_purpose")), hint: w("When the photo shows construction work", "Als de foto bouwwerk toont") },
+    { ...discipline("discipline", false, w("Work discipline", "Werkdiscipline")), defaultTag: true, visible: when(filled("photo_purpose")), hint: w("Taken from the related record when one is linked", "Uit het gekoppelde record als er een is") },
     { key: "building_area", label: w("Work location", "Werklocatie"), kind: "location" },
-    { key: "location_detail", label: w("Location detail", "Locatiedetail"), kind: "text" },
+    // Mockup 01 "Exact location / grid / level": stored as location_detail (older photo records and the quick capture use it).
+    { key: "location_detail", label: w("Exact location / grid / level", "Exacte locatie / stramien / niveau"), kind: "text", maxLength: 120, hint: w("Grid / room, e.g. Level 1, grids B-C / 2-3, slab S1", "Stramien / ruimte, bv. Niveau 1, stramien B-C / 2-3, vloer S1") },
     relatedRecord(),
   ],
   works_ongoing: [
@@ -714,7 +727,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     ...quantityFields(w("Quantity completed", "Hoeveelheid gereed")),
     { key: "progress_status", label: w("Progress status", "Voortgangsstatus"), kind: "select", options: catalogue.progressStatuses, required: true },
     { key: "progress_percent", label: w("Progress percentage", "Voortgangspercentage"), kind: "number", min: 0, max: 100, slider: true },
-    { key: "crew", label: w("Crew / contractor", "Ploeg / aannemer"), kind: "people", required: true, people: { users: false, partyTypes: ["contractor", "subcontractor"], listKey: "crews" } },
+    // Mockup 02 "DEFAULT · Last used for this activity" (Excel row 14: pre-filled, editable).
+    { key: "crew", label: w("Crew / contractor", "Ploeg / aannemer"), kind: "people", required: true, defaultTag: true, hint: w("Last used for this activity · change if needed", "Laatst gebruikt voor deze activiteit · wijzig zo nodig"), people: { users: false, partyTypes: ["contractor", "subcontractor"], listKey: "crews" } },
     { key: "start_time", label: w("Start time", "Begintijd"), kind: "time" },
     { key: "finish_time", label: w("Finish time", "Eindtijd"), kind: "time" },
     { key: "crosses_midnight", label: w("Work crosses midnight", "Werk loopt over middernacht"), kind: "toggle", visible: when({ earlier: ["finish_time", "start_time"] }) },
@@ -728,7 +742,10 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // Free-text details of records saved before the activity prompts; shown while they hold text.
     { key: "activity_details", label: w("Details for this activity", "Gegevens voor deze activiteit"), kind: "textarea", visible: when(filled("activity_details")) },
     { key: "inspection_reference", label: w("Inspection / test reference", "Inspectie- / testreferentie"), kind: "record", recordKinds: ["inspection", "register:test", "register:inspection_request"] },
-    { key: "blocker", label: w("Blocker / issue", "Belemmering"), kind: "select", options: catalogue.workBlockers, otherExplanation: true, visible: when({ any: [is("progress_status", "On Hold"), filled("blocker")] }) },
+    // Row 19 "Always (optional); required when Progress status = On Hold"; mockup 02: the switch "Is work blocked?", on
+    // by itself when the status is On Hold, then the list.
+    { key: "work_blocked", label: w("Is work blocked?", "Is het werk belemmerd?"), kind: "toggle", hint: w("Switches on automatically when status = On Hold", "Gaat vanzelf aan bij status On Hold") },
+    { key: "blocker", label: w("Blocker / issue", "Belemmering"), kind: "select", options: catalogue.workBlockers, otherExplanation: true, required: when(is("progress_status", "On Hold")), visible: when({ any: [is("work_blocked", "yes"), is("progress_status", "On Hold"), filled("blocker")] }) },
     { key: "blocker_record", label: w("Linked issue or delay report", "Gekoppeld issue of vertragingsrapport"), kind: "record", recordKinds: ["finding", "ncr", "register:delay_report"], visible: when(all(filled("blocker"), not(is("blocker", "None")))) },
     { key: "remarks", label: w("Remarks", "Opmerkingen"), kind: "text", required: when(is("work_items", "Other")), hint: w("Describe the work yourself here; required when \"Other\" is chosen above", "Beschrijf hier zelf het werk; verplicht als hierboven \"Other\" is gekozen") },
     { ...recordStatus, autoBarOnly: false, label: w("Workflow status", "Workflowstatus") },
@@ -752,7 +769,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "slump_cube_refs", label: w("Slump and cube sample references", "Referenties zetmaat en kubussen"), kind: "text", visible: concretePouring },
     { ...activityAnswers, visible: when(filled("activity")) },
     ...quantityFields(w("Quantity completed", "Hoeveelheid gereed")),
-    { key: "inspection_status", label: w("Completion / inspection status", "Status gereed / keuring"), kind: "select", options: catalogue.completionInspectionStatuses, required: true, decision: ["Inspected - Accepted", "Inspected - Rejected"], hint: w("Completed is not the same as accepted; a reviewer records the inspection.", "Gereed is niet hetzelfde als geaccepteerd; een beoordelaar legt de keuring vast.") },
+    { key: "inspection_status", label: w("Completion / inspection status", "Status gereed / keuring"), kind: "select", options: catalogue.completionInspectionStatuses, required: true, decision: ["Inspected - Accepted", "Inspected - Rejected"], hint: w("Set automatically from the linked inspection result", "Automatisch uit het resultaat van de gekoppelde inspectie") },
     { key: "inspected_by", label: w("Inspected by", "Gekeurd door"), kind: "text", auto: true, visible: when(filled("inspected_by")) },
     { key: "inspection_reference", label: w("Inspection reference", "Inspectiereferentie"), kind: "record", recordKinds: ["inspection", "register:test", "register:inspection_request"], visible: when(matches("inspection_status", "^Inspected")) },
     { key: "ncr_reference", label: w("Linked NCR / issue", "Gekoppelde NCR / issue"), kind: "record", recordKinds: ["ncr", "finding"], visible: when({ any: [is("inspection_status", "Inspected - Rejected"), filled("outstanding")] }), required: when(is("inspection_status", "Inspected - Rejected")) },
@@ -767,13 +784,15 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   // (20-11-2026). These are the workbook's shared classifications, so inspections filter like
   // every other record, and the links to the work they inspect.
   inspection: [
+    // Row 8 "Location block: drawing picker + pin → building / level (auto) + detail text" (mockup 09 "Exact location").
+    exactLocation,
     // Excel v5.0 Inspections 7-10 and mockup 09: asked when the inspection starts, type, category and discipline required.
     { key: "inspection_type", label: w("Inspection type", "Soort inspectie"), kind: "select", options: catalogue.inspectionTypes, required: true, otherExplanation: true, dropdown: true },
     { key: "inspection_category", label: w("Inspection category", "Inspectiecategorie"), kind: "dependent", groups: catalogue.inspectionCategories, parent: "inspection_type", required: true, otherExplanation: true, dropdown: true },
     // Row 9 (v5.0): "AUTO from the linked work / material record (7)", shown read-only once that record filled it.
     { ...discipline("discipline", true, w("Discipline", "Discipline")), followsLink: "related_record" },
     { key: "related_record", label: w("Work activity / material", "Werkactiviteit / materiaal"), kind: "record", recordKinds: ["register:works_ongoing", "register:works_completed", "register:delivery", "ncr", "finding"], hint: w("Linked work record or material: it fills the discipline", "Gekoppeld werkrecord of materiaal: het vult de discipline") },
-    { key: "drawing_reference", label: w("Drawing / specification reference", "Tekening- / specificatiereferentie"), kind: "document", hint: w("Add a spec clause if needed", "Voeg zo nodig een bestekclausule toe") },
+    { key: "drawing_reference", label: w("Drawing / specification reference", "Tekening- / specificatiereferentie"), kind: "document", defaultTag: true, hint: w("Filled from the drawing below · add spec clause if needed", "Uit de tekening hieronder · voeg zo nodig een bestekclausule toe") },
     { key: "checklist_version", label: w("Checklist version", "Checklistversie"), kind: "text", auto: true, visible: when(filled("checklist_version")), hint: w("Revision and upload date of the checklist, kept with the inspection", "Revisie en uploaddatum van de checklist, bewaard bij de inspectie") },
     { key: "inspection_result", label: w("Inspection result", "Inspectieresultaat"), kind: "select", options: catalogue.inspectionResults, required: true, hint: w("Suggested from the checklist: all Pass / N/A is Accepted, any Fail is Re-inspection Required", "Voorgesteld vanuit de checklist: alles Pass / N.v.t. is Accepted, een Fail is Re-inspection Required") },
     { key: "findings", label: w("Findings / observations", "Bevindingen / waarnemingen"), kind: "textarea", visible: needsFindings, required: needsFindings },
@@ -791,6 +810,11 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
 for (const key of ["discipline", "activity", "quantity_unit", "crew"]) {
   const field = specForms.works_completed.find((item) => item.key === key);
   if (field) field.lockedWhen = { test: (values) => Boolean(one(values, "based_on")) && val(values, key).length > 0, source: w("From the Works ongoing record", "Uit het Werkzaamheden-gaande-record") };
+}
+// Mockup 03 "Quantity completed · DEFAULT · Sum of the daily Works ongoing quantities · change if needed".
+{
+  const field = specForms.works_completed.find((item) => item.key === "quantity");
+  if (field) Object.assign(field, { defaultTag: true, hint: w("Sum of the daily Works ongoing quantities · change if needed", "Som van de dagelijkse hoeveelheden uit Werkzaamheden gaande · wijzig zo nodig") });
 }
 
 /**
@@ -927,7 +951,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     row("details", ["element_type", "element_id", "concrete_grade", "concrete_volume", "delivery_tickets", "slump_cube_refs", "activity_answers", "activity_details"], w("Activity-specific technical details", "Activiteitspecifieke technische gegevens")),
     "inspection_reference",
     slot("photos", "Photos", "Foto's"),
-    row("blocker", ["blocker", "blocker_record"]),
+    row("blocker", ["work_blocked", "blocker", "blocker_record"], w("Blocker / issue", "Belemmering")),
     "remarks",
     "workflow_status",
   ],
@@ -935,7 +959,8 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("title", "Title", "Titel", true),
     "based_on",
     "completion_date",
-    row("discipline", ["discipline", "secondary_discipline"]),
+    "discipline",
+    "secondary_discipline",
     "activity",
     slot("location", "Building / area", "Gebouw / gebied", true),
     "exact_location",
@@ -1006,7 +1031,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("location", "Location / work package", "Locatie / werkpakket", true),
     "exact_location",
     "drawing_reference",
-    row("quantity", ["added_quantity", "omitted_quantity", "quantity_unit"], w("Quantity / unit", "Hoeveelheid / eenheid")),
+    row("quantity", ["quantity", "added_quantity", "omitted_quantity", "quantity_unit"], w("Quantity / unit", "Hoeveelheid / eenheid")),
     row("cost", ["cost_impact", "cost_currency"]),
     row("time", ["time_impact", "time_impact_unit"]),
     "assessment",
@@ -1271,9 +1296,27 @@ export function riskRatings(config?: SpecConfiguration | null) {
 }
 
 /** The rating of the project's approved matrix, or "" when no matrix is configured. */
+/** Excel v5.0 Risk & Severity Scales rows 5-15: the score of each likelihood and severity. */
+const likelihoodScores: Record<string, number> = { Rare: 1, Unlikely: 2, Possible: 3, Likely: 4, "Almost Certain": 5 };
+const severityScores: Record<string, number> = { Insignificant: 1, Minor: 2, Moderate: 3, Major: 4, Catastrophic: 5 };
+
+/** HSE field 13: Likelihood × Severity (1-25); 0 until both are chosen. */
+export function riskScore(values: SpecValues) {
+  return (likelihoodScores[one(values, "risk_likelihood")] ?? 0) * (severityScores[one(values, "risk_severity")] ?? 0);
+}
+
+/**
+ * HSE field 13 "System-calculated (read-only)" (Risk & Severity Scales rows 16-20): Low 1-4, Medium 5-9, High 10-16,
+ * Critical 20-25. A project that approved its own matrix uses that one instead.
+ */
 export function matrixRating(values: SpecValues, config?: SpecConfiguration | null) {
-  if (!config?.risk_matrix?.enabled) return "";
-  return config.risk_matrix.cells?.[`${one(values, "risk_likelihood")}|${one(values, "risk_severity")}`] ?? "";
+  if (config?.risk_matrix?.enabled) {
+    const cell = config.risk_matrix.cells?.[`${one(values, "risk_likelihood")}|${one(values, "risk_severity")}`];
+    if (cell) return cell;
+  }
+  const score = riskScore(values);
+  if (!score) return "";
+  return score <= 4 ? "Low" : score <= 9 ? "Medium" : score <= 16 ? "High" : "Critical";
 }
 
 const hasParent = (field: SpecField) => field.parent && field.parent !== "__all";
@@ -1415,6 +1458,23 @@ const today = () => {
 };
 
 function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecValues, changedKey: string) {
+  if (form === "delivery" && (changedKey === "ordered_quantity" || changedKey === "delivered_quantity")) {
+    // Materials Delivery row 13: the status follows ordered vs delivered quantity while nobody chose another one.
+    const suggest = (values: SpecValues) => {
+      const ordered = Number(one(values, "ordered_quantity"));
+      const deliveredText = one(values, "delivered_quantity");
+      if (!deliveredText || !Number.isFinite(Number(deliveredText))) return "";
+      const delivered = Number(deliveredText);
+      if (delivered === 0) return "Not Delivered";
+      if (!Number.isFinite(ordered) || !one(values, "ordered_quantity")) return "";
+      return delivered < ordered ? "Partial Delivery" : delivered > ordered ? "Received with Discrepancy" : "Arrived On Time";
+    };
+    const previous = suggest(before);
+    const current = one(next, "delivery_status");
+    const suggested = suggest(next);
+    if (suggested && (!current || current === previous || current === "Scheduled")) next.delivery_status = suggested;
+  }
+  if (form === "works_ongoing" && changedKey === "progress_status" && one(next, "progress_status") === "On Hold") next.work_blocked = "yes";
   if (form === "issue") {
     if (changedKey === "issue_category" || changedKey === "issue_type") {
       const fixed = issueCategoryDisciplines[one(next, "issue_category")];
@@ -1434,7 +1494,29 @@ function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecV
     const suggested = incidentSeveritySuggestion(next);
     if (suggested && (!current || current === previous)) next.incident_severity = suggested;
   }
+  if (form === "hse_incident" && (changedKey === "incident_severity" || changedKey === "injury_classification" || changedKey === "property_damage" || changedKey === "environmental_impact")) {
+    const level = (values: SpecValues) => Number(/Level (\d)/.exec(one(values, "incident_severity"))?.[1] ?? 0);
+    if (level(next) >= 3 && !one(next, "investigation_required")) next.investigation_required = "Yes";
+  }
+  if (form === "technical_instruction" && changedKey === "issued_to") {
+    const owner = one(next, "action_owner");
+    if (!owner || owner === one(before, "issued_to")) {
+      next.action_owner = one(next, "issued_to");
+      next.action_owner_ref = one(next, "issued_to_ref");
+    }
+  }
+  if (form === "hse" && changedKey === "person_involved") {
+    // The action owner starts as the person / contractor involved while nobody else was chosen.
+    const owner = one(next, "action_owner");
+    if (!owner || owner === one(before, "person_involved")) {
+      next.action_owner = one(next, "person_involved");
+      next.action_owner_ref = one(next, "person_involved_ref");
+    }
+  }
   if (form === "hse" && (changedKey === "risk_likelihood" || changedKey === "risk_severity" || changedKey === "risk_rating")) {
+    // Field 13 is calculated: it is stored with the record so the due date, lists and reports read it.
+    const calculated = matrixRating(next);
+    if (calculated) next.risk_rating = calculated;
     const rating = one(next, "risk_rating");
     const from = one(next, "observed_at").slice(0, 10) || today();
     const previous = dueDateFromRiskRating(one(before, "risk_rating"), from);
@@ -1477,7 +1559,7 @@ export const isEventDateField = (field: SpecField) => (field.kind === "date" || 
  */
 export const autoBarDateKey: Partial<Record<SpecFormKey, string>> = {
   works_ongoing: "report_date", works_completed: "completion_date", issue: "identified_at", ncr: "raised_at", hse: "observed_at",
-  hse_incident: "incident_at", delivery: "delivery_at", technical_instruction: "instruction_date", change_order: "request_date",
+  delivery: "delivery_at", technical_instruction: "instruction_date", change_order: "request_date",
   lessons_learned: "recorded_on", agreement: "agreement_at",
 };
 
@@ -1683,12 +1765,12 @@ const signOff: [string, string] = ["Sign-off / review workflow", "Ondertekening 
 arrange("works_ongoing",
   ["drawing_location", "location", "exact_location", "shift", "weather", "rain", "discipline", "activity", "work_items", "work_item", "crew", "report_date", "progress_status", "progress_percent", "quantity", "quantity_unit", "times", "details", "inspection_reference", "blocker", "photos", "remarks", "workflow_status"],
   [["drawing_location", "Location", "Locatie", ...locationHint], ["shift", "Work", "Werk", "What is being done and by whom?", "Wat gebeurt er en door wie?"], ["progress_status", "Progress", "Voortgang", "How far along is it today?", "Hoe ver is het vandaag?"], ["details", "Technical details", "Technische details", "Only shown for the selected activity", "Alleen getoond bij de gekozen activiteit"], ["blocker", "Blockers & evidence", "Belemmeringen en bewijs"], ["workflow_status", ...signOff]],
-  { drawing_location: 7, location: 5, exact_location: 5, report_date: 4, shift: 5, weather: 7, rain: 6, discipline: 12, activity: 6, work_items: 12, work_item: 12, crew: 6, progress_status: 6, progress_percent: 6, quantity: 3, quantity_unit: 3, times: 6, details: 12, inspection_reference: 12, blocker: 12, photos: 6, remarks: 6, workflow_status: 12 });
+  { drawing_location: 7, location: 5, exact_location: 5, report_date: 4, shift: 5, weather: 7, rain: 6, discipline: 6, activity: 6, work_items: 12, work_item: 12, crew: 6, progress_status: 6, progress_percent: 6, quantity: 3, quantity_unit: 3, times: 6, details: 12, inspection_reference: 12, blocker: 12, photos: 6, remarks: 6, workflow_status: 12 });
 
 arrange("works_completed",
   ["based_on", "completion_date", "discipline", "activity", "completed_items", "details", "quantity", "quantity_unit", "crew", "drawing_location", "location", "exact_location", "inspection", "reference", "outstanding", "photos", "remarks", "workflow_status"],
   [["based_on", "Work", "Werk", "What was completed and by whom?", "Wat is afgerond en door wie?"], ["drawing_location", "Location", "Locatie", ...locationHint], ["inspection", "Inspection", "Keuring", "Physical completion and quality acceptance are kept separate", "Fysieke oplevering en kwaliteitsacceptatie blijven gescheiden"], ["photos", "Evidence", "Bewijs"], ["workflow_status", ...signOff]],
-  { based_on: 12, completion_date: 4, discipline: 12, activity: 6, completed_items: 12, details: 12, quantity: 4, quantity_unit: 4, crew: 4, drawing_location: 7, location: 5, exact_location: 5, inspection: 12, reference: 6, outstanding: 6, photos: 6, remarks: 6, workflow_status: 12 });
+  { based_on: 12, completion_date: 4, discipline: 6, secondary_discipline: 6, activity: 6, completed_items: 12, details: 12, quantity: 4, quantity_unit: 4, crew: 4, drawing_location: 7, location: 5, exact_location: 5, inspection: 12, reference: 6, outstanding: 6, photos: 6, remarks: 6, workflow_status: 12 });
 
 arrange("issue",
   ["issue_type", "issue_category", "discipline", "description", "identified_at", "location", "exact_location", "priority", "impact_types", "immediate_action", "responsible", "target_date", "related_record", "corrective_action", "attachments", "workflow_status"],
@@ -1726,8 +1808,8 @@ arrange("change_order",
   { change_type: 6, change_category: 6, description: 12, change_reason: 6, originator: 6, request_date: 4, location: 12, exact_location: 12, quantity: 12, cost: 6, time: 6, drawing_reference: 6, assessment: 6, instruction_to_proceed: 6, related_record: 6, attachments: 12, approvers: 12 });
 
 arrange("hse_incident",
-  ["incident_type", "incident_category", "description", "incident_at", "location", "exact_location", "people_involved", "witnesses", "injury_classification", "injury_nature", "body_part", "environmental_impact", "damage", "immediate_response", "incident_severity", "investigation_required", "notified", "investigation_findings", "corrective_actions", "photos", "related_observation", "status", "reviewer"],
-  [["incident_type", "Incident", "Incident", "What happened and when?", "Wat gebeurde er en wanneer?"], ["location", "Location", "Locatie", ...placeHint], ["people_involved", "People & damage", "Personen en schade", "Fields appear only when relevant", "Velden verschijnen alleen als ze relevant zijn"], ["immediate_response", "Response & investigation", "Reactie en onderzoek"], ["corrective_actions", "Actions & evidence", "Acties en bewijs"], ["status", ...signOff]],
+  ["incident_at", "incident_type", "incident_category", "description", "location", "exact_location", "people_involved", "witnesses", "injury_classification", "injury_nature", "body_part", "environmental_impact", "damage", "immediate_response", "incident_severity", "investigation_required", "notified", "investigation_findings", "corrective_actions", "photos", "related_observation", "status", "reviewer"],
+  [["incident_at", "Incident", "Incident", "What happened and when?", "Wat gebeurde er en wanneer?"], ["location", "Location", "Locatie", ...placeHint], ["people_involved", "People & damage", "Personen en schade", "Fields appear only when relevant", "Velden verschijnen alleen als ze relevant zijn"], ["immediate_response", "Response & investigation", "Reactie en onderzoek"], ["corrective_actions", "Actions & evidence", "Acties en bewijs"], ["status", ...signOff]],
   { incident_type: 12, incident_category: 6, description: 12, incident_at: 4, location: 12, exact_location: 12, people_involved: 6, witnesses: 6, injury_classification: 12, injury_nature: 12, body_part: 12, environmental_impact: 12, damage: 12, immediate_response: 12, incident_severity: 6, investigation_required: 6, notified: 6, investigation_findings: 12, corrective_actions: 12, photos: 6, related_observation: 6, status: 12, reviewer: 12 });
 
 arrange("lessons_learned",

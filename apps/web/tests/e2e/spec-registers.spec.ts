@@ -58,7 +58,7 @@ test("an incident's people and corrective actions come from the registers, with 
   await page.screenshot({ path: testInfo.outputPath("hse-incident-spec.png"), fullPage: true });
 });
 
-test("the risk rating appears once likelihood and severity are chosen", async ({ page }, testInfo) => {
+test("the risk rating is calculated once likelihood and severity are chosen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-office", "desktop route");
   await signIn(page);
   await openTile(page, "hse");
@@ -67,7 +67,9 @@ test("the risk rating appears once likelihood and severity are chosen", async ({
   // Short lists are pictured tiles (client, 20-11-2026): each a radio with its own picture.
   await spec.locator("[data-spec-field='risk_likelihood']").getByRole("radio", { name: "Likely", exact: true }).check();
   await spec.locator("[data-spec-field='risk_severity']").getByRole("radio", { name: "Major", exact: true }).check();
-  await expect(spec.locator("[data-spec-field='risk_rating'] .choice-tile")).toHaveText(["Low", "Medium", "High", "Critical"]);
+  // Excel HSE row 13 "System-calculated (read-only)", mockup 07 "AUTO · High · 16": likelihood 4 × severity 4.
+  await expect(spec.locator("[data-spec-field='risk_rating'] .spec-rating-value")).toHaveText("High · 16");
+  await expect(spec.locator("[data-spec-field='risk_rating'] .choice-tile")).toHaveCount(0);
   await expect(spec.locator("[data-spec-field='risk_likelihood'] .choice-tile svg")).toHaveCount(5);
 });
 

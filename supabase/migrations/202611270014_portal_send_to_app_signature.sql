@@ -32,6 +32,7 @@ declare
   v_role text;
   v_next text;
   v_kind text;
+  v_action text := 'acknowledge';
 begin
   if v_actor is null then raise exception 'Sign in first' using errcode = '42501'; end if;
   select * into v_share from public.portal_shares where id = p_share_id for update;
@@ -65,11 +66,13 @@ begin
     when 'register_entry' then (select to_jsonb(item) from public.project_register_entries item where item.id = v_share.record_id and item.project_id = v_share.project_id)
     when 'finding' then (select to_jsonb(item) from public.findings item where item.id = v_share.record_id and item.project_id = v_share.project_id)
     when 'hse' then (select to_jsonb(item) from public.hse_events item where item.id = v_share.record_id and item.project_id = v_share.project_id)
+    when 'inspection' then (select to_jsonb(item) from public.inspections item where item.id = v_share.record_id and item.project_id = v_share.project_id)
   end;
   if v_record is null then raise exception 'This item has no record to sign' using errcode = '22023'; end if;
   v_profile := case v_share.record_type
     when 'finding' then case when v_record ->> 'finding_type' = 'ncr' then 'NCR-CORRECTIVE' else 'ISSUE-CLOSEOUT' end
     when 'hse' then case when v_record ->> 'event_type' in ('incident', 'near_miss') then 'HSE-INCIDENT' else 'HSE-OBSERVATION' end
+    when 'inspection' then 'INSPECTION-WITNESS'
     else case v_record ->> 'register_type'
       when 'works_ongoing' then 'WO-DAILY' when 'works_completed' then 'WC-COMPLETION' when 'delay_report' then 'PDR-REVIEW'
       when 'delivery' then 'MAT-RECEIPT' when 'technical_instruction' then 'TECH-INSTRUCTION' when 'change_order' then 'CHANGE-APPROVAL'
@@ -78,14 +81,23 @@ begin
   -- The sign-off log names an HSE record 'hse_event'; the portal names it 'hse'.
   v_kind := case v_share.record_type when 'hse' then 'hse_event' else v_share.record_type end;
   v_stages := app_private.signoff_profile_stages(v_profile);
+  -- The profile's acknowledgement stage; a profile whose other party only signs (MAT-RECEIPT: "Supplier / driver signs
+  -- (optional)") records it as stage 2.
   select min(stage.key::integer) into v_stage from jsonb_each(coalesce(v_stages, '{}'::jsonb)) stage where stage.value ? 'acknowledge';
-  if v_profile is null or v_stage is null then
-    raise exception 'This record''s workflow has no acknowledgement by another party' using errcode = '22023';
+  if v_profile is null then
+    raise exception 'This record has no sign-off workflow' using errcode = '22023';
   end if;
+  v_stage := coalesce(v_stage, 2);
+  -- An inspection is witnessed (INSPECTION-WITNESS stage 2); the witness signature does not change the result.
+  if v_profile = 'INSPECTION-WITNESS' then v_action := 'witness'; v_stage := 2; end if;
 
   select display_name into v_name from public.profiles where id = v_actor;
   select name into v_party from public.parties where id = v_share.party_id;
-  v_role := case v_share.audience when 'client' then 'Client representative' else 'Contractor representative' end;
+  v_role := case
+    when v_share.audience = 'client' then 'Client representative'
+    when v_share.record_type = 'inspection' then 'Contractor witness'
+    when (select party_type from public.parties where id = v_share.party_id) = 'supplier' then 'Supplier representative'
+    else 'Contractor representative' end;
 
   perform pg_advisory_xact_lock(hashtextextended(v_kind || ':' || v_share.record_id::text || ':signoff', 0));
   select event.* into v_last from public.record_signoff_events event
@@ -98,7 +110,7 @@ begin
     comments, previous_status, new_status, details
   ) values (
     v_share.organization_id, v_share.project_id, v_kind, v_share.record_id, v_profile,
-    coalesce(v_last.round_number, 1), v_stage, 'acknowledge',
+    coalesce(v_last.round_number, 1), v_stage, v_action,
     v_actor, left(coalesce(nullif(btrim(v_name), ''), 'Portal user'), 120), left(v_party, 160), v_role, v_role, 'account', p_signature_image,
     nullif(btrim(coalesce(p_comment, '')), ''),
     v_last.new_status, coalesce(v_last.new_status, 'Submitted'),

@@ -59,7 +59,8 @@ select throws_like($$select public.complete_project_inspection((select id from p
 update public.inspections set spec = spec || '{"inspection_result":"Accepted with Comments"}'::jsonb where idempotency_key = 'ins52-ok';
 select throws_like($$select public.complete_project_inspection((select id from public.inspections where idempotency_key = 'ins52-ok'))$$,
   '%Findings%', 'a result with comments needs the findings');
-update public.inspections set spec = spec || '{"findings":"Joint thickness varies","finding_types":["Workmanship Defect"]}'::jsonb where idempotency_key = 'ins52-ok';
+-- Row 8 (round 4): the exact location of the Location block is part of a completed inspection.
+update public.inspections set spec = spec || '{"findings":"Joint thickness varies","finding_types":["Workmanship Defect"],"exact_location":"Level 1, grid B / 2"}'::jsonb where idempotency_key = 'ins52-ok';
 select lives_ok($$select public.complete_project_inspection((select id from public.inspections where idempotency_key = 'ins52-ok'))$$,
   'a complete inspection is completed');
 

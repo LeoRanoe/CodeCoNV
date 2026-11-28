@@ -336,7 +336,8 @@ test("gives every attached photo one written field and location without a direct
     assert.match(source, /<PhotoEvidenceList/, `${name} must use the shared photo block`);
     assert.match(source, /toPhotoEvidence\(/, `${name} must wrap a taken photo so it carries its own words`);
   }
-  assert.equal(operations.match(/<PhotoEvidenceList/g)?.length, 6);
+  // Round 4: the register attachments (TI, CO) also show the shared block next to "Take a picture / Add a file".
+  assert.equal(operations.match(/<PhotoEvidenceList/g)?.length, 7);
   // The old one-off stacks are gone rather than left behind next to the shared block.
   assert.doesNotMatch(operations, /FindingPhotoStack/);
   // The loose field-record form (and its photo strip) is gone: works, delays and photos each

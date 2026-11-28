@@ -40,11 +40,11 @@ async function openTile(page: Page, id: string) {
 
 /** The first rows of each sheet, in the order of the mockups v6 (the title bar first; labels as the screen shows them). */
 const sheets: Array<{ tile: string; form: string; heading: string; save: RegExp; first: string[] }> = [
-  { tile: "issues", form: "issue", heading: "Issues", save: /^Sign, submit & notify$/, first: ["Title", "Issue type", "Category", "Discipline", "Description", "Location"] },
+  { tile: "issues", form: "issue", heading: "Issues", save: /^Sign, submit & notify$/, first: ["Title", "Issue type", "Category", "Discipline", "Description", "Buildings"] },
   { tile: "ncr", form: "ncr", heading: "NCR", save: /^Raise & notify contractor$/, first: ["Title", "NCR type", "Category", "Non-conformance description", "Discipline / work package", "Requirement reference"] },
   { tile: "hse", form: "hse", heading: "HSE", save: /^Sign, submit & notify$/, first: ["Title", "Issue type", "Category", "Person / contractor involved", "Observation / hazard description"] },
-  { tile: "hse-incident", form: "hse_incident", heading: "HSE incident registration", save: /^Sign, submit & notify$/, first: ["Incident title", "Incident type", "Incident category", "Detailed event description"] },
-  { tile: "materials-delivery", form: "delivery", heading: "Materials delivery", save: /^Sign, submit & notify$/, first: ["Title", "Purchase order / requisition", "Supplier", "Delivery note number", "Planned delivery date/time", "Material group"] },
+  { tile: "hse-incident", form: "hse_incident", heading: "HSE incident registration", save: /^Sign, submit & notify$/, first: ["Incident title", "Incident date/time", "Incident type", "Incident category", "Detailed event description"] },
+  { tile: "materials-delivery", form: "delivery", heading: "Materials delivery", save: /^Sign, submit & notify$/, first: ["Title", "Purchase order / requisition", "Supplier", "Delivery note number", "Material group", "Material category"] },
   { tile: "technical-instructions", form: "technical_instruction", heading: "Technical instructions", save: /^Issue & notify contractor$/, first: ["Title", "Instruction type", "Discipline"] },
   { tile: "change-order", form: "change_order", heading: "Change order (CO)", save: /^Sign, submit & notify$/, first: ["Change title", "Change type", "Change category", "Change description", "Reason for change", "Originator / requester"] },
   { tile: "delay-report", form: "delay_report", heading: "Project Delay Report (PDR)", save: /^Sign, submit & notify$/, first: ["Title", "Delay start date/time", "Affected activity"] },
@@ -92,18 +92,20 @@ for (const sheet of sheets) {
 
     if (sheet.form === "delivery") {
       const group = form.locator('[data-spec-field="material_group"] select');
-      const category = form.locator('[data-spec-field="material_category"]');
-      const tile = (name: string) => category.locator(".choice-tile", { hasText: name });
+      // Excel v5.0 row 8 "Dependent dropdown": the category list follows the group and is emptied when the group changes.
+      const category = form.locator('[data-spec-field="material_category"] select');
       await group.selectOption("Cement & Binders");
-      await tile("Portland cement (bags)").click();
+      await category.selectOption("Portland cement (bags)");
       await group.selectOption("Insulation");
-      await expect(category.locator(".choice-tile input:checked")).toHaveCount(0);
-      await expect(tile("Portland cement (bags)")).toHaveCount(0);
-      await tile("Thermal insulation").click();
+      await expect(category).toHaveValue("");
+      await expect(category.locator("option", { hasText: "Portland cement (bags)" })).toHaveCount(0);
+      await category.selectOption("Thermal insulation");
       const unit = form.locator('[data-spec-field="unit"] select');
       await expect(unit.locator('option[value="bags"]')).toHaveCount(1);
       await unit.selectOption("kg");
-      await expect(form.locator('[data-spec-field="planned_delivery_at"] input')).not.toHaveValue("");
+      // Shown only while the status is Scheduled; the status follows ordered vs delivered quantity (row 13).
+      const planned = form.locator('[data-spec-field="planned_delivery_at"] input');
+      if (await planned.count()) await expect(planned).not.toHaveValue("");
       const stored = form.locator('[data-spec-field="stored_on_site"] input');
       if (await stored.isVisible()) await stored.uncheck();
     }

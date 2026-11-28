@@ -100,7 +100,8 @@ test("Materials Delivery uses its own groups, dependent categories, and units", 
   assert.deepEqual(fieldOptions(unit, {}).map(({ value }) => value), approvedUnits);
   assert.deepEqual(projectList("units").map(({ value }) => value), approvedUnits);
   assert.ok(specMissing("delivery", { delivery_status: "Scheduled" }).includes("Planned delivery date/time"));
-  assert.ok(specMissing("delivery", { inspection_result: "Accepted", stored_on_site: "yes" }).includes("Storage location"));
+  // Excel v5.0 row 16 "Storage location · No · If accepted and stored": optional (round 4, mockup 08).
+  assert.ok(!specMissing("delivery", { inspection_result: "Accepted", stored_on_site: "yes" }).includes("Storage location"));
 });
 
 test("stored values keep only the form's own fields and read back as labelled facts", () => {
@@ -184,10 +185,14 @@ test("works: crossing midnight, quantity N/A, secondary discipline and the locat
   assert.ok(specForms.works_completed.find((field) => field.key === "completed_items").hint.en.includes("Photo evidence is recommended"));
 });
 
-test("risk rating: the approved matrix calculates it, otherwise a controlled rating is chosen", () => {
+test("risk rating: calculated from likelihood × severity (Risk & Severity Scales), or the project's approved matrix", () => {
   const values = { risk_likelihood: "Likely", risk_severity: "Major" };
-  assert.ok(specMissing("hse", values).includes("Risk rating"));
-  assert.equal(matrixRating(values, null), "");
+  // 4 × 4 = 16: High (10-16); the sheet's other bands.
+  assert.equal(matrixRating(values, null), "High");
+  assert.equal(matrixRating({ risk_likelihood: "Rare", risk_severity: "Major" }, null), "Low");
+  assert.equal(matrixRating({ risk_likelihood: "Possible", risk_severity: "Moderate" }, null), "Medium");
+  assert.equal(matrixRating({ risk_likelihood: "Almost Certain", risk_severity: "Major" }, null), "Critical");
+  assert.equal(matrixRating({ risk_likelihood: "Likely" }, null), "");
   const config = { risk_matrix: { enabled: true, cells: { "Likely|Major": "High" } } };
   assert.equal(matrixRating(values, config), "High");
   assert.equal(cleanSpecValues("hse", values, config).risk_rating, "High");

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Smartphone } from "lucide-react";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { useLanguage } from "@/lib/i18n";
 import { signatureFromDetails } from "@/lib/signatures/handwritten-signature.mjs";
@@ -71,6 +72,8 @@ export function ContractorSignatureField({
   idPrefix,
   party = "contractor",
   sendToApp,
+  title,
+  note,
 }: {
   value: ContractorSignatureValue;
   onChange: (value: ContractorSignatureValue) => void;
@@ -85,6 +88,10 @@ export function ContractorSignatureField({
   party?: "contractor" | "supplier" | "client";
   /** "Not on site? Send to … app" (Word v2.0 §7.3 and §14): once saved, the party is asked to sign in its portal. */
   sendToApp?: { checked: boolean; onChange: (checked: boolean) => void };
+  /** The card's title as the mockup names it ("Contractor acknowledgement", "Responsible party response", the company). */
+  title?: string;
+  /** The line under "Send to … app" as the form's mockup words it. */
+  note?: string;
 }) {
   const { text } = useLanguage();
   const signature: HandwrittenSignature | null = signatureFromDetails(value.name, value.signedAt, value.image);
@@ -92,32 +99,20 @@ export function ContractorSignatureField({
   const representative = party === "supplier" ? text("Supplier representative", "Vertegenwoordiger leverancier")
     : party === "client" ? text("Client representative", "Vertegenwoordiger opdrachtgever")
     : text("Contractor representative", "Vertegenwoordiger aannemer");
+  const inputId = `${idPrefix}-${party}-representative`;
+  // Mockups 05-15: the party card is the head (chip, title, "On this tablet"), the signing box ("Signs here, on site"),
+  // the representative from the company's contacts, and "Not on site? Send to … app" with what that signature means.
   return (
-    <div className="contractor-signature-field" data-signature-party={party}>
-      <div className="form-grid-2">
-        <label className="form-field">
-          <span>{representative}</span>
-          <input
-            list={partyNames.length ? listId : undefined}
-            value={value.name}
-            disabled={locked || Boolean(signature)}
-            onChange={(event) => onChange({ ...value, name: event.target.value })}
-            placeholder={text("Name", "Naam")}
-          />
-          {partyNames.length ? <datalist id={listId}>{partyNames.map((name) => <option value={name} key={name} />)}</datalist> : null}
-        </label>
-        <label className="form-field">
-          <span>{text("Position (optional)", "Functie (optioneel)")}</span>
-          <input value={value.position} disabled={locked} onChange={(event) => onChange({ ...value, position: event.target.value })} placeholder={text("For example: site foreman", "Bijvoorbeeld: uitvoerder")} />
-        </label>
-      </div>
+    <div className="contractor-signature-field party-signature-card" data-signature-party={party}>
       <SignatureField
-        label={party === "supplier" ? text("Supplier / driver", "Leverancier / chauffeur")
+        label={title ?? (party === "supplier" ? text("Supplier / driver", "Leverancier / chauffeur")
           : party === "client" ? text("Client representative", "Vertegenwoordiger opdrachtgever")
-          : text("Signature · contractor", "Handtekening · aannemer")}
+          : text("Contractor acknowledgement", "Bevestiging aannemer"))}
         party={party === "supplier" ? { label: text("Supplier", "Leverancier"), tone: "other" }
           : party === "client" ? { label: text("Client", "Opdrachtgever"), tone: "other" }
           : { label: text("Contractor", "Aannemer"), tone: "other" }}
+        badge={text("On this tablet", "Op deze tablet")}
+        padLabel={text("Signs here, on site", "Tekent hier, op de bouwplaats")}
         declaration={declaration ?? (party === "client" ? text(
           "By signing, the client representative acknowledges this agreement as it is written above.",
           "Met deze handtekening erkent de vertegenwoordiger van de opdrachtgever deze afspraak zoals die hierboven staat.",
@@ -128,15 +123,10 @@ export function ContractorSignatureField({
           "By signing, the contractor confirms receipt of this record. It is not an acceptance of fault, cost or time.",
           "Met deze handtekening bevestigt de aannemer de ontvangst van deze registratie. Het is geen erkenning van schuld, kosten of tijd.",
         ))}
-        hint={party === "supplier" ? text("Optional · or attach the signed delivery note.", "Optioneel · of voeg de getekende pakbon toe.")
-          : party === "client" ? text("Optional. Signed on this device by the client's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de opdrachtgever.")
-          : text("Optional. Signed on this device by the contractor's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de aannemer.")}
+        hint={signature ? undefined : ""}
         nameSuggestion={value.name}
+        nameOptions={partyNames}
         locked={locked}
-        disabled={!value.name.trim()}
-        disabledHint={party === "supplier" ? text("Fill in the supplier representative first.", "Vul eerst de vertegenwoordiger van de leverancier in.")
-          : party === "client" ? text("Fill in the client representative first.", "Vul eerst de vertegenwoordiger van de opdrachtgever in.")
-          : text("Fill in the contractor representative first.", "Vul eerst de vertegenwoordiger van de aannemer in.")}
         value={signature}
         onChange={(next) => onChange({
           ...value,
@@ -145,15 +135,36 @@ export function ContractorSignatureField({
           image: next?.image ?? "",
         })}
       />
+      <div className="form-field party-signature-representative">
+        <label htmlFor={inputId}>{representative}</label>
+        <input
+          id={inputId}
+          list={partyNames.length ? listId : undefined}
+          value={value.name}
+          disabled={locked || Boolean(signature)}
+          onChange={(event) => onChange({ ...value, name: event.target.value })}
+          placeholder={party === "client" ? text("Select client representative", "Kies vertegenwoordiger opdrachtgever")
+            : party === "supplier" ? text("Select driver / supplier contact", "Kies chauffeur / contactpersoon leverancier")
+            : text("Select contractor contact", "Kies contactpersoon aannemer")}
+        />
+        {partyNames.length ? <datalist id={listId}>{partyNames.map((name) => <option value={name} key={name} />)}</datalist> : null}
+      </div>
       {sendToApp && !signature && !locked ? (
-        <label className="signature-send-to-app">
-          <input type="checkbox" checked={sendToApp.checked} onChange={(event) => sendToApp.onChange(event.target.checked)} />
-          <span>
-            {party === "client" ? text("Not on site? Send to client app", "Niet op de bouwplaats? Naar de opdrachtgever-app sturen")
-              : text("Not on site? Send to contractor app", "Niet op de bouwplaats? Naar de aannemer-app sturen")}
-            <small>{text("Asked to sign in its portal once the record is saved", "Gevraagd te tekenen in het portaal zodra de registratie is opgeslagen")}</small>
-          </span>
-        </label>
+        <div className="signature-send-to-app">
+          <button type="button" className="text-link signature-send-to-app-link" aria-pressed={sendToApp.checked} onClick={() => sendToApp.onChange(!sendToApp.checked)}>
+            <Smartphone size={15} aria-hidden="true" />
+            {sendToApp.checked
+              ? (party === "client" ? text("Sent to the client app on submit · undo", "Bij indienen naar de opdrachtgever-app · ongedaan maken")
+                : party === "supplier" ? text("Sent to the supplier app on submit · undo", "Bij indienen naar de leverancier-app · ongedaan maken")
+                : text("Sent to the contractor app on submit · undo", "Bij indienen naar de aannemer-app · ongedaan maken"))
+              : (party === "client" ? text("Not on site? Send to client app", "Niet op de bouwplaats? Naar de opdrachtgever-app")
+                : party === "supplier" ? text("Not on site? Send to supplier app", "Niet op de bouwplaats? Naar de leverancier-app")
+                : text("Not on site? Send to contractor app", "Niet op de bouwplaats? Naar de aannemer-app"))}
+          </button>
+          <small>{note ?? (party === "client" ? text("Acknowledges agreement", "Erkent de afspraak")
+            : party === "supplier" ? text("Optional · or attach the signed delivery note", "Optioneel · of voeg de getekende pakbon toe")
+            : text("If required · receipt only, not acceptance of fault", "Indien nodig · alleen ontvangst, geen erkenning van schuld"))}</small>
+        </div>
       ) : null}
     </div>
   );

@@ -2,11 +2,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, Lock, MapPin, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { DrawingLocationPicker, drawingLocationLabel, type DrawingLocation } from "@/app/drawing-location-picker";
 import { useSpecDirectory } from "@/app/forms/spec-directory";
 import { drawingChoices, hasOtherRevisions } from "@/lib/forms/drawing-choices.mjs";
+import { revisionReferenceText } from "@/lib/documents/document-register.mjs";
 import { useLanguage } from "@/lib/i18n";
 import type { FileRecord } from "@/lib/supabase/operations";
 
@@ -41,6 +42,18 @@ export function PlaceFromDrawing({ building, level, disabled, onChange }: { buil
   );
 }
 
+/**
+ * The form's "Exact location / grid / level" (Form Steps & Location row 2, L3; mockups 05-07, 10-14): the sheet form
+ * hands it to the Location block, which shows it in its right column under Building / area and Level / floor.
+ */
+export const LocationDetailContext = createContext<ReactNode>(null);
+
+/**
+ * Mockups 09-11 "Drawing / specification reference · DEFAULT · Filled from the drawing below": the form hears which
+ * drawing revision was chosen here and fills its reference while that is still empty.
+ */
+export const LocationDrawingSinkContext = createContext<((reference: string, revisionRef: string) => void) | null>(null);
+
 export function LocationBlock({
   id,
   client,
@@ -69,6 +82,8 @@ export function LocationBlock({
 }) {
   const { text } = useLanguage();
   const directory = useSpecDirectory();
+  const detail = useContext(LocationDetailContext);
+  const drawingSink = useContext(LocationDrawingSinkContext);
   const [showAll, setShowAll] = useState(false);
   const [picking, setPicking] = useState(false);
   /** The drawing chosen in the dropdown (before the pin), so its building and level show at once. */
@@ -97,6 +112,9 @@ export function LocationBlock({
     setChanging(false);
     const choice = byFile.get(fileId);
     if (choice) onPlace({ buildingId: choice.buildingId, levelNodeId: choice.levelNodeId });
+    const document = choice?.documentId ? directory.documents.find((item) => item.id === choice.documentId) : undefined;
+    const revision = choice?.revisionId ? directory.revisions.find((item) => item.id === choice.revisionId) : undefined;
+    if (document && revision) drawingSink?.(revisionReferenceText(document, revision), `revision:${revision.id}`);
   };
   const keep = (location: DrawingLocation) => {
     const choice = byFile.get(location.fileId);
@@ -138,9 +156,9 @@ export function LocationBlock({
             close={() => setPicking(false)} save={(location) => { keep(location); setPicking(false); }} />
         ) : null}
       </div>
-      {children ? (
+      {children || detail ? (
         <div className="sheet-location">
-          {lockedPlace ? (
+          {!children ? null : lockedPlace ? (
             <PlaceFromDrawing building={drawingBuilding} level={drawingLevel} disabled={disabled} onChange={() => setChanging(true)} />
           ) : (
             <>
@@ -148,6 +166,7 @@ export function LocationBlock({
               {fromDrawing ? <p className="form-helper">{text("Building and level are taken from the drawing; change them if needed.", "Gebouw en niveau komen uit de tekening; wijzig ze zo nodig.")}</p> : null}
             </>
           )}
+          {detail ? <div className="location-block-detail" data-location-detail>{detail}</div> : null}
         </div>
       ) : null}
       </div>

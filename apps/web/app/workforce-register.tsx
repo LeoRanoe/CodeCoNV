@@ -330,7 +330,9 @@ export function WorkforceForm({
   // Every other form in the app numbers its sections, and a number that jumps from 1 to 3
   // because a block did not apply today reads as a step that was skipped. The blocks that
   // are actually on screen are numbered 1, 2, 3.
-  const showVisitors = parties.length > 0;
+  // Visitors are in none of the client's documents (Excel v5.0 Workforce, Word v2.0, mockup 04): only a building that
+  // already holds visitor rows from an earlier release still shows them.
+  const showVisitors = parties.length > 0 && visitors.length > 0;
 
   const addVisitor = () => {
     const party = parties.find((item) => item.id === visitorDraft.partyId);
@@ -506,7 +508,7 @@ export function WorkforceForm({
                 <textarea rows={1} value={note} onChange={(event) => setNote(event.target.value)} placeholder={text("Optional", "Optioneel")} />
                 <DictateButton onText={(transcript) => setNote((current) => appendDictation(current, transcript))} />
               </label>
-              {/* §4.3: visitors are on site but never part of the headcount. Not on the Excel sheet, so folded away. */}
+              {/* Older records only: visitors are on site but never part of the headcount. */}
               {showVisitors ? (
                 <details className="workforce-visitors" open={visitors.length > 0 || undefined}>
                   <summary>{text("Visitors (not counted)", "Bezoekers (niet meegeteld)")} · {visitors.length}</summary>

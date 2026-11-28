@@ -68,8 +68,8 @@ for (const unit of ["bags", "litre (L)"]) {
     await fillSpecFields(page.locator("main"));
     await fillSpecFields(page.locator("main"));
     await form.locator('[data-spec-field="material_group"] select').selectOption("Insulation");
-    // Five or fewer categories are shown as pictured tiles.
-    await form.locator('[data-spec-field="material_category"] .choice-tile', { hasText: "Thermal insulation" }).click();
+    // Excel v5.0 row 8 "Dependent dropdown" (mockup 08).
+    await form.locator('[data-spec-field="material_category"] select').selectOption("Thermal insulation");
     await form.locator('[data-spec-field="unit"] select').selectOption(unit);
     const stored = form.locator('[data-spec-field="stored_on_site"] input');
     if (await stored.isVisible()) await stored.uncheck();

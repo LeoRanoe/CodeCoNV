@@ -56,7 +56,7 @@ test("a supervisor submits a Change Order and another Project Manager approves i
     p_project_id: project.data.id, p_building_id: null, p_day_report_id: null, p_register_type: "change_order", p_title: title,
     p_occurred_at: new Date().toISOString(), p_due_at: null, p_responsible_party_id: null,
     // The controlled-document fields the app sends with every Change Order, then the sheet's own fields.
-    p_details: { schema: "codeco.controlled-document.v1", document_type: "change_order", project_name: secondProject, project_number: "E2E-OTHER", subject: title, description: `Additional drainage line ${stamp}`, issue_date: new Date().toISOString().slice(0, 10), requested_to: "Project Manager", response: {}, spec: { request_date: new Date().toISOString().slice(0, 10), change_type: "Scope Change", change_category: "Addition of Work", change_reason: "Client Request", originator: "Site supervisor", cost_currency: "SRD", cost_impact: "800", time_impact: "2", time_impact_unit: "Working Days", instruction_to_proceed: "Not Issued" } },
+    p_details: { schema: "codeco.controlled-document.v1", document_type: "change_order", project_name: secondProject, project_number: "E2E-OTHER", subject: title, description: `Additional drainage line ${stamp}`, issue_date: new Date().toISOString().slice(0, 10), requested_to: "Project Manager", response: {}, spec: { request_date: new Date().toISOString().slice(0, 10), exact_location: "Level 1, grids B-C / 2-3", change_type: "Scope Change", change_category: "Addition of Work", change_reason: "Client Request", originator: "Site supervisor", cost_currency: "SRD", cost_impact: "800", time_impact: "2", time_impact_unit: "Working Days", instruction_to_proceed: "Not Issued" } },
     p_idempotency_key: `co-approval-${stamp}`,
   });
   if (created.error) throw created.error;
@@ -86,6 +86,8 @@ test("a supervisor submits a Change Order and another Project Manager approves i
   const panel = dialog.getByRole("region", { name: "Sign-off and review" });
   await expect(panel).toBeVisible();
   const action = panel.getByLabel("Action");
+  // The actions follow the sign-off history, which loads after the dialog opens.
+  await expect.poll(async () => (await action.locator("option").allTextContents()).some((label) => /^approve/i.test(label.trim())), { timeout: 20_000 }).toBe(true);
   const options = await action.locator("option").allTextContents();
   const approve = options.find((label) => /^approve/i.test(label.trim()));
   expect(approve, `the Project Manager can approve: ${options.join(", ")}`).toBeTruthy();

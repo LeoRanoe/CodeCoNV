@@ -95,6 +95,8 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   await expect(page.locator("[data-spec-field='inspection_result'] input[value='Re-inspection Required']")).toBeChecked();
   await expect(complete).toBeDisabled();
   await fillSpecFields(page.locator(".inspection-findings"));
+  // Row 8 / mockup 09: the exact location ends the Location block and is required when the checklist completes.
+  await page.locator("[data-location-block='active-inspection'] [data-spec-field='exact_location'] input").fill("Level 1, grid B / 2");
   // v5: nothing is signed in the form; completing opens the signing popup and the signature cannot be skipped.
   await expect(complete).toBeEnabled();
   // QA L25: completing sends the answers in one request, not one per checklist point.

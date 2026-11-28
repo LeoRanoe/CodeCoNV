@@ -101,13 +101,14 @@ test("O1: the Location card ends in the exact location text on the seven forms, 
     await openTile(page, item.tile);
     const form = page.locator(`[data-sheet-form='${item.form}']`);
     await expect(form, item.form).toBeVisible();
-    const cell = form.locator("[data-sheet-cell='exact_location']");
-    await expect(cell, `${item.form} asks for the exact location`).toBeVisible();
+    // Mockups: in the right column of the Location block, under Drawing, Building / area and Level / floor.
+    const cell = form.locator("[data-location-block] .sheet-location [data-location-detail]");
+    await expect(cell, `${item.form} asks for the exact location in the Location block`).toBeVisible();
     await expect(cell).toContainText("Exact location / grid / level");
     await expect(cell.locator("input")).toHaveAttribute("maxlength", "120");
-    // It stands in the Location card, straight after the drawing block.
-    const order = await form.locator(".sheet-cell").evaluateAll((cells) => cells.map((node) => node.getAttribute("data-sheet-cell")));
-    expect(order.indexOf("exact_location"), `${item.form}: exact location follows the location block`).toBe(order.indexOf("location") + 1);
+    await expect(form.locator("[data-sheet-cell='exact_location']"), `${item.form}: not a row of its own`).toHaveCount(0);
+    const [blockBox, cellBox] = await Promise.all([form.locator("[data-location-block]").boundingBox(), cell.boundingBox()]);
+    expect(cellBox!.x, `${item.form}: right column`).toBeGreaterThan(blockBox!.x + blockBox!.width / 2);
     await expect(form.locator(".record-location-map")).toHaveCount(0);
   }
   // HSE Incident: Word v2.0 has no reviewer, Excel v5.0 no reviewer row.
@@ -159,7 +160,11 @@ test.describe("O3 and Send to app", () => {
     if (await details.count()) await details.fill("Night pours allowed on slab S2 with lighting and a banksman.");
     await fillSpecFields(page.locator("main"));
     await fillSpecFields(page.locator("main"));
-    await contractorCard.locator(".signature-send-to-app input").check();
+    // Mockups 05-15: a link; once chosen it says the request goes out on submit.
+    await contractorCard.getByRole("button", { name: "Not on site? Send to contractor app" }).click();
+    await expect(contractorCard.getByRole("button", { name: /Sent to the contractor app on submit/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(contractorCard).toContainText("On this tablet");
+    await expect(contractorCard).toContainText("Signs here, on site");
     await page.locator("main").getByRole("button", { name: /^Sign, submit & notify$/ }).last().click();
     await finishSigning(page, { skip: false });
     await expect(page.locator(".operation-alert.success")).toBeVisible({ timeout: 30_000 });

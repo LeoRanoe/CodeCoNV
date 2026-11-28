@@ -1,5 +1,6 @@
 "use client";
 
+import { LocationDetailContext, LocationDrawingSinkContext } from "@/app/forms/location-block";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Check, Lock, Plus, X } from "lucide-react";
 import {
@@ -14,6 +15,7 @@ import {
   isRequired,
   isVisible,
   matrixRating,
+  riskScore,
   needsOtherExplanation,
   isSheetRow,
   isSheetSlot,
@@ -172,6 +174,11 @@ export function SpecFields({
       return sheetSpan(form, name, field && !longKinds.includes(field.kind) && field.kind !== "select" && field.kind !== "dependent" ? 6 : field ? 6 : 12);
     };
     type Cell = { key: string; span: number; node: ReactNode };
+    // A form whose Location card is one block (no separate drawing slot): its exact location stands inside that block.
+    const layoutNames = layout.map(sheetItemName);
+    const detailField = layoutNames.includes("location") && !layoutNames.includes("drawing_location")
+      ? fields.find((field) => field.key === "exact_location") : undefined;
+    const locationDetail = detailField ? render(detailField) : null;
     const blocks: Array<{ index: number; section: SheetSection | null; cells: Cell[] }> = [];
     let titleCell: ReactNode = null;
     layout.forEach((item) => {
@@ -199,7 +206,7 @@ export function SpecFields({
         if (!parts.length) return null;
         return (
           <div className="form-field sheet-row" data-sheet-row={item.row} key={`row-${item.row}`}>
-            {rowLabel ? <span className="sheet-slot-label">{rowLabel[language]} {item.required || (first && fields.includes(first) && isRequired(first, values)) ? <em className="record-section-required">*</em> : null}</span> : null}
+            {rowLabel ? <span className="sheet-slot-label">{rowLabel[language]} {item.required || (first && fields.includes(first) && isRequired(first, values)) ? <em className="record-section-required">*</em> : null}{first?.defaultTag ? <> <span className="form-auto-tag">{text("Default", "Standaard")}</span></> : null}</span> : null}
             {parts}
           </div>
         );
@@ -209,7 +216,10 @@ export function SpecFields({
         if (node === undefined || node === null || node === false) return null;
         return (
           <div className="form-field sheet-slot" data-sheet-slot={item.slot} key={`slot-${item.slot}`}>
-            <span className="sheet-slot-label">{item.label[language]} {item.required ? <em className="record-section-required">*</em> : null}</span>
+            {/* Mockups: a slot that opens a card of the same name (Location) is not labelled twice. */}
+            {(section && section.title[language] === item.label[language]) || (item.slot === "location" && detailField) ? null : (
+              <span className="sheet-slot-label">{item.label[language]} {item.required ? <em className="record-section-required">*</em> : null}</span>
+            )}
             {item.hint ? <p className="form-helper">{item.hint[language]}</p> : null}
             {node}
           </div>
@@ -217,6 +227,7 @@ export function SpecFields({
       }
       const field = fields.find((candidate) => candidate.key === item);
       if (field && dateInAutoBar && autoBarDateKey[form] === field.key) return null;
+      if (field && field === detailField) return null;
       return field ? render(field) : null;
       })();
       if (section || !blocks.length) blocks.push({ index: sectionIndex, section, cells: [] });
@@ -224,7 +235,12 @@ export function SpecFields({
       if (sheetItemName(item) === "title") { titleCell = body; return; }
       blocks[blocks.length - 1].cells.push({ key: sheetItemName(item), span: spanOf(item), node: body });
     });
+    const drawingSink = fields.some((field) => field.key === "drawing_reference")
+      ? (reference: string, revisionRef: string) => { if (!String(values.drawing_reference ?? "").trim()) setMany({ drawing_reference: reference, drawing_reference_ref: revisionRef }); }
+      : null;
     return (
+      <LocationDrawingSinkContext.Provider value={drawingSink}>
+      <LocationDetailContext.Provider value={locationDetail}>
       <section className="record-section spec-section sheet-form" aria-label={heading ?? text("Form", "Formulier")} data-spec-form={form} data-sheet-form={form}>
         {heading ? <h3>{heading}</h3> : null}
         {titleCell ? <div className="sheet-title-row" data-sheet-title>{titleCell}</div> : null}
@@ -257,6 +273,8 @@ export function SpecFields({
           );
         })}
       </section>
+      </LocationDetailContext.Provider>
+      </LocationDrawingSinkContext.Provider>
     );
   }
   return (
@@ -300,6 +318,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   const caption = (
     <span>
       {label} {required ? <em className="record-section-required">*</em> : null}
+      {field.defaultTag ? <> <span className="form-auto-tag">{text("Default", "Standaard")}</span></> : null}
     </span>
   );
 
@@ -412,9 +431,17 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
           const follow = specForms[form].filter((item) => item.followsLink === field.key).map((item) => item.key);
           // Issue row 13 (v5.0): the responsible company of the related record is the default.
           const company = form === "issue" && source?.partyId && !String(values.responsible_party ?? "") ? directory.parties.find((party) => party.id === source.partyId) : undefined;
+          // NCR rows 10-11 (mockup 12): the related inspection gives the requirement reference and "Detected during".
+          const fromInspection = form === "ncr" && field.key === "related_inspection" && source?.linkSpec ? {
+            ...(source.linkSpec.drawing_reference && !String(values.requirement_reference ?? "").trim()
+              ? { requirement_reference: source.linkSpec.drawing_reference, requirement_reference_ref: source.linkSpec.drawing_reference_ref ?? "" } : {}),
+            ...(source.linkSpec.inspection_type && !String(values.detected_during ?? "").trim() && fieldOptions(specForms.ncr.find((item) => item.key === "detected_during")!, values, directory.config).some((option) => option.value === source.linkSpec!.inspection_type)
+              ? { detected_during: source.linkSpec.inspection_type } : {}),
+          } : {};
           setMany({
             [field.key]: number, [refKey(field)]: reference,
             ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values, follow) : {}),
+            ...fromInspection,
             ...(company ? { responsible_party: company.name, responsible_party_ref: `party:${company.id}` } : {}),
           });
         }} text={text} disabled={disabled} directory={directory} />
@@ -462,10 +489,10 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
     const computed = matrixRating(values, directory.config);
     if (computed) {
       return (
-        <div className="form-field spec-field spec-readonly" data-spec-readonly={field.key}>
-          <span>{label}</span>
-          <strong>{show(computed)}</strong>
-          <p className="form-helper">{text("From the project's approved risk matrix.", "Uit de goedgekeurde risicomatrix van het project.")}</p>
+        <div className="form-field spec-field spec-readonly spec-locked spec-rating" data-spec-readonly={field.key} data-spec-field={field.key}>
+          <span>{label} <span className="form-auto-tag">{text("Auto", "Auto")}</span></span>
+          <strong><span className={`spec-rating-value spec-rating-value--${computed.toLowerCase()}`}>{show(computed)}{riskScore(values) && !directory.config?.risk_matrix?.enabled ? ` · ${riskScore(values)}` : ""}</span></strong>
+          <p className="form-helper">{text("Likelihood × severity matrix", "Matrix kans × ernst")}</p>
         </div>
       );
     }

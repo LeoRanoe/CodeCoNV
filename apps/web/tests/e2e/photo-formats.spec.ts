@@ -87,6 +87,10 @@ test("each approved photo format is previewed, marked, saved, kept as the exact 
     await markup.getByRole("button", { name: "Save markings on the photo" }).click();
     await expect(markup).toHaveCount(0);
     await expect(review).toContainText("1 marked");
+    // The details sheet stays open under the marking pad (back closes the pad first); it is closed before saving.
+    const details = page.getByRole("dialog", { name: "Photo details" });
+    await details.getByRole("button", { name: "Close" }).click();
+    await expect(details).toHaveCount(0);
   };
 
   for (const [index, format] of formats.entries()) {

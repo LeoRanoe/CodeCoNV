@@ -152,7 +152,7 @@ test("change order: title and description once, the originator signs, the PM app
   await form.locator(".signature-field").filter({ hasText: "Originator" }).getByRole("button", { name: "Sign now" }).click();
   await expect(page.locator(".signature-modal input").first()).toHaveAttribute("readonly", "");
   await drawSignature(page);
-  await expect(form.locator(".signature-field").filter({ hasText: "Signature · contractor" })).toHaveCount(0);
+  await expect(form.locator(".signature-field").filter({ hasText: "Contractor acknowledgement" })).toHaveCount(0);
   await expect(form.locator(".signature-field").filter({ hasText: "PM approval" }).getByRole("button", { name: "Sign now" })).toBeDisabled();
   await fillSpecFields(page.locator(".record-form-shell").first());
   await form.getByRole("button", { name: "Sign, submit & notify" }).click();
