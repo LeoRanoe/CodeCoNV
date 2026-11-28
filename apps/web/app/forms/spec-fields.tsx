@@ -486,9 +486,10 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
       </select>
     );
   } else if (field.kind === "select" || field.kind === "dependent" || field.kind === "activity") {
+    const parentField = field.parent && !String(values[field.parent] ?? "") ? specForms[form].find((item) => item.key === field.parent) : undefined;
     control = (
-      <select id={id} value={single} required={required} disabled={disabled} onChange={(event) => set(field.key, event.target.value)}>
-        <option value="">{text("Choose…", "Kies…")}</option>
+      <select id={id} value={single} required={required} disabled={disabled || Boolean(parentField && !options.length)} onChange={(event) => set(field.key, event.target.value)}>
+        <option value="">{parentField && !options.length ? text(`Filtered by ${parentField.label.en.toLowerCase()}`, `Gefilterd op ${parentField.label.nl.toLowerCase()}`) : text("Choose…", "Kies…")}</option>
         {options.map((option) => {
           const allowed = canChooseDecision(field, option.value, canDecide) || option.value === single;
           return <option key={option.value} value={option.value} disabled={!allowed}>{show(option.value)}{allowed ? "" : text(" · reviewer only", " · alleen beoordelaar")}</option>;

@@ -639,7 +639,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "applicability", label: w("Applicability", "Toepasbaarheid"), kind: "select", options: catalogue.lessonApplicability, required: true },
     discipline("discipline", false, w("Discipline", "Discipline")),
     person("action_owner", w("Action owner", "Actiehouder")),
-    { key: "review_status", label: w("Review status", "Beoordelingsstatus"), kind: "select", options: catalogue.lessonReviewStatuses, initial: "Draft", derived: true, hint: w("Set by the workflow: submitting the lesson shares it with every project of the organisation; there is no review step.", "Volgt uit de werkstroom: een ingediende les wordt direct gedeeld met alle projecten van de organisatie; er is geen beoordelingsstap.") },
+    // Row 17 "Status": AUTO BAR (top of form), read-only; not repeated in the sign-off card.
+    { key: "review_status", autoBarOnly: true, label: w("Review status", "Beoordelingsstatus"), kind: "select", options: catalogue.lessonReviewStatuses, initial: "Draft", derived: true, hint: w("Set by the workflow: submitting the lesson shares it with every project of the organisation; there is no review step.", "Volgt uit de werkstroom: een ingediende les wordt direct gedeeld met alle projecten van de organisatie; er is geen beoordelingsstap.") },
     // No review step for a lesson (decision D-21, mockup 13): an older record that holds a reviewer still shows it.
     { key: "reviewed_by", label: w("Reviewed by", "Beoordeeld door"), kind: "text", auto: true, visible: when(filled("reviewed_by")) },
   ],
@@ -1245,8 +1246,10 @@ export function matrixRating(values: SpecValues, config?: SpecConfiguration | nu
 
 const hasParent = (field: SpecField) => field.parent && field.parent !== "__all";
 
+// Mockups 09, 10, 13: a dependent dropdown stands in the form before its parent is chosen ("Filtered by …", disabled);
+// the work-item buttons of an activity appear once the activity is chosen.
 export const isVisible = (field: SpecField, values: SpecValues) => (field.visible ? field.visible(values) : true)
-  && (field.kind !== "dependent" && field.kind !== "activity" && field.kind !== "completion" ? true : !hasParent(field) || fieldOptions(field, values).length > 0 || has(values, field.parent!));
+  && (field.kind !== "completion" ? true : !hasParent(field) || fieldOptions(field, values).length > 0 || has(values, field.parent!));
 
 export const isRequired = (field: SpecField, values: SpecValues) => !field.auto && !field.derived && (typeof field.required === "function" ? field.required(values) : Boolean(field.required));
 
