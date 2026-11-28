@@ -41,6 +41,21 @@ def control_of(raw):
     }.get(text, "record" if text.startswith("linked record") else "text")
 
 
+# Column E separates the options with " / ", but four cells also use " / " inside one option. Their reading:
+# "Timber / plywood" and "Corrugated zinc / galvanised" are one material each; "7 / 14 / 28 / 56 days" and
+# "Concrete block 10 / 15 / 20 cm" are one unit written once for a series.
+SPLIT_READINGS = {
+    "Timber / plywood / Steel / Aluminium system / Other": ["Timber / plywood", "Steel", "Aluminium system", "Other"],
+    "7 / 14 / 28 / 56 days": ["7 days", "14 days", "28 days", "56 days"],
+    "Concrete block 10 / 15 / 20 cm / Clay brick / AAC block / Other": ["Concrete block 10 cm", "Concrete block 15 cm", "Concrete block 20 cm", "Clay brick", "AAC block", "Other"],
+    "Corrugated zinc / galvanised / Trapezoidal (IBR) / Aluzinc / Roof tile / Other": ["Corrugated zinc / galvanised", "Trapezoidal (IBR)", "Aluzinc", "Roof tile", "Other"],
+}
+
+
+def options_of(text):
+    return SPLIT_READINGS.get(text) or [item.strip() for item in text.split(" / ") if item.strip()]
+
+
 prompts = {}
 for row in ws.iter_rows(min_row=4):
     discipline, activity, label, control, options, required, notes = (clean(cell.value) for cell in row[:7])
@@ -49,7 +64,7 @@ for row in ws.iter_rows(min_row=4):
     kind = control_of(control)
     entry = {"label": label, "control": kind, "source": control}
     if kind in ("select", "multi"):
-        entry["options"] = [item.strip() for item in options.split(" / ") if item.strip()]
+        entry["options"] = options_of(options)
     elif kind in ("number", "whole", "calculated") and options and options != "None":
         entry["unit"] = options
     elif kind in ("text", "record", "file") and options and options != "None":

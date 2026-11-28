@@ -3,7 +3,6 @@
 import { isOnSiteWorkforce } from "@/lib/forms/workforce.mjs";
 
 import { SectionNav } from "@/app/section-nav";
-import { locateCoordinates } from "@/lib/browser/geolocation";
 
 import {
   AlertTriangle,
@@ -63,7 +62,8 @@ import { appendDictation, DictateButton, inputWithMicStyle, micInputStyle } from
 import { RecordBuildingsField, RecordFormSection, RecordFormShell, RecordSignatureField } from "@/app/forms/record-form-shell";
 import { MoreActions } from "@/app/forms/more-actions";
 import { RecordList, SavedRecordsFold } from "@/app/forms/record-list";
-import { ContractorSignatureField, RecordSignatures, contractorSignatureDetails, contractorSignatureFrom, emptyContractorSignature, type ContractorSignatureValue } from "@/app/forms/contractor-signature";
+import { ContractorSignatureField, RecordSignatures, clientSignatureDetails, clientSignatureFrom, contractorSignatureDetails, contractorSignatureFrom, emptyContractorSignature, type ContractorSignatureValue } from "@/app/forms/contractor-signature";
+import { shareToPortal } from "@/lib/portal/portal-data";
 import { SpecFields, SpecLinkChips } from "@/app/forms/spec-fields";
 import { SheetCard } from "@/app/forms/sheet-card";
 import { AutoBarDate, FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
@@ -92,7 +92,6 @@ import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
 import { lessonPhases as specLessonPhases } from "@/lib/forms/spec-catalogue";
 import { formIcons, registerIcon } from "@/app/forms/form-icons";
 import { NamedPhotoSlot, photoTitle, photoUploadDescription, PhotoEvidenceList, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
-import { RecordLocationMap } from "@/app/record-location-map";
 import { StoredPhotoDetail } from "@/app/stored-photo-detail";
 import { LocationPicker, locationBreadcrumb } from "@/app/location-picker";
 import { ReportDownloadButtons } from "@/app/report-download-buttons";
@@ -171,7 +170,6 @@ import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { TimeField } from "@/app/time-field";
 import { useLanguage } from "@/lib/i18n";
 import { cacheProjectSnapshot, getCachedProjectSnapshot } from "@/lib/offline/project-cache";
-import { useLiveProjectWeather } from "@/lib/weather-client";
 import { prepareEvidencePhoto, forceSyncOfflineUploads, queueOfflineUpload, removeOfflineUpload } from "@/lib/offline/upload-queue";
 import { photoAccept, photoRefusalMessage, prepareCameraPhotos } from "@/lib/images/normalize-image";
 import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
@@ -248,6 +246,9 @@ type WorkspaceTilePreset = { registerType?: string; hseEventType?: string; daily
 function RenderSlot<Input>({ render, input }: { render: (input: Input) => React.ReactNode; input: Input }) {
   return <>{render(input)}</>;
 }
+
+/** Sheets of Excel v5.0 without a location row whose Project is hidden: a new record is filed under the whole project. */
+const projectLevelRegisterTypes = ["delivery", "lessons_learned", "agreement"];
 
 export type DailyFormRenderers = {
   renderDayLog: (input: { focus?: DayLogFocus; today: DayLogToday; close: () => void; openModule: (module: "inspections" | "findings" | "ncr" | "hse") => void; openWorkforce: () => void }) => React.ReactNode;
@@ -1271,7 +1272,6 @@ function ProjectOperations({
   projectId,
   projectName,
   projectCode,
-  projectLocation,
   buildingId,
   buildingName,
   buildings,
@@ -1354,9 +1354,6 @@ function ProjectOperations({
     }
   };
   const { language, locale, text } = useLanguage();
-  // The weather at the moment the issue is written: the head of the client's HSE screen
-  // carries it, and site work is weather driven.
-  const { weather: liveWeather } = useLiveProjectWeather(projectLocation);
   const allRegisterNames = language === "en" ? registerLabelsEnglish : registerLabels;
   // WCR, RFI, RFA and WIR are contractor submissions. They are filled in by the external
   // party and decided by the company or owner under Management, so the supervision
@@ -1446,21 +1443,6 @@ function ProjectOperations({
   const [hseSignature, setHseSignature] = useState<HandwrittenSignature | null>(null);
   // One short text per evidence photo, in the same order as the photos themselves.
   const [hsePhotoError, setHsePhotoError] = useState("");
-  /** Set while the phone is asked for the spot the issue was seen at. */
-  const [issueLocating, setIssueLocating] = useState(false);
-  const [issueLocationError, setIssueLocationError] = useState("");
-  /** The coordinates are typed by hand when the phone cannot see the sky. */
-  const [issueManualPosition, setIssueManualPosition] = useState(false);
-  /** Set while the phone is asked for the spot the HSE event was seen at. */
-  const [hseLocating, setHseLocating] = useState(false);
-  const [hseLocationError, setHseLocationError] = useState("");
-  /** The coordinates are typed by hand when the phone cannot see the sky. */
-  const [hseManualPosition, setHseManualPosition] = useState(false);
-  const gpsRequests = useRef<{ issue: AbortController | null; hse: AbortController | null }>({ issue: null, hse: null });
-  useEffect(() => () => {
-    gpsRequests.current.issue?.abort();
-    gpsRequests.current.hse?.abort();
-  }, [showForm, tab, projectId]);
   /**
    * Everything that is staged in the shared register form — the form itself, the photos,
    * the attachments, the delivery lines, the signature — belongs to one register type. It is
@@ -1485,6 +1467,8 @@ function ProjectOperations({
     setRegisterDrawingLocation(null);
     setRegisterPlaceFromDrawing(null);
     setRegisterContractorSignature({ ...emptyContractorSignature });
+    setRegisterClientSignature({ ...emptyContractorSignature });
+    setRegisterSendToApp({ contractor: false, client: false });
     setRegisterOutcome("");
     setRegisterLines([{ quantity: "", unit: "", description: "" }]);
     setRegisterPhotos([]);
@@ -1525,6 +1509,12 @@ function ProjectOperations({
   const [registerDrawingLocation, setRegisterDrawingLocation] = useState<DrawingLocation | null>(null);
   /** The contractor's representative signs a register item at its end (19-11-2026). */
   const [registerContractorSignature, setRegisterContractorSignature] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
+  // Agreements Made (mockup 15): the client representative acknowledges next to the contractor.
+  const [registerClientSignature, setRegisterClientSignature] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
+  // "Not on site? Send to … app" (Word v2.0 §7.3, §14): the party is asked to sign in its portal once the record is saved.
+  const [registerSendToApp, setRegisterSendToApp] = useState({ contractor: false, client: false });
+  const [findingSendToApp, setFindingSendToApp] = useState(false);
+  const [hseSendToApp, setHseSendToApp] = useState(false);
   const [registerFiles, setRegisterFiles] = useState<File[]>([]);
   /** Materials Delivery 9.2: the certificate of a traced material (cement, steel, precast, piles). */
   const [registerCertificates, setRegisterCertificates] = useState<File[]>([]);
@@ -1865,27 +1855,6 @@ function ProjectOperations({
     if (form.immediateActionOther.trim()) taken.push(form.immediateActionOther.trim());
     return taken.join(" · ");
   };
-  /** Section 5: the spot itself, as the phone reads it. */
-  const captureHsePosition = () => {
-    if (gpsRequests.current.hse) return;
-    const request = new AbortController();
-    gpsRequests.current.hse = request;
-    const original = { latitude: hseForm.latitude, longitude: hseForm.longitude };
-    setHseLocating(true);
-    void locateCoordinates(request.signal).then((coordinates) => {
-      if (request.signal.aborted) return;
-      setHseForm((current) => current.latitude !== original.latitude || current.longitude !== original.longitude ? current : {
-        ...current, latitude: coordinates.latitude.toFixed(6), longitude: coordinates.longitude.toFixed(6),
-      });
-      setHseLocationError("");
-    }).catch(() => {
-      if (request.signal.aborted) return;
-      setHseLocationError(text("Location could not be read. Enter the coordinates.", "Locatie niet gelezen. Voer de coördinaten in."));
-      setHseManualPosition(true);
-    }).finally(() => {
-      if (gpsRequests.current.hse === request) { gpsRequests.current.hse = null; setHseLocating(false); }
-    });
-  };
   /**
    * The client's issue screen is the same shape as the HSE one: numbered sections, one
    * grid of tiles and a bar underneath. What differs is what is filed — the kind of
@@ -1908,9 +1877,6 @@ function ProjectOperations({
     text("Sent to the project.", "Naar het project verzonden."),
   );
   /** The line the client's own screens carry: what the app already filled in by itself. */
-  // Before the phone has been asked anything, the map already knows roughly where the
-  // project stands: the same place the live weather was resolved for.
-  const projectCenter = liveWeather ? { latitude: liveWeather.latitude, longitude: liveWeather.longitude } : null;
   const syncChip = online ? { label: text("Online", "Online"), detail: "" } : { label: text("Offline", "Offline"), detail: "" };
   const issueTile = issueTypeTiles.find((tile) => tile.id === findingForm.issueType) ?? issueTypeTiles[0];
   const issueTileLabel = (tile: { en: string; nl: string }) => text(tile.en, tile.nl);
@@ -1923,47 +1889,24 @@ function ProjectOperations({
     ? text("Assigned", "Toegewezen")
     : text("Open", "Open");
   /** Section 9 shows the deadline the severity implies until somebody sets another one. */
-  /** Section 5 of the issue screen: the spot itself, as the phone reads it. */
-  const captureIssuePosition = () => {
-    if (gpsRequests.current.issue) return;
-    const request = new AbortController();
-    gpsRequests.current.issue = request;
-    const original = { latitude: findingForm.latitude, longitude: findingForm.longitude };
-    setIssueLocating(true);
-    void locateCoordinates(request.signal).then((coordinates) => {
-      if (request.signal.aborted) return;
-      setFindingForm((current) => current.latitude !== original.latitude || current.longitude !== original.longitude ? current : {
-        ...current, latitude: coordinates.latitude.toFixed(6), longitude: coordinates.longitude.toFixed(6),
-      });
-      setIssueLocationError("");
-    }).catch(() => {
-      if (request.signal.aborted) return;
-      setIssueLocationError(text("Location could not be read. Enter the coordinates.", "Locatie niet gelezen. Voer de coördinaten in."));
-      setIssueManualPosition(true);
-    }).finally(() => {
-      if (gpsRequests.current.issue === request) { gpsRequests.current.issue = null; setIssueLocating(false); }
-    });
-  };
   const resetFindingForm = () => {
+    setFindingSendToApp(false);
     setFindingForm({ ...emptyFindingForm, type: findingScope === "ncr" ? "ncr" : "deficiency" });
     setFindingPhotos([]);
     setFindingPhotoError("");
     setFindingLocationNodeId("");
     setFindingDrawing(null);
     setFindingSpec({});
-    setIssueLocationError("");
-    setIssueManualPosition(false);
     const defaultId = resolveDefaultBuildingId(buildings, buildingId);
     setFindingBuildingId(defaultId);
     setFindingBuildingIds(defaultId ? [defaultId] : []);
     setEditingFindingId("");
   };
   const resetHseForm = () => {
+    setHseSendToApp(false);
     setHseForm({ ...emptyHseIssueForm });
     setHsePhotos([]);
     setHsePhotoError("");
-    setHseLocationError("");
-    setHseManualPosition(false);
     setHseLocationNodeId("");
     setHseDrawing(null);
     setHseSignature(null);
@@ -2173,6 +2116,8 @@ function ProjectOperations({
     setRegisterLocationNodeId(entry.location_node_id ?? "");
     setRegisterSignature(signatureFromDetails(entry.signed_by, entry.signed_at, entry.signature_image));
     setRegisterContractorSignature(entry.register_type === "change_order" ? { ...emptyContractorSignature } : contractorSignatureFrom(details));
+    setRegisterClientSignature(clientSignatureFrom(details));
+    setRegisterSendToApp({ contractor: false, client: false });
     // Staged evidence belongs to the form it was added in, never to the record being edited.
     setRegisterFiles([]);
     setRegisterCertificates([]);
@@ -2575,7 +2520,7 @@ function ProjectOperations({
     // ("Contractor signature is not required by default", LESSON-REVIEW) and Works Ongoing / Completed:
     // "There is no contractor signature on Works Ongoing or Works Completed" (package v5 key decision 2,
     // mockups 02 and 03 show the supervisor's card only).
-    ? !lessonsLearnedRegister && !agreementRegister && !changeOrderRegister && registerForm.type !== "works_ongoing" && registerForm.type !== "works_completed"
+    ? !lessonsLearnedRegister && !changeOrderRegister && registerForm.type !== "works_ongoing" && registerForm.type !== "works_completed"
     : !changeOrderRegister && !delayReportRegister && !agreementRegister && !lessonsLearnedRegister && !submittedRegister;
   // Who the parties of an agreement can be: the own company, the signed-in supervisor
   // and every party of this project.
@@ -3148,6 +3093,10 @@ function ProjectOperations({
       }
       // V5-03: the pin follows the saved record (an offline record is pinned when it is opened again online).
       if (editingFindingId || (created && !queuedOffline)) await pinRecord("observation", createdRecordId, findingDrawing);
+      if (findingSendToApp && !findingForm.contractorSignature.image && (editingFindingId || (created && !queuedOffline))) {
+        await requestPortalSignatures("finding", createdRecordId, findingForm.title, [{ audience: "contractor", name: findingForm.contractorSignature.name }],
+          String(findingSpecValues.responsible_party_ref ?? findingForm.responsiblePartyId ?? ""));
+      }
       if (findingPhotos.length) {
         const folderName = text("Findings", "Bevindingen");
         const findingFolderId = existingMediaFolderId(folderName, findingPhotoBuildingId);
@@ -3355,8 +3304,10 @@ function ProjectOperations({
           });
           eventId = saved.id;
           if (!saved.queued) await pinRecord("hse_event", eventId, hseDrawing);
+          if (!saved.queued && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", eventId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }]);
         }
         if (editingHseId) await pinRecord("hse_event", editingHseId, hseDrawing);
+        if (editingHseId && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", editingHseId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }]);
         if (hsePhotos.length && eventId) {
           const folderName = "HSE";
           const folderId = existingMediaFolderId(folderName, hsePhotoBuildingId);
@@ -3405,14 +3356,50 @@ function ProjectOperations({
     }
   };
 
+  /**
+   * "Send to app" (Word v2.0 §7.3, §14): a party not on site is asked to sign the saved record in its own portal. The
+   * request goes to the named company, else the responsible company of the record, else the only eligible one.
+   */
+  const requestPortalSignatures = async (
+    recordType: "register_entry" | "finding" | "hse_event",
+    recordId: string,
+    title: string,
+    requests: Array<{ audience: "contractor" | "client"; name: string }>,
+    responsibleRef = "",
+  ) => {
+    for (const { audience, name } of requests) {
+      const eligible = parties.filter((party) => audience === "client" ? party.type === "client" : !["client", "supervisor"].includes(party.type));
+      const party = eligible.find((item) => name.trim() && item.name.toLowerCase() === name.trim().toLowerCase())
+        ?? eligible.find((item) => responsibleRef === `party:${item.id}` || responsibleRef === item.id)
+        ?? eligible[0];
+      if (!party) {
+        pinWarning.current += ` ${audience === "client" ? text("No client organisation on this project to send the signature request to.", "Geen opdrachtgever in dit project om het handtekeningverzoek naar te sturen.") : text("No contractor organisation on this project to send the signature request to.", "Geen aannemer in dit project om het handtekeningverzoek naar te sturen.")}`;
+        continue;
+      }
+      try {
+        await shareToPortal(client, { projectId, audience, partyId: party.id, recordType: recordType === "hse_event" ? "hse" : recordType, recordId, title: title || recordId, summary: "", requestedAction: "sign", priority: "normal", dueAt: null });
+      } catch (caught) {
+        pinWarning.current += ` ${text("The signature request was not sent", "Het handtekeningverzoek is niet verzonden")}: ${caught instanceof Error ? caught.message : String(caught)}`;
+      }
+    }
+  };
+  const sendRegisterSignatureRequests = (recordId: string, title: string) => requestPortalSignatures("register_entry", recordId, title, [
+    ...(registerSendToApp.contractor && registerContractorSignatureApplies && !registerContractorSignature.image ? [{ audience: "contractor" as const, name: registerContractorSignature.name }] : []),
+    ...(registerSendToApp.client && agreementRegister && sheetRegister && !registerClientSignature.image ? [{ audience: "client" as const, name: registerClientSignature.name }] : []),
+  ], String(registerSpecValues.responsible_party_ref ?? ""));
+
   const addRegisterEntry = async () => {
     if (registerTitle.length < 3) return;
-    const selectedRegisterBuildingIds = registerBuildingIds.length ? registerBuildingIds : [registerBuildingId];
+    // Excel v5.0 Materials Delivery, Lessons Learned and Agreements Made have no location row and keep Project hidden
+    // (auto, stored): a new record of these sheets is filed under the whole project, never asked for a building.
+    const projectLevelSheet = projectLevelRegisterTypes.includes(registerForm.type) && !editingRegisterId && buildings.length > 0;
+    const selectedRegisterBuildingIds = projectLevelSheet ? buildings.map((building) => building.id)
+      : registerBuildingIds.length ? registerBuildingIds : [registerBuildingId];
     const registerRecordBuildingId = selectedRegisterBuildingIds[0] ?? registerBuildingId;
     const projectWideRegister = selectedRegisterBuildingIds.length === buildings.length;
     const registerPhotoBuildingId = registerRecordBuildingId;
     const registerBuildingName = projectWideRegister
-      ? registerContextLabel
+      ? text("Whole project · all buildings", "Hele project · alle gebouwen")
       : selectedRegisterBuildingIds.map((selectedId) => buildings.find((building) => building.id === selectedId)?.name).filter(Boolean).join(" · ") || buildingName;
     const selectedDrawing = registerDrawings.find((drawing) => drawing.id === registerDrawingId);
     const editingRegister = data.registerEntries.find((entry) => entry.id === editingRegisterId);
@@ -3449,8 +3436,10 @@ function ProjectOperations({
         ...(registerContractorSignatureApplies ? contractorSignatureDetails(registerContractorSignature) : {}),
         quantity: deliveryLines.length ? Number(deliveryLines[0].quantity) : null,
         unit: deliveryLines[0]?.unit.trim() || null,
-        // An agreement carries the two parties that made it and their signatures.
+        // An agreement carries the two parties that made it and their signatures. On the v5 sheet (mockup 15) these are
+        // the contractor's and the client representative's acknowledgements next to the recording supervisor.
         ...(agreementRegister ? { ...agreementSignatureDetails(agreementForm), ...agreementRecordDetails(agreementRecord) } : {}),
+        ...(agreementRegister && sheetRegister ? clientSignatureDetails(registerClientSignature) : {}),
         // Which of the named boxes actually carry a picture. The pictures themselves live
         // in the media library; the record says which box each one was taken in.
         named_photos: namedRegisterPhotos.map(({ role, photo }) => ({
@@ -3584,6 +3573,8 @@ function ProjectOperations({
         }
         // V5-03: the record's pin on the chosen drawing revision (kept in details.drawing_location for offline records).
         if (editingRegisterId || entry.entry_number) await pinRecord("register_entry", entry.id, registerDrawingLocation);
+        // "Send to app": a party not on site is asked to sign in its portal (a "signature requested" notification).
+        if (entry.entry_number || editingRegisterId) await sendRegisterSignatureRequests(entry.id, registerTitle);
         // The agreement's action (rows 11 and 12) becomes an action record of its own in the database (F08).
         // Site photos belong to a register item as much as documents do. The photos the
         // form asked for by name are filed the same way and in the same folder, but keep
@@ -3693,6 +3684,8 @@ function ProjectOperations({
     setRegisterCertificates([]);
       setRegisterSignature(null);
       setRegisterContractorSignature({ ...emptyContractorSignature });
+      setRegisterClientSignature({ ...emptyContractorSignature });
+      setRegisterSendToApp({ contractor: false, client: false });
       setRegisterOutcome("");
       setRegisterLines([{ quantity: "", unit: "", description: "" }]);
       setRegisterPhotos([]);
@@ -3916,12 +3909,34 @@ function ProjectOperations({
       (mockups 01-15); on the other register forms they close the form. */
   const registerSignoffNode = (): ReactNode => 
               (sheetRegister && agreementRegister ? (
+                // Mockup 15 and Sign-off Workflow AGREEMENT-ACK-SUPERVISION ("Recording Supervision user + acknowledging
+                // parties"): the recording supervisor signs; the contractor and the client representative acknowledge, on this
+                // tablet or in their own app. The acknowledgements never block saving.
                 <RecordSignatures>
-                  <AgreementSignatureFields
-                    options={agreementPartyOptions}
-                    value={agreementForm}
-                    onChange={setAgreementForm}
-                    roleLabels={[text("Contractor representative", "Vertegenwoordiger aannemer"), text("Supervision (consultant)", "Supervisie (consultant)")]}
+                  <RecordSignatureField
+                    value={registerSignature}
+                    onChange={setRegisterSignature}
+                    nameSuggestion={currentUserName}
+                    role={text("Recording supervisor", "Vastleggende supervisor")}
+                    declaration={text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
+                  />
+                  <ContractorSignatureField
+                    idPrefix="agreement"
+                    value={registerContractorSignature}
+                    partyNames={parties.filter((party) => !["client", "supervisor"].includes(party.type)).map((party) => party.name)}
+                    locked={Boolean(editingDocument?.details?.contractor_signature_image)}
+                    declaration={text("By signing, the contractor acknowledges this agreement as it is written above.", "Met deze handtekening erkent de aannemer deze afspraak zoals die hierboven staat.")}
+                    onChange={setRegisterContractorSignature}
+                    sendToApp={{ checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
+                  />
+                  <ContractorSignatureField
+                    idPrefix="agreement"
+                    party="client"
+                    value={registerClientSignature}
+                    partyNames={parties.filter((party) => party.type === "client").map((party) => party.name)}
+                    locked={Boolean(editingDocument?.details?.client_signature_image)}
+                    onChange={setRegisterClientSignature}
+                    sendToApp={{ checked: registerSendToApp.client, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, client: checked })) }}
                   />
                 </RecordSignatures>
               ) : changeOrderRegister && !sheetRegister ? (
@@ -4035,6 +4050,7 @@ function ProjectOperations({
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
                       onChange={setRegisterContractorSignature}
+                      sendToApp={registerForm.type === "delivery" ? undefined : { checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
                     />
                   ) : null}
                 </RecordSignatures>
@@ -4064,6 +4080,7 @@ function ProjectOperations({
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
                       onChange={setRegisterContractorSignature}
+                      sendToApp={registerForm.type === "delivery" ? undefined : { checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
                     />
                   ) : null}
                 </RecordSignatures>
@@ -4573,6 +4590,7 @@ function ProjectOperations({
                   partyNames={parties.map((party) => party.name)}
                   locked={Boolean(editingFindingId && data.findings.find((item) => item.id === editingFindingId)?.issue_management?.contractor_signature_image)}
                   onChange={(contractorSignature) => setFindingForm((current) => ({ ...current, contractorSignature }))}
+                  sendToApp={{ checked: findingSendToApp, onChange: setFindingSendToApp }}
                 />
                 </RecordSignatures>
                 )}
@@ -4592,18 +4610,6 @@ function ProjectOperations({
                       value={findingDrawing} onChange={setFindingDrawing} onPlace={placeFindingFromDrawing}>
                       <BuildingMultiPicker id="finding-buildings" buildings={buildings} value={findingBuildingIds} onChange={chooseFindingBuildings} />
                       <LocationPicker id="finding-location" nodes={data.locationNodes} buildingId={findingBuildingId} value={findingLocationNodeId} onChange={setFindingLocationNodeId} requiredDepth={requiredLocationDepth} />
-                      <RecordLocationMap
-                        client={client}
-                        value={{ latitude: findingForm.latitude, longitude: findingForm.longitude }}
-                        fallbackCenter={projectCenter}
-                        contextLabel={findingCoversEveryBuilding ? projectName : `${findingBuildingsLabel}, ${projectName}`}
-                        onChange={(coordinates) => setFindingForm((current) => ({ ...current, ...coordinates }))}
-                        onUseMyLocation={captureIssuePosition}
-                        locating={issueLocating}
-                        manualOpen={issueManualPosition}
-                        onToggleManual={() => setIssueManualPosition(!issueManualPosition)}
-                      />
-                      {issueLocationError ? <p className="field-error" role="alert">{issueLocationError}</p> : null}
                     </LocationBlock>
                   ),
                   attachments: (
@@ -4697,6 +4703,7 @@ function ProjectOperations({
                     partyNames={parties.map((party) => party.name)}
                     locked={Boolean(editingFindingId && data.findings.find((item) => item.id === editingFindingId)?.issue_management?.contractor_signature_image)}
                     onChange={(contractorSignature) => setFindingForm((current) => ({ ...current, contractorSignature }))}
+                    sendToApp={{ checked: findingSendToApp, onChange: setFindingSendToApp }}
                   />
                 </RecordSignatures>
                 )}
@@ -4899,6 +4906,7 @@ function ProjectOperations({
                   partyNames={parties.map((party) => party.name)}
                   locked={Boolean(data.hseEvents.find((item) => item.id === editingHseId)?.contractor_signature_image)}
                   onChange={(contractorSignature) => setHseForm((current) => ({ ...current, contractorSignature }))}
+                  sendToApp={{ checked: hseSendToApp, onChange: setHseSendToApp }}
                 />
                 </RecordSignatures>
                 )}
@@ -4921,18 +4929,6 @@ function ProjectOperations({
                       }}>
                       <RecordBuildingsField id="hse-buildings" buildings={buildings} value={hseBuildingIds} onChange={(next) => { setHseBuildingIds(next); setHseBuildingId(next[0] ?? hseBuildingId); setHseLocationNodeId(""); }} />
                       <LocationPicker id="hse-location" nodes={data.locationNodes} buildingId={hseBuildingId} value={hseLocationNodeId} onChange={setHseLocationNodeId} requiredDepth={requiredLocationDepth} />
-                      <RecordLocationMap
-                        client={client}
-                        value={{ latitude: hseForm.latitude, longitude: hseForm.longitude }}
-                        fallbackCenter={projectCenter}
-                        contextLabel={`${buildings.find((building) => building.id === hseBuildingId)?.name ?? buildingName}, ${projectName}`}
-                        onChange={(coordinates) => setHseForm((current) => ({ ...current, ...coordinates }))}
-                        onUseMyLocation={captureHsePosition}
-                        locating={hseLocating}
-                        manualOpen={hseManualPosition}
-                        onToggleManual={() => setHseManualPosition(!hseManualPosition)}
-                      />
-                      {hseLocationError ? <p className="field-error" role="alert">{hseLocationError}</p> : null}
                     </LocationBlock>
                   ),
                   photos: (
@@ -5107,8 +5103,9 @@ function ProjectOperations({
                 </div>
               ) : null}
               {sheetRegister ? (
-                /* A sheet without a location row: the buildings the numbered record is filed under. */
-                !["technical_instruction", "change_order", "delay_report", "works_ongoing", "works_completed"].includes(registerForm.type) ? <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} /> : null
+                /* Delivery, Lessons Learned and Agreements have no location row (Excel v5.0, mockups 08/13/15): filed under the
+                   project. Another sheet without a location row still asks which buildings the numbered record is filed under. */
+                !["technical_instruction", "change_order", "delay_report", "works_ongoing", "works_completed", ...projectLevelRegisterTypes].includes(registerForm.type) ? <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} /> : null
               ) : <div className="form-grid-2">
                 <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
                 <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />

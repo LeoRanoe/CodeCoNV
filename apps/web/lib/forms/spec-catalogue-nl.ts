@@ -2,6 +2,7 @@
 // English value, show the Dutch label). Written by hand; review with the client's terms.
 
 import { specValueNlV5 } from "./spec-catalogue-nl-v5.ts";
+import { specValueNlTechnical } from "./spec-catalogue-nl-technical.ts";
 
 const specValueNlBase: Record<string, string> = {
   // Change Order row 8, Reason for change.
@@ -1106,4 +1107,5 @@ const specValueNlBase: Record<string, string> = {
   "Footing": "Poer"
 };
 
-export const specValueNl: Record<string, string> = { ...specValueNlBase, ...specValueNlV5 };
+// The Technical Prompts sheet goes first: a value the other sheets already translate keeps that label.
+export const specValueNl: Record<string, string> = { ...specValueNlTechnical, ...specValueNlBase, ...specValueNlV5 };

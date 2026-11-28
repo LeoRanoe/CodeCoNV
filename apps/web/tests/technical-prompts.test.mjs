@@ -69,3 +69,25 @@ test("the server checks the same required technical fields as the form", async (
   assert.deepEqual(stored, technicalRequiredMap());
   assert.deepEqual(stored["Earthworks & Ground Improvement"]["Compaction & Testing"], ["Test type", "Required compaction", "Achieved compaction"]);
 });
+
+test("VELD-01: every Technical Prompts label, option, note and hint has a Dutch label; the stored value stays English", async () => {
+  const { technicalPrompts } = await import("../lib/forms/technical-prompts.ts");
+  const { hasSpecLabelNl, specLabel } = await import("../lib/forms/spec-labels-nl.ts");
+  const values = new Set();
+  for (const activities of Object.values(technicalPrompts)) for (const prompts of Object.values(activities)) for (const prompt of prompts) {
+    values.add(prompt.label);
+    for (const option of prompt.options ?? []) values.add(option);
+    if (prompt.notes) values.add(prompt.notes);
+    if (prompt.hint) values.add(prompt.hint);
+  }
+  assert.deepEqual([...values].filter((value) => !hasSpecLabelNl(value)), []);
+  assert.equal(specLabel("Excavation depth", "nl"), "Ontgravingsdiepte");
+  assert.equal(specLabel("Excavation depth", "en"), "Excavation depth");
+});
+
+test("options written with a slash inside one option are read as the workbook means them", async () => {
+  const { technicalPrompts } = await import("../lib/forms/technical-prompts.ts");
+  const find = (discipline, activity, label) => technicalPrompts[discipline][activity].find((prompt) => prompt.label === label);
+  assert.deepEqual(find("Concrete & Reinforced Concrete", "Formwork & Falsework", "Formwork type").options, ["Timber / plywood", "Steel", "Aluminium system", "Other"]);
+  assert.deepEqual(find("Concrete & Reinforced Concrete", "Concrete Testing", "Age at test").options, ["7 days", "14 days", "28 days", "56 days"]);
+});

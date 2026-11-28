@@ -36,13 +36,13 @@ create function pg_temp.issue(p_number text, p_extra jsonb) returns void languag
   insert into public.findings (organization_id, project_id, building_id, finding_number, finding_type, title, description, severity, priority, status, created_by, idempotency_key, issue_management)
   select organization_id, project_id, building_id, p_number, 'deficiency', 'Loose rebar', 'Loose rebar at grid 4', 'medium', 'normal', 'open',
     '00000000-0000-0000-0000-0000000059a1', lower(p_number),
-    jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'identified_at', '2026-11-23T08:00', 'issue_type', 'Quality', 'issue_category', 'Workmanship',
+    jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'identified_at', '2026-11-23T08:00', 'issue_type', 'Quality', 'issue_category', 'Workmanship',
       'priority', 'Medium', 'corrective_action', 'Fix rebar', 'target_date', '2026-11-30') || p_extra) from ids;
 $f$;
 create function pg_temp.delay(p_number text, p_extra jsonb) returns void language sql as $f$
   insert into public.project_register_entries (organization_id, project_id, building_id, register_type, entry_number, title, status, details, created_by, idempotency_key)
   select organization_id, project_id, building_id, 'delay_report', p_number, p_number, 'open',
-    jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'delay_start_at', '2026-11-23T08:00', 'affected_activity_text', 'Slab pour level 2',
+    jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'delay_start_at', '2026-11-23T08:00', 'affected_activity_text', 'Slab pour level 2',
       'delay_cause_type', 'Labour', 'delay_cause_category', 'Insufficient Manpower', 'detailed_cause', 'Crew short by six', 'delay_duration', '4',
       'duration_unit', 'Hours', 'duration_basis', 'Actual', 'critical_path', 'No', 'recovery_action', 'Extra crew tomorrow', 'action_owner', 'Ada Admin') || p_extra),
     '00000000-0000-0000-0000-0000000059a1', lower(p_number) from ids;

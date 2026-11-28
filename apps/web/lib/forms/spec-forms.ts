@@ -342,6 +342,20 @@ const locationFields = (detailHint = w("e.g. Level 1, grids A-D/1-4, slab S1", "
   { key: "exact_location", label: w("Exact location / grid / level", "Exacte locatie / stramien / niveau"), kind: "text", required: true, hint: detailHint },
 ];
 
+/**
+ * Form Steps & Location row 2 and L3 (Excel v5.0), mockups 05-07 and 10-14: the Location block ends in the exact spot as
+ * text ("FROM PIN"). The pin fills it when the drawing has grid metadata; otherwise the supervisor completes it. A linked
+ * record copies it (link-prefill).
+ */
+const exactLocation: SpecField = {
+  key: "exact_location",
+  label: w("Exact location / grid / level", "Exacte locatie / stramien / niveau"),
+  kind: "text",
+  required: true,
+  maxLength: 120,
+  hint: w("Grid / room, e.g. Level 1, grids B-C / 2-3, slab S1", "Stramien / ruimte, bv. Niveau 1, stramien B-C / 2-3, vloer S1"),
+};
+
 const decisionStatuses = ["Approved", "Rejected"];
 
 /** Activity-specific technical fields of the Activity Detail Guide, for Concrete Pouring. */
@@ -392,6 +406,7 @@ const changeReasons = [
 
 export const specForms: Record<SpecFormKey, SpecField[]> = {
   issue: [
+    exactLocation,
     { key: "identified_at", label: w("Date/time identified", "Datum/tijd vastgesteld"), kind: "datetime", required: true, defaultsToNow: true, hint: w("When the issue was observed or raised", "Wanneer het issue is waargenomen of gemeld") },
     { key: "issue_type", label: w("Issue type", "Soort issue"), kind: "select", options: catalogue.issueTypes, required: true },
     { key: "issue_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.issueCategories, parent: "issue_type", required: true },
@@ -420,6 +435,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     recordStatus,
   ],
   ncr: [
+    exactLocation,
     { key: "raised_at", label: w("Date raised", "Datum gemeld"), kind: "datetime", required: true, defaultsToNow: true },
     { key: "ncr_type", label: w("NCR type", "NCR-soort"), kind: "select", options: catalogue.ncrTypes, required: true },
     { key: "ncr_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.ncrCategories, parent: "ncr_type", required: true },
@@ -455,6 +471,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     recordStatus,
   ],
   hse: [
+    exactLocation,
     { key: "observed_at", label: w("Date/time observed", "Datum/tijd waargenomen"), kind: "datetime", required: true, defaultsToNow: true },
     { key: "hse_type", label: w("Issue type", "Soort melding"), kind: "select", options: catalogue.hseTypes, required: true },
     { key: "hse_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.hseCategories, parent: "hse_type", required: true },
@@ -472,6 +489,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     closureNote(w("Verification / closure note", "Verificatie / afsluitnotitie")),
   ],
   hse_incident: [
+    exactLocation,
     { key: "incident_at", label: w("Incident date/time", "Datum/tijd incident"), kind: "datetime", required: true, hint: w("When it happened, not when it is reported", "Wanneer het gebeurde, niet wanneer het gemeld wordt") },
     { key: "incident_type", label: w("Incident type", "Soort incident"), kind: "select", options: catalogue.incidentTypes, required: true },
     { key: "incident_category", label: w("Incident category", "Categorie incident"), kind: "dependent", groups: catalogue.incidentCategories, parent: "incident_type", required: true },
@@ -512,7 +530,9 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
       hint: w("Each action becomes its own action record with its owner and due date.", "Elke maatregel wordt een eigen actie met eigenaar en uiterste datum."),
     },
     { key: "related_observation", label: w("Related HSE observation", "Gekoppelde HSE-observatie"), kind: "record", recordKinds: ["hse"] },
-    person("hse_reviewer", w("HSE reviewer", "HSE-beoordelaar"), { required: true, people: { users: true, partyTypes: [] } }),
+    // Not a row of Excel v5.0 HSE Incident Registration: Word v2.0 has no reviewer (the HSE Officer closes in the sign-off
+    // log, and a critical incident alerts everyone with HSE management). Kept only so an older record still shows it.
+    person("hse_reviewer", w("HSE reviewer", "HSE-beoordelaar"), { visible: when(filled("hse_reviewer")), people: { users: true, partyTypes: [] } }),
     recordStatus,
     closureNote(w("Closure note", "Afsluitnotitie")),
   ],
@@ -561,6 +581,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     person("received_by", w("Received by", "Ontvangen door"), { required: true, defaultsToCurrentUser: true, autoBarOnly: true, people: { users: true, partyTypes: [] }, hint: w("Filled with your name; a supervisor confirms receipt in the sign-off.", "Ingevuld met uw naam; een supervisor bevestigt de ontvangst in de ondertekening.") }),
   ],
   technical_instruction: [
+    exactLocation,
     { key: "instruction_date", label: w("Instruction date", "Datum instructie"), kind: "date", required: true, defaultsToNow: true },
     { key: "instruction_type", label: w("Instruction type", "Soort instructie"), kind: "select", options: catalogue.instructionTypes, required: true, otherExplanation: true },
     discipline("discipline", true, w("Discipline", "Discipline")),
@@ -578,6 +599,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "closed_verified_by", label: w("Closed / verified by", "Gesloten / geverifieerd door"), kind: "text", auto: true, visible: when(filled("closed_verified_by")) },
   ],
   change_order: [
+    exactLocation,
     { key: "request_date", label: w("Request date", "Datum aanvraag"), kind: "date", required: true, defaultsToNow: true },
     { key: "change_type", label: w("Change type", "Soort wijziging"), kind: "select", options: catalogue.changeTypes, required: true },
     { key: "change_category", label: w("Change category", "Categorie wijziging"), kind: "dependent", groups: catalogue.changeCategories, parent: "change_type", required: true },
@@ -605,6 +627,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   // The client's own PDR form already asks for the activity, the cause, the duration in days,
   // the critical-path impact and the recovery plan; only what it lacks is added here.
   delay_report: [
+    exactLocation,
     { key: "delay_start_at", label: w("Delay start date/time", "Begin vertraging"), kind: "datetime", required: true },
     { key: "affected_activity", label: w("Affected activity", "Getroffen activiteit"), kind: "record", recordKinds: ["register:works_ongoing", "register:works_completed"], hint: w("The planned or running work record; or write the activity below", "Het geplande of lopende werk; of schrijf de activiteit hieronder") },
     { key: "affected_activity_text", label: w("Affected activity (not in the list)", "Getroffen activiteit (niet in de lijst)"), kind: "text", required: when(not(filled("affected_activity"))) },
@@ -616,7 +639,9 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     person("responsible_party", w("Responsible party", "Verantwoordelijke partij"), { people: { users: false, closed: true, extra: ["Weather", "Shared", "Undetermined"] } }),
     { key: "delay_duration", label: w("Delay duration", "Duur vertraging"), kind: "number", required: true, min: 0 },
     { key: "duration_unit", label: w("Duration unit", "Eenheid duur"), kind: "select", options: catalogue.durationUnits, required: true },
-    { key: "duration_basis", label: w("Duration is", "Duur is"), kind: "select", options: ["Actual", "Estimated"], required: true },
+    // Excel v5.0 PDR rows 11-12 F: "Capture actual or estimated duration … Mark as estimated if not confirmed" and "make clear
+    // whether the duration is actual or estimated". Starts as Estimated; the supervisor sets Actual once it is confirmed.
+    { key: "duration_basis", label: w("Duration is", "Duur is"), kind: "select", options: ["Actual", "Estimated"], required: true, initial: "Estimated" },
     { key: "critical_path", label: w("Critical path impact", "Impact kritiek pad"), kind: "select", options: catalogue.criticalPathImpacts, required: true },
     { key: "milestone_impact", label: w("Schedule / milestone impact", "Impact planning / mijlpaal"), kind: "text" },
     { key: "recovery_action", label: w("Mitigation / recovery action", "Beperkende / herstelmaatregel"), kind: "text", required: true },
@@ -798,6 +823,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("title", "Title", "Titel", true),
     slot("description", "Description", "Omschrijving", true),
     slot("location", "Location", "Locatie", true),
+    "exact_location",
     "discipline",
     "priority",
     "impact_types",
@@ -817,6 +843,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("description", "Non-conformance description", "Omschrijving van de afwijking", true),
     "discipline",
     slot("location", "Location / element", "Locatie / element", true),
+    "exact_location",
     "requirement_reference",
     "detected_during",
     "related_inspection",
@@ -838,6 +865,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("title", "Title", "Titel", true),
     slot("description", "Observation / hazard description", "Omschrijving observatie / gevaar", true),
     slot("location", "Location", "Locatie", true),
+    "exact_location",
     "person_involved",
     "potential_consequences",
     "risk_likelihood",
@@ -858,6 +886,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("title", "Incident title", "Titel incident", true),
     slot("description", "Detailed event description", "Gedetailleerde omschrijving van de gebeurtenis", true),
     slot("location", "Exact location", "Exacte locatie", true),
+    "exact_location",
     "people_involved",
     "injury_classification",
     "injury_nature",
@@ -874,7 +903,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     slot("photos", "Photo / document evidence", "Foto- / documentbewijs"),
     "related_observation",
     row("status", ["workflow_status", "closure_note"]),
-    row("reviewer", ["hse_reviewer"], w("Reported by / HSE reviewer", "Gemeld door / HSE-beoordelaar"), true),
+    row("reviewer", ["hse_reviewer"], w("HSE reviewer", "HSE-beoordelaar"), true),
   ],
   works_ongoing: [
     slot("title", "Title", "Titel", true),
@@ -953,6 +982,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     "discipline",
     "instruction_category",
     slot("location", "Location / element", "Locatie / element", true),
+    "exact_location",
     "drawing_reference",
     slot("description", "Instruction description", "Omschrijving instructie", true),
     row("reason", ["reason", "reason_detail"]),
@@ -974,6 +1004,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     "change_reason",
     "originator",
     slot("location", "Location / work package", "Locatie / werkpakket", true),
+    "exact_location",
     "drawing_reference",
     row("quantity", ["added_quantity", "omitted_quantity", "quantity_unit"], w("Quantity / unit", "Hoeveelheid / eenheid")),
     row("cost", ["cost_impact", "cost_currency"]),
@@ -990,6 +1021,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     "delay_start_at",
     row("activity", ["affected_activity", "affected_activity_text"], undefined, true),
     slot("location", "Location", "Locatie", true),
+    "exact_location",
     "delay_cause_type",
     "delay_cause_category",
     "detailed_cause",
@@ -1659,9 +1691,9 @@ arrange("works_completed",
   { based_on: 12, completion_date: 4, discipline: 12, activity: 6, completed_items: 12, details: 12, quantity: 4, quantity_unit: 4, crew: 4, drawing_location: 7, location: 5, exact_location: 5, inspection: 12, reference: 6, outstanding: 6, photos: 6, remarks: 6, workflow_status: 12 });
 
 arrange("issue",
-  ["issue_type", "issue_category", "discipline", "description", "identified_at", "location", "priority", "impact_types", "immediate_action", "responsible", "target_date", "related_record", "corrective_action", "attachments", "workflow_status"],
+  ["issue_type", "issue_category", "discipline", "description", "identified_at", "location", "exact_location", "priority", "impact_types", "immediate_action", "responsible", "target_date", "related_record", "corrective_action", "attachments", "workflow_status"],
   [["issue_type", "Issue", "Issue", "What is the problem?", "Wat is het probleem?"], ["location", "Location", "Locatie", ...placeHint], ["priority", "Priority, impact & follow-up", "Prioriteit, impact en opvolging"], ["workflow_status", ...signOff]],
-  { issue_type: 12, issue_category: 6, discipline: 6, description: 12, identified_at: 4, location: 12, priority: 6, impact_types: 6, immediate_action: 12, responsible: 6, target_date: 3, related_record: 3, corrective_action: 6, attachments: 6, workflow_status: 12 });
+  { issue_type: 12, issue_category: 6, discipline: 6, description: 12, identified_at: 4, location: 12, exact_location: 12, priority: 6, impact_types: 6, immediate_action: 12, responsible: 6, target_date: 3, related_record: 3, corrective_action: 6, attachments: 6, workflow_status: 12 });
 
 arrange("delivery",
   ["purchase_order", "supplier", "delivery_note_number", "delivery_at", "material_group", "material_category", "material_specification", "batch_number", "certificate", "concrete_ticket", "ordered_quantity", "delivered_quantity", "unit", "delivery_status", "arrival_condition", "inspection", "storage_location", "discrepancy", "photos", "received_by"],
@@ -1669,34 +1701,34 @@ arrange("delivery",
   { purchase_order: 4, supplier: 4, delivery_note_number: 4, delivery_at: 4, material_group: 4, material_category: 4, material_specification: 12, batch_number: 6, certificate: 6, concrete_ticket: 12, ordered_quantity: 4, delivered_quantity: 4, unit: 4, delivery_status: 12, arrival_condition: 12, inspection: 12, storage_location: 6, discrepancy: 12, photos: 12, received_by: 12 });
 
 arrange("delay_report",
-  ["delay_start_at", "activity", "location", "delay_cause_type", "delay_cause_category", "responsible_party", "detailed_cause", "duration", "duration_unit", "critical_path", "milestone_impact", "recovery_action", "action_owner", "target_recovery_date", "photos", "status"],
+  ["delay_start_at", "activity", "location", "exact_location", "delay_cause_type", "delay_cause_category", "responsible_party", "detailed_cause", "duration", "duration_unit", "critical_path", "milestone_impact", "recovery_action", "action_owner", "target_recovery_date", "photos", "status"],
   [["delay_start_at", "Delay", "Vertraging", "What is delayed and since when?", "Wat is vertraagd en sinds wanneer?"], ["location", "Location", "Locatie", ...placeHint], ["delay_cause_type", "Cause", "Oorzaak", "Why is it delayed?", "Waarom is het vertraagd?"], ["duration", "Impact", "Impact", "How big is the delay?", "Hoe groot is de vertraging?"], ["recovery_action", "Recovery", "Herstel", "What will be done?", "Wat gaat er gebeuren?"], ["status", ...signOff]],
-  { delay_start_at: 4, activity: 8, location: 12, delay_cause_type: 12, delay_cause_category: 6, responsible_party: 6, detailed_cause: 12, duration: 4, duration_unit: 8, critical_path: 12, milestone_impact: 12, recovery_action: 6, action_owner: 3, target_recovery_date: 3, photos: 12, status: 12 });
+  { delay_start_at: 4, activity: 8, location: 12, exact_location: 12, delay_cause_type: 12, delay_cause_category: 6, responsible_party: 6, detailed_cause: 12, duration: 4, duration_unit: 8, critical_path: 12, milestone_impact: 12, recovery_action: 6, action_owner: 3, target_recovery_date: 3, photos: 12, status: 12 });
 
 arrange("hse",
-  ["hse_type", "hse_category", "person_involved", "description", "observed_at", "location", "potential_consequences", "risk_likelihood", "risk_severity", "risk_rating", "immediate_action", "corrective_action", "action_owner", "due_date", "photos", "related_record", "status"],
+  ["hse_type", "hse_category", "person_involved", "description", "observed_at", "location", "exact_location", "potential_consequences", "risk_likelihood", "risk_severity", "risk_rating", "immediate_action", "corrective_action", "action_owner", "due_date", "photos", "related_record", "status"],
   [["hse_type", "Observation", "Waarneming", "What did you see?", "Wat zag je?"], ["location", "Location", "Locatie", ...placeHint], ["potential_consequences", "Risk", "Risico", "Rating is calculated automatically", "De score wordt automatisch berekend"], ["corrective_action", "Action", "Actie", "Who fixes it and when?", "Wie lost het op en wanneer?"], ["status", ...signOff]],
-  { hse_type: 12, hse_category: 6, person_involved: 6, description: 12, observed_at: 4, location: 12, potential_consequences: 12, risk_likelihood: 6, risk_severity: 6, risk_rating: 6, immediate_action: 6, corrective_action: 6, action_owner: 3, due_date: 3, photos: 6, related_record: 6, status: 12 });
+  { hse_type: 12, hse_category: 6, person_involved: 6, description: 12, observed_at: 4, location: 12, exact_location: 12, potential_consequences: 12, risk_likelihood: 6, risk_severity: 6, risk_rating: 6, immediate_action: 6, corrective_action: 6, action_owner: 3, due_date: 3, photos: 6, related_record: 6, status: 12 });
 
 arrange("ncr",
-  ["ncr_type", "ncr_category", "description", "discipline", "requirement_reference", "raised_at", "location", "detected_during", "related_inspection", "severity", "containment", "disposition", "corrective_action", "action_owner", "target_date", "root_cause_category", "root_cause_analysis", "attachments", "workflow_status"],
+  ["ncr_type", "ncr_category", "description", "discipline", "requirement_reference", "raised_at", "location", "exact_location", "detected_during", "related_inspection", "severity", "containment", "disposition", "corrective_action", "action_owner", "target_date", "root_cause_category", "root_cause_analysis", "attachments", "workflow_status"],
   [["ncr_type", "Non-conformance", "Afwijking", "What does not conform?", "Wat voldoet niet?"], ["location", "Location", "Locatie", ...placeHint], ["detected_during", "Detection & severity", "Constatering en ernst"], ["corrective_action", "Corrective action", "Corrigerende actie"], ["workflow_status", ...signOff]],
-  { ncr_type: 6, ncr_category: 6, description: 12, discipline: 6, requirement_reference: 6, raised_at: 4, location: 12, detected_during: 12, related_inspection: 6, severity: 6, containment: 12, disposition: 12, corrective_action: 6, action_owner: 3, target_date: 3, root_cause_category: 12, root_cause_analysis: 6, attachments: 6, workflow_status: 12 });
+  { ncr_type: 6, ncr_category: 6, description: 12, discipline: 6, requirement_reference: 6, raised_at: 4, location: 12, exact_location: 12, detected_during: 12, related_inspection: 6, severity: 6, containment: 12, disposition: 12, corrective_action: 6, action_owner: 3, target_date: 3, root_cause_category: 12, root_cause_analysis: 6, attachments: 6, workflow_status: 12 });
 
 arrange("technical_instruction",
-  ["instruction_type", "discipline", "instruction_category", "reason", "description", "instruction_date", "location", "drawing_reference", "related_record", "attachments", "issued_to", "action_owner", "response_required_by", "workflow_status", "acknowledged_by", "closed_verified_by"],
+  ["instruction_type", "discipline", "instruction_category", "reason", "description", "instruction_date", "location", "exact_location", "drawing_reference", "related_record", "attachments", "issued_to", "action_owner", "response_required_by", "workflow_status", "acknowledged_by", "closed_verified_by"],
   [["instruction_type", "Instruction", "Instructie", "What kind of instruction?", "Wat voor instructie?"], ["location", "Location", "Locatie", ...placeHint], ["drawing_reference", "Reference", "Verwijzing"], ["issued_to", "Recipient", "Ontvanger", "Who must act?", "Wie moet handelen?"], ["workflow_status", ...signOff]],
-  { instruction_type: 6, discipline: 6, instruction_category: 6, reason: 12, description: 12, instruction_date: 4, location: 12, drawing_reference: 6, related_record: 6, attachments: 12, issued_to: 4, action_owner: 4, response_required_by: 4, workflow_status: 12, acknowledged_by: 12, closed_verified_by: 12 });
+  { instruction_type: 6, discipline: 6, instruction_category: 6, reason: 12, description: 12, instruction_date: 4, location: 12, exact_location: 12, drawing_reference: 6, related_record: 6, attachments: 12, issued_to: 4, action_owner: 4, response_required_by: 4, workflow_status: 12, acknowledged_by: 12, closed_verified_by: 12 });
 
 arrange("change_order",
-  ["change_type", "change_category", "description", "change_reason", "originator", "request_date", "location", "quantity", "cost", "time", "drawing_reference", "assessment", "instruction_to_proceed", "related_record", "attachments", "approvers"],
+  ["change_type", "change_category", "description", "change_reason", "originator", "request_date", "location", "exact_location", "quantity", "cost", "time", "drawing_reference", "assessment", "instruction_to_proceed", "related_record", "attachments", "approvers"],
   [["change_type", "Change", "Wijziging", "What changes?", "Wat verandert er?"], ["location", "Location", "Locatie", ...placeHint], ["quantity", "Impact", "Impact", "Cost and time", "Kosten en tijd"], ["instruction_to_proceed", "Approval", "Goedkeuring"], ["approvers", ...signOff]],
-  { change_type: 6, change_category: 6, description: 12, change_reason: 6, originator: 6, request_date: 4, location: 12, quantity: 12, cost: 6, time: 6, drawing_reference: 6, assessment: 6, instruction_to_proceed: 6, related_record: 6, attachments: 12, approvers: 12 });
+  { change_type: 6, change_category: 6, description: 12, change_reason: 6, originator: 6, request_date: 4, location: 12, exact_location: 12, quantity: 12, cost: 6, time: 6, drawing_reference: 6, assessment: 6, instruction_to_proceed: 6, related_record: 6, attachments: 12, approvers: 12 });
 
 arrange("hse_incident",
-  ["incident_type", "incident_category", "description", "incident_at", "location", "people_involved", "witnesses", "injury_classification", "injury_nature", "body_part", "environmental_impact", "damage", "immediate_response", "incident_severity", "investigation_required", "notified", "investigation_findings", "corrective_actions", "photos", "related_observation", "status", "reviewer"],
+  ["incident_type", "incident_category", "description", "incident_at", "location", "exact_location", "people_involved", "witnesses", "injury_classification", "injury_nature", "body_part", "environmental_impact", "damage", "immediate_response", "incident_severity", "investigation_required", "notified", "investigation_findings", "corrective_actions", "photos", "related_observation", "status", "reviewer"],
   [["incident_type", "Incident", "Incident", "What happened and when?", "Wat gebeurde er en wanneer?"], ["location", "Location", "Locatie", ...placeHint], ["people_involved", "People & damage", "Personen en schade", "Fields appear only when relevant", "Velden verschijnen alleen als ze relevant zijn"], ["immediate_response", "Response & investigation", "Reactie en onderzoek"], ["corrective_actions", "Actions & evidence", "Acties en bewijs"], ["status", ...signOff]],
-  { incident_type: 12, incident_category: 6, description: 12, incident_at: 4, location: 12, people_involved: 6, witnesses: 6, injury_classification: 12, injury_nature: 12, body_part: 12, environmental_impact: 12, damage: 12, immediate_response: 12, incident_severity: 6, investigation_required: 6, notified: 6, investigation_findings: 12, corrective_actions: 12, photos: 6, related_observation: 6, status: 12, reviewer: 12 });
+  { incident_type: 12, incident_category: 6, description: 12, incident_at: 4, location: 12, exact_location: 12, people_involved: 6, witnesses: 6, injury_classification: 12, injury_nature: 12, body_part: 12, environmental_impact: 12, damage: 12, immediate_response: 12, incident_severity: 6, investigation_required: 6, notified: 6, investigation_findings: 12, corrective_actions: 12, photos: 6, related_observation: 6, status: 12, reviewer: 12 });
 
 arrange("lessons_learned",
   ["project_phase", "lesson_category", "recorded_on", "situation", "what_happened", "impact", "root_cause", "lesson_learned", "recommendation", "applicability", "discipline", "action_owner", "photos", "review_status", "reviewed"],

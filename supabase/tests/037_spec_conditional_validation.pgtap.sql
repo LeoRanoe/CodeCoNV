@@ -50,13 +50,13 @@ join public.roles role on role.organization_id = membership.organization_id and 
 where membership.project_id = (select project_id from ids);
 
 create temporary table specs on commit drop as select
-  jsonb_build_object('_rules', '1', 'agreement_at', '2026-11-24T09:00', 'agreement_type', 'Action / Task Commitment',
+  jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'agreement_at', '2026-11-24T09:00', 'agreement_type', 'Action / Task Commitment',
     'agreement_category', 'Submission / Information Required', 'agreed_by', jsonb_build_array('Lena Lead', 'Contractor A NV'),
     'action_required', 'Yes') as agreement,
-  jsonb_build_object('_rules', '1', 'report_date', '2026-11-24', 'discipline', 'Surveying & Setting Out', 'activity', 'Building / Grid Setting Out',
+  jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'report_date', '2026-11-24', 'discipline', 'Surveying & Setting Out', 'activity', 'Building / Grid Setting Out',
     'exact_location', 'Grid A-3', 'work_items', jsonb_build_array('Building grid / axis'), 'work_item', 'Grid lines', 'progress_status', 'In Progress', 'crew', jsonb_build_array('Contractor A NV'),
     'quantity_na', 'yes', 'weather', 'Dry / sunny') as works,
-  '{"_rules":"1","incident_at":"2026-11-24T09:00","incident_type":"Injury / Illness","incident_category":"Struck by / against object",
+  '{"_rules":"1","exact_location":"Level 1, grid B-C / 2-3","incident_at":"2026-11-24T09:00","incident_type":"Injury / Illness","incident_category":"Struck by / against object",
     "immediate_response":"Provide first aid","incident_severity":"Level 1 - Minor","investigation_required":"No","hse_reviewer":"Lena Lead",
     "corrective_actions":[{"action":"Remove obstruction","owner":"Lena Lead","due":"2026-11-30"}]}'::jsonb as incident;
 grant select on specs to authenticated;

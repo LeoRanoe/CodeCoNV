@@ -21,6 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SectionNav } from "@/app/section-nav";
+import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { PortalGuide } from "@/app/visual-walkthrough";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
@@ -48,6 +49,7 @@ import {
   loadPortalSnapshot,
   recordPortalAccess,
   respondInPortal,
+  signInPortal,
   type PortalAudience,
   type PortalEvent,
   type PortalShare,
@@ -676,6 +678,9 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
   const [step, setStep] = useState("");
   const [comment, setComment] = useState("");
   const [payload, setPayload] = useState<Record<string, string>>({});
+  // "Send to app": the representative's handwritten signature and job, for a share that asks for a signature.
+  const [signature, setSignature] = useState<HandwrittenSignature | null>(null);
+  const [position, setPosition] = useState("");
   const [uploads, setUploads] = useState<Array<{ id: string; name: string }>>([]);
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -730,6 +735,21 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
 
   const submit = async () => {
     if (!step) return;
+    if (step === "sign") {
+      if (!signature?.image) { setError(text("Sign in the box first.", "Teken eerst in het vak.")); return; }
+      setBusy(true);
+      setError("");
+      try {
+        await signInPortal(client, { shareId: share.id, signatureImage: signature.image, position, comment });
+        setStep(""); setComment(""); setSignature(null); setPosition("");
+        changed();
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : text("Not saved.", "Niet opgeslagen."));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (needsComment && !comment.trim()) { setError(text("Add a comment.", "Voeg een opmerking toe.")); return; }
     setBusy(true);
     setError("");
@@ -747,6 +767,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
 
   const stepLabel = (id: string) => ({
     acknowledge: text("Acknowledge receipt", "Ontvangst bevestigen"),
+    sign: text("Sign", "Ondertekenen"),
     respond: share.status === "returned" ? text("Resubmit", "Opnieuw indienen") : text("Respond", "Reageren"),
     submit_evidence: text("Submit evidence", "Bewijs indienen"),
     mark_complete: text("Report complete", "Gereed melden"),
@@ -843,6 +864,25 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                       : <input type={field.type} value={payload[field.key] ?? ""} onChange={(event) => setPayload((current) => ({ ...current, [field.key]: event.target.value }))} />}
                   </label>
                 ))}
+                {step === "sign" ? (
+                  <>
+                    <SignatureField
+                      label={share.audience === "client" ? text("Client representative", "Vertegenwoordiger opdrachtgever") : text("Contractor representative", "Vertegenwoordiger aannemer")}
+                      party={{ label: share.audience === "client" ? text("Client", "Opdrachtgever") : text("Contractor", "Aannemer"), tone: "other" }}
+                      declaration={text(
+                        "By signing you acknowledge receipt of this record. It is not agreement on liability, cost or time.",
+                        "Met je handtekening bevestig je de ontvangst van deze registratie. Het is geen akkoord over aansprakelijkheid, kosten of tijd.",
+                      )}
+                      hint={text("Your signature is added to the record's sign-off log.", "Je handtekening wordt aan het ondertekeningslog van de registratie toegevoegd.")}
+                      value={signature}
+                      onChange={setSignature}
+                    />
+                    <label className="form-field">
+                      <span>{text("Position (optional)", "Functie (optioneel)")}</span>
+                      <input value={position} maxLength={120} onChange={(event) => setPosition(event.target.value)} />
+                    </label>
+                  </>
+                ) : null}
                 {step !== "acknowledge" ? (
                   <label className="form-field">
                     <span>{needsComment ? text("Comment (required)", "Opmerking (verplicht)") : text("Comment", "Opmerking")}</span>

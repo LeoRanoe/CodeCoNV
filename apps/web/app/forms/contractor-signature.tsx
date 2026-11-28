@@ -25,15 +25,35 @@ export function contractorSignatureDetails(value: ContractorSignatureValue) {
   };
 }
 
-/** Reads the contractor's signature back from the same keys, for editing a stored record. */
-export function contractorSignatureFrom(details: Record<string, unknown> | null | undefined): ContractorSignatureValue {
+/** Agreements Made (mockup 15): the client representative's acknowledgement, stored next to the contractor's. */
+export function clientSignatureDetails(value: ContractorSignatureValue) {
+  return {
+    client_signed_by: value.image && value.signedAt ? value.name.trim() : "",
+    client_signed_at: value.image && value.signedAt ? value.signedAt : null,
+    client_signature_image: value.image && value.signedAt ? value.image : null,
+    client_signed_position: value.position.trim(),
+  };
+}
+
+/** Reads a party's signature back from the same keys, for editing a stored record. */
+function partySignatureFrom(prefix: "contractor" | "client", details: Record<string, unknown> | null | undefined): ContractorSignatureValue {
   const read = (key: string) => typeof details?.[key] === "string" ? String(details[key]) : "";
   return {
-    name: read("contractor_signed_by") || read("contractor_representative"),
-    position: read("contractor_signed_position") || read("contractor_position"),
-    signedAt: read("contractor_signed_at"),
-    image: read("contractor_signature_image"),
+    name: read(`${prefix}_signed_by`) || read(`${prefix}_representative`),
+    position: read(`${prefix}_signed_position`) || read(`${prefix}_position`),
+    signedAt: read(`${prefix}_signed_at`),
+    image: read(`${prefix}_signature_image`),
   };
+}
+
+/** Reads the contractor's signature back from the same keys, for editing a stored record. */
+export function contractorSignatureFrom(details: Record<string, unknown> | null | undefined): ContractorSignatureValue {
+  return partySignatureFrom("contractor", details);
+}
+
+/** Reads the client representative's signature back, for editing a stored agreement. */
+export function clientSignatureFrom(details: Record<string, unknown> | null | undefined): ContractorSignatureValue {
+  return partySignatureFrom("client", details);
 }
 
 /**
@@ -50,6 +70,7 @@ export function ContractorSignatureField({
   locked = false,
   idPrefix,
   party = "contractor",
+  sendToApp,
 }: {
   value: ContractorSignatureValue;
   onChange: (value: ContractorSignatureValue) => void;
@@ -57,17 +78,25 @@ export function ContractorSignatureField({
   declaration?: string;
   locked?: boolean;
   idPrefix: string;
-  /** Materials Delivery (mockup 08): the supplier / driver signs on the device, optional. */
-  party?: "contractor" | "supplier";
+  /**
+   * Materials Delivery (mockup 08): the supplier / driver signs on the device, optional. Agreements Made (mockup 15,
+   * AGREEMENT-ACK-SUPERVISION): the client representative acknowledges on the device, optional.
+   */
+  party?: "contractor" | "supplier" | "client";
+  /** "Not on site? Send to … app" (Word v2.0 §7.3 and §14): once saved, the party is asked to sign in its portal. */
+  sendToApp?: { checked: boolean; onChange: (checked: boolean) => void };
 }) {
   const { text } = useLanguage();
   const signature: HandwrittenSignature | null = signatureFromDetails(value.name, value.signedAt, value.image);
-  const listId = `${idPrefix}-contractor-names`;
+  const listId = `${idPrefix}-${party}-names`;
+  const representative = party === "supplier" ? text("Supplier representative", "Vertegenwoordiger leverancier")
+    : party === "client" ? text("Client representative", "Vertegenwoordiger opdrachtgever")
+    : text("Contractor representative", "Vertegenwoordiger aannemer");
   return (
-    <div className="contractor-signature-field">
+    <div className="contractor-signature-field" data-signature-party={party}>
       <div className="form-grid-2">
         <label className="form-field">
-          <span>{party === "supplier" ? text("Supplier representative", "Vertegenwoordiger leverancier") : text("Contractor representative", "Vertegenwoordiger aannemer")}</span>
+          <span>{representative}</span>
           <input
             list={partyNames.length ? listId : undefined}
             value={value.name}
@@ -83,20 +112,31 @@ export function ContractorSignatureField({
         </label>
       </div>
       <SignatureField
-        label={party === "supplier" ? text("Supplier / driver", "Leverancier / chauffeur") : text("Signature · contractor", "Handtekening · aannemer")}
-        party={party === "supplier" ? { label: text("Supplier", "Leverancier"), tone: "other" } : { label: text("Contractor", "Aannemer"), tone: "other" }}
-        declaration={declaration ?? (party === "supplier" ? text(
+        label={party === "supplier" ? text("Supplier / driver", "Leverancier / chauffeur")
+          : party === "client" ? text("Client representative", "Vertegenwoordiger opdrachtgever")
+          : text("Signature · contractor", "Handtekening · aannemer")}
+        party={party === "supplier" ? { label: text("Supplier", "Leverancier"), tone: "other" }
+          : party === "client" ? { label: text("Client", "Opdrachtgever"), tone: "other" }
+          : { label: text("Contractor", "Aannemer"), tone: "other" }}
+        declaration={declaration ?? (party === "client" ? text(
+          "By signing, the client representative acknowledges this agreement as it is written above.",
+          "Met deze handtekening erkent de vertegenwoordiger van de opdrachtgever deze afspraak zoals die hierboven staat.",
+        ) : party === "supplier" ? text(
           "By signing, the supplier or driver confirms the delivery as recorded.",
           "Met deze handtekening bevestigt de leverancier of chauffeur de levering zoals vastgelegd.",
         ) : text(
           "By signing, the contractor confirms receipt of this record. It is not an acceptance of fault, cost or time.",
           "Met deze handtekening bevestigt de aannemer de ontvangst van deze registratie. Het is geen erkenning van schuld, kosten of tijd.",
         ))}
-        hint={party === "supplier" ? text("Optional · or attach the signed delivery note.", "Optioneel · of voeg de getekende pakbon toe.") : text("Optional. Signed on this device by the contractor's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de aannemer.")}
+        hint={party === "supplier" ? text("Optional · or attach the signed delivery note.", "Optioneel · of voeg de getekende pakbon toe.")
+          : party === "client" ? text("Optional. Signed on this device by the client's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de opdrachtgever.")
+          : text("Optional. Signed on this device by the contractor's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de aannemer.")}
         nameSuggestion={value.name}
         locked={locked}
         disabled={!value.name.trim()}
-        disabledHint={party === "supplier" ? text("Fill in the supplier representative first.", "Vul eerst de vertegenwoordiger van de leverancier in.") : text("Fill in the contractor representative first.", "Vul eerst de vertegenwoordiger van de aannemer in.")}
+        disabledHint={party === "supplier" ? text("Fill in the supplier representative first.", "Vul eerst de vertegenwoordiger van de leverancier in.")
+          : party === "client" ? text("Fill in the client representative first.", "Vul eerst de vertegenwoordiger van de opdrachtgever in.")
+          : text("Fill in the contractor representative first.", "Vul eerst de vertegenwoordiger van de aannemer in.")}
         value={signature}
         onChange={(next) => onChange({
           ...value,
@@ -105,6 +145,16 @@ export function ContractorSignatureField({
           image: next?.image ?? "",
         })}
       />
+      {sendToApp && !signature && !locked ? (
+        <label className="signature-send-to-app">
+          <input type="checkbox" checked={sendToApp.checked} onChange={(event) => sendToApp.onChange(event.target.checked)} />
+          <span>
+            {party === "client" ? text("Not on site? Send to client app", "Niet op de bouwplaats? Naar de opdrachtgever-app sturen")
+              : text("Not on site? Send to contractor app", "Niet op de bouwplaats? Naar de aannemer-app sturen")}
+            <small>{text("Asked to sign in its portal once the record is saved", "Gevraagd te tekenen in het portaal zodra de registratie is opgeslagen")}</small>
+          </span>
+        </label>
+      ) : null}
     </div>
   );
 }

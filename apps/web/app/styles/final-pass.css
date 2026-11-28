@@ -1484,3 +1484,9 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .spec-technical-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
 .spec-technical-grid > .spec-choices { grid-column: 1 / -1; }
 .sheet-row > .spec-technical, .sheet-cell > .spec-technical { grid-column: 1 / -1; }
+/* Word v2.0 §7.3 / mockups 05-15: "Not on site? Send to … app" under a party's signature card. The tick asks the party to
+   sign in its own portal once the record is saved; the explanation stays muted. Touch target from the checkbox row. */
+.signature-send-to-app { display: flex; align-items: flex-start; gap: var(--space-2); min-height: 44px; margin-top: var(--space-2); font-size: var(--text-sm); color: var(--text); cursor: pointer; }
+.signature-send-to-app input { flex: none; inline-size: 20px; block-size: 20px; margin-top: 2px; }
+.signature-send-to-app span { display: grid; gap: 2px; }
+.signature-send-to-app small { color: var(--muted); font-size: var(--text-sm); }

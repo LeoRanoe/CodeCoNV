@@ -824,7 +824,7 @@ function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, d
   const required = prompt?.required === "yes";
   const isCalculated = prompt?.control === "calculated";
   const caption = <span>{directory.translate(step)} {required && !isCalculated ? <em className="record-section-required">*</em> : null}{isCalculated ? <> <span className="form-auto-tag">{text("Auto", "Auto")}</span></> : null}</span>;
-  const note = prompt?.notes ? <p className="form-helper">{prompt.notes}</p> : null;
+  const note = prompt?.notes ? <p className="form-helper">{directory.translate(prompt.notes)}</p> : null;
   const field = "activity_answers." + step;
   const wrap = (control: ReactNode) => (
     <div className="form-field spec-technical-answer" data-spec-field={field}>
@@ -844,7 +844,7 @@ function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, d
         <div className="form-field spec-field spec-readonly spec-technical-answer" data-spec-field={field}>
           <span>{caption}</span>
           <strong id={id}>{value ? directory.translate(value) + (prompt.unit ? " " + prompt.unit : "") : "—"}</strong>
-          <p className="form-helper">{prompt.notes ?? text("Calculated from the answers above", "Berekend uit de antwoorden hierboven")}</p>
+          <p className="form-helper">{prompt.notes ? directory.translate(prompt.notes) : text("Calculated from the answers above", "Berekend uit de antwoorden hierboven")}</p>
         </div>
       );
     case "number":
@@ -887,7 +887,7 @@ function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, d
       const options = directory.records.filter((record) => recordMatchesKinds(record, kinds));
       return wrap(
         <select id={id} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-          <option value="">{prompt.hint ? text("Link: " + prompt.hint, "Koppel: " + prompt.hint) : text("Link a record", "Koppel een record")}</option>
+          <option value="">{prompt.hint ? text("Link: " + prompt.hint, "Koppel: " + directory.translate(prompt.hint)) : text("Link a record", "Koppel een record")}</option>
           {value && !options.some((record) => record.code === value) ? <option value={value}>{value}</option> : null}
           {options.map((record) => <option key={record.kind + ":" + record.id} value={record.code}>{record.code} · {record.title}</option>)}
         </select>,
@@ -897,11 +897,11 @@ function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, d
       return wrap(
         <>
           <input id={id} value={value} maxLength={200} required={required} disabled={disabled} placeholder={text("Name of the attached file", "Naam van het bijgevoegde bestand")} onChange={(event) => onChange(event.target.value)} />
-          <p className="form-helper">{text("Attach it under the photos / evidence of this record (" + (prompt.hint ?? "file") + ").", "Voeg het toe bij de foto's / het bewijs van dit record (" + (prompt.hint ?? "bestand") + ").")}</p>
+          <p className="form-helper">{text("Attach it under the photos / evidence of this record (" + (prompt.hint ?? "file") + ").", "Voeg het toe bij de foto's / het bewijs van dit record (" + (prompt.hint ? directory.translate(prompt.hint) : "bestand") + ").")}</p>
         </>,
       );
     default:
-      return wrap(<input id={id} value={value} maxLength={400} required={required} disabled={disabled} placeholder={prompt.hint ?? ""} onChange={(event) => onChange(event.target.value)} />);
+      return wrap(<input id={id} value={value} maxLength={400} required={required} disabled={disabled} placeholder={prompt.hint ? directory.translate(prompt.hint) : ""} onChange={(event) => onChange(event.target.value)} />);
   }
 }
 

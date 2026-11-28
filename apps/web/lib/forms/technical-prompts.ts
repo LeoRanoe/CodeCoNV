@@ -580,8 +580,7 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "Timber",
-          "plywood",
+          "Timber / plywood",
           "Steel",
           "Aluminium system",
           "Other"
@@ -868,9 +867,9 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "7",
-          "14",
-          "28",
+          "7 days",
+          "14 days",
+          "28 days",
           "56 days"
         ],
         "required": "conditional",
@@ -1084,9 +1083,9 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "Concrete block 10",
-          "15",
-          "20 cm",
+          "Concrete block 10 cm",
+          "Concrete block 15 cm",
+          "Concrete block 20 cm",
           "Clay brick",
           "AAC block",
           "Other"
@@ -1133,9 +1132,9 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "Concrete block 10",
-          "15",
-          "20 cm",
+          "Concrete block 10 cm",
+          "Concrete block 15 cm",
+          "Concrete block 20 cm",
           "Clay brick",
           "AAC block",
           "Other"
@@ -1182,9 +1181,9 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "Concrete block 10",
-          "15",
-          "20 cm",
+          "Concrete block 10 cm",
+          "Concrete block 15 cm",
+          "Concrete block 20 cm",
           "Clay brick",
           "AAC block",
           "Other"
@@ -1231,9 +1230,9 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "Concrete block 10",
-          "15",
-          "20 cm",
+          "Concrete block 10 cm",
+          "Concrete block 15 cm",
+          "Concrete block 20 cm",
           "Clay brick",
           "AAC block",
           "Other"
@@ -1409,8 +1408,7 @@ export const technicalPrompts: Record<string, Record<string, TechnicalPrompt[]>>
         "control": "select",
         "source": "Dropdown",
         "options": [
-          "Corrugated zinc",
-          "galvanised",
+          "Corrugated zinc / galvanised",
           "Trapezoidal (IBR)",
           "Aluzinc",
           "Roof tile",

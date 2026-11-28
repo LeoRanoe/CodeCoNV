@@ -35,16 +35,14 @@ async function openTile(page: Page, id: string) {
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
-test("an incident's people, reviewer and corrective actions come from the registers", async ({ page }, testInfo) => {
+test("an incident's people and corrective actions come from the registers, with no HSE reviewer", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-office", "desktop route");
   await signIn(page);
   await openTile(page, "hse-incident");
   const spec = page.locator("[data-spec-form='hse_incident']").last();
   await expect(spec).toBeVisible();
-  // The reviewer is a person of this project, chosen from the register; "Other" stays possible.
-  const reviewer = spec.locator("[data-spec-field='hse_reviewer'] select");
-  await expect(reviewer.locator("optgroup")).not.toHaveCount(0);
-  await expect(reviewer.locator("option[value='other']")).toHaveCount(1);
+  // Word v2.0 has no reviewer and Excel v5.0 has no reviewer row: a new incident does not ask for one.
+  await expect(spec.locator("[data-spec-field='hse_reviewer']")).toHaveCount(0);
   // Each corrective action is a row with its owner and due date.
   // They stand in section 10 of the client's own form, where the corrective action was asked.
   const rows = page.locator("[data-spec-rows='corrective_actions']");

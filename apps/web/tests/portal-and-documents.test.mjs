@@ -90,6 +90,9 @@ test("a read-only contractor has no step; a returned item can be answered again"
   assert.ok(portalStepsFor(share({ status: "returned" }), { respond: true }).includes("respond"));
   assert.deepEqual(portalStepsFor(share({ status: "closed" }), { respond: true }), []);
   assert.ok(portalStepsFor(share({ record_type: "action", requested_action: "implement" }), { respond: true }).includes("mark_complete"));
+  // "Send to app" (Word v2.0 §7.3): a share that asks for a signature is answered by signing, in either portal.
+  assert.deepEqual(portalStepsFor(share({ requested_action: "sign" }), { respond: true }), ["sign", "comment"]);
+  assert.deepEqual(portalStepsFor(share({ audience: "client", requested_action: "sign" }), { review: true }), ["sign", "request_clarification", "comment"]);
 });
 
 test("a client viewer cannot act and only an approver sees approve and reject", () => {

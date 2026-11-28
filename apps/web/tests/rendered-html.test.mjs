@@ -1466,6 +1466,9 @@ test("gives the phone back button a screen to go back to", async () => {
   // Each entry also remembers the screen underneath it.
   assert.match(history, /window\.history\.pushState\(\{ codecoScreen: screen, codecoBelow: previous \} satisfies HistoryEntry, "", url\)/);
   assert.match(history, /window\.addEventListener\("popstate", onPopState\)/);
+  // A dialog opened over another overlay (signing over a portal item) closes alone: back landing on the lower
+  // overlay's own entry leaves that overlay open.
+  assert.match(history, /if \(marker\.current && state\?\.codecoOverlay === marker\.current\) return;/);
   // Closing a dialog by hand steps back only when the entry underneath is the screen that
   // remains; otherwise it rewrites the entry, so an older screen or dialog never resurfaces.
   assert.match(history, /if \(below && sameScreen\(below, screen\)\) \{\s*\n\s*window\.history\.back\(\);/);
@@ -2443,10 +2446,9 @@ test("shows the spot on a satellite view without opening the application to the 
   assert.match(mapComponent, /if \(!cancelled\) setMapImage\(null\)/);
   assert.match(mapComponent, /No coordinates recorded yet|Nog geen coördinaten vastgelegd/);
 
-  // Both record screens use the one map block, centred on the project until the phone
-  // has been asked.
-  assert.equal(operations.match(/<RecordLocationMap/g)?.length, 2);
-  assert.match(operations, /const projectCenter = liveWeather \? \{ latitude: liveWeather\.latitude, longitude: liveWeather\.longitude \} : null/);
+  // V5 (Excel Form Steps & Location, mockups 06/07/14): the Location card of a form is the drawing block with the
+  // exact location text; the satellite view is no longer placed in the Issue and HSE forms.
+  assert.equal(operations.match(/<RecordLocationMap/g)?.length ?? 0, 0);
 
   // Whoever deploys this has to know the key exists, what it costs and how to cap it.
   assert.match(checklist, /GOOGLE_MAPS_API_KEY/);
