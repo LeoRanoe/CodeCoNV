@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, MapPin, X } from "lucide-react";
+import { AlertTriangle, Lock, MapPin, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { DrawingLocationPicker, drawingLocationLabel, type DrawingLocation } from "@/app/drawing-location-picker";
@@ -16,6 +16,9 @@ import type { FileRecord } from "@/lib/supabase/operations";
  * area and Level / floor are taken from the drawing → tap the spot (the pin) → exact location text. The building and level
  * pickers of the form come after the drawing (children) and stay editable. Without a drawing the form is completed with
  * those pickers alone, which is the fallback the sheet allows ("otherwise user completes text").
+ *
+ * Layout of mockups 01-15: the drawing on the left; on the right the Drawing dropdown, then Building / area and
+ * Level / floor "FROM DRAWING" (locked, with "Change" to correct them in the form's own pickers). One column under 760 px.
  */
 export function LocationBlock({
   id,
@@ -47,6 +50,9 @@ export function LocationBlock({
   const directory = useSpecDirectory();
   const [showAll, setShowAll] = useState(false);
   const [picking, setPicking] = useState(false);
+  /** The drawing chosen in the dropdown (before the pin), so its building and level show at once. */
+  const [selectedFileId, setSelectedFileId] = useState(value?.fileId ?? "");
+  const [changing, setChanging] = useState(false);
   // A drawing registered a moment ago is offered at once (the register may have changed since the form opened).
   const refreshDocuments = directory.refreshDocuments;
   useEffect(() => { refreshDocuments?.(); }, [refreshDocuments]);
@@ -60,8 +66,14 @@ export function LocationBlock({
   const drawings = choices.map((choice) => choice.file as FileRecord);
   const labelFor = (file: FileRecord) => byFile.get(file.id)?.label ?? file.original_name.replace(/\.[^.]+$/, "");
   const fromDrawing = Boolean(value && chosen);
+  const selected = byFile.get(value?.fileId || selectedFileId);
+  const drawingBuilding = selected?.buildingId ? buildings.find((building) => building.id === selected.buildingId)?.name ?? "" : "";
+  const drawingLevel = selected?.levelNodeId ? directory.locations.find((node) => node.id === selected.levelNodeId)?.label ?? "" : "";
+  const lockedPlace = Boolean(children && selected && (drawingBuilding || drawingLevel) && !changing);
 
   const place = (fileId: string) => {
+    setSelectedFileId(fileId);
+    setChanging(false);
     const choice = byFile.get(fileId);
     if (choice) onPlace({ buildingId: choice.buildingId, levelNodeId: choice.levelNodeId });
   };
@@ -72,6 +84,7 @@ export function LocationBlock({
 
   return (
     <div className="location-block" data-location-block={id}>
+      <div className="location-block-grid">
       <div className="sheet-drawing-location">
         <DrawingLocationPicker inline key={`${id}-${buildingId}-${showAll ? "all" : "issued"}`} drawings={drawings} buildings={buildings} client={client}
           initial={value} subject="record" labelFor={labelFor} onDrawingChange={place} close={() => undefined} save={keep} />
@@ -106,10 +119,27 @@ export function LocationBlock({
       </div>
       {children ? (
         <div className="sheet-location">
-          {children}
-          {fromDrawing ? <p className="form-helper">{text("Building and level are taken from the drawing; change them if needed.", "Gebouw en niveau komen uit de tekening; wijzig ze zo nodig.")}</p> : null}
+          {lockedPlace ? (
+            <div className="location-from-drawing" data-location-from-drawing>
+              {[[text("Building / area", "Gebouw / gebied"), drawingBuilding], [text("Level / floor", "Niveau / verdieping"), drawingLevel]].map(([caption, shown]) => (
+                <div className="form-field spec-field spec-readonly spec-locked" key={caption}>
+                  <span>{caption} <span className="form-auto-tag">{text("From drawing", "Uit tekening")}</span></span>
+                  <strong>{shown || "—"} <Lock size={14} aria-hidden="true" /></strong>
+                </div>
+              ))}
+              <button className="ui-button ui-button--quiet ui-button--md location-from-drawing-change" type="button" disabled={disabled} onClick={() => setChanging(true)}>
+                {text("Change building or level", "Gebouw of niveau wijzigen")}
+              </button>
+            </div>
+          ) : (
+            <>
+              {children}
+              {fromDrawing ? <p className="form-helper">{text("Building and level are taken from the drawing; change them if needed.", "Gebouw en niveau komen uit de tekening; wijzig ze zo nodig.")}</p> : null}
+            </>
+          )}
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

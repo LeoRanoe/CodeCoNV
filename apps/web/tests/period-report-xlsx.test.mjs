@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import { periodReportSheets, periodReportWorkbook } from "../lib/reports/period-report-xlsx.mjs";
+import { optionSheets, periodReportSheets, periodReportWorkbook } from "../lib/reports/period-report-xlsx.mjs";
 
 const snapshot = {
   generated_at: "2026-11-21T18:00:00Z",
@@ -81,4 +81,11 @@ test("photos are real pictures anchored in their own rows, and the responses and
   const photoSheet = await zip.file(`xl/worksheets/sheet${names.indexOf("Photos") + 1}.xml`).async("string");
   assert.match(photoSheet, /<drawing r:id="rId1"\/>/);
   assert.match(photoSheet, /customHeight="1"/, "a picture row is as tall as the picture");
+});
+
+test("chosen contractor responses keep their sheet in a period without a response, as in the PDF", () => {
+  const [sheet] = optionSheets({ language: "en", responses: [] });
+  assert.equal(sheet.name, "Contractor responses");
+  assert.deepEqual(sheet.rows, [["", "No contractor responses in this period", "", "", "", ""]]);
+  assert.deepEqual(optionSheets({ language: "en" }), [], "not chosen, no sheet");
 });

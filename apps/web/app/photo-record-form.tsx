@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Images, Loader2, Save, ShieldCheck, Trash2, X } from "lucide-react";
+import { Images, Loader2, Save, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import type { DrawingLocation } from "@/app/drawing-location-picker";
@@ -13,6 +13,7 @@ import { RecordBuildingsField, RecordFormShell } from "@/app/forms/record-form-s
 import { SheetCard } from "@/app/forms/sheet-card";
 import { SpecFields } from "@/app/forms/spec-fields";
 import { LocationPicker } from "@/app/location-picker";
+import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
 import { readPhotoCaptureTime } from "@/lib/images/exif-direction.mjs";
 import { photoAccept } from "@/lib/images/normalize-image";
@@ -89,6 +90,8 @@ export function PhotoRecordForm({
   const [buildingIds, setBuildingIds] = useState<string[]>(defaultBuildingId ? [defaultBuildingId] : []);
   const [nodeId, setNodeId] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  /** Mockup 01: the maker signs by hand ("Taken by · Sign now"); the signature is kept with every photo record. */
+  const [signature, setSignature] = useState<HandwrittenSignature | null>(null);
   const [draftState, setDraftState] = useState<"" | "restored" | "saved">("");
   const restored = useRef(false);
   const buildingId = buildingIds[0] ?? defaultBuildingId;
@@ -147,7 +150,7 @@ export function PhotoRecordForm({
     ...specMissing("photo", spec, language, ["building_area", "location_detail"]),
     buildingId ? "" : text("Work location", "Werklocatie"),
     effectiveTitle ? "" : text("Title", "Titel"),
-    confirmed ? "" : text("Sign-off", "Ondertekening"),
+    confirmed && signature ? "" : text("Sign-off", "Ondertekening"),
   ].filter(Boolean);
 
   const saveDraft = async () => {
@@ -195,13 +198,14 @@ export function PhotoRecordForm({
           sourcePhoto: photo.file,
           spec: {
             ...stored,
-            // PHOTO-LOG-SUPERVISION: the taker confirms with their account; final on save, no reviewer.
+            // PHOTO-LOG-SUPERVISION: the taker signs by hand and confirms; final on save, no reviewer.
             workflow_profile: "PHOTO-LOG-SUPERVISION",
             workflow_status: "Submitted",
             taken_by: currentUserName,
-            signed_by: currentUserName,
-            signed_at: signedAt,
-            attestation: "account",
+            signed_by: signature?.name || currentUserName,
+            signed_at: signature?.signedAt || signedAt,
+            attestation: "handwritten",
+            signature_image: signature?.image ?? null,
             ...(photo.capturedAt ? { exif_capture_at: photo.capturedAt } : {}),
           },
           drawingPin: drawing ? { fileId: drawing.fileId, pageNumber: drawing.pageNumber, xRatio: drawing.xRatio, yRatio: drawing.yRatio } : null,
@@ -212,7 +216,7 @@ export function PhotoRecordForm({
     }, text(`${photos.length} photo(s) saved as photo records.`, `${photos.length} foto('s) opgeslagen als fotoregistraties.`));
     if (okay) {
       await clearFormDraft(draftKey);
-      setPhotos([]); setTitle(""); setCaption(""); setSpec({}); setDrawing(null); setConfirmed(false); setTakenAtTouched(false); setTakenAt(new Date().toISOString()); setDraftState("");
+      setPhotos([]); setTitle(""); setCaption(""); setSpec({}); setDrawing(null); setConfirmed(false); setSignature(null); setTakenAtTouched(false); setTakenAt(new Date().toISOString()); setDraftState("");
     }
   };
 
@@ -295,12 +299,21 @@ export function PhotoRecordForm({
           <SheetCard number={4} title={text("Sign-off / review workflow", "Ondertekening / beoordelingsproces")} hint={<>PHOTO-LOG-SUPERVISION · {text("Workflow status", "Workflowstatus")}: <strong>{text("Draft", "Concept")}</strong> · AUTO</>}>
             <p className="sheet-signoff-line"><span className="sheet-role sheet-role--supervision">{text("Supervision", "Supervisie")}</span> {text("takes & saves photos (final) → linked to records", "neemt en bewaart foto's (definitief) → gekoppeld aan registraties")}</p>
             <div className="sheet-signature-card photo-record-signoff">
-              <strong><ShieldCheck size={16} aria-hidden="true" /> {text("Taken by", "Genomen door")} · {currentUserName || "—"}</strong>
+              <SignatureField
+                label={text("Taken by", "Genomen door")}
+                party={{ label: text("Supervision", "Supervisie"), tone: "supervision" }}
+                declaration={text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
+                nameSuggestion={currentUserName}
+                lockName
+                value={signature}
+                onChange={setSignature}
+                disabled={busy}
+              />
               <label className="portal-check">
                 <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
                 {text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
               </label>
-              <small className="form-helper">{text("Signed with your account when you save; there is no reviewer for photos.", "Ondertekend met uw account bij opslaan; foto's hebben geen beoordelaar.")}</small>
+              <small className="form-helper">{text("Final when saved; there is no reviewer for photos.", "Definitief bij opslaan; foto's hebben geen beoordelaar.")}</small>
             </div>
           </SheetCard>
         </section>

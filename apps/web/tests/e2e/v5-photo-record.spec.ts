@@ -101,9 +101,23 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
   const title = `Photos ${stamp}`;
   await form.locator("[data-sheet-title] input").fill(title);
 
-  // Sign-off: the taker confirms with the account; then it can be saved.
+  // Sign-off (mockup 01): the taker signs by hand and confirms; then it can be saved.
   await expect(save).toBeDisabled();
   await form.getByLabel("I confirm the information in this record is correct and complete.").check();
+  await expect(save, "the confirmation alone does not sign").toBeDisabled();
+  await form.locator(".photo-record-signoff").getByRole("button", { name: "Sign now" }).click();
+  const pad = page.locator(".signature-modal");
+  const canvas = pad.locator("canvas.signature-canvas");
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 30, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3, { steps: 8 });
+  await page.mouse.move(box.x + box.width - 30, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const name = pad.getByRole("textbox").first();
+  if (!(await name.inputValue())) await name.fill("E2E Supervisor");
+  await pad.getByRole("button", { name: /Sign/ }).last().click();
+  await expect(pad).toBeHidden();
   await expect(save).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("01-photos-filled.png"), fullPage: true });
   await save.click();
@@ -118,7 +132,8 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
     if (capture.error) throw capture.error;
     expect(capture.data.capture_number).toMatch(/^[A-Z0-9-]+-PH-\d{4}-\d{4}$/);
     expect(capture.data.description).toBe(`Column C4 shuttering ${stamp}`);
-    expect(capture.data.spec).toMatchObject({ photo_purpose: "Progress Documentation", photo_category: "Work in progress", workflow_profile: "PHOTO-LOG-SUPERVISION", attestation: "account" });
+    expect(capture.data.spec).toMatchObject({ photo_purpose: "Progress Documentation", photo_category: "Work in progress", workflow_profile: "PHOTO-LOG-SUPERVISION", attestation: "handwritten" });
+    expect(String((capture.data.spec as Record<string, unknown>).signature_image ?? "")).toMatch(/^data:image\//);
     expect(String((capture.data.spec as Record<string, unknown>).signed_by ?? "")).not.toBe("");
   }).toPass({ timeout: 60_000 });
 

@@ -1,12 +1,13 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { fillSpecFields } from "./spec-fill";
 
 /**
  * V5 · the visual comparison with mockups 01-15: every form is opened from its own Workspace tile, the way a supervisor
- * opens it, and captured full page at the widths the delivery is checked on. The captures are compared side by side
- * with the client's PNGs (docs/operations/client-spec-audit/V5-MOCKUP-VERGELIJKING.md). Each capture also checks the
- * structural points that a picture alone does not prove: one auto bar, the Title right below it, numbered sections
- * 1..n ending in the sign-off, and no sideways scroll.
+ * opens it, and captured full page at the widths the delivery is checked on, empty and filled, in English and Dutch.
+ * The captures are compared side by side with the client's PNGs (docs/operations/client-spec-audit/V5-MOCKUP-VERGELIJKING.md).
+ * Each capture also checks what a picture alone does not prove: one auto bar, numbered sections 1..n ending in the
+ * sign-off, and no sideways scroll. Nothing is submitted: the filled state is a draft on screen.
  *
  * Writes to CODECO_E2E_CAPTURE_DIR (default: the test output folder), never into client files.
  */
@@ -20,7 +21,7 @@ if (process.env.CODECO_E2E_REQUIRED === "1" && !(email && password)) {
 test.skip(!email || !password, "A fixture account is required.");
 
 const forms: Array<{ mockup: string; tile: string; selector: string }> = [
-  { mockup: "01-photos", tile: "photos", selector: "[data-sheet-form='photo']" },
+  { mockup: "01-photos", tile: "photos", selector: "[data-sheet-form='photo'], .photo-record-form" },
   { mockup: "02-works-ongoing", tile: "works-ongoing", selector: "[data-sheet-form='works_ongoing']" },
   { mockup: "03-works-completed", tile: "works-completed", selector: "[data-sheet-form='works_completed']" },
   { mockup: "04-workforce", tile: "workforce", selector: ".workforce-form" },
@@ -28,7 +29,7 @@ const forms: Array<{ mockup: string; tile: string; selector: string }> = [
   { mockup: "06-issues", tile: "issues", selector: "[data-sheet-form='issue']" },
   { mockup: "07-hse", tile: "hse", selector: "[data-sheet-form='hse']" },
   { mockup: "08-materials-delivery", tile: "materials-delivery", selector: "[data-sheet-form='delivery']" },
-  { mockup: "09-inspections", tile: "inspections", selector: ".inspection-form" },
+  { mockup: "09-inspections", tile: "inspections", selector: ".inspection-sheet, .inspection-form" },
   { mockup: "10-technical-instructions", tile: "technical-instructions", selector: "[data-sheet-form='technical_instruction']" },
   { mockup: "11-change-order", tile: "change-order", selector: "[data-sheet-form='change_order']" },
   { mockup: "12-ncr", tile: "ncr", selector: "[data-sheet-form='ncr']" },
@@ -44,60 +45,102 @@ const sizes = [
   { name: "390x844", width: 390, height: 844 },
 ];
 
-async function signIn(page: Page) {
+async function signIn(page: Page, language: "en" | "nl") {
   await page.goto("/supervisie");
-  await page.evaluate(() => {
+  await page.evaluate((choice) => {
     localStorage.setItem("codeco-field-guide-seen-v3", "yes"); localStorage.setItem("codeco-portal-guide-seen-v1-contractor", "yes"); localStorage.setItem("codeco-portal-guide-seen-v1-client", "yes");
-    localStorage.setItem("codeco-language-choice", "en");
-  });
+    localStorage.setItem("codeco-language-choice", choice);
+  }, language);
   await page.reload();
-  await page.locator(".access-form, .project-selection-grid").first().waitFor({ state: "visible" });
+  await page.locator(".access-form, .project-selection-grid, .sidebar").first().waitFor({ state: "visible" });
   const form = page.locator(".access-form");
   if (await form.isVisible().catch(() => false)) {
     await form.locator("input[type='email']").fill(email!);
     await form.locator("input[type='password']").fill(password!);
     await form.locator("button[type='submit']").click();
   }
-  await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
-  await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
+  const pick = page.getByRole("button", { name: new RegExp(projectName) }).first();
+  if (await pick.isVisible({ timeout: 15_000 }).catch(() => false)) await pick.click();
+  await expect(page.locator(".sidebar")).toBeVisible();
 }
 
-test("every form opened from Workspace, captured at the delivery widths", async ({ page }, testInfo) => {
+/** Opens the form from its Workspace tile at desktop width; the form stays open when the window is resized. */
+async function openForm(page: Page, form: (typeof forms)[number]) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator(".sidebar .nav-label", { hasText: /^(Workspace|Werkruimte)$/ }).click();
+  await page.locator(`[data-workspace-destination='${form.tile}']`).click();
+  await expect(page.locator(form.selector).first(), `${form.mockup} opens from its tile`).toBeVisible({ timeout: 30_000 });
+}
+
+/** For the full-page picture only: the sticky footer is drawn where it ends, not over the middle of the page. */
+async function capture(page: Page, path: string) {
+  const style = await page.addStyleTag({ content: ".record-form-actions, .checklist-sticky-actions, .sheet-action-bar, .record-form-footer { position: static !important; }" });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path, fullPage: true });
+  await style.evaluate((node) => (node as HTMLElement).remove());
+}
+
+async function facts(page: Page) {
+  return page.evaluate(() => {
+    const sections = Array.from(document.querySelectorAll("main .sheet-section-title")).map((node) => ({ n: node.getAttribute("data-sheet-section"), t: node.querySelector(".sheet-section-name")?.textContent?.trim() ?? node.textContent?.trim() ?? "" }));
+    const autoBars = document.querySelectorAll("main [data-form-auto-bar]").length;
+    const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    return { sections, autoBars, overflow };
+  });
+}
+
+test("every form opened from Workspace, captured empty and filled at the delivery widths, English and Dutch", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-office", "Sets the widths itself.");
-  test.setTimeout(900_000);
+  test.setTimeout(1_500_000);
+  page.setDefaultTimeout(30_000);
   const dir = process.env.CODECO_E2E_CAPTURE_DIR || testInfo.outputPath("mockup-captures");
   mkdirSync(dir, { recursive: true });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
   const report: string[] = [];
+  const problems: string[] = [];
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, "en");
   for (const form of forms) {
+    await openForm(page, form);
     for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height });
-      const sidebar = page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true });
-      if (await sidebar.isVisible().catch(() => false)) await sidebar.click();
-      else {
-        await page.getByRole("button", { name: /menu|Menu/ }).first().click().catch(() => undefined);
-        await page.getByRole("button", { name: "Workspace", exact: true }).first().click();
-      }
-      await page.locator(`[data-workspace-destination='${form.tile}']`).click();
-      const shown = page.locator(form.selector).first();
-      await expect(shown, `${form.mockup} opens from its tile at ${size.name}`).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(400);
-      const facts = await page.evaluate(() => {
-        const sections = Array.from(document.querySelectorAll("main .sheet-section-title")).map((node) => ({ n: node.getAttribute("data-sheet-section"), t: node.querySelector(".sheet-section-name")?.textContent?.trim() ?? node.textContent?.trim() ?? "" }));
-        const autoBars = document.querySelectorAll("main [data-form-auto-bar]").length;
-        const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        return { sections, autoBars, overflow };
-      });
-      report.push(`${form.mockup} ${size.name}: autoBars=${facts.autoBars} overflow=${facts.overflow} sections=${facts.sections.map((section) => `${section.n}.${section.t}`).join(" | ")}`);
-      expect(facts.overflow, `${form.mockup} ${size.name} does not scroll sideways`).toBeLessThanOrEqual(1);
-      expect(facts.autoBars, `${form.mockup} ${size.name} has one auto bar`).toBe(1);
-      if (facts.sections.length) {
-        expect(facts.sections.map((section) => section.n), `${form.mockup} numbers its sections 1..n`).toEqual(facts.sections.map((_, index) => String(index + 1)));
-        expect(facts.sections.at(-1)!.t, `${form.mockup} ends with the sign-off`).toMatch(/Sign-off/);
+      const seen = await facts(page);
+      report.push(`${form.mockup} empty ${size.name}: autoBars=${seen.autoBars} overflow=${seen.overflow} sections=${seen.sections.map((section) => `${section.n}.${section.t}`).join(" | ")}`);
+      if (seen.overflow > 1) problems.push(`${form.mockup} ${size.name} scrolls sideways (${seen.overflow}px)`);
+      if (seen.autoBars !== 1) problems.push(`${form.mockup} ${size.name} has ${seen.autoBars} auto bars`);
+      if (seen.sections.length) {
+        if (seen.sections.some((section, index) => section.n !== String(index + 1))) problems.push(`${form.mockup} ${size.name} sections are not numbered 1..n`);
+        if (!/Sign-off/.test(seen.sections.at(-1)!.t)) problems.push(`${form.mockup} ${size.name} does not end with the sign-off`);
       }
-      await page.screenshot({ path: `${dir}/${form.mockup}-${size.name}.png`, fullPage: true });
+      await capture(page, `${dir}/${form.mockup}-empty-${size.name}.png`);
+    }
+    // The filled state of the mockup: every visible field gets a valid value (a draft on screen, not submitted).
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fillSpecFields(page.locator("main")).catch((error) => problems.push(`${form.mockup} fill: ${String(error).slice(0, 160)}`));
+    for (const size of [sizes[1], sizes[4]]) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.waitForTimeout(400);
+      await capture(page, `${dir}/${form.mockup}-filled-${size.name}.png`);
     }
   }
-  console.log(`MOCKUP-CAPTURES\n${report.join("\n")}`);
+
+  // Dutch: the same forms, empty, at 1366x768.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => localStorage.setItem("codeco-language-choice", "nl"));
+  await page.reload();
+  await expect(page.locator(".sidebar")).toBeVisible();
+  for (const form of forms) {
+    await openForm(page, form);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForTimeout(400);
+    const seen = await facts(page);
+    if (seen.overflow > 1) problems.push(`${form.mockup} nl 1366x768 scrolls sideways (${seen.overflow}px)`);
+    await capture(page, `${dir}/${form.mockup}-nl-empty-1366x768.png`);
+  }
+  await page.evaluate(() => localStorage.setItem("codeco-language-choice", "en"));
+
+  writeFileSync(`${dir}/captures-report.txt`, `${report.join("\n")}\n\nPROBLEMS\n${problems.join("\n") || "none"}\n`);
+  console.log(`MOCKUP-CAPTURES problems: ${problems.length}`);
+  expect(problems, "structural checks of the captures").toEqual([]);
 });

@@ -68,16 +68,19 @@ export function structureSheets(snapshot, { language = "en", groupBy = "none", d
 
 /**
  * The extra sheets of the builder options: contractor responses, the sign-off log and the photos (as real pictures).
- * @param {{ language?: "en" | "nl", responses?: any[], signoffLog?: Array<{ code: string, title: string, history: Array<{ line: string, comments: string }> }>, photos?: Array<{ code: string, caption: string, building: string, date: string, bytes: Uint8Array, width: number, height: number }> }} extra
+ * @param {{ language?: "en" | "nl", responses?: any[] | undefined, signoffLog?: Array<{ code: string, title: string, history: Array<{ line: string, comments: string }> }>, photos?: Array<{ code: string, caption: string, building: string, date: string, bytes: Uint8Array, width: number, height: number }> }} extra
  */
-export function optionSheets({ language = "en", responses = [], signoffLog = [], photos = [] } = {}) {
+export function optionSheets({ language = "en", responses, signoffLog = [], photos = [] } = {}) {
   const nl = language === "nl";
   const result = [];
-  if (responses.length) {
+  // Chosen, the responses are a sheet of their own, as they are a section of the PDF and Word file: a period without a
+  // response says so instead of leaving the sheet out.
+  if (responses) {
+    const rows = responses.flatMap((record) => record.responses.map((item) => [record.code, record.title, item.action, item.by, item.at, item.comments]));
     result.push({
       name: nl ? "Reacties aannemers" : "Contractor responses",
       headers: [nl ? "Nummer" : "Number", nl ? "Titel" : "Title", nl ? "Actie" : "Action", nl ? "Door" : "By", nl ? "Datum" : "Date", nl ? "Toelichting" : "Comments"],
-      rows: responses.flatMap((record) => record.responses.map((item) => [record.code, record.title, item.action, item.by, item.at, item.comments])),
+      rows: rows.length ? rows : [["", nl ? "Geen reacties van aannemers in deze periode" : "No contractor responses in this period", "", "", "", ""]],
     });
   }
   if (signoffLog.length) {
@@ -102,7 +105,7 @@ export function optionSheets({ language = "en", responses = [], signoffLog = [],
  * @param {Record<string, any>} snapshot
  * @param {{ title: string, language?: "en" | "nl", filters?: string, cutoff?: string, groupBy?: string, detail?: string, responses?: any[], signoffLog?: any[], photos?: any[] }} options
  */
-export async function periodReportWorkbook(snapshot, { title, language = "en", filters = "", cutoff = "", groupBy = "none", detail = "full", responses = [], signoffLog = [], photos = [] }) {
+export async function periodReportWorkbook(snapshot, { title, language = "en", filters = "", cutoff = "", groupBy = "none", detail = "full", responses, signoffLog = [], photos = [] }) {
   const nl = language === "nl";
   const metadata = [
     `${nl ? "Periode" : "Period"}: ${snapshot.period?.start_date ?? ""} – ${snapshot.period?.end_date ?? ""}`,

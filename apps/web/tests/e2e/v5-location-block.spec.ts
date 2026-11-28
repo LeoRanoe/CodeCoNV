@@ -122,9 +122,11 @@ test("an Issue takes building and level from the drawing and keeps its pin", asy
   const option = drawingSelect.locator("option", { hasText: `A-${stamp} · ${drawingTitle} · Rev B` });
   await expect(option).toHaveCount(1);
   await drawingSelect.selectOption(await option.getAttribute("value") ?? "");
-  // Level / floor follows the drawing (the building and level pickers come after it).
-  await expect(block.locator("#finding-location")).toHaveValue(floorId);
-  await expect(block.getByText("Building and level are taken from the drawing")).toHaveCount(0);
+  // Mockup 06: Building / area and Level / floor are shown "From drawing", locked, as soon as the drawing is chosen.
+  const fromDrawing = block.locator("[data-location-from-drawing]");
+  await expect(fromDrawing).toBeVisible();
+  await expect(fromDrawing.locator(".spec-locked")).toHaveCount(2);
+  await expect(fromDrawing.locator(".spec-locked").nth(0)).not.toContainText("—");
   // Tap the spot.
   const surface = block.locator(".drawing-canvas-surface");
   await expect(surface).toBeVisible({ timeout: 30_000 });
@@ -133,6 +135,9 @@ test("an Issue takes building and level from the drawing and keeps its pin", asy
     await surface.click({ position: { x: 120, y: 160 } });
     await expect(block.locator(".sheet-drawing-location-summary")).toContainText(`A-${stamp}`, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
+  // "Change" opens the form's own pickers, which hold what the drawing gave: the level of the drawing.
+  await block.getByRole("button", { name: "Change building or level" }).click();
+  await expect(block.locator("#finding-location")).toHaveValue(floorId);
   await expect(block.getByText("Building and level are taken from the drawing; change them if needed.")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("06-issue-location-block.png"), fullPage: true });
 
