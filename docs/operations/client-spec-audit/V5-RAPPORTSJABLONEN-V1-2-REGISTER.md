@@ -65,13 +65,13 @@ De 71 zincodes zijn machinaal uit de Word-bron gehaald (`sentence-library.en.jso
 |---|---|---|---|
 | A1 | Elk §7-type Word én PDF; openen zonder fout in Word 2016+, LibreOffice, Adobe Reader | `v12-evidence/samples/` (25 types × 2): `office-check.json` (Microsoft Word 16.0 / Office 2024, compatibiliteitsmodus 15 = Word 2013+-formaat, en Adobe Acrobat DC: 50/50), `libreoffice-check.json` (LibreOffice Writer 26.8 opent en bewaart 25/25) | **Pass** |
 | A2 | Zelfde secties, getallen, foto's, handtekeningen | `samples/check-results.json`; `pagination-check.json` (paginatelling Word = PDF voor 25/25) | **Pass** |
-| A3 | Geen AI/tekst-API | `scripts/net-audit.cjs`, `browser/network-audit.json` (sessie + rapportvenster: alleen 127.0.0.1:56621 en de converter) | **Pass** |
+| A3 | Geen AI/tekst-API | `scripts/net-audit.cjs`, `browser/network-audit.json` (sessie + rapportvenster: alleen 127.0.0.1:56621 en de converter). Bij het laden van de app vraagt de bestaande weerchip open-meteo aan; dat is geen tekstdienst en valt buiten het rapportvenster (`otherExternalNotText`) | **Pass** |
 | A4 | Totalen = handtelling | `tests/report-v12.test.mjs`, `tests/report-v12-integration.test.mjs` | **Pass** |
 | A5 | Drafts, andere projecten, buiten rechten — ook ZIP en publicatie | unit + integratie; `tests/report-v12-storage-portal.test.mjs` (klantportaalgebruiker leest alleen de gepubliceerde bestanden; lid van ander project krijgt niets) | **Pass** |
 | A6 | Voorwaarden, enkel/meervoud, lege-sectiezin | unit (EN en NL) | **Pass** |
 | A7 | Handtekeningen §8, Pending, PM-only CO, geen reviewer/opdrachtgever, revisies, aannemer volgens profiel | unit A7 + O-16 | **Pass** |
 | A8 | Kop/voet, logo, X van Y, aanmaaktijd, peildatum elke pagina | `check-results.json` (alle pagina's, 25 types) | **Pass** |
-| A9 | Dag 24 foto's ≤ 30 s en < 10 MB; week/maand/ZIP | `performance/performance.json` | zie §7 |
+| A9 | Dag 24 foto's ≤ 30 s en < 10 MB; week/maand/ZIP | `performance/performance.json`: dag 24 foto's 14,5 s (incl. aanmaken van de synthetische foto's), PDF 5,38 MB / Word 5,17 MB; week 4,70 MB; maand 3,25 MB; ZIP 6,52 MB | **Pass** |
 | A10 | v1 bytegelijk na bronwijziging; v2 eigen hashes | integratie A10 (+ triggers weigeren wijzigen) | **Pass** |
 | A11 | Admin wijzigt logo en zin zonder ontwikkelaar | integratie A11 + browser-e2e (beheerscherm) | **Pass** |
 | A12 | Variantaantallen, rotatie, reproduceerbaarheid | unit A12 | **Pass** |
@@ -93,7 +93,7 @@ De 71 zincodes zijn machinaal uit de Word-bron gehaald (`sentence-library.en.jso
 | O-6 | Paginering Word ≠ PDF | exacte regelhoogtes | `pagination-check.json` 25/25 gelijk |
 | O-7 | Word 2016 / LibreOffice desktop | Word 16.0 (Office 2024) = "2016 of nieuwer", compat-modus 15; LibreOffice Writer zelf | `office-check.json`, `libreoffice-check.json` |
 | O-8 | Gadugi op Linux | converter-image met fontketen; licentiekeuze blijft bij CODECO | `fonts/font-fallback.json` |
-| O-9 | Volledige CI-Playwright-suite | gedraaid op eigen stack | zie §7 |
+| O-9 | Volledige CI-Playwright-suite | gedraaid op eigen stack: 168 passed, 0 failed | §7 |
 | O-10 | Foto's uit Blob | foto- en tekeningbestanden via de gedeelde lezer uit (lokale nep-)Blob; ontbrekende bestandsrijen onder RLS opgehaald | storage-portal-test O-10 |
 | O-11 | Achtergrondtaak met status | `background: true` → job met status, resultaatbestanden, herhaalbaar; paneel volgt de status | browser-e2e (maandrapport) |
 | O-12 | Publicatie bij klantportaalgebruiker | klant ziet publicatie en leest exact de bevroren PDF + Word; B3-anonimisering | storage-portal-test |
@@ -116,7 +116,7 @@ docker run -d -p 127.0.0.1:3414:3000 -v <licensed fonts>:/usr/local/share/fonts/
 npx supabase@2.109.1 start --workdir <stack>       # project_id CodeCoNV-rapportsjablonen, poorten 566xx
 node tests/fixtures/report-v12/seed-db.mjs           # accounts + testset
 node --test tests/report-v12.test.mjs
-REPORT_SEED=<seed.json> node --test tests/report-v12-integration.test.mjs tests/report-v12-storage-portal.test.mjs
+REPORT_SEED=<seed.json> node --test --test-concurrency=1 tests/report-v12-integration.test.mjs tests/report-v12-storage-portal.test.mjs
 REPORT_SEED=<seed.json> REPORT_APP_URL=http://localhost:3511 node --test tests/report-v12-schedule.test.mjs
 npx playwright test tests/e2e/report-templates-v12.spec.ts --project=desktop-office
 node scripts/report-v12-samples.mjs <dir>; python scripts/report-v12-check.py <dir>
@@ -127,4 +127,28 @@ python scripts/report-v12-excel-trace.py OPUS-TRACE-EXCEL.md lib/reports/v12/mod
 
 ## 7. Gates op de oplevercommit
 
-(wordt ingevuld na de eindrun)
+Codecommit: `f1aef0b` (+ `53f0408`, alleen de poort in de planningstest). Bewijs en dit register in de commit daarna.
+Stack: `supabase@2.109.1` (Postgres 17.6, zoals CI), converter `codeco-report-converter` op :3414.
+
+| Gate | Resultaat |
+|---|---|
+| `npm test` (build + alle unit-tests) | 422/422 |
+| lint | 0 fouten |
+| `test:design` | 9/9 |
+| `npm audit` | 0 kwetsbaarheden |
+| `supabase db lint` | schoon |
+| pgTAP (schone installatie) | 1092/1092 |
+| CI-browserflows (Playwright, volledige suite) | 168 passed, 0 failed, 165 skipped (viewport-skips in de specs zelf) |
+| UI-audit capture | 1 passed |
+| Rapport-unit (`report-v12.test.mjs`) | 29/29 |
+| Integratie + storage/portaal + planning (sequentieel, verse seed) | 10/10 |
+| Browser-e2e rapportsjablonen | 3/3 |
+| Voorbeelden: `check-results.json` / Word+Acrobat / LibreOffice / paginering | ALL PASS / 50/50 / 25/25 / 25/25 gelijk |
+| Eigen tekst | 12/12 |
+| A9 prestaties | binnen 30 s en 10 MB |
+
+Open eisen: 0. Overgeslagen verplichte checks: 0. Status: **gereed voor klantreview**.
+
+Kanttekeningen (geen open eis): Gadugi wordt alleen meegeleverd als CODECO de licentie regelt; zonder Gadugi valt de
+converter terug op Segoe UI → Arial/Liberation Sans (aangetoond). Integratietests draaien sequentieel
+(`--test-concurrency=1`) omdat ze dezelfde testdatabase delen.
