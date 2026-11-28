@@ -180,6 +180,9 @@ import { isStorageGatewayConfigured, openProjectFile, uploadProjectFile } from "
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { createFileOriginResolver, filesForRecord, type FileOriginKind, type FileOriginResolver } from "@/lib/supabase/file-origins";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
+import { ReportTemplatesPanel, type ReportRecordOption } from "@/app/report-templates-panel";
+import { ReportSettingsAdmin } from "@/app/report-settings-admin";
+import { RecordReportExport } from "@/app/record-report-export";
 import {
   saveRecordDrawingPin,
   recordPinLocation,
@@ -4598,6 +4601,7 @@ function ProjectOperations({
             onOpen: () => viewInspection(inspection),
             onEdit: inspection.status !== "cancelled" ? () => { void resumeInspection(inspection); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined,
             editLabel: inspection.status === "in_progress" || inspection.status === "planned" ? text("Fill in checklist", "Checklist invullen") : undefined,
+            actions: inspection.status !== "planned" ? <RecordReportExport client={client} projectId={projectId} recordId={inspection.id} form="inspection" /> : undefined,
             onWithdraw: inspection.status !== "cancelled" ? () => withdrawRecord({ kind: "inspection", id: inspection.id, code: inspection.inspection_number, title: inspection.title, status: inspection.status, meta: recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids) }) : undefined,
           }))} />
         </section>
@@ -5074,6 +5078,7 @@ function ProjectOperations({
             tone: event.severity === "critical" ? "red" : event.status === "closed" ? "green" : "",
             onOpen: () => viewHse(event),
             onEdit: event.status !== "cancelled" ? () => editHse(event) : undefined,
+            actions: <RecordReportExport client={client} projectId={projectId} recordId={event.id} form={["incident", "near_miss", "stop_work"].includes(event.event_type) ? "hse_incident" : "hse"} />,
             onWithdraw: event.status !== "cancelled" ? () => withdrawRecord({ kind: "hse", id: event.id, code: event.event_number, title: event.title, status: event.status, meta: recordContextLabel(event.building_id, event.location_node_id, event.building_ids), description: event.description }) : undefined,
           }))} />
           </SavedRecordsFold>
@@ -6180,6 +6185,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openSms(contractorMessage(entry))}><Smartphone size={15} /> {text("Send as SMS", "Als SMS sturen")}</button>
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openEmail(contractorMessage(entry))}><Mail size={15} /> {text("Send as email", "Als e-mail sturen")}</button>
             <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentPdf } = await import("@/lib/reports/controlled-document-pdf"); await downloadControlledDocumentPdf(entry, history); }} onDownloadWord={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentDocx } = await import("@/lib/reports/controlled-document-docx"); await downloadControlledDocumentDocx(entry, history); }} />
+            <RecordReportExport client={client} projectId={projectId} recordId={entry.id} form={entry.register_type} />
             </MoreActions>
             {onOpenSignoff && (entry.register_type === "change_order" || entry.register_type === "technical_instruction") ? (
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}>{entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
@@ -6590,6 +6596,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   <span><strong>{text("Send to external party", "Stuur naar externe partij")}</strong><small>{text("WhatsApp link · no account needed", "WhatsApp-link · geen account nodig")}</small></span>
                 </button> : null}
                 <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrPdf } = await import("@/lib/reports/ncr-pdf"); await downloadNcrPdf(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} onDownloadWord={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrDocx } = await import("@/lib/reports/ncr-docx"); await downloadNcrDocx(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} />
+                <RecordReportExport client={client} projectId={projectId} recordId={finding.id} form={finding.finding_type === "ncr" ? "ncr" : "issue"} />
                 {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}>{text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
               </MoreActions>
             </div>
@@ -7125,6 +7132,19 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           }}
         />
       ) : null}
+      {reportView === "create" ? (
+        <ReportTemplatesPanel
+          client={client}
+          projectId={projectId}
+          today={today}
+          filters={{ ...(periodFilter as Record<string, string | string[]>), ...Object.fromEntries(Object.entries(reportScope).filter(([key, value]) => value && !(key === "state" && value === "all"))) }}
+          records={reportRecordOptions(data)}
+          clientParties={parties.filter((party) => party.type === "client").map((party) => ({ id: party.id, name: party.name }))}
+          canIssue
+          canPublish
+        />
+      ) : null}
+      {reportView === "create" ? <ReportSettingsAdmin client={client} projectId={projectId} /> : null}
       {reportView === "create" ? (
         <section className="period-report-card ui-panel">
           <div className="period-report-copy"><h2>{text("Choose what the client needs", "Kies wat de klant nodig heeft")}</h2></div>
@@ -7674,4 +7694,15 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
 
 function HistoryColumn({ title, empty, rows }: { title: string; empty: string; rows: React.ReactNode[] }) {
   return <div className="history-column"><h3>{title}</h3>{rows.length ? <ul>{rows.map((row, index) => <li key={index}>{row}</li>)}</ul> : <p>{empty}</p>}</div>;
+}
+
+/** Rapportsjablonen v1.2: the records a per-record report can be made of, by form (§7.4-7.8). */
+function reportRecordOptions(data: OperationSnapshot): ReportRecordOption[] {
+  const incident = new Set(["incident", "near_miss", "stop_work"]);
+  return [
+    ...data.findings.map((finding) => ({ id: finding.id, code: finding.finding_number, title: finding.title, form: finding.finding_type === "ncr" ? "ncr" : "issue" })),
+    ...data.hseEvents.map((event) => ({ id: event.id, code: event.event_number, title: event.title, form: incident.has(event.event_type) ? "hse_incident" : "hse" })),
+    ...data.inspections.map((inspection) => ({ id: inspection.id, code: inspection.inspection_number, title: inspection.title, form: "inspection" })),
+    ...data.registerEntries.map((entry) => ({ id: entry.id, code: entry.entry_number, title: entry.title, form: entry.register_type === "delay_report" ? "delay_report" : entry.register_type === "delivery" ? "delivery" : entry.register_type })),
+  ];
 }

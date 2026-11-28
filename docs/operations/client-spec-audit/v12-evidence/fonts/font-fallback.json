@@ -1,0 +1,9 @@
+{
+  "image": "codeco-report-converter (deploy/report-converter, gotenberg/gotenberg:8 + fontconfig 60-codeco-report.conf)",
+  "checks": [
+    { "mounted": "gadugi.ttf, gadugib.ttf (licensed, local Windows)", "fc-match Gadugi": "Gadugi", "pdf_fonts": "Gadugi, Gadugi-Bold (see samples/check-results.json)" },
+    { "mounted": "segoeui.ttf, segoeuib.ttf only", "fc-match Gadugi": "Segoe UI" },
+    { "mounted": "nothing", "fc-match Gadugi": "Liberation Sans", "pdf_fonts": "LiberationSans, LiberationSans-Bold, LiberationSans-Italic (weekly report, 10 pages, all embedded subsets)" }
+  ],
+  "decision": "Gadugi licence on a non-Windows server is CODECO's decision (B-font); the converter works either way and the PDF names the embedded font."
+}

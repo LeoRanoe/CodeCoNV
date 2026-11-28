@@ -1,0 +1,27 @@
+{
+  "appHost": "localhost:3511",
+  "browserHosts": [
+    "localhost:3511",
+    "127.0.0.1:56621"
+  ],
+  "serverTargetsWholeSession": [
+    "connect 127.0.0.1:56621",
+    "connect geocoding-api.open-meteo.com:443",
+    "dns geocoding-api.open-meteo.com",
+    "connect api.open-meteo.com:443",
+    "dns api.open-meteo.com",
+    "connect 127.0.0.1:3414"
+  ],
+  "serverTargetsReportWindow": [
+    "connect 127.0.0.1:3414"
+  ],
+  "browserOutside": [],
+  "serverOutside": [],
+  "reportWindowOutside": [],
+  "otherExternalNotText": [
+    "geocoding-api.open-meteo.com:443",
+    "geocoding-api.open-meteo.com",
+    "api.open-meteo.com:443",
+    "api.open-meteo.com"
+  ]
+}
