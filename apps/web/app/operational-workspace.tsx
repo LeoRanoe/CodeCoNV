@@ -1895,7 +1895,7 @@ function ProjectOperations({
   const recordYear = issueDate.slice(0, 4);
   // Record IDs of developer package v5: <PROJECT>-<FORM CODE>-<YYYY>-<NNNN>; the database assigns the same number on submit.
   const nextIssueNumber = nextRecordId(data.findings.map((finding) => finding.finding_number), projectCode, "issue", recordYear);
-  const nextHseNumber = nextRecordId(data.hseEvents.map((event) => event.event_number), projectCode, hseForm.type === "incident" ? "hse_incident" : "hse", recordYear);
+  const nextHseNumber = nextRecordId(data.hseEvents.map((event) => event.event_number), projectCode, hseForm.type === "incident" || hseForm.type === "near_miss" ? "hse_incident" : "hse", recordYear);
   /**
    * The chip in the head of the record screens is not only a light: it is the way to push
    * what is still on the device. "Data will sync" has to be something you can also ask for.

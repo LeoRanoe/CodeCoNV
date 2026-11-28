@@ -54,8 +54,9 @@ test("an incident's people, reviewer and corrective actions come from the regist
   await expect(rows.locator("[data-spec-field='corrective_actions.0.due'] input[type='date']")).toBeVisible();
   await rows.getByRole("button", { name: "Add a row" }).click();
   await expect(rows.locator("[data-spec-field='corrective_actions.1.action'] input")).toBeVisible();
-  // The status is shown, never typed.
-  await expect(spec.locator("[data-spec-readonly='workflow_status']")).toContainText("Open");
+  // Excel row 25: the status is shown in the auto bar only, never typed and not repeated in a card.
+  await expect(spec.locator("[data-spec-readonly='workflow_status']")).toHaveCount(0);
+  await expect(page.locator("main [data-auto-bar-item='status']")).toContainText("Open");
   await page.screenshot({ path: testInfo.outputPath("hse-incident-spec.png"), fullPage: true });
 });
 

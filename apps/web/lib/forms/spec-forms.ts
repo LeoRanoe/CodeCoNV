@@ -292,7 +292,10 @@ const quantityFields = (label: Words): SpecField[] => [
   unitField("quantity"),
 ];
 
+// Excel v5.0 "Status": "AUTO BAR (top of form) – visible, read-only" on every form that has it (the Works forms name a
+// separate "Workflow status" in their sign-off section instead): stored, shown in the auto bar, not repeated in a card.
 const recordStatus: SpecField = {
+  autoBarOnly: true,
   key: "workflow_status",
   label: w("Status", "Status"),
   kind: "select",
@@ -701,7 +704,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "blocker", label: w("Blocker / issue", "Belemmering"), kind: "select", options: catalogue.workBlockers, otherExplanation: true, visible: when({ any: [is("progress_status", "On Hold"), filled("blocker")] }) },
     { key: "blocker_record", label: w("Linked issue or delay report", "Gekoppeld issue of vertragingsrapport"), kind: "record", recordKinds: ["finding", "ncr", "register:delay_report"], visible: when(all(filled("blocker"), not(is("blocker", "None")))) },
     { key: "remarks", label: w("Remarks", "Opmerkingen"), kind: "text", required: when(is("work_items", "Other")), hint: w("Describe the work yourself here; required when \"Other\" is chosen above", "Beschrijf hier zelf het werk; verplicht als hierboven \"Other\" is gekozen") },
-    { ...recordStatus, label: w("Workflow status", "Workflowstatus") },
+    { ...recordStatus, autoBarOnly: false, label: w("Workflow status", "Workflowstatus") },
   ],
   works_completed: [
     // Row 3.1 (v5.0): the Works Ongoing record this completion closes; it fills the fields below so nothing is typed twice.
@@ -729,7 +732,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "crew", label: w("Contractor / crew", "Aannemer / ploeg"), kind: "people", required: true, people: { users: false, partyTypes: ["contractor", "subcontractor"], listKey: "crews" } },
     { key: "outstanding", label: w("Outstanding work / defects", "Openstaand werk / gebreken"), kind: "text", visible: when(not(is("inspection_status", "Inspected - Accepted"))) },
     { key: "remarks", label: w("Remarks", "Opmerkingen"), kind: "text" },
-    { ...recordStatus, label: w("Workflow status", "Workflowstatus") },
+    { ...recordStatus, autoBarOnly: false, label: w("Workflow status", "Workflowstatus") },
   ],
   // v5.0 removed Shift, Attendance status and Competency / authorization status; the register keeps contractor, discipline and number.
   workforce: [],
