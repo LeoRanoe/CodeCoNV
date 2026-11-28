@@ -163,7 +163,7 @@ export function ProjectWorkspaceHome({
       icon: formIcons.hse,
       count: counts.hse,
       module: "hse",
-      action: () => openTask("hse", false),
+      action: () => openTask("hse", false, { hseEventType: "observation" }),
     },
     {
       id: "materials-delivery",

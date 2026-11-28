@@ -68,7 +68,7 @@ async function signIn(page: Page, language: "en" | "nl") {
 /** Opens the form from its Workspace tile at desktop width; the form stays open when the window is resized. */
 async function openForm(page: Page, form: (typeof forms)[number]) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator(".sidebar .nav-label", { hasText: /^(Workspace|Werkruimte)$/ }).click();
+  await page.locator(".sidebar").getByRole("button", { name: /^(Workspace|Werkruimte)$/ }).click();
   await page.locator(`[data-workspace-destination='${form.tile}']`).click();
   await expect(page.locator(form.selector).first(), `${form.mockup} opens from its tile`).toBeVisible({ timeout: 30_000 });
 }

@@ -83,8 +83,20 @@ test("HSE Incident: Level 1-5 suggested from the injury and kept when corrected;
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36).toUpperCase();
   await signIn(page);
+  // An HSE observation in progress (its draft is autosaved) does not take over the HSE Incident tile.
+  await openTile(page, "hse");
+  const observation = page.locator("[data-sheet-form='hse']");
+  await expect(observation).toBeVisible();
+  await observation.locator("[data-sheet-slot='title'] input").fill(`Observation draft ${stamp}`);
+  await page.waitForTimeout(1500);
   await openTile(page, "hse-incident");
   const form = page.locator("[data-sheet-form='hse_incident']");
+  await expect(form).toBeVisible();
+  await expect(form.locator("[data-sheet-slot='title'] input")).not.toHaveValue(`Observation draft ${stamp}`);
+  // And the observation keeps its own draft.
+  await openTile(page, "hse");
+  await expect(page.locator("[data-sheet-form='hse'] [data-sheet-slot='title'] input")).toHaveValue(`Observation draft ${stamp}`);
+  await openTile(page, "hse-incident");
   await expect(form).toBeVisible();
   const title = `Incident ${stamp}`;
   await form.locator("[data-sheet-slot='title'] input").fill(title);

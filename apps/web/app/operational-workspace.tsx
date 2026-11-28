@@ -1632,8 +1632,11 @@ function ProjectOperations({
       setFindingLocationNodeId(draft.findingLocationNodeId ?? "");
     },
   });
+  // The HSE Incident Registration tile and the HSE observation tile are two forms (Excel sheets 07 and 14): each keeps its
+  // own draft, so opening one never puts back the other's.
+  const hseDraftIsIncident = hseForm.issueType === "incident" || hseForm.issueType === "near_miss";
   const hseAutosave = useFormAutosave({
-    id: `form:hse:${projectId}`,
+    id: hseDraftIsIncident ? `form:hse-incident:${projectId}` : `form:hse:${projectId}`,
     enabled: openForNew && tab === "hse" && !editingHseId,
     value: { hseForm, hsePhotos, hseSignature, hseBuildingId, hseBuildingIds, hseLocationNodeId },
     restore: (draft) => {
@@ -1844,7 +1847,14 @@ function ProjectOperations({
     const tile = hseIssueTypes.find((option) => option.eventType === eventType && option.id === eventType)
       ?? hseIssueTypes.find((option) => option.eventType === eventType)
       ?? hseIssueTypes[0];
-    setHseForm((current) => ({ ...current, type: tile.eventType, issueType: tile.id, category: tile.category }));
+    // Moving between the HSE observation form and the HSE Incident Registration form starts that form afresh: an
+    // observation's draft is never carried into an incident (each has its own autosaved draft).
+    const incident = (id: string) => id === "incident" || id === "near_miss";
+    setHseForm((current) => {
+      // The HSE tile opens the observation form: an observation already on screen keeps its own type.
+      if (!incident(tile.id) && !incident(current.issueType)) return current;
+      return { ...(incident(current.issueType) === incident(tile.id) ? current : emptyHseIssueForm), type: tile.eventType, issueType: tile.id, category: tile.category };
+    });
   };
   /** Section 7 as one sentence, so every report that already reads the measure keeps working. */
   const hseImmediateMeasure = (form: HseIssueForm) => {
