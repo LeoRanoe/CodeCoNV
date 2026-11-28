@@ -232,3 +232,36 @@ test("INC-VIS09: injury data is seen by HSE management only, also when reopened,
   await expect(readerView).not.toContainText("Lost Time");
   await capture(page, "14-hse-incident-reopened-reader-1366x768", testInfo);
 });
+
+test("EIND-03: every form's Form Log opens, lists the saved records of its form and exports them", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough.");
+  test.setTimeout(240_000);
+  await signIn(page, supervisor);
+  const log = await openFormLog(page, /^Photos/);
+  const tabs = log.locator(".form-log-types [role='tab']");
+  // Word §3 / Excel "Form Logs": one log per form, 15 in all.
+  await expect(tabs).toHaveCount(15);
+  const names = (await tabs.allInnerTexts()).map((name) => name.replace(/\d+\s*$/, "").trim());
+  for (const [index, name] of names.entries()) {
+    await tabs.nth(index).click();
+    await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
+    const count = Number((await tabs.nth(index).locator("span").innerText()).trim() || "0");
+    const rows = log.locator(".form-log-table tbody tr");
+    const csvButton = log.getByRole("button", { name: "CSV", exact: true });
+    if (count === 0) {
+      await expect(csvButton, `${name}: nothing to export`).toBeDisabled();
+      continue;
+    }
+    await expect(rows.first(), `${name}: lists its records`).toBeVisible();
+    const first = (await rows.first().locator("td").first().innerText()).trim();
+    const [csv] = await Promise.all([page.waitForEvent("download"), csvButton.click()]);
+    const exported = await readFile((await csv.path())!, "utf8");
+    expect(exported.split(/\r?\n/).filter(Boolean).length, `${name}: header and rows`).toBeGreaterThan(1);
+    expect(exported, `${name}: the export holds the listed record`).toContain(first.split("\n")[0]);
+  }
+  // At least one log held records and was exported (in the delivery gate this runs after the specs that save every form).
+  const filled = await Promise.all(names.map(async (_, index) => Number((await tabs.nth(index).locator("span").innerText()).trim() || "0")));
+  testInfo.annotations.push({ type: "logs with records", description: String(filled.filter((count) => count > 0).length) });
+  expect(filled.filter((count) => count > 0).length).toBeGreaterThanOrEqual(1);
+  await capture(page, "form-logs-1366x768", testInfo);
+});
