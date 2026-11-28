@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       jobId = job.id;
     }
 
-    const built = await buildServerReport(userClient, { projectId: body.projectId, type: body.type, period: body.period, recordId: body.recordId, options: body.options, appUrl: new URL(request.url).origin });
+    const built = await buildServerReport(userClient, { projectId: body.projectId, type: body.type, period: body.period, recordId: body.recordId, options: body.options, appUrl: new URL(request.url).origin, publishing: body.output === "issue" && Boolean(body.publishToPartyId) });
     const model = built.model;
     const readFileBytes = fileReader(userClient);
     const log = (kind: string, name: string, bytes: Uint8Array | null) => userClient.rpc("log_report_export", {

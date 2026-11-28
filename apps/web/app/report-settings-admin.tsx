@@ -1,0 +1,108 @@
+"use client";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useCallback, useEffect, useState } from "react";
+import { useLanguage } from "@/lib/i18n";
+
+/**
+ * Rapportsjablonen v1.2 §4.3, §6.1, §6.3, §9, §13: what the Project Admin sets without a developer — logo, company
+ * details for the footer (B5), the thresholds of the situation sentences (B6), holidays per year, an exchange rate with
+ * its date, milestones, PM "Issued by" on the monthly report (B2), anonymisation on client publication (B3), report
+ * language (B1), and the sentence library: edit, switch off or add variants, every change a new version, at least one
+ * active variant per code. The database refuses everyone without project.configure.
+ */
+type Settings = {
+  logo?: string; companyLine?: string; companyDetails?: string[]; pmIssuedBy?: boolean; anonymizeOnPublish?: boolean; language?: "en" | "nl";
+  thresholds?: Record<string, number>; holidays?: string[]; fx?: { rate?: number; date?: string; from?: string; to?: string }; milestones?: Array<{ name: string; planned_date?: string; achieved_date?: string }>;
+};
+type Variant = { code: string; letter: string; text: string; active: boolean; revision: number; own: boolean };
+
+const thresholdLabels: Array<[string, string, string]> = [
+  ["pass_good_pct", "Pass rate good from (%)", "Slagingspercentage goed vanaf (%)"],
+  ["pass_weak_pct", "Pass rate weak below (%)", "Slagingspercentage zwak onder (%)"],
+  ["trend_pct", "Trend limit (± %)", "Trendgrens (± %)"],
+  ["workforce_low_pct", "Low workforce below (% of 7-day average)", "Lage bezetting onder (% van 7-daags gemiddelde)"],
+  ["lti_milestone_days", "LTI milestone (days)", "LTI-mijlpaal (dagen)"],
+];
+
+export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseClient; projectId: string }) {
+  const { text } = useLanguage();
+  const [settings, setSettings] = useState<Settings>({});
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [filter, setFilter] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const [row, defaults, own] = await Promise.all([
+      client.from("project_settings").select("report_template_settings").eq("project_id", projectId).maybeSingle(),
+      client.from("report_sentence_defaults").select("code,letter,text").eq("language", "en").order("code").order("letter"),
+      client.from("report_sentence_variants").select("code,letter,text,active,revision").eq("project_id", projectId).eq("language", "en").is("superseded_at", null),
+    ]);
+    if (row.error || defaults.error || own.error) { setError((row.error ?? defaults.error ?? own.error)!.message); return; }
+    setSettings((row.data?.report_template_settings ?? {}) as Settings);
+    const ownMap = new Map((own.data ?? []).map((item) => [`${item.code}${item.letter}`, item]));
+    const merged: Variant[] = (defaults.data ?? []).map((item) => { const mine = ownMap.get(`${item.code}${item.letter}`); return mine ? { ...mine, own: true } : { ...item, active: true, revision: 0, own: false }; });
+    for (const item of own.data ?? []) if (!merged.some((variant) => variant.code === item.code && variant.letter === item.letter)) merged.push({ ...item, own: true });
+    setVariants(merged.sort((left, right) => left.code.localeCompare(right.code) || left.letter.localeCompare(right.letter)));
+  }, [client, projectId]);
+  useEffect(() => { let alive = true; void load().then(() => { if (!alive) return; }); return () => { alive = false; }; }, [load]);
+
+  const saveSettings = async () => {
+    setError(""); setMessage("");
+    const result = await client.rpc("set_report_template_settings", { p_project_id: projectId, p_settings: settings });
+    if (result.error) setError(result.error.message); else setMessage(text("Report settings saved; the next report uses them.", "Rapportinstellingen opgeslagen; het volgende rapport gebruikt ze."));
+  };
+  const saveVariant = async (variant: Variant) => {
+    setError(""); setMessage("");
+    const result = await client.rpc("save_report_sentence_variant", { p_project_id: projectId, p_code: variant.code, p_letter: variant.letter, p_language: "en", p_text: variant.text, p_active: variant.active });
+    if (result.error) setError(result.error.message); else { setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`)); await load(); }
+  };
+  const addVariant = (code: string) => {
+    const used = variants.filter((variant) => variant.code === code).map((variant) => variant.letter);
+    const letter = ["A", "B", "C", "D", "E", "F"].find((item) => !used.includes(item));
+    if (!letter) return;
+    setVariants([...variants, { code, letter, text: "", active: true, revision: 0, own: true }]);
+  };
+  const update = (index: number, patch: Partial<Variant>) => setVariants(variants.map((variant, at) => (at === index ? { ...variant, ...patch } : variant)));
+  const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
+
+  return (
+    <details className="ui-panel report-settings-admin" data-report-settings-admin>
+      <summary>{text("Report settings and sentence library (Project Admin)", "Rapportinstellingen en zinnenbibliotheek (Project Admin)")}</summary>
+      <div className="form-grid-2">
+        <label className="form-field"><span>{text("Logo (PNG or JPEG)", "Logo (PNG of JPEG)")}</span>
+          <input type="file" accept="image/png,image/jpeg" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => set({ logo: String(reader.result) }); reader.readAsDataURL(file); }} data-report-logo />
+        </label>
+        {settings.logo ? <img src={settings.logo} alt={text("Current report logo", "Huidig rapportlogo")} style={{ height: 46 }} /> : <span className="form-helper">{text("CODECO logo (project default)", "CODECO-logo (projectstandaard)")}</span>}
+        <label className="form-field"><span>{text("Footer company line", "Bedrijfsregel voettekst")}</span><input value={settings.companyLine ?? ""} placeholder="CODECO Construction Designers & Consultants N.V. · Paramaribo, Suriname" onChange={(event) => set({ companyLine: event.target.value })} /></label>
+        <label className="form-field"><span>{text("Extra company details (B5, one per line)", "Extra bedrijfsgegevens (B5, één per regel)")}</span><textarea rows={3} value={(settings.companyDetails ?? []).join("\n")} onChange={(event) => set({ companyDetails: event.target.value.split("\n").filter(Boolean) })} /></label>
+        <label><input type="checkbox" checked={Boolean(settings.pmIssuedBy)} onChange={(event) => set({ pmIssuedBy: event.target.checked })} /> {text("Project Manager signs the monthly report as Issued by (B2)", "Project Manager tekent het maandrapport als Issued by (B2)")}</label>
+        <label><input type="checkbox" checked={settings.anonymizeOnPublish !== false} onChange={(event) => set({ anonymizeOnPublish: event.target.checked })} /> {text("Anonymise names in incident reports published to the Client Portal (B3)", "Namen in incidentrapporten anonimiseren bij publicatie naar het klantportaal (B3)")}</label>
+        <label className="form-field"><span>{text("Report language (B1)", "Rapporttaal (B1)")}</span><select value={settings.language ?? "en"} onChange={(event) => set({ language: event.target.value as "en" | "nl" })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>
+        {thresholdLabels.map(([key, en, nl]) => <label key={key} className="form-field"><span>{text(en, nl)}</span><input type="number" value={settings.thresholds?.[key] ?? ""} placeholder={String({ pass_good_pct: 90, pass_weak_pct: 75, trend_pct: 10, workforce_low_pct: 75, lti_milestone_days: 30 }[key])} onChange={(event) => set({ thresholds: { ...(settings.thresholds ?? {}), [key]: Number(event.target.value) } })} /></label>)}
+        <label className="form-field"><span>{text("Holidays (YYYY-MM-DD, comma separated)", "Feestdagen (JJJJ-MM-DD, kommagescheiden)")}</span><textarea rows={2} value={(settings.holidays ?? []).join(", ")} onChange={(event) => set({ holidays: event.target.value.split(/[,\s]+/).filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)) })} /></label>
+        <label className="form-field"><span>{text("Exchange rate USD → SRD (equivalent column)", "Koers USD → SRD (kolom equivalent)")}</span><input type="number" step="0.0001" value={settings.fx?.rate ?? ""} onChange={(event) => set({ fx: { ...(settings.fx ?? {}), rate: Number(event.target.value) || undefined, from: "USD", to: "SRD" } })} /></label>
+        <label className="form-field"><span>{text("Rate date", "Koersdatum")}</span><input type="date" value={settings.fx?.date ?? ""} onChange={(event) => set({ fx: { ...(settings.fx ?? {}), date: event.target.value } })} /></label>
+        <label className="form-field"><span>{text("Milestones (name | planned | achieved, one per line)", "Mijlpalen (naam | gepland | behaald, één per regel)")}</span><textarea rows={3} value={(settings.milestones ?? []).map((item) => [item.name, item.planned_date ?? "", item.achieved_date ?? ""].join(" | ")).join("\n")} onChange={(event) => set({ milestones: event.target.value.split("\n").map((line) => line.split("|").map((part) => part.trim())).filter(([name]) => name).map(([name, planned, achieved]) => ({ name, planned_date: planned || undefined, achieved_date: achieved || undefined })) })} /></label>
+      </div>
+      <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => void saveSettings()} data-report-settings-save>{text("Save report settings", "Rapportinstellingen opslaan")}</button>
+      <h3>{text("Sentence library", "Zinnenbibliotheek")}</h3>
+      <input type="search" placeholder={text("Filter by code, e.g. W01", "Filter op code, bv. W01")} value={filter} onChange={(event) => setFilter(event.target.value.toUpperCase())} aria-label={text("Filter sentences", "Zinnen filteren")} />
+      <div className="report-sentence-library" data-report-sentences>
+        {variants.map((variant, index) => (!filter || variant.code.startsWith(filter)) ? (
+          <div key={`${variant.code}${variant.letter}`} className="report-sentence-row">
+            <strong>{variant.code}{variant.letter}</strong>
+            <textarea rows={2} value={variant.text} onChange={(event) => update(index, { text: event.target.value })} aria-label={`${variant.code}${variant.letter}`} />
+            <label><input type="checkbox" checked={variant.active} onChange={(event) => update(index, { active: event.target.checked })} /> {text("active", "actief")}</label>
+            <span className="form-helper">{variant.own ? text(`project version ${variant.revision}`, `projectversie ${variant.revision}`) : text("start set", "startset")}</span>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void saveVariant(variant)}>{text("Save", "Opslaan")}</button>
+            {variant.letter === variants.filter((item) => item.code === variant.code).at(-1)?.letter ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => addVariant(variant.code)}>{text("Add variant", "Variant toevoegen")}</button> : null}
+          </div>
+        ) : null)}
+      </div>
+      {message ? <p className="form-helper" role="status">{message}</p> : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+    </details>
+  );
+}

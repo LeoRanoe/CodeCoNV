@@ -184,6 +184,8 @@ import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { createFileOriginResolver, filesForRecord, type FileOriginKind, type FileOriginResolver } from "@/lib/supabase/file-origins";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
 import { ReportTemplatesPanel, type ReportRecordOption } from "@/app/report-templates-panel";
+import { ReportSettingsAdmin } from "@/app/report-settings-admin";
+import { RecordReportExport } from "@/app/record-report-export";
 import {
   saveRecordDrawingPin,
   recordPinLocation,
@@ -6115,6 +6117,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openSms(contractorMessage(entry))}><Smartphone size={15} /> {text("Send as SMS", "Als SMS sturen")}</button>
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openEmail(contractorMessage(entry))}><Mail size={15} /> {text("Send as email", "Als e-mail sturen")}</button>
             <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentPdf } = await import("@/lib/reports/controlled-document-pdf"); await downloadControlledDocumentPdf(entry, history); }} onDownloadWord={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentDocx } = await import("@/lib/reports/controlled-document-docx"); await downloadControlledDocumentDocx(entry, history); }} />
+            <RecordReportExport client={client} projectId={projectId} recordId={entry.id} form={entry.register_type} />
             </MoreActions>
             {onOpenSignoff && (entry.register_type === "change_order" || entry.register_type === "technical_instruction") ? (
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}>{entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
@@ -6525,6 +6528,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   <span><strong>{text("Send to external party", "Stuur naar externe partij")}</strong><small>{text("WhatsApp link · no account needed", "WhatsApp-link · geen account nodig")}</small></span>
                 </button> : null}
                 <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrPdf } = await import("@/lib/reports/ncr-pdf"); await downloadNcrPdf(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} onDownloadWord={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrDocx } = await import("@/lib/reports/ncr-docx"); await downloadNcrDocx(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} />
+                <RecordReportExport client={client} projectId={projectId} recordId={finding.id} form={finding.finding_type === "ncr" ? "ncr" : "issue"} />
                 {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}>{text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
               </MoreActions>
             </div>
@@ -7072,6 +7076,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           canPublish
         />
       ) : null}
+      {reportView === "create" ? <ReportSettingsAdmin client={client} projectId={projectId} /> : null}
       {reportView === "create" ? (
         <section className="period-report-card ui-panel">
           <div className="period-report-copy"><h2>{text("Choose what the client needs", "Kies wat de klant nodig heeft")}</h2></div>

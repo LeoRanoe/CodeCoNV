@@ -65,7 +65,7 @@ export function applyReportFilters(snapshot, filters = {}) {
 /**
  * Reads everything a report needs with the given client and builds the model.
  * @param {import("@supabase/supabase-js").SupabaseClient} client
- * @param {{ projectId: string, type: string, period?: { start: string, end: string }, recordId?: string, options?: Record<string, any>, now?: Date, appUrl?: string, snapshot?: Record<string, any>, canSeeRestricted?: boolean }} request
+ * @param {{ projectId: string, type: string, period?: { start: string, end: string }, recordId?: string, options?: Record<string, any>, now?: Date, appUrl?: string, snapshot?: Record<string, any>, canSeeRestricted?: boolean, permissions?: string[], publishing?: boolean }} request
  */
 export async function buildServerReport(client, request) {
   const type = reportTypeById(request.type);
@@ -99,7 +99,8 @@ export async function buildServerReport(client, request) {
     for (const row of rows) signoffs.set(row.record_id, [...(signoffs.get(row.record_id) ?? []), row]);
   }
   const library = await loadSentenceLibrary(client, request.projectId);
-  const options = request.options ?? {};
+  // B3: names in reports published to the Client Portal are anonymised unless the Project Admin switched it off.
+  const options = { ...(request.options ?? {}), ...(request.publishing && settings.anonymizeOnPublish !== false ? { anonymize: true } : {}) };
   const periodStart = type.record ? "" : request.period.start;
   const choices = options.previousChoices ?? (type.record ? {} : await previousChoices(client, request.projectId, type.id, periodStart));
   const model = buildReportModel({
