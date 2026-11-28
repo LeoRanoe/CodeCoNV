@@ -64,7 +64,7 @@ type Produced = { kind: "file"; bytes: Uint8Array; name: string; mime: string; i
 const publicationTypes = ["daily", "weekly", "monthly", "quality", "hse", "inspection", "delay", "contractor_performance"];
 
 /** One report output made with the caller's own rights; the same work for a direct answer and a background job. */
-async function produce(userClient: SupabaseClient, body: Body, origin: string): Promise<Produced> {
+async function produce(userClient: SupabaseClient, body: Body, origin: string, user: { id: string; email?: string | null }): Promise<Produced> {
   const type = reportTypeById(body.type)!;
   const built = await buildServerReport(userClient, { projectId: body.projectId, type: body.type, period: body.period, recordId: body.recordId, options: body.options, appUrl: origin, publishing: body.output === "issue" && Boolean(body.publishToPartyId) });
   const model = built.model;
@@ -98,7 +98,6 @@ async function produce(userClient: SupabaseClient, body: Body, origin: string): 
   const limit = (model.type.targetMb ?? 25) * 1024 * 1024;
   const warning = rendered.pdf.byteLength > limit || rendered.docx.byteLength > limit ? `The report is larger than ${model.type.targetMb} MB; choose thumbnails or fewer photos.` : "";
   if (body.output === "issue") {
-    const user = (await userClient.auth.getUser()).data.user;
     const issue = await userClient.rpc("issue_report_version", {
       p_project_id: body.projectId, p_report_type: type.id, p_report_key: reportKey(model), p_period_start: model.meta.period.start, p_period_end: model.meta.period.end,
       p_record_id: model.meta.record?.id ?? null, p_record_code: model.meta.record?.recordId ?? null, p_title: `${model.meta.title} · ${model.meta.period.label}`,
@@ -134,7 +133,7 @@ function answer(produced: Produced) {
 export async function POST(request: Request) {
   const requestId = requestIdFrom(request);
   try {
-    const { userClient } = await authenticateStorageRequest(request);
+    const { userClient, user } = await authenticateStorageRequest(request);
     const parsed = requestSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return storageJson({ error: "The report request is incomplete.", issues: parsed.error.issues.map((issue) => issue.message) }, 400);
     const body = parsed.data;
@@ -151,7 +150,7 @@ export async function POST(request: Request) {
       const finish = async (ok: boolean, result: unknown, failure: string | null) => { await userClient.rpc("finish_report_generation_job", { p_job_id: job.id, p_ok: ok, p_result: result, p_failure: failure }); };
       const run = async () => {
         try {
-          const produced = await produce(userClient, body, origin);
+          const produced = await produce(userClient, body, origin, user);
           if (produced.kind === "json") await finish(true, produced.data, null);
           else if (body.background) {
             const stored = await userClient.rpc("store_report_job_file", { p_job_id: job.id, p_file_name: produced.name, p_mime: produced.mime, p_base64: Buffer.from(produced.bytes).toString("base64") });
@@ -172,7 +171,7 @@ export async function POST(request: Request) {
       }
       return answer((await run())!);
     }
-    return answer(await produce(userClient, body, origin));
+    return answer(await produce(userClient, body, origin, user));
   } catch (error) {
     if (error instanceof ConverterUnavailableError) {
       logEvent("error", "api", "report_converter_unavailable", { requestId, error });

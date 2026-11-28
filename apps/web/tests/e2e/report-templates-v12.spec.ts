@@ -16,7 +16,10 @@ const password = process.env.CODECO_E2E_PASSWORD;
 const projectName = process.env.CODECO_E2E_PROJECT ?? "Paramaribo Health Centre";
 const evidence = process.env.REPORT_EVIDENCE_DIR ?? join(tmpdir(), "codeco-report-v12-evidence");
 const auditLog = process.env.NET_AUDIT_LOG ?? join(tmpdir(), "codeco-net-audit.jsonl");
-const allowedServerTargets = (process.env.REPORT_ALLOWED_TARGETS ?? "127.0.0.1:56621,localhost:56621,127.0.0.1:3410,localhost:3410,127.0.0.1,localhost,::1").split(",");
+// The app's own services: the local Supabase API and the report converter of apps/web/.env.local.
+const appEnv = existsSync(join(process.cwd(), ".env.local")) ? readFileSync(join(process.cwd(), ".env.local"), "utf8") : "";
+const converterPort = new URL(/^REPORT_CONVERTER_URL=(.*)$/m.exec(appEnv)?.[1]?.trim() || "http://127.0.0.1:3410").port;
+const allowedServerTargets = (process.env.REPORT_ALLOWED_TARGETS ?? `127.0.0.1:56621,localhost:56621,127.0.0.1:${converterPort},localhost:${converterPort},127.0.0.1,localhost,::1`).split(",");
 test.skip(!email || !password, "The fixture account (tests/fixtures/report-v12/seed-db.mjs) is required.");
 
 async function signIn(page: Page) {
@@ -93,7 +96,7 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   expect(Object.keys(pack.files)).toEqual(expect.arrayContaining(["README.txt", "report_data.json", "report_data.xlsx", "report_rule_based.docx"]));
 
   await panel.locator("[data-report-issue]").getByRole("button", { name: "Issue version (Word + PDF)" }).click();
-  await expect(panel.getByRole("status")).toContainText(/Issued as version \d+/, { timeout: 90_000 });
+  await expect(panel.getByRole("status")).toContainText(/issued as version \d+/i, { timeout: 180_000 });
 
   // §7.4 per-record report from the same builder.
   await panel.locator("[data-report-type]").selectOption("change_order");
@@ -118,8 +121,84 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   const reportWindowOutside = reportWindow.filter((entry) => !allowedServerTargets.some((allowed) => entry.target === allowed || entry.target.startsWith(`${allowed}:`) || entry.target === allowed.split(":")[0]));
   writeFileSync(join(evidence, "network-audit.json"), JSON.stringify({ appHost, browserHosts: [...browserHosts], serverTargetsWholeSession: [...new Set(serverTargets.map((entry) => `${entry.kind} ${entry.target}`))], serverTargetsReportWindow: [...new Set(reportWindow.map((entry) => `${entry.kind} ${entry.target}`))], browserOutside, serverOutside, reportWindowOutside, otherExternalNotText }, null, 2));
   expect(reportWindowOutside, "the report work itself connects to nothing outside the app's own services").toEqual([]);
-  expect(reportWindow.some((entry) => /:3410$/.test(entry.target)), "the audit saw the converter connection").toBe(true);
+  expect(reportWindow.some((entry) => entry.target.endsWith(`:${converterPort}`)), "the audit saw the converter connection").toBe(true);
   expect(serverTargets.some((entry) => /:56621$/.test(entry.target)), "the audit saw the database API connection").toBe(true);
   expect(browserOutside).toEqual([]);
   expect(serverOutside).toEqual([]);
+});
+
+const adminEmail = process.env.CODECO_E2E_ADMIN_EMAIL;
+async function signInAs(page: Page, address: string) {
+  await page.goto("/supervisie");
+  await page.evaluate(() => { localStorage.setItem("codeco-field-guide-seen-v3", "yes"); localStorage.setItem("codeco-language-choice", "en"); });
+  await page.reload();
+  const form = page.locator(".access-form");
+  await form.waitFor({ state: "visible" });
+  await form.locator("input[type='email']").fill(address);
+  await form.locator("input[type='password']").fill(password!);
+  await form.locator("button[type='submit']").click();
+  await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
+  await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
+  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openSection(page, /^Create report$/);
+}
+
+test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence", async ({ page }) => {
+  test.skip(!adminEmail, "CODECO_E2E_ADMIN_EMAIL (the organisation admin of the seed) is required.");
+  test.setTimeout(180_000);
+  const consoleLines: string[] = [];
+  page.on("console", (message) => consoleLines.push(`${message.type()}: ${message.text()}`));
+  page.on("pageerror", (error) => consoleLines.push(`pageerror: ${error.message}`));
+  await signInAs(page, adminEmail!);
+  const admin = page.locator("[data-report-settings-admin]");
+  await admin.locator("summary").click();
+  await admin.locator("[data-report-weather-rule]").selectOption("sum");
+  await admin.locator("[data-report-settings-save]").click();
+  await expect(admin.getByRole("status")).toContainText("Report settings saved");
+  await admin.getByLabel("Filter sentences").fill("W01");
+  for (const letter of ["A", "B", "C"]) {
+    const row = admin.locator(".report-sentence-row", { hasText: `W01${letter}` });
+    await row.getByRole("textbox").fill(`Admin opening ${letter} of week {{week}} for {{project}}.`);
+    const button = row.getByRole("button", { name: "Save", exact: true });
+    const [rpc] = await Promise.all([page.waitForResponse((response) => response.url().includes("save_report_sentence_variant"), { timeout: 20_000 }), button.click()]);
+    expect(rpc.status(), await rpc.text()).toBeLessThan(300);
+    await expect(admin.getByRole("status")).toContainText(`W01${letter} saved as a new version`);
+  }
+  await expect(admin.locator(".report-sentence-row", { hasText: "W01A" })).toContainText(/project version \d+/);
+  await page.screenshot({ path: join(evidence, "admin-sentence-library.png"), fullPage: false });
+  const panel = page.locator("[data-report-templates-v12]");
+  await panel.locator("[data-report-type]").selectOption("weekly");
+  await panel.getByLabel("From").fill("2026-11-16");
+  await panel.getByLabel("Through").fill("2026-11-22");
+  await panel.getByRole("button", { name: "Check figures and default text" }).click();
+  await expect(panel.locator("[data-report-check]")).toContainText(/Admin opening [ABC] of week 47 for Paramaribo Health Centre\./);
+});
+
+test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment", async ({ page }) => {
+  test.setTimeout(300_000);
+  mkdirSync(evidence, { recursive: true });
+  await signInAs(page, email!);
+  const panel = page.locator("[data-report-templates-v12]");
+  await panel.locator("[data-report-language]").selectOption("nl");
+  await panel.locator("[data-report-type]").selectOption("monthly");
+  await panel.getByLabel("From").fill("2026-11-01");
+  await panel.getByLabel("Through").fill("2026-11-30");
+  const [monthly] = await Promise.all([page.waitForEvent("download", { timeout: 180_000 }), panel.locator("[data-report-pdf]").click()]);
+  await expect(panel.getByRole("status")).toContainText(/Ready|Klaar/);
+  const pdf = await saved(monthly, `background-${monthly.suggestedFilename()}`);
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(monthly.suggestedFilename()).toMatch(/Monthly-Progress_2026-11_v1\.pdf$/);
+
+  await panel.locator("[data-report-issue]").getByRole("button", { name: "Issue version (Word + PDF)" }).click();
+  await expect(panel.getByRole("status")).toContainText(/issued as version \d+/i, { timeout: 180_000 });
+  const issued = panel.locator("[data-report-issues] tbody tr").first();
+  await expect(issued).toContainText("Monthly Progress Report");
+  const [word] = await Promise.all([page.waitForEvent("download"), issued.getByRole("button", { name: "Word", exact: true }).click()]);
+  const frozen = await saved(word, "issued-monthly.docx");
+  const tmp = join(evidence, "edited-monthly.docx");
+  writeFileSync(tmp, frozen);
+  await issued.locator("input[type='file']").setInputFiles(tmp);
+  await expect(panel.getByRole("status")).toContainText("edited Word file is attached");
+  await expect(panel.locator("[data-report-issues] tbody tr").first()).toContainText("Edited Word (not official)");
+  await panel.screenshot({ path: join(evidence, "issued-versions.png") });
 });

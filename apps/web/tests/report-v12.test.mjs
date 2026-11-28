@@ -330,3 +330,8 @@ test("O-2 / O-3 the record's drawing pin and the document register reach the mod
   assert.equal(blocks[0].rows.length, 2);
   assert.deepEqual(blocks[2].rows.map((row) => row[0]), ["A-101"], "only the document still under review is outstanding");
 });
+
+test("article before an initialism: 'an EBS power outage', 'a USD payment'", () => {
+  assert.equal(renderSentence(activeVariants(defaultLibrary, "D13").find((variant) => variant.letter === "B").text, { utility: "EBS power", outage_hours: "4" }), "Works were hindered by an EBS power outage lasting 4 hours.");
+  assert.equal(renderSentence("a USD payment", {}), "a USD payment");
+});

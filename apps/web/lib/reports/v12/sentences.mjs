@@ -227,6 +227,9 @@ export function renderSentence(text, values, language = "en") {
   output = output.replace(/\u0000ZERO\u0000(\s+(?:failed|passed|pending|approved|rejected|closed|open)\b)/g, "0$1");
   output = output.replace(/(^|[.;:]\s+)\u0000ZERO\u0000/g, (match, lead) => `${lead}No`);
   output = output.replace(/\u0000ZERO\u0000/g, language === "nl" ? "geen" : "no");
+  // "a EBS power outage" → "an EBS power outage": the article before an initialism read with a vowel sound (A, E, F, H,
+  // I, L, M, N, O, R, S, X are read "ay", "ee", "ef", …); "a USD …" stays.
+  output = output.replace(/\ba (?=[AEFHILMNORSX][A-Z0-9]{1,5}\b)/g, "an ");
   // Durations of exactly one: "1 day", "1 working day", "1 hour".
   output = output.replace(/(^|[^\d.,])1 (working )?(day|hour)s\b/g, "$11 $2$3");
   return output.replace(/\s+/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
