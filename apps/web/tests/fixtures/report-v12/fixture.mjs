@@ -119,3 +119,37 @@ export function snapshot() {
 
 export const project = { id: PROJECT, name: "Paramaribo Health Centre", code: "CDC-2026-014", client: "Ministry of Health", contractors: ["Alpha Bouw N.V.", "Beta Installatie N.V."], startDate: "2026-06-01" };
 export const ids = { A, B, BLOCK_A, BLOCK_B, id };
+
+// ---------------------------------------------------------------- sign-off log (§8, A7)
+import sharp from "sharp";
+const signatureSvg = (label) => `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="120"><path d="M10 90 C 60 10, 110 110, 160 50 S 260 20, 300 80 S 380 60, 410 30" stroke="#1f3a93" stroke-width="5" fill="none"/><text x="12" y="115" font-size="14" fill="#1f3a93" font-family="Arial">${label}</text></svg>`;
+const png = async (label) => `data:image/png;base64,${(await sharp(Buffer.from(signatureSvg(label))).png().toBuffer()).toString("base64")}`;
+export const SIGNATURES = { supervisor: await png("test signature supervisor"), pm: await png("test signature PM"), contractor: await png("test signature contractor"), hse: await png("test signature HSE officer") };
+
+const recordIdOf = (number) => [...registerEntries, ...findings, ...hseEvents, ...inspections].find((row) => (row.entry_number ?? row.finding_number ?? row.event_number ?? row.inspection_number) === number).id;
+let eventSeq = 0;
+const event = (number, action, actor, role, organization, at, signature, extra = {}) => ({
+  id: uuid(5000 + ++eventSeq), record_id: recordIdOf(number), action, actor_name: actor, actor_role: role, actor_organization: organization, created_at: at,
+  signature_image: signature, sequence_number: eventSeq, comments: extra.comments ?? "", submitted_version: { version: extra.version ?? 1 }, ...extra.row,
+});
+
+export function signoffEvents() {
+  return [
+    event("CDC-2026-014-CO-2026-0001", "submit", "S. Supervisor", "Supervisor", "CODECO N.V.", "2026-11-16T13:00:00Z", SIGNATURES.supervisor),
+    event("CDC-2026-014-CO-2026-0001", "approve", "P. Manager", "Project Manager (Supervision)", "CODECO N.V.", "2026-11-18T15:00:00Z", SIGNATURES.pm, { comments: "Approved within contingency." }),
+    event("CDC-2026-014-CO-2026-0002", "submit", "S. Supervisor", "Supervisor", "CODECO N.V.", "2026-11-17T13:00:00Z", SIGNATURES.supervisor),
+    event("CDC-2026-014-NCR-2026-0001", "submit", "S. Supervisor", "Supervisor", "CODECO N.V.", "2026-11-17T09:30:00Z", SIGNATURES.supervisor),
+    event("CDC-2026-014-NCR-2026-0001", "acknowledge", "K. Contractor", "Contractor representative", "Alpha Bouw N.V.", "2026-11-17T16:00:00Z", SIGNATURES.contractor, { comments: "Spacers will be replaced before the pour." }),
+    // A later revision (v2) of the NCR: a report of version 1 must not show this signature (§8 Na wijziging).
+    event("CDC-2026-014-NCR-2026-0001", "verify", "S. Supervisor", "Supervisor", "CODECO N.V.", "2026-11-26T10:00:00Z", SIGNATURES.supervisor, { version: 2 }),
+    event("CDC-2026-014-INC-2026-0001", "submit", "H. Officer", "HSE Officer (Supervision)", "CODECO N.V.", "2026-11-17T15:00:00Z", SIGNATURES.hse),
+    event("CDC-2026-014-INS-2026-0003", "complete", "S. Supervisor", "Supervisor", "CODECO N.V.", "2026-11-18T15:10:00Z", SIGNATURES.supervisor),
+    event("CDC-2026-014-INS-2026-0003", "witness", "K. Contractor", "Contractor representative", "Alpha Bouw N.V.", "2026-11-18T15:12:00Z", SIGNATURES.contractor),
+    event("CDC-2026-014-TI-2026-0001", "submit", "S. Supervisor", "Supervisor", "CODECO N.V.", "2026-11-16T09:00:00Z", SIGNATURES.supervisor),
+  ];
+}
+export function signoffs() {
+  const map = new Map();
+  for (const item of signoffEvents()) map.set(item.record_id, [...(map.get(item.record_id) ?? []), item]);
+  return map;
+}

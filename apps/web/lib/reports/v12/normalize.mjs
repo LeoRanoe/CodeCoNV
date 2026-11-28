@@ -144,6 +144,8 @@ export function normalizeSnapshot(snapshot) {
       description: spec.change_description || spec.detailed_cause || spec.description || details.description,
       remarks: spec.remarks,
     });
+    // A Change Order whose Approval status is still Draft is a concept (R2), whatever the record status says.
+    if (form === "change_order" && text(spec.approval_status) === "Draft") record.isDraft = true;
     records[form].push(record);
   }
 

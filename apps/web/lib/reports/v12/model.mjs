@@ -223,7 +223,10 @@ export function buildReportModel(input) {
   const periodLabel = type.period === "week" ? `Week ${isoWeek(period.start).week} (${formatDate(period.start)} – ${formatDate(period.end)})`
     : type.period === "month" ? monthName(period.start, language)
       : period.start === period.end ? formatDate(period.start) : `${formatDate(period.start)} – ${formatDate(period.end)}`;
-  const periodForFile = recordReport ? record.recordId : type.period === "week" ? isoWeekLabel(period.start) : type.period === "month" ? period.start.slice(0, 7) : period.start === period.end ? period.start : `${period.start}_${period.end}`;
+  // §3 Bestandsnaam: CDC-2026-014_CO-0012_v2 — the record ID without the repeated project code.
+  const projectPrefix = `${input.project.code ?? ""}-`;
+  const shortRecordId = recordReport ? (input.project.code && record.recordId.startsWith(projectPrefix) ? record.recordId.slice(projectPrefix.length) : record.recordId) : "";
+  const periodForFile = recordReport ? shortRecordId : type.period === "week" ? isoWeekLabel(period.start) : type.period === "month" ? period.start.slice(0, 7) : period.start === period.end ? period.start : `${period.start}_${period.end}`;
 
   return {
     schema: modelSchemaVersion,
