@@ -13,7 +13,7 @@ import { useLanguage } from "@/lib/i18n";
  */
 type Settings = {
   logo?: string; companyLine?: string; companyDetails?: string[]; pmIssuedBy?: boolean; anonymizeOnPublish?: boolean; language?: "en" | "nl";
-  thresholds?: Record<string, number>; holidays?: string[]; fx?: { rate?: number; date?: string; from?: string; to?: string }; milestones?: Array<{ name: string; planned_date?: string; achieved_date?: string }>;
+  thresholds?: Record<string, number>; weatherAggregation?: "max_per_day_shift" | "sum"; holidays?: string[]; fx?: { rate?: number; date?: string; from?: string; to?: string }; milestones?: Array<{ name: string; planned_date?: string; achieved_date?: string }>;
 };
 type Variant = { code: string; letter: string; text: string; active: boolean; revision: number; own: boolean };
 
@@ -86,6 +86,12 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
         <label className="form-field"><span>{text("Extra company details (B5, one per line)", "Extra bedrijfsgegevens (B5, één per regel)")}</span><textarea rows={3} value={(settings.companyDetails ?? []).join("\n")} onChange={(event) => set({ companyDetails: event.target.value.split("\n").filter(Boolean) })} /></label>
         <label><input type="checkbox" checked={Boolean(settings.pmIssuedBy)} onChange={(event) => set({ pmIssuedBy: event.target.checked })} /> {text("Project Manager signs the monthly report as Issued by (B2)", "Project Manager tekent het maandrapport als Issued by (B2)")}</label>
         <label><input type="checkbox" checked={settings.anonymizeOnPublish !== false} onChange={(event) => set({ anonymizeOnPublish: event.target.checked })} /> {text("Anonymise names in incident reports published to the Client Portal (B3)", "Namen in incidentrapporten anonimiseren bij publicatie naar het klantportaal (B3)")}</label>
+        <label className="form-field"><span>{text("Rain and hours lost per day", "Regen en uren verlet per dag")}</span>
+          <select value={settings.weatherAggregation ?? "max_per_day_shift"} onChange={(event) => set({ weatherAggregation: event.target.value as Settings["weatherAggregation"] })} data-report-weather-rule>
+            <option value="max_per_day_shift">{text("Highest per shift (several records of one day report the same weather)", "Hoogste per dienst (meerdere records van één dag melden hetzelfde weer)")}</option>
+            <option value="sum">{text("Sum of all Works Ongoing records (§5 literal)", "Som van alle Works Ongoing-records (§5 letterlijk)")}</option>
+          </select>
+        </label>
         <label className="form-field"><span>{text("Report language (B1)", "Rapporttaal (B1)")}</span><select value={settings.language ?? "en"} onChange={(event) => set({ language: event.target.value as "en" | "nl" })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>
         {thresholdLabels.map(([key, en, nl]) => <label key={key} className="form-field"><span>{text(en, nl)}</span><input type="number" value={settings.thresholds?.[key] ?? ""} placeholder={String({ pass_good_pct: 90, pass_weak_pct: 75, trend_pct: 10, workforce_low_pct: 75, lti_milestone_days: 30 }[key])} onChange={(event) => set({ thresholds: { ...(settings.thresholds ?? {}), [key]: Number(event.target.value) } })} /></label>)}
         <label className="form-field"><span>{text("Holidays (YYYY-MM-DD, comma separated)", "Feestdagen (JJJJ-MM-DD, kommagescheiden)")}</span><textarea rows={2} value={(settings.holidays ?? []).join(", ")} onChange={(event) => set({ holidays: event.target.value.split(/[,\s]+/).filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)) })} /></label>

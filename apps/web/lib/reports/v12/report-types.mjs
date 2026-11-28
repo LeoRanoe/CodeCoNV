@@ -165,6 +165,8 @@ export const reportTypeById = (id) => reportTypes.find((type) => type.id === id)
 export const recordReportForForm = {
   change_order: "change_order", ncr: "ncr", hse_incident: "hse_incident", inspection: "inspection", delay_report: "delay_record",
   technical_instruction: "technical_instruction", issue: "issue", agreement: "agreement",
+  // Every other form uses the generic Single record template (§7.8).
+  hse: "single_record", works_ongoing: "single_record", works_completed: "single_record", delivery: "single_record", lessons_learned: "single_record",
 };
 
 /**

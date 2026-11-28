@@ -107,6 +107,12 @@ function grouped(value, decimals, language) {
  * table figure follows it; formatting without an explicit language uses this default.
  */
 let defaultLanguage = "en";
+/**
+ * @template T
+ * @param {string} language
+ * @param {() => T} build
+ * @returns {T}
+ */
 export function withReportLanguage(language, build) {
   const previous = defaultLanguage;
   defaultLanguage = language === "nl" ? "nl" : "en";

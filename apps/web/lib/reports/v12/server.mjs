@@ -10,7 +10,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buildReportModel } from "./model.mjs";
-import { defaultLibrary } from "./sentences.mjs";
+import { libraryFor } from "./sentences.mjs";
 import { reportTypeById } from "./report-types.mjs";
 import { prepareReportAssets } from "./assets.mjs";
 import { renderWordAndPdf } from "./convert.mjs";
@@ -24,16 +24,17 @@ import { addDays } from "./format.mjs";
 const fail = (result) => { if (result?.error) throw Object.assign(new Error(result.error.message), { code: result.error.code }); return result?.data; };
 
 /** The project's library: the approved start set with the project's current own versions (§6.1, A11). */
-export async function loadSentenceLibrary(client, projectId) {
-  const own = fail(await client.from("report_sentence_variants").select("code,letter,language,text,active,revision").eq("project_id", projectId).is("superseded_at", null).eq("language", "en"));
+export async function loadSentenceLibrary(client, projectId, language = "en") {
+  const base = libraryFor(language);
+  const own = fail(await client.from("report_sentence_variants").select("code,letter,language,text,active,revision").eq("project_id", projectId).is("superseded_at", null).eq("language", language === "nl" ? "nl" : "en"));
   const version = fail(await client.rpc("report_sentence_library_version", { p_project_id: projectId })) ?? 0;
-  if (!own?.length) return { ...defaultLibrary, version };
-  const codes = defaultLibrary.codes.map((entry) => {
+  if (!own?.length) return { ...base, version };
+  const codes = base.codes.map((entry) => {
     const variants = new Map(entry.variants.map((variant) => [variant.letter, { ...variant }]));
     for (const row of own.filter((item) => item.code === entry.code)) variants.set(row.letter, { letter: row.letter, text: row.text, active: row.active, revision: row.revision });
     return { ...entry, variants: [...variants.values()].sort((left, right) => left.letter.localeCompare(right.letter)) };
   });
-  return { ...defaultLibrary, codes, version };
+  return { ...base, codes, version };
 }
 
 /** The choices of the previous issued report of the same type (§6.3 middel 2). */
@@ -98,7 +99,31 @@ export async function buildServerReport(client, request) {
     const rows = fail(await client.from("record_signoff_events").select("id,record_id,record_kind,action,actor_name,actor_role,actor_organization,signature_image,comments,return_reason,submitted_version,created_at,sequence_number,stage_role,details").eq("project_id", request.projectId).in("record_id", recordIds.slice(index, index + 200)).order("sequence_number")) ?? [];
     for (const row of rows) signoffs.set(row.record_id, [...(signoffs.get(row.record_id) ?? []), row]);
   }
-  const library = await loadSentenceLibrary(client, request.projectId);
+  const language = request.options?.language ?? settings.language ?? "en";
+  const library = await loadSentenceLibrary(client, request.projectId, language);
+  // O-2: drawing pins of the per-record report's record; O-3: the project's document register (both under RLS).
+  const pins = new Map();
+  const drawingFiles = new Map();
+  if (type.record) {
+    const rows = fail(await client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,note,linked_record_id,status").eq("project_id", request.projectId).neq("status", "void")) ?? [];
+    const fileIds = [...new Set(rows.map((row) => row.drawing_file_id))];
+    const files = fileIds.length ? fail(await client.from("files").select("id,original_name,mime_type,storage_provider,storage_object_key,document_code").in("id", fileIds)) ?? [] : [];
+    for (const file of files) drawingFiles.set(file.id, file);
+    for (const row of rows) {
+      if (!drawingFiles.has(row.drawing_file_id)) continue;
+      const file = drawingFiles.get(row.drawing_file_id);
+      pins.set(row.linked_record_id, [...(pins.get(row.linked_record_id) ?? []), { id: row.id, fileId: row.drawing_file_id, page: row.page_number ?? 1, x: row.x_ratio, y: row.y_ratio, note: row.note ?? "", drawingName: file.document_code || file.original_name }]);
+    }
+  }
+  let documents = [];
+  if (type.id === "documents") {
+    const docs = fail(await client.from("project_documents").select("id,document_number,title,discipline,current_revision_id").eq("project_id", request.projectId).order("document_number")) ?? [];
+    const revisionIds = docs.map((doc) => doc.current_revision_id).filter(Boolean);
+    const revisions = revisionIds.length ? fail(await client.from("project_document_revisions").select("id,revision,review_status,uploaded_at,issue_date").in("id", revisionIds)) ?? [] : [];
+    const byId = new Map(revisions.map((revision) => [revision.id, revision]));
+    documents = docs.map((doc) => { const current = byId.get(doc.current_revision_id) ?? {}; return { number: doc.document_number, title: doc.title, discipline: doc.discipline, revision: current.revision, reviewStatus: current.review_status, received: String(current.uploaded_at ?? current.issue_date ?? "").slice(0, 10) }; })
+      .filter((doc) => !request.period || !doc.received || doc.received <= request.period.end);
+  }
   // B3: names in reports published to the Client Portal are anonymised unless the Project Admin switched it off.
   const options = { ...(request.options ?? {}), ...(request.publishing && settings.anonymizeOnPublish !== false ? { anonymize: true } : {}) };
   const periodStart = type.record ? "" : request.period.start;
@@ -106,10 +131,10 @@ export async function buildServerReport(client, request) {
   const model = buildReportModel({
     type: type.id,
     project: { id: project.id, name: project.name, code: project.code, client: project.client_name ?? parties.find((party) => party.party_type === "client")?.name, contractors: parties.filter((party) => party.active && party.party_type === "contractor").map((party) => party.name), startDate: project.start_date },
-    period: request.period, recordId: request.recordId, snapshot, signoffs, settings, appUrl: request.appUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? "", formFields: specForms,
-    options: { ...options, library, previousChoices: choices, generatedAt: options.generatedAt ?? now.toISOString(), language: options.language ?? settings.language ?? "en" },
+    period: request.period, recordId: request.recordId, snapshot, signoffs, settings, pins, documents, appUrl: request.appUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? "", formFields: specForms,
+    options: { ...options, library, previousChoices: choices, generatedAt: options.generatedAt ?? now.toISOString(), language },
   });
-  return { model, snapshot, signoffs, settings, project, library, permissions };
+  return { model, snapshot, signoffs, settings, project, library, permissions, drawingFiles, anonymized: Boolean(options.anonymize) };
 }
 
 /** The caller's permission codes on the project (public.my_project_permissions). */
@@ -137,7 +162,8 @@ export function photoLoader(snapshot, readFileBytes) {
  */
 export async function renderServerReport(built, { readFileBytes, env = process.env } = {}) {
   const logo = built.settings.logo ?? (await defaultLogo());
-  const assets = await prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes), font: env.REPORT_FONT_FAMILY || "Gadugi" });
+  const loadDrawing = async (block) => { const file = built.drawingFiles?.get(block.fileId); if (!file || !readFileBytes) return null; const bytes = await readFileBytes(file); return bytes ? { bytes, mime: file.mime_type } : null; };
+  const assets = await prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes), loadDrawing, font: env.REPORT_FONT_FAMILY || "Gadugi" });
   const started = Date.now();
   const { docx, pdf } = await renderWordAndPdf(built.model, assets, { env });
   return { docx, pdf, assets, ms: Date.now() - started };

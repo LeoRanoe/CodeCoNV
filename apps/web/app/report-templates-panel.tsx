@@ -18,6 +18,7 @@ import { reportPresetRange, reportPresets } from "@/lib/reports/report-builder.m
  */
 export type ReportRecordOption = { id: string; code: string; title: string; form: string };
 type Filters = Record<string, string | string[]>;
+type Issue = { id: string; report_type: string; title: string; version: number; status: string; issued_at: string; issued_by_name: string | null; docx_file_id: string; pdf_file_id: string; docx_sha256: string; pdf_sha256: string; edited_word: { file_id: string; original_name: string } | null; portal_share_id: string | null };
 type Summary = { title: string; fileName: string; sections: Array<{ id: string; number: number; title: string }>; ruleBasedText: Array<{ code: string; letter: string; text: string }>; keyFigures: Array<[string, string]> };
 
 const offlineQueueKey = "codeco.report-v12.queue";
@@ -90,6 +91,9 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
   const [summary, setSummary] = useState<Summary | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [online, setOnline] = useState(true);
+  const [language, setLanguage] = useState<"en" | "nl">("en");
+  const [retryBody, setRetryBody] = useState<Record<string, unknown> | null>(null);
+  const [issues, setIssues] = useState<Issue[]>([]);
 
   const chooseType = (id: string) => {
     const next = reportTypeById(id) ?? reportTypes[0];
@@ -108,10 +112,10 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     ...(type.record ? { recordId } : { period }),
     options: {
       sections, photoMode, maxPhotosPerRecord, remarks: Object.fromEntries(Object.entries(remarks).filter(([, value]) => value.trim())),
-      ownText: { executiveSummary: ownSummary, narrative: ownNarrative }, filters, anonymize, includePhotos: !withoutPhotos,
+      ownText: { executiveSummary: ownSummary, narrative: ownNarrative }, filters, anonymize, includePhotos: !withoutPhotos, language,
     },
     ...extra,
-  }), [projectId, type, recordId, period, sections, photoMode, maxPhotosPerRecord, remarks, ownSummary, ownNarrative, filters, anonymize, withoutPhotos]);
+  }), [projectId, type, recordId, period, sections, photoMode, maxPhotosPerRecord, remarks, ownSummary, ownNarrative, filters, anonymize, withoutPhotos, language]);
 
   const call = useCallback(async (body: Record<string, unknown>) => {
     const token = await validAccessToken(client);
@@ -133,9 +137,43 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
   };
   const fileName = (response: Response, fallback: string) => /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? fallback;
 
+  const fetchIssues = useCallback(() => client.from("report_issues").select("id,report_type,title,version,status,issued_at,issued_by_name,docx_file_id,pdf_file_id,docx_sha256,pdf_sha256,edited_word,portal_share_id").eq("project_id", projectId).order("issued_at", { ascending: false }).limit(20), [client, projectId]);
+  const applyIssues = useCallback((result: Awaited<ReturnType<typeof fetchIssues>>) => { if (!result.error) setIssues((result.data ?? []) as Issue[]); }, []);
+  const loadIssues = useCallback(async () => applyIssues(await fetchIssues()), [fetchIssues, applyIssues]);
+  useEffect(() => { let alive = true; void fetchIssues().then((result) => { if (alive) applyIssues(result); }); return () => { alive = false; }; }, [fetchIssues, applyIssues]);
+
+  /** A stored file (frozen issue or background result) through the normal file route, with the user's rights. */
+  const downloadStored = useCallback(async (fileId: string, name: string) => {
+    const token = await validAccessToken(client);
+    const response = await fetch(`/api/storage/files/${fileId}?download=1`, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error(text("The file could not be downloaded.", "Het bestand kon niet worden gedownload."));
+    save(await response.blob(), name);
+  }, [client, text]);
+
+  /** §10 Wachtrij: follow a background job until it is ready (or failed), then hand over its files. */
+  const follow = useCallback(async (jobId: string, body: Record<string, unknown>) => {
+    const started = Date.now();
+    for (;;) {
+      const row = await client.from("report_generation_jobs").select("status,result,failure_reason").eq("id", jobId).maybeSingle();
+      const job = row.data as { status: string; result: { files?: Array<{ id: string; name: string }>; issue?: { version: number }; warning?: string } | null; failure_reason: string | null } | null;
+      if (job?.status === "done") {
+        for (const file of job.result?.files ?? []) await downloadStored(file.id, file.name);
+        if (job.result?.issue) { setMessage(text(`Ready: issued as version ${job.result.issue.version}${body.publishToPartyId ? " and published to the Client Portal" : ""}.`, `Klaar: uitgegeven als versie ${job.result.issue.version}${body.publishToPartyId ? " en gepubliceerd in het klantportaal" : ""}.`)); await loadIssues(); }
+        else setMessage(job.result?.warning || text("Ready.", "Klaar."));
+        setRetryBody(null);
+        return;
+      }
+      if (job?.status === "failed") { setError(job.failure_reason ?? text("The report failed.", "Het rapport is mislukt.")); setRetryBody(body); setMessage(""); return; }
+      setMessage(text(`The report is being made in the background (${Math.round((Date.now() - started) / 1000)} s). You can keep working.`, `Het rapport wordt op de achtergrond gemaakt (${Math.round((Date.now() - started) / 1000)} s). Je kunt doorwerken.`));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }, [client, downloadStored, loadIssues, text]);
+
   /** §3 Offline: without a connection the request waits; it is made as soon as the tablet is online again. */
   const perform = useCallback(async (label: string, output: string, extra: Record<string, unknown> = {}, queued = false) => {
-    const body = request(output, extra);
+    // Heavy work (a monthly report file, any issue or publication) runs as a background job with a visible status.
+    const background = output === "issue" || (type.id === "monthly" && ["pdf", "docx", "xlsx", "zip"].includes(output));
+    const body = request(output, background ? { idempotencyKey: crypto.randomUUID(), ...extra, background: true } : extra);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       const queue = JSON.parse(localStorage.getItem(offlineQueueKey) ?? "[]") as unknown[];
       localStorage.setItem(offlineQueueKey, JSON.stringify([...queue, { label, body }]));
@@ -147,6 +185,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     setMessage(text("The report is being made on the server…", "Het rapport wordt op de server gemaakt…"));
     try {
       const response = await call(body);
+      if (background) { const payload = await response.json(); setBusy(""); await follow(payload.job.id, body); return; }
       const warning = response.headers.get("x-report-warning");
       if (output === "summary") setSummary(await response.json());
       else if (output === "preview") { setPreviewUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(new Blob([new Uint8Array(0)], { type: "application/pdf" })); }); const blob = await response.blob(); setPreviewUrl(URL.createObjectURL(blob)); }
@@ -159,7 +198,27 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     } finally {
       setBusy("");
     }
-  }, [request, call, text]);
+  }, [request, call, text, type.id, follow]);
+
+  const retry = async () => {
+    if (!retryBody) return;
+    setError("");
+    try { const response = await call(retryBody); const payload = await response.json(); await follow(payload.job.id, retryBody); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+  };
+  const attachEdited = async (issue: Issue, file: File | undefined) => {
+    if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    const result = await client.rpc("attach_edited_word", { p_issue_id: issue.id, p_file_name: file.name, p_docx_base64: btoa(binary), p_note: null });
+    if (result.error) setError(result.error.message); else { setMessage(text("The edited Word file is attached to this issue (not the official version).", "Het aangepaste Word-bestand is bij deze uitgave gevoegd (niet de officiële versie).")); await loadIssues(); }
+  };
+  const withdraw = async (issue: Issue) => {
+    const reason = window.prompt(text("Reason for withdrawing this issue", "Reden om deze uitgave in te trekken"));
+    if (!reason || reason.trim().length < 3) return;
+    const result = await client.rpc("withdraw_report_issue", { p_issue_id: issue.id, p_reason: reason.trim() });
+    if (result.error) setError(result.error.message); else await loadIssues();
+  };
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -210,6 +269,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     <section className="ui-panel report-templates-v12" data-report-templates-v12 aria-label={text("Report templates", "Rapportsjablonen")}>
       <div className="period-report-copy"><h2>{text("Word and PDF report", "Rapport in Word en PDF")}</h2></div>
       {!online ? <p className="form-helper" role="status">Rapport wordt gemaakt zodra er verbinding is</p> : null}
+      <label className="form-field"><span>{text("Report language", "Rapporttaal")}</span>
+        <select value={language} onChange={(event) => setLanguage(event.target.value as "en" | "nl")} data-report-language>
+          <option value="en">English</option><option value="nl">Nederlands</option>
+        </select>
+      </label>
       <label className="form-field"><span>{text("Report type", "Rapporttype")}</span>
         <select value={type.id} onChange={(event) => chooseType(event.target.value)} data-report-type>
           {reportTypes.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -290,20 +354,42 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
       </div>
       {canIssue ? (
         <div className="report-templates-actions" data-report-issue>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue", { idempotencyKey: crypto.randomUUID() })}>{text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}>{text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
           {canPublish && clientParties.length ? (
             <>
               <select value={publishParty} onChange={(event) => setPublishParty(event.target.value)} aria-label={text("Client", "Opdrachtgever")}>
                 <option value="">{text("Client portal of…", "Klantportaal van…")}</option>
                 {clientParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
               </select>
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled || !publishParty} onClick={() => void perform("issue", "issue", { idempotencyKey: crypto.randomUUID(), publishToPartyId: publishParty })} data-report-publish><Send size={15} />{text("Publish to Client Portal", "Publiceren naar klantportaal")}</button>
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled || !publishParty} onClick={() => void perform("issue", "issue", { publishToPartyId: publishParty })} data-report-publish><Send size={15} />{text("Publish to Client Portal", "Publiceren naar klantportaal")}</button>
             </>
           ) : null}
         </div>
       ) : null}
       {busy ? <p className="form-helper" role="status"><Loader2 size={14} className="spin" /> {message}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {retryBody ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void retry()} data-report-retry>{text("Try again", "Opnieuw proberen")}</button> : null}
+      {issues.length ? (
+        <details className="report-issues" data-report-issues open>
+          <summary>{text("Issued versions", "Uitgegeven versies")}</summary>
+          <table>
+            <thead><tr><th>{text("Report", "Rapport")}</th><th>{text("Version", "Versie")}</th><th>{text("Status", "Status")}</th><th>{text("Issued", "Uitgegeven")}</th><th>{text("Files", "Bestanden")}</th></tr></thead>
+            <tbody>{issues.map((issue) => (
+              <tr key={issue.id} data-issue-version={issue.version}>
+                <td>{issue.title}</td><td>v{issue.version}</td><td>{issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "klantportaal")}` : ""}</td>
+                <td>{new Date(issue.issued_at).toLocaleString()} · {issue.issued_by_name ?? ""}</td>
+                <td>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadStored(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}>PDF</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadStored(issue.docx_file_id, `v${issue.version}.docx`)} title={`SHA-256 ${issue.docx_sha256}`}>Word</button>
+                  {issue.edited_word ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadStored(issue.edited_word!.file_id, issue.edited_word!.original_name)}>{text("Edited Word (not official)", "Aangepast Word (niet officieel)")}</button> : null}
+                  {canIssue && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md">{text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" hidden onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
+                  {canIssue && issue.status !== "withdrawn" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void withdraw(issue)}>{text("Withdraw", "Intrekken")}</button> : null}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </details>
+      ) : null}
       {previewUrl ? <iframe className="report-preview-pdf" title={text("Report preview (PDF)", "Voorbeeld van het rapport (PDF)")} src={previewUrl} style={{ width: "100%", height: 720, border: "1px solid var(--line, #ddd)" }} /> : null}
     </section>
   );

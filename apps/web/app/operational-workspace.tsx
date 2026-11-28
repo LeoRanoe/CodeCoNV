@@ -4500,6 +4500,7 @@ function ProjectOperations({
             onOpen: () => viewInspection(inspection),
             onEdit: inspection.status !== "cancelled" ? () => { void resumeInspection(inspection); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined,
             editLabel: inspection.status === "in_progress" || inspection.status === "planned" ? text("Fill in checklist", "Checklist invullen") : undefined,
+            actions: inspection.status !== "planned" ? <RecordReportExport client={client} projectId={projectId} recordId={inspection.id} form="inspection" /> : undefined,
             onWithdraw: inspection.status !== "cancelled" ? () => withdrawRecord({ kind: "inspection", id: inspection.id, code: inspection.inspection_number, title: inspection.title, status: inspection.status, meta: recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids) }) : undefined,
           }))} />
         </section>
@@ -5004,6 +5005,7 @@ function ProjectOperations({
             tone: event.severity === "critical" ? "red" : event.status === "closed" ? "green" : "",
             onOpen: () => viewHse(event),
             onEdit: event.status !== "cancelled" ? () => editHse(event) : undefined,
+            actions: <RecordReportExport client={client} projectId={projectId} recordId={event.id} form={["incident", "near_miss", "stop_work"].includes(event.event_type) ? "hse_incident" : "hse"} />,
             onWithdraw: event.status !== "cancelled" ? () => withdrawRecord({ kind: "hse", id: event.id, code: event.event_number, title: event.title, status: event.status, meta: recordContextLabel(event.building_id, event.location_node_id, event.building_ids), description: event.description }) : undefined,
           }))} />
           </SavedRecordsFold>

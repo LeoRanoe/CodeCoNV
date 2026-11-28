@@ -138,7 +138,7 @@ export function computeKpis(records, { start, end, cutoff, holidays = [], projec
     entry.records += 1;
     weatherDays.set(row.day, entry);
   }
-  const weatherList = [...weatherDays.values()].map(({ shifts, ...day }) => day);
+  const weatherList = [...weatherDays.values()].map((day) => ({ day: day.day, weather: day.weather, shift: day.shift, rain: day.rain, hoursLost: day.hoursLost, records: day.records }));
   const rainTotal = weatherList.some((day) => day.rain !== null) ? sum(weatherList.map((day) => day.rain)) : null;
   const hoursLost = weatherList.some((day) => day.hoursLost !== null) ? sum(weatherList.map((day) => day.hoursLost)) : (weatherList.length ? 0 : null);
 
