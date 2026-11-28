@@ -2122,16 +2122,17 @@ test("covers section 4.3 of the product plan on the workforce screen", async () 
   assert.match(register, /export type VisitorRow/);
   assert.match(register, /Visitors \(not counted\)/);
   assert.match(app, /entryType: "visitor" as const/);
-  // Toelichting bij afwijkende bezetting: the deviation is signalled, the reason goes in Remarks, never required.
-  assert.match(register, /workforce-deviation-list/);
+  // The deviation signal had no source in the v5 package (Excel v5.0, Word v2.0, mockup 04) and is gone (WF-H194);
+  // Remarks stay optional.
+  assert.doesNotMatch(register, /workforce-deviation-list/);
   assert.match(register, /\{text\("Remarks", "Opmerkingen"\)\}/);
   assert.match(register, /filledBuildings\.length \? "" : text\("Workers on site"/);
   assert.match(dataLayer, /notes: row\.notes\?\.trim\(\) \|\| null/);
 
-  // Automatisering: vorige werkdag kopiëren, het totaal, en grote afwijkingen signaleren.
+  // Automatisering: "Copy yesterday" (Excel Auto-fill & Visibility row 71: rows without the numbers) and the total.
   assert.match(dataLayer, /export async function loadPreviousWorkdayAttendance/);
   assert.match(register, /workforceHeadcount/);
-  assert.match(register, /workforceDeviations/);
+  assert.match(register, /\{ \.\.\.row, count: 0, spec: undefined \}/);
   assert.match(register, /workforce-total/);
 
   // The columns the screen writes have a migration, and it stays additive: a column that

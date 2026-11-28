@@ -69,13 +69,6 @@ async function openNcr(page: Page) {
   await expect(page.locator("[data-sheet-form='ncr']")).toBeVisible();
 }
 
-const linkInspection = async (page: Page) => {
-  const picker = page.locator("[data-sheet-form='ncr'] [data-spec-field='related_inspection']");
-  await picker.locator("select").selectOption({ index: 1 });
-  await expect(picker.locator(".spec-record-chip")).toBeVisible();
-  return picker;
-};
-
 // Excel v5.0 NCR row 10: "AUTO from the Related inspection (12) ... Editable dropdown only when neither gives a
 // discipline." The linked inspection's discipline is shown read-only, and it replaces one chosen before linking.
 test("an NCR linked to an inspection takes its discipline, read-only", async ({ page }, testInfo) => {
@@ -101,6 +94,9 @@ test("a discipline chosen before linking gives way to the inspection's", async (
   const select = form.locator("[data-spec-field='discipline'] select");
   const own = await select.locator("option").evaluateAll((options, wanted) => options.map((option) => (option as HTMLOptionElement).value).find((value) => value && value !== wanted), discipline);
   await select.selectOption(own!);
-  await linkInspection(page);
+  const picker = form.locator("[data-spec-field='related_inspection']");
+  await picker.locator(".spec-record-search input").fill(inspection!.inspection_number);
+  await picker.locator("select").selectOption({ index: 1 });
+  await expect(picker.locator(".spec-record-chip")).toContainText(inspection!.inspection_number);
   await expect(form.locator("[data-spec-readonly='discipline']")).toContainText(discipline);
 });

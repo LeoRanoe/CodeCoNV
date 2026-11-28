@@ -591,7 +591,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // Change Order row 16 (v5.0): not chosen in the form. Submitting sets Pending PM Approval; the Project
     // Manager's approval action sets Approved / Rejected / Returned (record_signoff_action).
     { key: "approval_status", label: w("Approval status", "Goedkeuringsstatus"), kind: "select", options: catalogue.changeApprovalStatuses, initial: "Draft", derived: true, decision: decisionStatuses, hint: w("Set by the submission and the Project Manager's approval action.", "Volgt uit de indiening en de goedkeuringsactie van de projectmanager.") },
-    { key: "approved_by", label: w("Approved by", "Goedgekeurd door"), kind: "text", auto: true },
+    { key: "approved_by", label: w("Approved by", "Goedgekeurd door"), kind: "text", auto: true, visible: when(filled("approved_by")) },
     { key: "approved_on", label: w("Approval date", "Datum goedkeuring"), kind: "date", auto: true, visible: when(filled("approved_on")) },
     { key: "instruction_to_proceed", label: w("Instruction to proceed", "Opdracht tot uitvoering"), kind: "select", options: catalogue.instructionToProceed, required: true, initial: "Not Issued" },
     relatedRecord(w("Related records", "Gekoppelde registraties")),
@@ -634,7 +634,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     discipline("discipline", false, w("Discipline", "Discipline")),
     person("action_owner", w("Action owner", "Actiehouder")),
     { key: "review_status", label: w("Review status", "Beoordelingsstatus"), kind: "select", options: catalogue.lessonReviewStatuses, initial: "Draft", derived: true, hint: w("Set by the workflow: submitting the lesson shares it with every project of the organisation; there is no review step.", "Volgt uit de werkstroom: een ingediende les wordt direct gedeeld met alle projecten van de organisatie; er is geen beoordelingsstap.") },
-    { key: "reviewed_by", label: w("Reviewed by", "Beoordeeld door"), kind: "text", auto: true },
+    // No review step for a lesson (decision D-21, mockup 13): an older record that holds a reviewer still shows it.
+    { key: "reviewed_by", label: w("Reviewed by", "Beoordeeld door"), kind: "text", auto: true, visible: when(filled("reviewed_by")) },
   ],
   agreement: [
     { key: "agreement_at", label: w("Meeting / agreement date", "Datum overleg / afspraak"), kind: "datetime", required: true },

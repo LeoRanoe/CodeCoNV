@@ -59,7 +59,10 @@ async function rowLabels(page: Page, form: string) {
   return page.locator(`[data-sheet-form='${form}'] .sheet-title-row, [data-sheet-form='${form}'] .sheet-cell`).evaluateAll((rows) => rows.map((row) => {
     // A sheet row with several controls is headed by its sheet label or its first control's.
     const label = row.querySelector(".sheet-slot-label") ?? row.querySelector("legend") ?? row.querySelector("label") ?? row.querySelector("span");
-    return (label?.textContent ?? "").replace(/\s*\*\s*$/, "").trim();
+    // A field filled by the system (a locked "Auto" value) is headed by the same label.
+    const copy = label?.cloneNode(true) as HTMLElement | undefined;
+    copy?.querySelectorAll(".form-auto-tag").forEach((tag) => tag.remove());
+    return (copy?.textContent ?? "").replace(/\s*\*\s*$/, "").trim();
   }).filter(Boolean));
 }
 
