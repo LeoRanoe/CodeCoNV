@@ -112,3 +112,110 @@ test("G10 week and month boundaries are taken from the project day", async () =>
   assert.deepEqual(defaultPeriodFor(reportTypeById("monthly"), lastOfMonth), { start: "2026-10-01", end: "2026-10-31" });
   assert.deepEqual(defaultPeriodFor(reportTypeById("monthly"), projectDayOf("2026-12-01T03:00:00Z")), { start: "2026-11-01", end: "2026-11-30" });
 });
+
+// ---------------------------------------------------------------- G07
+const allOptions = ["photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse", "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr", "deadlines", "hse_incident", "agreements_made", "lessons_learned", "document_register"];
+const ncrId = "CDC-2026-014-NCR-2026-0001";
+const ncrNumbers = /CDC-2026-014-NCR-2026-\d{4}/;
+
+test("G07 one form switched off inside a shared section: the section stays, the form's records are gone from Word, Excel and the ZIP", async () => {
+  const all = build("weekly", { options: { forms: allOptions } });
+  assert.match(JSON.stringify(all.sections), ncrNumbers, "with every form the open NCRs are in the weekly report");
+  const model = build("weekly", { options: { forms: allOptions.filter((id) => id !== "ncr") } });
+  assert.ok(model.sections.some((section) => section.id === "quality"), "Quality (inspections & NCRs) stays for the inspections");
+  assert.doesNotMatch(JSON.stringify(model.sections), ncrNumbers, "no NCR in any section");
+  const assets = await prepareReportAssets(model, {});
+  const docx = await renderReportDocx(model, assets);
+  const pack = await buildDataPackage(model, { docx, signoffs: fixture.signoffs(), includePhotos: false });
+  const parts = await zipText(pack.bytes);
+  // The NCR records themselves are gone (an inspection may still name its NCR reference in its own fields).
+  for (const [part, text] of Object.entries(parts)) for (const title of ["Rebar cover too small", "Old formwork tolerance"]) assert.ok(!text.includes(title), `NCR "${title}" not in ${part}`);
+  assert.ok(Object.values(parts).join("").includes("NCR reference"), "the inspection keeps its own NCR reference field");
+  const data = reportDataJson(model, { signoffs: fixture.signoffs() });
+  assert.ok(data.sections.every((section) => section.records.every((record) => record.form !== "ncr")));
+});
+
+test("G07 an explicitly empty selection keeps only the parts without form records, numbered 1..n", () => {
+  const model = build("weekly", { options: { forms: [] } });
+  assert.deepEqual(model.sections.map((section) => `${section.number} ${section.id}`), ["1 summary", "2 weather", "3 signature"]);
+  const none = build("weekly", { options: { sections: [] } });
+  assert.deepEqual(none.sections.map((section) => section.id), ["signature"], "an explicitly empty section list is no sections (only the sign-off)");
+  const absent = build("weekly", {});
+  assert.equal(absent.sections.length, 14, "no selection at all: every section");
+});
+
+test("G07 sections without a selected form are left out and the rest is numbered without gaps", () => {
+  const model = build("weekly", { options: { forms: allOptions.filter((id) => !["delays", "change_order", "photos"].includes(id)) } });
+  const ids = model.sections.map((section) => section.id);
+  for (const gone of ["delays", "change_orders", "photos"]) assert.ok(!ids.includes(gone), `${gone} left out`);
+  assert.deepEqual(model.sections.map((section) => section.number), model.sections.map((_, index) => index + 1));
+  // The same selection through a saved template gives the same report (scheduled output).
+  return import("../lib/reports/v12/scheduled.mjs").then(({ scheduledOptions }) => {
+    const scheduled = build("weekly", { options: scheduledOptions({ v12: { forms: allOptions.filter((id) => !["delays", "change_order", "photos"].includes(id)) } }) });
+    assert.deepEqual(scheduled.sections.map((section) => `${section.number} ${section.id}`), model.sections.map((section) => `${section.number} ${section.id}`));
+  });
+});
+
+test("G07 a per-record report is its own record whatever the form selection", () => {
+  const model = build("ncr", { recordId: ncrId, options: { forms: [] } });
+  assert.equal(model.meta.record.recordId, ncrId);
+});
+
+// ---------------------------------------------------------------- G08
+test("G08 a photo is a Single record: its Record ID, its fields and the photo itself", () => {
+  const model = build("single_record", { recordId: "CDC-2026-014-PH-2026-0001" });
+  assert.equal(model.meta.record.recordId, "CDC-2026-014-PH-2026-0001");
+  assert.equal(model.meta.record.form, "photo");
+  const photos = model.sections.flatMap((section) => section.blocks).filter((block) => block.kind === "photos").flatMap((block) => block.photos);
+  assert.equal(photos.length, 1, "the photo itself is in the report");
+});
+
+test("G08 a workforce record is a Single record: every row of its day report and the total", () => {
+  const snapshot = fixture.snapshot();
+  const report = snapshot.day_reports.find((row) => snapshot.attendance.filter((entry) => entry.day_report_id === row.id).length > 1) ?? snapshot.day_reports[0];
+  const rows = snapshot.attendance.filter((entry) => entry.day_report_id === report.id);
+  const model = build("single_record", { recordId: report.workforce_number, snapshot });
+  assert.equal(model.meta.record.form, "workforce");
+  const tableBlock = model.sections.flatMap((section) => section.blocks).find((block) => block.kind === "table" && block.columns.join() === "Contractor,Discipline,Workers");
+  assert.ok(tableBlock, "the headcount table");
+  assert.equal(tableBlock.rows.length, rows.length + 1);
+  assert.equal(tableBlock.rows.at(-1)[2], String(rows.reduce((sum, row) => sum + Number(row.headcount ?? 0), 0)));
+});
+
+// ---------------------------------------------------------------- G09
+test("G09 every record link in the report opens the record in its own module", async () => {
+  const { screenFromSearch } = await import("../lib/navigation/screen-url.mjs");
+  const model = build("weekly", { options: { forms: allOptions } });
+  const links = [...new Set(JSON.stringify(model).match(/https:\/\/app\.example\.test\/supervisie\?[^"\\]+/g) ?? [])];
+  assert.ok(links.length > 5, `links found: ${links.length}`);
+  const snapshot = fixture.snapshot();
+  const formOf = new Map([
+    ...snapshot.findings.map((row) => [row.id, row.finding_type === "ncr" ? "ncr" : "findings"]),
+    ...snapshot.inspections.map((row) => [row.id, "inspections"]),
+    ...snapshot.hse_events.map((row) => [row.id, "hse"]),
+    ...snapshot.register_entries.map((row) => [row.id, "registers"]),
+    ...(snapshot.visual_captures ?? []).map((row) => [row.id, "files"]),
+    ...(snapshot.attendance ?? []).map((row) => [row.id, "workforce"]),
+  ]);
+  for (const link of links) {
+    const screen = screenFromSearch(new URL(link).search);
+    assert.equal(screen.project, fixture.project.id);
+    assert.ok(screen.record, link);
+    if (formOf.has(screen.record)) {
+      assert.equal(screen.nav, "project", link);
+      assert.equal(screen.tab, formOf.get(screen.record), link);
+    } else assert.equal(screen.nav, "acties", `an action opens in the action centre: ${link}`);
+  }
+});
+
+test("G09 the Word file (and the PDF made from it) carries the same record links", async () => {
+  const model = build("weekly", { options: { forms: allOptions } });
+  const assets = await prepareReportAssets(model, {});
+  const docx = await renderReportDocx(model, assets);
+  const zip = await JSZip.loadAsync(docx);
+  const rels = await zip.file("word/_rels/document.xml.rels").async("string");
+  const targets = [...rels.matchAll(/Target="([^"]+)"[^>]*TargetMode="External"/g)].map((match) => match[1].replace(/&amp;/g, "&"));
+  assert.ok(targets.length > 5, `hyperlinks: ${targets.length}`);
+  for (const target of targets) assert.match(target, /\/supervisie\?project=[^&]+&nav=(project&tab=[a-z]+|acties)&record=[^&]+$/);
+  assert.ok(targets.some((target) => target.includes("&tab=ncr&")) && targets.some((target) => target.includes("&tab=findings&")), targets.join("\n"));
+});

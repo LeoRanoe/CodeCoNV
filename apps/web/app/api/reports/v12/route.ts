@@ -36,6 +36,8 @@ const requestSchema = z.object({
   publishToPartyId: z.uuid().optional(),
   options: z.object({
     sections: z.array(z.string().max(40)).max(40).optional(),
+    // G07: the builder's form checkboxes (Word §11.1), the same selection for every output.
+    forms: z.array(z.string().max(40)).max(40).optional(),
     photoMode: z.enum(["none", "thumbnails", "large"]).optional(),
     maxPhotosPerRecord: z.number().int().min(0).max(50).optional(),
     photosPerPage: z.union([z.literal(2), z.literal(4)]).optional(),

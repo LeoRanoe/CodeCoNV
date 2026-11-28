@@ -7138,6 +7138,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           projectId={projectId}
           today={today}
           filters={{ ...(periodFilter as Record<string, string | string[]>), ...Object.fromEntries(Object.entries(reportScope).filter(([key, value]) => value && !(key === "state" && value === "all"))) }}
+          forms={includedClientOptions}
           records={reportRecordOptions(data)}
           clientParties={parties.filter((party) => party.type === "client").map((party) => ({ id: party.id, name: party.name }))}
           canIssue
@@ -7704,5 +7705,10 @@ function reportRecordOptions(data: OperationSnapshot): ReportRecordOption[] {
     ...data.hseEvents.map((event) => ({ id: event.id, code: event.event_number, title: event.title, form: incident.has(event.event_type) ? "hse_incident" : "hse" })),
     ...data.inspections.map((inspection) => ({ id: inspection.id, code: inspection.inspection_number, title: inspection.title, form: "inspection" })),
     ...data.registerEntries.map((entry) => ({ id: entry.id, code: entry.entry_number, title: entry.title, form: entry.register_type === "delay_report" ? "delay_report" : entry.register_type === "delivery" ? "delivery" : entry.register_type })),
+    // G08: Photos and Workforce are Single records too. A photo by its Record ID; a workforce record is one day report's
+    // headcount rows together, under its <PROJECT>-WF-<YYYY>-<NNNN> Record ID.
+    ...data.visualCaptures.filter((capture) => capture.capture_number).map((capture) => ({ id: capture.capture_number!, code: capture.capture_number!, title: capture.title, form: "photo" })),
+    ...(data.dayReports ?? []).filter((report) => report.workforce_number && (data.attendance ?? []).some((row) => String(row.day_report_id) === report.id && String(row.entry_type ?? "workforce") === "workforce"))
+      .map((report) => ({ id: report.workforce_number!, code: report.workforce_number!, title: `Workforce ${report.report_date}`, form: "workforce" })),
   ];
 }

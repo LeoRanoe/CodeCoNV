@@ -8,6 +8,7 @@ import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
 import { reportTypes, reportTypeById, defaultPeriodFor } from "@/lib/reports/v12/report-types.mjs";
 import { reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
+import { optionForms } from "@/lib/reports/v12/form-selection.mjs";
 import { enqueueReport, flushReportQueue, queueKey, queuedOutputs, readQueue, type QueuedReport } from "@/lib/reports/v12/offline-queue.mjs";
 
 /**
@@ -59,11 +60,13 @@ async function fileToOwnText(file: File) {
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-export function ReportTemplatesPanel({ client, projectId, today, filters, records, clientParties, canIssue, canPublish, initialType, initialRecordId }: {
+export function ReportTemplatesPanel({ client, projectId, today, filters, forms, records, clientParties, canIssue, canPublish, initialType, initialRecordId }: {
   client: SupabaseClient;
   projectId: string;
   today: string;
   filters: Filters;
+  /** G07: the forms ticked under "Include in this report"; absent means every form. */
+  forms?: string[];
   records: ReportRecordOption[];
   clientParties: Array<{ id: string; name: string }>;
   canIssue: boolean;
@@ -126,9 +129,10 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     options: {
       sections, photoMode, maxPhotosPerRecord, remarks: Object.fromEntries(Object.entries(remarks).filter(([, value]) => value.trim())),
       ownText: { executiveSummary: ownSummary, narrative: ownNarrative }, filters, anonymize, includePhotos: !withoutPhotos, language,
+      ...(forms ? { forms } : {}),
     },
     ...extra,
-  }), [projectId, type, recordId, period, sections, photoMode, maxPhotosPerRecord, remarks, ownSummary, ownNarrative, filters, anonymize, withoutPhotos, language]);
+  }), [projectId, type, recordId, period, sections, photoMode, maxPhotosPerRecord, remarks, ownSummary, ownNarrative, filters, forms, anonymize, withoutPhotos, language]);
 
   const call = useCallback(async (body: Record<string, unknown>) => {
     const token = await validAccessToken(client);
@@ -279,7 +283,8 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
   const saveTemplate = async () => {
     const name = window.prompt(text("Template name", "Naam van het sjabloon"), type.label);
     if (!name || name.trim().length < 2) return;
-    const settings = { reportChoice: type.id, forms: [], preset: type.period ?? "custom", label: type.label, filter: filters, photoMode, v12: { sections, maxPhotosPerRecord } };
+    // G05/G07: the template keeps everything the scheduled report needs to be the same report as this one.
+    const settings = { reportChoice: type.id, forms: forms ?? [], preset: type.period ?? "custom", label: type.label, filter: filters, photoMode, v12: { sections, maxPhotosPerRecord, language, anonymize, ...(forms ? { forms } : {}) } };
     const result = await client.from("report_templates").insert({ project_id: projectId, name: name.trim(), settings });
     if (result.error) setError(result.error.message); else setMessage(text("Template saved; plan it under Schedules.", "Sjabloon opgeslagen; plan het in onder Inplannen."));
   };
@@ -332,6 +337,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
           </div>
         </>
       )}
+      {forms && !type.record ? (
+        <p className="form-helper" data-report-forms={forms.length}>{forms.length
+          ? text(`Forms in this report: ${forms.length} of ${Object.keys(optionForms).length}, as ticked under "Include in this report". Sections without a ticked form are left out.`, `Formulieren in dit rapport: ${forms.length} van ${Object.keys(optionForms).length}, zoals aangevinkt onder "Opnemen in dit rapport". Onderdelen zonder aangevinkt formulier vervallen.`)
+          : text("No forms are ticked under \"Include in this report\": the report holds only the summary, the weather and the sign-off.", "Er zijn geen formulieren aangevinkt onder \"Opnemen in dit rapport\": het rapport bevat alleen de samenvatting, het weer en de ondertekening.")}</p>
+      ) : null}
       <fieldset className="report-source-checklist" data-report-sections>
         <legend>{text("Sections", "Secties")}</legend>
         {type.sections.filter((section) => section.id !== "signature").map((section) => (

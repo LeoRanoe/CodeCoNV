@@ -6,6 +6,7 @@
  * Input is the server-authorised snapshot (normalize.mjs drops drafts first) plus the report options of §2.
  */
 import { withReportLanguage, projectDayOf, addDays, dayDifference, daysBetween, formatAmount, formatCount, formatDate, formatDateTime, formatDecimal, formatMoney, formatPercent, formatQuantity, isoWeek, isoWeekLabel, missing, monthName, reportFileName } from "./format.mjs";
+import { selectRecords, sectionSelected, selectedForms } from "./form-selection.mjs";
 import { normalizeSnapshot, inspectionOutcome } from "./normalize.mjs";
 import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, approvedStatuses, monthWeeks, approvedAmount, approvedDays_ } from "./kpis.mjs";
 import { periodFacts } from "./facts.mjs";
@@ -35,7 +36,20 @@ export function statusTone(value) {
   return "";
 }
 
-const recordLink = (ctx, record) => (ctx.appUrl && record?.id ? `${ctx.appUrl}/supervisie?project=${encodeURIComponent(ctx.project.id)}&record=${encodeURIComponent(record.id)}` : "");
+/**
+ * G09: a link in the report opens the record itself in the app: the project, the module of its form and the record
+ * (screen-url.mjs: ?project=&nav=&tab=&record=). The app opens it after sign-in and under the reader's own rights.
+ */
+const recordTabs = { issue: "findings", ncr: "ncr", inspection: "inspections", hse: "hse", hse_incident: "hse", photo: "files", workforce: "workforce" };
+export function recordScreenPath(projectId, record) {
+  if (!projectId || !record?.id) return "";
+  const query = new URLSearchParams({ project: projectId });
+  if (record.form === "action") query.set("nav", "acties");
+  else { query.set("nav", "project"); query.set("tab", recordTabs[record.form] ?? "registers"); }
+  query.set("record", String(record.id));
+  return `/supervisie?${query}`;
+}
+const recordLink = (ctx, record) => (ctx.appUrl && record?.id ? `${ctx.appUrl}${recordScreenPath(ctx.project.id, record)}` : "");
 const val = (value) => (Array.isArray(value) ? value.join(", ") : value === null || value === undefined || value === "" ? missing : String(value));
 const inRange = (day, start, end) => Boolean(day) && day >= start && day <= end;
 
@@ -257,17 +271,20 @@ function buildModel(input) {
   const options = input.options ?? {};
   const language = options.language === "nl" ? "nl" : "en";
   const generatedAt = options.generatedAt ?? new Date().toISOString();
-  const { records, names } = normalizeSnapshot(input.snapshot);
+  const { records: allRecords, names } = normalizeSnapshot(input.snapshot);
   const anon = makeAnonymiser(Boolean(options.anonymize));
-  if (anon.enabled) primeAnonymiser(anon, { records, signoffs: input.signoffs, options });
+  if (anon.enabled) primeAnonymiser(anon, { records: allRecords, signoffs: input.signoffs, options });
   const thresholds = { ...defaultThresholds, ...(settings.thresholds ?? {}) };
 
   let record = null;
   if (type.record) {
-    const pool = type.form === "any" ? Object.values(records).flat() : records[type.form] ?? [];
+    const pool = type.form === "any" ? Object.values(allRecords).flat() : allRecords[type.form] ?? [];
     record = pool.find((item) => item.id === input.recordId || item.recordId === input.recordId) ?? null;
     if (!record) throw new Error("REPORT_RECORD_NOT_AVAILABLE");
   }
+  // G07: the builder's form selection shapes a period report in every output (a per-record report is its record).
+  const formSelection = type.record ? null : selectedForms(options.forms);
+  const records = selectRecords(allRecords, formSelection, record?.id);
   const period = type.record ? { start: record.day, end: record.day } : input.period;
   if (!period?.start || !period?.end) throw new Error("REPORT_PERIOD_REQUIRED");
   // G10: the issue date, cut-off and "today" are the project day (SRT), not the UTC date of the generation time.
@@ -279,14 +296,14 @@ function buildModel(input) {
   const ctx = {
     type, records, names, kpis, previous, period, cutoff, record, options, settings, language, anon, thresholds,
     project: input.project, appUrl: input.appUrl ?? "", signoffs: input.signoffs ?? new Map(), formFields: input.formFields ?? {},
-    pins: input.pins ?? new Map(), documents: input.documents ?? options.documents ?? [],
+    pins: input.pins ?? new Map(), documents: formSelection && !formSelection.has("document") ? [] : input.documents ?? options.documents ?? [],
     photoLimit: { ...type.photoLimit, ...(settings.photoLimits?.[type.id] ?? {}) },
   };
 
   // Sections enabled, in source order, numbered consecutively (WB-03).
   // G07: an explicit list is the selection, also when it is empty (only the sign-off then); no list means every section.
   const enabled = new Set(Array.isArray(options.sections) ? options.sections : type.sections.map((section) => section.id));
-  const visible = type.sections.filter((section) => enabled.has(section.id) || section.id === "signature");
+  const visible = type.sections.filter((section) => (enabled.has(section.id) && sectionSelected(section.id, formSelection)) || section.id === "signature");
   const numbers = new Map(visible.map((section, index) => [section.id, index + 1]));
   ctx.numbers = numbers;
 
@@ -818,7 +835,8 @@ function contractorResponseBlock(ctx) {
 }
 
 function recordPhotos(ctx) {
-  const photos = (ctx.records.photo ?? []).filter((photo) => photo.sourceRecordId === ctx.record.recordId || photo.sourceRecordId === ctx.record.id);
+  // G08: a photo's own record report shows the photo itself (and the photos filed under it).
+  const photos = (ctx.records.photo ?? []).filter((photo) => (ctx.record.form === "photo" && photo.id === ctx.record.id) || photo.sourceRecordId === ctx.record.recordId || photo.sourceRecordId === ctx.record.id);
   const selection = selectPhotos({ ...ctx, photoLimit: { ...ctx.photoLimit, perDayPerBuilding: 0 } }, photos);
   return photoBlock(selection, "large");
 }
@@ -1053,6 +1071,12 @@ function genericRecord() {
         rows.push([field.label?.en ?? field.key, specValue(spec, field.key, ctx)]);
       }
       if (ctx.record.remarks) rows.push(["Remarks", ctx.record.remarks]);
+      // G08: a workforce record is the headcount of one day report: every contractor and discipline row with the total.
+      if (ctx.record.form === "workforce") {
+        const group = (ctx.records.workforce ?? []).filter((row) => row.recordId === ctx.record.recordId);
+        const total = group.reduce((sum, row) => sum + (Number(row.number) || 0), 0);
+        return [kv(rows), table(["Contractor", "Discipline", "Workers"], [...group.map((row) => [row.contractor || missing, row.discipline || missing, String(row.number ?? 0)]), ["Total", "", String(total)]]), ...locationPin(ctx)];
+      }
       return [kv(rows), ...locationPin(ctx)];
     },
     contractor_response: contractorResponseBlock,
