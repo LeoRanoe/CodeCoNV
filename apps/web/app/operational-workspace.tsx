@@ -77,6 +77,7 @@ import { CompanyRegister } from "@/app/company-register";
 import { LocationBlock } from "@/app/forms/location-block";
 import { PurchaseOrderRegister } from "@/app/purchase-order-register";
 import { PhotoRecordForm } from "@/app/photo-record-form";
+import { reportPreviewCounts, scopeReportSnapshot } from "@/lib/reports/report-scope.mjs";
 import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner";
 import { SharedLessons } from "@/app/forms/shared-lessons";
 import { InspectionSpecEditor } from "@/app/forms/inspection-spec-editor";
@@ -4131,6 +4132,8 @@ function ProjectOperations({
                     language={language}
                     canReview={permissions.can("findings.verify") || permissions.can("reports.review") || (signoff.kind === "hse_event" && permissions.can("hse.manage")) || (signoff.kind === "inspection" && permissions.can("inspections.manage"))}
                     partyNames={parties.map((party) => party.name)}
+                    // Change Order row 20: the approved amount and days default to the requested cost and time impact.
+                    outcomeDefaults={signoff.form === "change_order" ? { approved_amount: String(signoff.values.cost_impact ?? ""), approved_days: String(signoff.values.time_impact ?? "") } : {}}
                   />
                 ) : null}
               </>
@@ -5732,7 +5735,7 @@ function ProjectOperations({
             </div>
           ) : null}
           <SavedRecordsFold formOpen={showForm && !focusRecordId} count={data.registerEntries.filter((entry) => inRegisterList(entry) && entry.register_type !== "boq" && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type))).length} storageKey={`registers:${projectId}`}>
-          <ControlledDocumentList projectId={projectId} entries={data.registerEntries.filter((entry) => inRegisterList(entry) && isControlledDocumentType(entry.register_type) && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type)))} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={currentUserName} focusRecordId={focusRecordId} client={client} run={run} />
+          <ControlledDocumentList onOpenSignoff={viewRegister} projectId={projectId} entries={data.registerEntries.filter((entry) => inRegisterList(entry) && isControlledDocumentType(entry.register_type) && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type)))} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={currentUserName} focusRecordId={focusRecordId} client={client} run={run} />
           <RecordList empty={registerListFilter ? text("No records yet.", "Nog geen registraties.") : text("No additional project registers yet.", "Nog geen aanvullende projectregisters.")} rows={data.registerEntries.filter((entry) => inRegisterList(entry) && !isControlledDocumentType(entry.register_type) && entry.register_type !== "boq").map((entry) => {
             // The verdict and the quantity are the point of a delivery line, so the list
             // shows them instead of hiding them in the record.
@@ -6012,7 +6015,7 @@ function StillNeeded({ items }: { items: string[] }) {
   return missing.length ? <small className="confirm-needs"><strong>{text(`${missing.length} required left`, `Nog ${missing.length} verplicht`)}</strong>: {missing.join(" · ")} · {text("auto-saved", "automatisch bewaard")}</small> : null;
 }
 
-function ControlledDocumentList({ entries, buildings, locationNodes, busy, currentUserName, focusRecordId = "", client, run, projectId }: {
+function ControlledDocumentList({ entries, buildings, locationNodes, busy, currentUserName, focusRecordId = "", client, run, projectId, onOpenSignoff }: {
   entries: OperationSnapshot["registerEntries"];
   /** For the sign-off history printed with each document. */
   projectId: string;
@@ -6024,6 +6027,8 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
   focusRecordId?: string;
   client: SupabaseClient;
   run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
+  /** V5-07: a Change Order or TI opens its sign-off (Submit, PM approval / return, acknowledge) in the record dialog. */
+  onOpenSignoff?: (entry: RegisterEntry) => void;
 }) {
   const { language, locale, text } = useLanguage();
   const [active, setActive] = useState<string | null>(null);
@@ -6096,6 +6101,9 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openEmail(contractorMessage(entry))}><Mail size={15} /> {text("Send as email", "Als e-mail sturen")}</button>
             <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentPdf } = await import("@/lib/reports/controlled-document-pdf"); await downloadControlledDocumentPdf(entry, history); }} onDownloadWord={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentDocx } = await import("@/lib/reports/controlled-document-docx"); await downloadControlledDocumentDocx(entry, history); }} />
             </MoreActions>
+            {onOpenSignoff && (entry.register_type === "change_order" || entry.register_type === "technical_instruction") ? (
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}>{entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
+            ) : null}
             {!["closed", "cancelled"].includes(entry.status) ? <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => { setActive(active === entry.id ? null : entry.id); const recipientAnswers = entry.register_type === "technical_instruction" || entry.register_type === "change_order"; setResponse({ decision: recipientAnswers ? "acknowledged" : "approved", comments: "", respondentName: recipientAnswers ? "" : currentUserName, respondentPosition: "", respondentCompany: recipientAnswers ? String(details.requested_to ?? "") : "CODECO N.V." }); setResponseSignature(null); }}><FileCheck2 size={15} /> {text("Record formal response", "Leg formeel antwoord vast")}</button> : null}</div>
             {historyActive === entry.id ? <section className="controlled-document-history">
               <div><span>{text("Created / issued", "Aangemaakt / uitgegeven")}</span><strong>{formatDate(entry.occurred_at, locale)}</strong><small>{String(details.issuer_name ?? details.issued_by ?? currentUserName)} · {String(details.issuer_company ?? "CODECO N.V.")}</small></div>
@@ -6762,6 +6770,17 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
   useRecordFocus(focusRecordId, Boolean(focusRecordId && reportView === "history" && data.dayReports?.some((report) => report.id === focusRecordId)));
   const [periodPreset, setPeriodPreset] = useState<"day" | "week" | "month" | "custom">("month");
   const [periodFilter, setPeriodFilter] = useState<SpecFacetFilter>({});
+  // V5-11 · Word §11.1 filters: building / area, level, contractor / company and open / closed, beside the spec facets.
+  const [reportScope, setReportScope] = useState<{ building: string; level: string; contractor: string; state: "all" | "open" | "closed" }>({ building: "", level: "", contractor: "", state: "all" });
+  const [reportPreview, setReportPreview] = useState<{ counts: ReturnType<typeof reportPreviewCounts>; lines: Array<{ code: string; title: string; status: string }>; total: number } | null>(null);
+  const reportLevels = data.locationNodes.filter((node) => node.node_type === "floor" && node.status !== "archived" && (!reportScope.building || node.building_id === reportScope.building));
+  const reportFilterText = [
+    ...Object.entries(periodFilter ?? {}).filter(([key, chosen]) => key !== "scope" && (Array.isArray(chosen) ? chosen.length : Boolean(chosen))).map(([key, chosen]) => `${key}: ${Array.isArray(chosen) ? chosen.join(", ") : String(chosen)}`),
+    reportScope.building ? `${text("Building", "Gebouw")}: ${buildings.find((item: { id: string; name: string }) => item.id === reportScope.building)?.name ?? ""}` : "",
+    reportScope.level ? `${text("Level", "Niveau")}: ${(() => { const node = data.locationNodes.find((item) => item.id === reportScope.level); return node ? `${node.code} ${node.name}` : ""; })()}` : "",
+    reportScope.contractor ? `${text("Contractor", "Aannemer")}: ${parties.find((party) => party.id === reportScope.contractor)?.name ?? ""}` : "",
+    reportScope.state !== "all" ? `${text("Open / closed", "Open / gesloten")}: ${reportScope.state === "open" ? text("open", "open") : text("closed", "gesloten")}` : "",
+  ].filter(Boolean).join("; ");
   // Word 11.1 options beyond the period and the forms.
   const [photoMode, setPhotoMode] = useState<ReportPhotoMode>("thumbnails");
   const [withSignatures, setWithSignatures] = useState(true);
@@ -6788,10 +6807,12 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     { id: "technical_instructions", label: text("Technical instructions", "Technische instructies"), sections: ["instructions"] },
     { id: "change_order", label: text("Change order · CO", "Wijzigingsopdracht · CO"), sections: ["commercial"] },
     { id: "ncr", label: "NCR", sections: ["quality"] },
-    { id: "deadlines", label: text("Deadlines", "Deadlines"), sections: ["actions"] },
+    // Word §11.1: "a checkbox per form (15 forms + Actions + Project Documents)".
+    { id: "deadlines", label: text("Actions", "Acties"), sections: ["actions"] },
     { id: "hse_incident", label: text("HSE incident", "HSE-incident"), sections: ["hse"] },
     { id: "agreements_made", label: text("Agreements made", "Gemaakte afspraken"), sections: ["communications"] },
-    { id: "document_register", label: text("Document register", "Documentregister"), sections: ["documents"] },
+    { id: "lessons_learned", label: text("Lessons learned", "Lessons learned"), sections: ["communications"] },
+    { id: "document_register", label: text("Project Documents", "Projectdocumenten"), sections: ["documents"] },
   ];
   const [includedClientOptions, setIncludedClientOptions] = useState(() => clientReportOptions.map((option) => option.id));
   const activeSections = [...new Set(clientReportOptions
@@ -6825,7 +6846,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     setPeriodLabel(label);
     setPeriodPreset(preset === "today" || preset === "yesterday" ? "day" : preset.endsWith("week") ? "week" : preset.endsWith("month") ? "month" : "custom");
   };
-  const builderSettings: ReportBuilderSettings = { reportChoice, forms: includedClientOptions, preset: periodPreset, label: periodLabel, filter: periodFilter as Record<string, unknown>, photoMode, signatures: withSignatures, signoffLog: withSignoffLog, openFromBefore, groupBy, detail, contractorResponses: withResponses };
+  const builderSettings: ReportBuilderSettings = { reportChoice, forms: includedClientOptions, preset: periodPreset, label: periodLabel, filter: { ...(periodFilter as Record<string, unknown>), scope: reportScope }, photoMode, signatures: withSignatures, signoffLog: withSignoffLog, openFromBefore, groupBy, detail, contractorResponses: withResponses };
   /**
    * The snapshot and the options of one download: the period (plus what is still open from before), the facet filter,
    * the photos made small in the browser, and the sign-off log of the records that are printed.
@@ -6835,8 +6856,9 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     const widened = openFromBefore
       ? addOpenFromBefore(raw, { findings: data.findings, hse_events: data.hseEvents, register_entries: data.registerEntries, inspections: data.inspections } as unknown as Record<string, Array<Record<string, unknown>>>, period.start)
       : raw;
-    const snapshot = filterPeriodSnapshot(widened, periodFilter);
-    const extra: Partial<PeriodReportOptions> = { signatures: withSignatures };
+    // One scope for the preview, the PDF, the Word file, the workbook and the published version (V5-11).
+    const snapshot = scopeReportSnapshot(filterPeriodSnapshot(widened, periodFilter), reportScope);
+    const extra: Partial<PeriodReportOptions> = { signatures: withSignatures, filtersText: reportFilterText };
     if (heavy && photoMode !== "none" && activeTopics.includes("photos")) {
       const { loadReportPhotos } = await import("@/lib/reports/report-photos");
       const loaded = await loadReportPhotos(client, snapshot.visual_captures, photoMode);
@@ -6880,7 +6902,11 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     if (settings.reportChoice) setReportChoice(settings.reportChoice);
     if (Array.isArray(settings.forms)) setIncludedClientOptions(settings.forms);
     if (settings.label) setPeriodLabel(settings.label);
-    if (settings.filter) setPeriodFilter(settings.filter as SpecFacetFilter);
+    if (settings.filter) {
+      const { scope, ...facets } = settings.filter as Record<string, unknown> & { scope?: typeof reportScope };
+      setPeriodFilter(facets as SpecFacetFilter);
+      setReportScope({ building: "", level: "", contractor: "", state: "all", ...(scope ?? {}) });
+    }
     if (settings.photoMode) setPhotoMode(settings.photoMode as ReportPhotoMode);
     if (typeof settings.signatures === "boolean") setWithSignatures(settings.signatures);
     if (typeof settings.signoffLog === "boolean") setWithSignoffLog(settings.signoffLog);
@@ -7070,13 +7096,63 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={period.end} min={period.start} max={today} onChange={(event) => { setPeriod({ ...period, end: event.target.value }); setPeriodLabel(text("Period supervision report", "Supervisierapport over periode")); setPeriodPreset("custom"); }} /></label>
           {/* Reporting filters of the specification: discipline, type / category, status and priority. */}
           <SpecFacetFilterBar id="period-report-facets" facets={periodFacets} value={periodFilter} onChange={setPeriodFilter} />
+          <div className="form-grid-2 report-scope-filters" data-report-scope>
+            <label className="form-field"><span>{text("Building / area", "Gebouw / zone")}</span>
+              <select value={reportScope.building} onChange={(event) => setReportScope({ ...reportScope, building: event.target.value, level: "" })}>
+                <option value="">{text("All buildings", "Alle gebouwen")}</option>
+                {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Level", "Niveau")}</span>
+              <select value={reportScope.level} onChange={(event) => setReportScope({ ...reportScope, level: event.target.value })}>
+                <option value="">{reportLevels.length ? text("All levels", "Alle niveaus") : text("No levels in the Location Register", "Geen niveaus in het locatieregister")}</option>
+                {reportLevels.map((node) => <option key={node.id} value={node.id}>{node.code} {node.name}</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Contractor / company", "Aannemer / bedrijf")}</span>
+              <select value={reportScope.contractor} onChange={(event) => setReportScope({ ...reportScope, contractor: event.target.value })}>
+                <option value="">{text("All companies", "Alle bedrijven")}</option>
+                {parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Open / closed", "Open / gesloten")}</span>
+              <select value={reportScope.state} onChange={(event) => setReportScope({ ...reportScope, state: event.target.value as typeof reportScope.state })}>
+                <option value="all">{text("All", "Alle")}</option>
+                <option value="open">{text("Open", "Open")}</option>
+                <option value="closed">{text("Closed", "Gesloten")}</option>
+              </select>
+            </label>
+          </div>
+          {/* Word §11.1 "Output: preview on screen → PDF or Excel": the same pipeline as the files, without the photos. */}
+          <div className="report-preview" data-report-preview>
+            <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !activeSections.length || !period.start || !period.end || period.end < period.start}
+              onClick={() => run(async () => {
+                const { snapshot, extra } = await prepareReport(false);
+                const lines = (extra.structure?.groups ?? []).flatMap((group) => group.lines).map((line) => ({ code: line.code, title: line.title, status: line.status }));
+                setReportPreview({ counts: reportPreviewCounts(snapshot), lines: lines.slice(0, 200), total: lines.length });
+              }, text("Preview updated.", "Voorbeeld bijgewerkt."))}>{text("Preview", "Voorbeeld")}</button>
+            {reportPreview ? (
+              <div className="report-preview-body" role="region" aria-label={text("Report preview", "Voorbeeld van het rapport")}>
+                <p className="form-helper">{text(`${reportPreview.total} records · ${period.start} – ${period.end}`, `${reportPreview.total} registraties · ${period.start} – ${period.end}`)}{reportFilterText ? ` · ${reportFilterText}` : ""}</p>
+                <ul className="report-preview-counts">
+                  <li>Issues: {reportPreview.counts.issues}</li><li>NCR: {reportPreview.counts.ncr}</li><li>HSE: {reportPreview.counts.hse}</li>
+                  <li>{text("HSE incidents", "HSE-incidenten")}: {reportPreview.counts.hse_incident}</li><li>{text("Inspections", "Inspecties")}: {reportPreview.counts.inspections}</li>
+                  <li>{text("Photos", "Foto's")}: {reportPreview.counts.photos}</li><li>{text("Worker-days", "Mandagen")}: {reportPreview.counts.workforce}</li><li>{text("Open actions", "Open acties")}: {reportPreview.counts.actions}</li>
+                  {Object.entries(reportPreview.counts.registers).map(([type, count]) => <li key={type}>{type.replace(/_/g, " ")}: {count}</li>)}
+                </ul>
+                <ul className="report-preview-lines">
+                  {reportPreview.lines.map((line, index) => <li key={`${line.code}-${index}`}><strong>{line.code}</strong> {line.title}{line.status ? ` · ${line.status}` : ""}</li>)}
+                </ul>
+              </div>
+            ) : null}
+          </div>
           <ReportDownloadButtons
             variant="prominent"
             className="report-create-button"
             disabled={busy || !activeSections.length || !period.start || !period.end || period.end < period.start}
             onDownloadPdf={() => run(async () => { const { snapshot, extra } = await prepareReport(); const { downloadPeriodReportPdf } = await import("@/lib/reports/period-report-pdf"); await downloadPeriodReportPdf(snapshot, { sections: activeSections, topics: activeTopics, reportTitle: `${periodLabel} · ${selectedReport.title}`, headerText: data.settings?.report_header, footerText: data.settings?.report_footer, ...extra }); }, text(`${periodLabel} for ${projectName} downloaded.`, `${periodLabel} voor ${projectName} gedownload.`))}
             onDownloadWord={() => run(async () => { const { snapshot, extra } = await prepareReport(); const { downloadPeriodReportDocx } = await import("@/lib/reports/period-report-docx"); await downloadPeriodReportDocx(snapshot, { sections: activeSections, topics: activeTopics, reportTitle: `${periodLabel} · ${selectedReport.title}`, headerText: data.settings?.report_header, footerText: data.settings?.report_footer, ...extra }); }, text(`${periodLabel} for ${projectName} downloaded as Word.`, `${periodLabel} voor ${projectName} als Word gedownload.`))}
-            onDownloadExcel={() => run(async () => { const { snapshot, extra, excelPhotos } = await prepareReport(); const { periodReportWorkbook } = await import("@/lib/reports/period-report-xlsx.mjs"); const title = `${periodLabel} · ${selectedReport.title}`; const blob = await periodReportWorkbook(snapshot, { title, language, groupBy, detail, responses: extra.structure?.responses ?? [], signoffLog: extra.signoffLog ?? [], photos: excelPhotos, filters: Object.entries(periodFilter ?? {}).filter(([, chosen]) => Array.isArray(chosen) ? chosen.length : Boolean(chosen)).map(([key, chosen]) => `${key}: ${Array.isArray(chosen) ? chosen.join(', ') : String(chosen)}`).join('; ') }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${title.replace(/[^\p{L}\p{N} ._-]+/gu, '-')} ${period.start} ${period.end}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, text("Excel workbook downloaded.", "Excel-werkmap gedownload."))}
+            onDownloadExcel={() => run(async () => { const { snapshot, extra, excelPhotos } = await prepareReport(); const { periodReportWorkbook } = await import("@/lib/reports/period-report-xlsx.mjs"); const title = `${periodLabel} · ${selectedReport.title}`; const blob = await periodReportWorkbook(snapshot, { title, language, groupBy, detail, responses: extra.structure?.responses ?? [], signoffLog: extra.signoffLog ?? [], photos: excelPhotos, filters: reportFilterText }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${title.replace(/[^\p{L}\p{N} ._-]+/gu, '-')} ${period.start} ${period.end}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, text("Excel workbook downloaded.", "Excel-werkmap gedownload."))}
           />
           <ReportTemplates client={client} projectId={projectId} current={builderSettings} canEdit={reportPermissions.can("reports.edit")} onApply={applyTemplate} onChanged={setSavedTemplates} />
           <ReportSchedules client={client} projectId={projectId} templates={savedTemplates} people={reportPeople} canEdit={reportPermissions.can("reports.edit")} canPublish={reportPermissions.can("reports.distribute")} />

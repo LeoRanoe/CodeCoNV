@@ -5,6 +5,7 @@
  */
 import { periodReportWorkbook } from "./period-report-xlsx.mjs";
 import { filterPeriodSnapshot } from "../forms/spec-facets.ts";
+import { scopeReportSnapshot } from "./report-scope.mjs";
 
 const registerForms = {
   works_ongoing: "works_ongoing",
@@ -53,11 +54,14 @@ async function sha256Hex(bytes) {
 export async function buildScheduledReport(payload, { language = "en", now = new Date() } = {}) {
   const template = payload.template ?? {};
   const scoped = scheduledReportForms(payload.snapshot, template.forms);
-  const filtered = template.filter && typeof template.filter === "object" ? filterPeriodSnapshot(scoped, template.filter) : scoped;
+  const faceted = template.filter && typeof template.filter === "object" ? filterPeriodSnapshot(scoped, template.filter) : scoped;
+  const filtered = scopeReportSnapshot(faceted, template.filter?.scope ?? {});
   const title = `${payload.schedule.name} · ${payload.period.start === payload.period.end ? payload.period.start : `${payload.period.start} – ${payload.period.end}`}`;
-  const filterText = template.filter && Object.values(template.filter).some((value) => (Array.isArray(value) ? value.length : value))
-    ? JSON.stringify(template.filter)
-    : "";
+  const { scope = {}, ...facets } = template.filter && typeof template.filter === "object" ? template.filter : {};
+  const filterText = [...Object.entries(facets), ...Object.entries(scope).filter(([key, value]) => !(key === "state" && value === "all"))]
+    .filter(([, value]) => (Array.isArray(value) ? value.length : Boolean(value)))
+    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : String(value)}`)
+    .join("; ");
   const blob = await periodReportWorkbook({ ...filtered, generated_at: now.toISOString() }, {
     title,
     language,
