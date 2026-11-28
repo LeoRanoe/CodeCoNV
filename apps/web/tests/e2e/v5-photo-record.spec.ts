@@ -124,7 +124,9 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
 
   // The library is one tap away from the form.
   form = await openPhotos(page);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.getByRole("button", { name: "Photo library" }).click({ timeout: 30_000 });
+  // Reached by keyboard as well: focus the header button and press Enter.
+  const library = page.getByRole("button", { name: "Photo library" });
+  await library.focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "New photo record" })).toBeVisible();
 });
