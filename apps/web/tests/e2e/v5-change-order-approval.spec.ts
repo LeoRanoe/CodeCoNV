@@ -75,7 +75,10 @@ test("a supervisor submits a Change Order and another Project Manager approves i
   await expect(form).toBeVisible();
   const unit = form.locator("[data-spec-field='time_impact_unit']");
   await expect(unit.locator(".choice-tile")).toHaveText(["Calendar Days", "Working Days"]);
-  await expect(form.locator("[data-spec-readonly='approval_status']")).toContainText("Draft");
+  // Mockup 11: "Approval status · AUTO" in the auto bar, "Prepared by" beside it.
+  await expect(page.locator("main [data-auto-bar-item='status']")).toContainText("Approval status");
+  await expect(page.locator("main [data-auto-bar-item='status']")).toContainText("Draft");
+  await expect(form.locator("[data-spec-readonly='approval_status']")).toHaveCount(0);
   await openSavedRecords(page);
   // A Change Order is a formal client document: its card opens the record with its history and sign-off.
   await page.locator("article", { hasText: title }).getByRole("button", { name: "Sign-off & approval" }).click();

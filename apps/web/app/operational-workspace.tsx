@@ -2569,7 +2569,7 @@ function ProjectOperations({
     // ("Contractor signature is not required by default", LESSON-REVIEW) and Works Ongoing / Completed:
     // "There is no contractor signature on Works Ongoing or Works Completed" (package v5 key decision 2,
     // mockups 02 and 03 show the supervisor's card only).
-    ? !lessonsLearnedRegister && !agreementRegister && registerForm.type !== "works_ongoing" && registerForm.type !== "works_completed"
+    ? !lessonsLearnedRegister && !agreementRegister && !changeOrderRegister && registerForm.type !== "works_ongoing" && registerForm.type !== "works_completed"
     : !changeOrderRegister && !delayReportRegister && !agreementRegister && !lessonsLearnedRegister && !submittedRegister;
   // Who the parties of an agreement can be: the own company, the signed-in supervisor
   // and every party of this project.
@@ -4009,6 +4009,18 @@ function ProjectOperations({
                   })}
                 />
                 {submittedRegister ? <p className="form-helper">{text("Drawn up and signed by the submitting party. CODECO signs in the formal response below.", "Opgesteld en ondertekend door de indienende partij. CODECO tekent bij de formele reactie hieronder.")}</p> : null}
+                  {changeOrderRegister && !submittedRegister ? (
+                    // Mockup 11: the Project Manager approves after the notification, in the approval action (V5-07).
+                    <SignatureField
+                      label={text("PM approval", "Goedkeuring PM")}
+                      party={{ label: text("Project Manager", "Projectmanager"), tone: "supervision" }}
+                      declaration={text("The Project Manager approves or rejects this change.", "De projectmanager keurt deze wijziging goed of af.")}
+                      disabled
+                      disabledHint={text("Signs after notification · approves or rejects · status: Pending PM Approval", "Tekent na de melding · keurt goed of af · status: Wacht op goedkeuring PM")}
+                      value={null}
+                      onChange={() => undefined}
+                    />
+                  ) : null}
                   {registerContractorSignatureApplies ? (
                     <ContractorSignatureField
                       idPrefix="register"
@@ -5032,9 +5044,12 @@ function ProjectOperations({
                     idValue: editingDocument?.entry_number || (formCodes[registerForm.type as keyof typeof formCodes] ? nextRecordId(data.registerEntries.map((entry) => entry.entry_number), projectCode, registerForm.type, recordYear) : text("On submit", "Bij indienen")),
                     dateLabel: registerForm.type === "change_order" ? text("Request date", "Aanvraagdatum") : text("Instruction date", "Instructiedatum"),
                     dateValue: <AutoBarDate form={registerSpecForm} values={registerSpecValues} onChange={changeRegisterSpec} fallback={documentIssueDateLabel} />,
-                    byLabel: registerForm.type === "change_order" ? text("Requested by", "Aangevraagd door") : text("Issued by", "Uitgegeven door"),
+                    byLabel: registerForm.type === "change_order" ? text("Prepared by", "Opgesteld door") : text("Issued by", "Uitgegeven door"),
                     byValue: registerForm.issuerName.trim() || currentUserName,
-                    statusValue: text("Draft", "Concept"),
+                    ...(registerForm.type === "change_order" ? { statusLabel: text("Approval status", "Goedkeuringsstatus") } : {}),
+                    statusValue: registerForm.type === "change_order"
+                      ? specLabel(String(registerSpecValues.approval_status || "Draft"), language)
+                      : text("Draft", "Concept"),
                     text,
                   })} />
                   {!registerForm.signedBy ? (

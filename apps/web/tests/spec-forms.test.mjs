@@ -306,6 +306,8 @@ test("every Workspace form is its workbook sheet, row by row", () => {
     // Works place "Building / area" with the screen's own building and location picker.
     for (const field of specForms[form]) {
       if (field.key === "building_area" && form.startsWith("works_")) continue;
+      // Change Order row 16 "Approval status" is an AUTO BAR item (mockup 11), not a row of a card.
+      if (field.key === "approval_status" && form === "change_order") continue;
       assert.ok(keys.includes(field.key), `${form}: ${field.key} stands in the sheet order`);
     }
   }

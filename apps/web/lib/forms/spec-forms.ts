@@ -971,7 +971,7 @@ export const sheetLayouts: Partial<Record<SpecFormKey, SheetItem[]>> = {
     row("cost", ["cost_impact", "cost_currency"]),
     row("time", ["time_impact", "time_impact_unit"]),
     "assessment",
-    "approval_status",
+    // Row 16 "Approval status": AUTO BAR (top of form), read-only (mockup 11), not a field of the Approval card.
     "instruction_to_proceed",
     "related_record",
     slot("attachments", "Attachments", "Bijlagen"),
@@ -1679,9 +1679,9 @@ arrange("technical_instruction",
   { instruction_type: 6, discipline: 6, instruction_category: 6, reason: 12, description: 12, instruction_date: 4, location: 12, drawing_reference: 6, related_record: 6, attachments: 12, issued_to: 4, action_owner: 4, response_required_by: 4, workflow_status: 12, acknowledged_by: 12, closed_verified_by: 12 });
 
 arrange("change_order",
-  ["change_type", "change_category", "description", "change_reason", "originator", "request_date", "location", "quantity", "cost", "time", "drawing_reference", "assessment", "approval_status", "instruction_to_proceed", "related_record", "attachments", "approvers"],
-  [["change_type", "Change", "Wijziging", "What changes?", "Wat verandert er?"], ["location", "Location", "Locatie", ...placeHint], ["quantity", "Impact", "Impact", "Cost and time", "Kosten en tijd"], ["approval_status", "Approval", "Goedkeuring"], ["approvers", ...signOff]],
-  { change_type: 6, change_category: 6, description: 12, change_reason: 6, originator: 6, request_date: 4, location: 12, quantity: 12, cost: 6, time: 6, drawing_reference: 6, assessment: 6, approval_status: 6, instruction_to_proceed: 12, related_record: 6, attachments: 12, approvers: 12 });
+  ["change_type", "change_category", "description", "change_reason", "originator", "request_date", "location", "quantity", "cost", "time", "drawing_reference", "assessment", "instruction_to_proceed", "related_record", "attachments", "approvers"],
+  [["change_type", "Change", "Wijziging", "What changes?", "Wat verandert er?"], ["location", "Location", "Locatie", ...placeHint], ["quantity", "Impact", "Impact", "Cost and time", "Kosten en tijd"], ["instruction_to_proceed", "Approval", "Goedkeuring"], ["approvers", ...signOff]],
+  { change_type: 6, change_category: 6, description: 12, change_reason: 6, originator: 6, request_date: 4, location: 12, quantity: 12, cost: 6, time: 6, drawing_reference: 6, assessment: 6, instruction_to_proceed: 6, related_record: 6, attachments: 12, approvers: 12 });
 
 arrange("hse_incident",
   ["incident_type", "incident_category", "description", "incident_at", "location", "people_involved", "witnesses", "injury_classification", "injury_nature", "body_part", "environmental_impact", "damage", "immediate_response", "incident_severity", "investigation_required", "notified", "investigation_findings", "corrective_actions", "photos", "related_observation", "status", "reviewer"],
