@@ -8,7 +8,7 @@
 import JSZip from "jszip";
 import { reportWorkbook } from "../register-xlsx.mjs";
 import { preparePhoto } from "./assets.mjs";
-import { makeAnonymiser } from "./model.mjs";
+import { makeAnonymiser, anonRole } from "./model.mjs";
 import { specForms } from "../../forms/spec-forms.ts";
 
 export const dataSchemaVersion = "codeco.report-data.v1";
@@ -43,8 +43,11 @@ function exportRecord(record, signoffs, anon) {
     }
     fields[fieldLabel(record.form, key)] = out;
   }
+  // Free text of other fields: a primed person name inside it becomes the same role + number (company names stay).
+  if (anon.enabled) for (const [label, value] of Object.entries(fields)) if (typeof value === "string") fields[label] = anon.text(value);
   if (record.form === "workforce") Object.assign(fields, { Contractor: record.contractor, "Worker discipline": record.discipline, Number: record.number, "Report date": record.day });
   const events = (signoffs.get?.(record.id) ?? []);
+  const person = (event) => (event.actor_name ? anon.name(event.actor_name, anonRole(event.actor_role || event.stage_role)) : null);
   return {
     record_id: record.recordId,
     form: formNames[record.form] ?? record.form,
@@ -60,8 +63,8 @@ function exportRecord(record, signoffs, anon) {
     description: anon.text(record.description) || null,
     remarks: anon.text(record.remarks) || null,
     fields,
-    contractor_responses: events.filter((event) => ["acknowledge", "respond", "resubmit", "witness", "contractor_response"].includes(String(event.action))).map((event) => ({ action: event.action, by: event.actor_name, company: event.actor_organization, at: event.created_at, response: anon.text(event.comments || "") })),
-    signoff_summary: events.map((event) => ({ action: event.action, name: event.actor_name, role: event.actor_role || event.stage_role, company: event.actor_organization, at: event.created_at, comment: anon.text(event.comments || "") || null })),
+    contractor_responses: events.filter((event) => ["acknowledge", "respond", "resubmit", "witness", "contractor_response"].includes(String(event.action))).map((event) => ({ action: event.action, by: person(event), company: event.actor_organization, at: event.created_at, response: anon.text(event.comments || "") })),
+    signoff_summary: events.map((event) => ({ action: event.action, name: person(event), role: event.actor_role || event.stage_role, company: event.actor_organization, at: event.created_at, comment: anon.text(event.comments || "") || null })),
   };
 }
 
@@ -76,8 +79,8 @@ function ruleBasedText(model) {
 }
 
 /** report_data.json (§12.2). Pure: the same model gives the same document (except the photo file names chosen). */
-export function reportDataJson(model, { signoffs = new Map(), anonymize = false, includePhotos = true } = {}) {
-  const anon = makeAnonymiser(anonymize);
+export function reportDataJson(model, { signoffs = new Map(), anonymize = false, includePhotos = true, anon: given } = {}) {
+  const anon = given ?? packageAnonymiser(model, anonymize, signoffs);
   const sections = model.sections.map((section) => ({
     number: section.number,
     id: section.id,
@@ -86,6 +89,11 @@ export function reportDataJson(model, { signoffs = new Map(), anonymize = false,
     supervisor_remark: section.blocks.find((block) => block.kind === "remark")?.text ?? null,
     empty_sentence: section.blocks.find((block) => block.kind === "empty")?.text ?? null,
   }));
+  // A per-record report (§12.2 "Export data" in a record): the record itself is in its first section.
+  if (model.type.record && !sections.some((section) => section.records.length)) {
+    const first = sections.find((section) => section.id !== "summary") ?? sections[0];
+    if (first) first.records = Object.values(model.records ?? {}).flat().map((record) => exportRecord(record, signoffs, anon));
+  }
   const photos = model.sections.flatMap((section) => section.blocks.filter((block) => block.kind === "photos").flatMap((block) => block.photos));
   return {
     schema_version: dataSchemaVersion,
@@ -101,6 +109,16 @@ export function reportDataJson(model, { signoffs = new Map(), anonymize = false,
     photos: includePhotos ? photos.map((photo) => ({ file: `photos/${photoFileName(photo)}`, number: photo.number, record_id: photo.recordId, taken_at: photo.takenAt, location: photo.location, caption: anon.text(photo.caption) })) : [],
     rule_based_text: ruleBasedText(model),
   };
+}
+
+/**
+ * The data package's anonymiser: seeded with the report's own table, so a person keeps the role + number the Word and
+ * PDF give them; signers of records outside the printed sections are added in the same way.
+ */
+export function packageAnonymiser(model, anonymize, signoffs = new Map()) {
+  const anon = makeAnonymiser(Boolean(anonymize), model.anonymisation ?? []);
+  if (anon.enabled) for (const event of [...(signoffs.values?.() ?? [])].flat()) if (event.actor_name) anon.name(event.actor_name, anonRole(event.actor_role || event.stage_role));
+  return anon;
 }
 
 /** Which forms' records belong to a section in the export (each record once, in its first section). */
@@ -164,7 +182,8 @@ const csv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
  * photo's original bytes with the caller's rights.
  */
 export async function buildDataPackage(model, { docx, signoffs = new Map(), anonymize = false, includePhotos = true, loadPhoto } = {}) {
-  const data = reportDataJson(model, { signoffs, anonymize, includePhotos });
+  const anon = packageAnonymiser(model, anonymize, signoffs);
+  const data = reportDataJson(model, { signoffs, anonymize, includePhotos, anon });
   const zip = new JSZip();
   const fixedDate = new Date(model.meta.generatedAt);
   const add = (name, content) => zip.file(name, content, { date: fixedDate });
@@ -196,7 +215,7 @@ export async function buildDataPackage(model, { docx, signoffs = new Map(), anon
     for (const photo of photos) {
       const bytes = loadPhoto ? await loadPhoto(photo).catch(() => null) : null;
       if (bytes) add(`photos/${photoFileName(photo)}`, (await preparePhoto(bytes, { longSide: 1024, quality: 80 })).bytes);
-      index.push([photoFileName(photo), photo.number, photo.recordId, photo.takenAt, photo.location, makeAnonymiser(anonymize).text(photo.caption)].map(csv).join(","));
+      index.push([photoFileName(photo), photo.number, photo.recordId, photo.takenAt, photo.location, anon.text(photo.caption)].map(csv).join(","));
     }
     add("photos/photo_index.csv", `﻿${index.join("\r\n")}\r\n`);
   }

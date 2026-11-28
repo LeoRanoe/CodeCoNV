@@ -126,6 +126,12 @@ export async function buildServerReport(client, request) {
   }
   // B3: names in reports published to the Client Portal are anonymised unless the Project Admin switched it off.
   const options = { ...(request.options ?? {}), ...(request.publishing && settings.anonymizeOnPublish !== false ? { anonymize: true } : {}) };
+  // §12.2 Privacy: with "anonymise names" the project's people register is known to the anonymiser, so a member's name
+  // in free text (remarks, comments, captions) is replaced as well.
+  if (options.anonymize && !options.people) {
+    const people = await client.rpc("list_project_people", { p_project_id: request.projectId });
+    options.people = people.error ? [] : (people.data ?? []).map((row) => ({ name: row.display_name, role: row.role_name ?? "" }));
+  }
   const periodStart = type.record ? "" : request.period.start;
   const choices = options.previousChoices ?? (type.record ? {} : await previousChoices(client, request.projectId, type.id, periodStart));
   const model = buildReportModel({

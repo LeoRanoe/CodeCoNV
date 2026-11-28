@@ -41,23 +41,58 @@ const inRange = (day, start, end) => Boolean(day) && day >= start && day <= end;
 
 // ---------------------------------------------------------------- anonymisation (§12.2 Privacy, B3)
 /** Replaces person names by role + number; company names stay. Person fields are those holding a "user:" reference. */
-export function makeAnonymiser(enabled) {
+/**
+ * §12.2 Privacy / B3: the role a person is named by when names are anonymised ("Supervisor 1", "Contractor 2",
+ * "Worker 1"). Company names are never replaced.
+ */
+export function anonRole(role) {
+  const text = String(role ?? "").replace(/\(.*?\)/g, "").split(",")[0].trim();
+  if (!text) return "Person";
+  if (/project\s*manager/i.test(text)) return "Project Manager";
+  if (/hse/i.test(text)) return "HSE Officer";
+  if (/contractor|responsible party|supplier/i.test(text)) return "Contractor";
+  if (/supervis/i.test(text)) return "Supervisor";
+  if (/client/i.test(text)) return "Client";
+  if (/witness/i.test(text)) return "Witness";
+  if (/worker/i.test(text)) return "Worker";
+  return "Person";
+}
+
+/**
+ * Replaces person names by role + number; company names stay. One anonymiser per report: the model primes it with
+ * every signer and person field, and hands its table to the data package (seed), so Word, PDF, JSON, Excel and the
+ * photo index name the same person the same way.
+ */
+export function makeAnonymiser(enabled, seed = []) {
   const map = new Map();
   const counters = new Map();
+  const remember = (key, label) => {
+    map.set(key, label);
+    const match = /^(.*) (\d+)$/.exec(label);
+    if (match) counters.set(match[1], Math.max(counters.get(match[1]) ?? 0, Number(match[2])));
+  };
+  for (const [key, label] of seed ?? []) remember(key, label);
   return {
     enabled,
     name(name, role = "Person") {
       if (!enabled || !name) return name;
       const key = String(name).trim().toLowerCase();
+      if (!key) return name;
       if (!map.has(key)) { const next = (counters.get(role) ?? 0) + 1; counters.set(role, next); map.set(key, `${role} ${next}`); }
       return map.get(key);
     },
     text(value) {
       if (!enabled || !value) return value;
       let out = String(value);
-      for (const [key, replacement] of map) out = out.replace(new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), replacement);
+      // Longest names first, whole words only, so "P. Manager" is not half-replaced by "Manager".
+      for (const [key, replacement] of [...map].sort((left, right) => right[0].length - left[0].length)) {
+        if (key.length < 3) continue;
+        out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), replacement);
+      }
       return out;
     },
+    alias(name, label) { if (enabled && name && label) { const key = String(name).trim().toLowerCase(); if (!map.has(key)) map.set(key, label); } },
+    entries: () => [...map],
   };
 }
 const personRoleOf = { people_involved: "Person", witnesses: "Witness", person_involved: "Person", responsible_person: "Person", action_owner: "Person", issued_to: "Person", acknowledged_by: "Person", verified_by: "Person", agreed_by: "Person", originator: "Person", approved_by: "Person" };
@@ -77,6 +112,35 @@ function specValue(spec, key, ctx) {
   }
   return val(value);
 }
+
+/** Registers every person a report can name (signers, prepared/issued by, person fields) before any text is made. */
+function primeAnonymiser(anon, { records, signoffs, options }) {
+  const events = [...(signoffs?.values?.() ?? [])].flat().sort((left, right) => String(left.created_at ?? "").localeCompare(String(right.created_at ?? "")) || Number(left.sequence_number ?? 0) - Number(right.sequence_number ?? 0));
+  for (const who of [options.preparedBy, options.issuedBy]) if (who?.name) anon.name(who.name, anonRole(who.role || "Supervisor"));
+  for (const event of events) if (event.actor_name) anon.name(event.actor_name, anonRole(event.actor_role || event.stage_role));
+  // The project's people register (members and company staff): their names are found in free text too.
+  for (const person of options.people ?? []) if (person?.name) anon.name(String(person.name), anonRole(person.role));
+  for (const record of Object.values(records).flat()) {
+    const spec = record.spec ?? {};
+    for (const [key, value] of Object.entries(spec)) {
+      if (value === null || value === undefined || value === "" || key.endsWith("_ref")) continue;
+      const ref = String(spec[`${key}_ref`] ?? "");
+      if (Array.isArray(value) && value.length && typeof value[0] === "object") {
+        for (const row of value) for (const [name, inner] of Object.entries(row ?? {})) if (["name", "person", "owner"].includes(name) && inner) anon.name(String(inner), "Person");
+        continue;
+      }
+      if (!(ref.startsWith("user:") || (key in personRoleOf && !ref.startsWith("party:")))) continue;
+      const items = Array.isArray(value) ? value.map(String) : ["people_involved", "witnesses"].includes(key) ? String(value).split(/[;\n]/) : [String(value)];
+      for (const item of items.map((entry) => entry.trim()).filter(Boolean)) {
+        const label = anon.name(item, personRoleOf[key] ?? "Person");
+        // "J. Pinas (labourer)": the bare name gets the same label, so it is also replaced in free text.
+        const bare = item.replace(/\s*\(.*?\)\s*$/, "").trim();
+        if (bare && bare !== item) anon.alias(bare, label);
+      }
+    }
+  }
+}
+const actorName = (event, ctx) => (event?.actor_name ? ctx.anon.name(event.actor_name, anonRole(event.actor_role || event.stage_role)) : "");
 
 // ---------------------------------------------------------------- literal text (§6.3 middel 4)
 function remarkQuotes(records, ctx) {
@@ -143,11 +207,11 @@ function eventsFor(ctx, record) {
     return !version || version <= record.version;
   });
 }
-const signerFromEvent = (event, ctx) => (event ? { name: ctx.anon.enabled && event.actor_role && /contractor/i.test(event.actor_role) ? event.actor_name : event.actor_name, role: event.actor_role || event.stage_role || "", company: event.actor_organization || "", signedAt: event.created_at, image: event.signature_image || null } : null);
+const signerFromEvent = (event, ctx) => (event ? { name: actorName(event, ctx), role: event.actor_role || event.stage_role || "", company: event.actor_organization || "", signedAt: event.created_at, image: event.signature_image || null } : null);
 function signoffLogTable(events, ctx) {
   if (!events.length) return null;
   return table(["#", "Action", "Name", "Role", "Company", "Date/time", "Comment"], events.map((event, index) => [
-    String(index + 1), String(event.action ?? "").replace(/_/g, " "), event.actor_name || missing, event.actor_role || event.stage_role || missing,
+    String(index + 1), String(event.action ?? "").replace(/_/g, " "), actorName(event, ctx) || missing, event.actor_role || event.stage_role || missing,
     event.actor_organization || missing, formatDateTime(event.created_at), ctx.anon.text(event.comments || event.return_reason || "") || missing,
   ]), { widths: [5, 14, 18, 15, 16, 14, 18] });
 }
@@ -192,6 +256,7 @@ function buildModel(input) {
   const generatedAt = options.generatedAt ?? new Date().toISOString();
   const { records, names } = normalizeSnapshot(input.snapshot);
   const anon = makeAnonymiser(Boolean(options.anonymize));
+  if (anon.enabled) primeAnonymiser(anon, { records, signoffs: input.signoffs, options });
   const thresholds = { ...defaultThresholds, ...(settings.thresholds ?? {}) };
 
   let record = null;
@@ -263,7 +328,9 @@ function buildModel(input) {
       headerRight: [input.project.name, recordReport ? `${type.label}` : type.label, recordReport ? record.recordId : periodLabel].join(" · "),
       version, issueDate: options.issueDate ?? today, generatedAt, generatedLabel: formatDateTime(generatedAt), cutoff, cutoffLabel: formatDate(cutoff),
       filters: describeFilters(options.filters), language,
-      preparedBy: options.preparedBy ?? null, issuedBy: settings.pmIssuedBy ? (options.issuedBy ?? null) : null,
+      preparedBy: options.preparedBy?.name ? { ...options.preparedBy, name: anon.name(options.preparedBy.name, anonRole(options.preparedBy.role || "Supervisor")) } : null,
+      issuedBy: settings.pmIssuedBy && options.issuedBy?.name ? { ...options.issuedBy, name: anon.name(options.issuedBy.name, anonRole(options.issuedBy.role || "Project Manager")) } : null,
+      anonymized: anon.enabled,
       weekday: values.weekday, companyLine: settings.companyLine || companyLine, companyExtra: settings.companyDetails ?? [],
       fileName: (extension) => reportFileName({ projectCode: input.project.code || "PROJECT", typeSlug: type.slug, periodOrRecord: periodForFile, recordReport, version, extension }),
       fileStem: reportFileName({ projectCode: input.project.code || "PROJECT", typeSlug: type.slug, periodOrRecord: periodForFile, recordReport, version, extension: "x" }).slice(0, -2),
@@ -276,6 +343,7 @@ function buildModel(input) {
     facts, values,
     fx: settings.fx?.rate && settings.fx?.date ? { rate: Number(settings.fx.rate), date: settings.fx.date, from: settings.fx.from ?? "USD", to: settings.fx.to ?? "SRD" } : null,
     records: recordsForExport(ctx),
+    anonymisation: anon.enabled ? anon.entries() : [],
   };
 }
 
@@ -379,7 +447,7 @@ function recordFacts(ctx) {
     const approval = [...events].reverse().find((event) => /approve|reject/i.test(String(event.action)));
     Object.assign(values, {
       change_title: record.title || missing, originator: specValue(spec, "originator", ctx), request_date: formatDate(spec.request_date), co_id: record.recordId,
-      pm_name: approval?.actor_name || spec.approved_by || missing, approval_date: formatDate(spec.approved_on || approval?.created_at), currency: spec.cost_currency || missing,
+      pm_name: actorName(approval, ctx) || (spec.approved_by ? ctx.anon.name(String(spec.approved_by), "Project Manager") : "") || missing, approval_date: formatDate(spec.approved_on || approval?.created_at), currency: spec.cost_currency || missing,
       approved_amount: formatAmount(approvedAmount(spec), l), approved_days: formatDecimal(approvedDays_(spec), l), decision_comment: approval?.comments || missing,
       status: facts.co_status,
     });
@@ -394,7 +462,7 @@ function recordFacts(ctx) {
     Object.assign(values, {
       severity: record.severity || missing, date_raised: formatDate(spec.raised_at || record.createdDay), location: record.location || missing, ncr_id: record.recordId,
       requirement_ref: val(spec.requirement_reference), detected_during: val(spec.detected_during), days_overdue: String(facts.days_overdue), target_date: formatDate(spec.target_date || record.dueDay),
-      verified_by: verification?.actor_name || val(record.raw.verified_by), verified_date: formatDate(verification?.created_at || record.raw.verified_at),
+      verified_by: actorName(verification, ctx) || val(record.raw.verified_by), verified_date: formatDate(verification?.created_at || record.raw.verified_at),
     });
   } else if (record.form === "hse_incident") {
     const notified = String(spec.authorities_notified ?? "") === "Notified";
@@ -722,8 +790,9 @@ function periodPhotos(ctx, mode) {
 }
 
 function supervisorSignature(ctx) {
-  const boxes = [signatureBox("Prepared by", "Supervisor", ctx.options.preparedBy)];
-  if (ctx.type.id === "monthly" && ctx.settings.pmIssuedBy) boxes.push(signatureBox("Issued by", "Project Manager (Supervision)", ctx.options.issuedBy));
+  const named = (who, role) => (who?.name ? { ...who, name: ctx.anon.name(who.name, anonRole(who.role || role)) } : who);
+  const boxes = [signatureBox("Prepared by", "Supervisor", named(ctx.options.preparedBy, "Supervisor"))];
+  if (ctx.type.id === "monthly" && ctx.settings.pmIssuedBy) boxes.push(signatureBox("Issued by", "Project Manager (Supervision)", named(ctx.options.issuedBy, "Project Manager")));
   return [{ kind: "signatures", boxes }];
 }
 
@@ -740,7 +809,7 @@ function contractorResponseBlock(ctx) {
   const allowed = contractorActionsAllowed(ctx.record.form);
   const events = eventsFor(ctx, ctx.record).filter((event) => contractorActions.has(String(event.action)) && allowed.has(String(event.action)));
   if (!events.length) return [];
-  return [table(["Date/time", "Name", "Company", "Action", "Response"], events.map((event) => [formatDateTime(event.created_at), event.actor_name || missing, event.actor_organization || missing, String(event.action).replace(/_/g, " "), ctx.anon.text(event.comments || "") || missing]))];
+  return [table(["Date/time", "Name", "Company", "Action", "Response"], events.map((event) => [formatDateTime(event.created_at), actorName(event, ctx) || missing, event.actor_organization || missing, String(event.action).replace(/_/g, " "), ctx.anon.text(event.comments || "") || missing]))];
 }
 
 function recordPhotos(ctx) {
@@ -832,7 +901,7 @@ const builders = {
       const decision = [...events].reverse().find((event) => /approve|reject/i.test(String(event.action)));
       const statusWord = approvedStatuses.has(String(spec.approval_status)) ? "approved" : ["Rejected", "Withdrawn"].includes(String(spec.approval_status)) ? "rejected" : null;
       const blocks = [fieldRows(ctx, [["Approval status", (record) => status(val(record.spec.approval_status))], ["Instruction to proceed", "instruction_to_proceed"]])];
-      if (statusWord && (decision || spec.approved_by)) blocks.push(p(renderSentence("This change order was {{status}} by {{pm_name}} on {{approval_date}}.", { status: statusWord, pm_name: decision?.actor_name || spec.approved_by, approval_date: formatDate(spec.approved_on || decision?.created_at) })));
+      if (statusWord && (decision || spec.approved_by)) blocks.push(p(renderSentence("This change order was {{status}} by {{pm_name}} on {{approval_date}}.", { status: statusWord, pm_name: actorName(decision, ctx) || (spec.approved_by ? ctx.anon.name(String(spec.approved_by), "Project Manager") : ""), approval_date: formatDate(spec.approved_on || decision?.created_at) })));
       else blocks.push(p("This change order is pending final approval by the Project Manager."));
       return blocks;
     },
@@ -853,7 +922,7 @@ const builders = {
       const events = eventsFor(ctx, ctx.record).filter((event) => /verif|close/i.test(String(event.action)));
       if (!events.length && !ctx.record.spec.verification_result) return [];
       const last = events.at(-1);
-      return [kv([["Verification result", val(ctx.record.spec.verification_result ?? last?.details?.verification_result)], ["Verified by", last?.actor_name || val(ctx.record.raw.verified_by)], ["Verification date", formatDate(last?.created_at || ctx.record.raw.verified_at)]])];
+      return [kv([["Verification result", val(ctx.record.spec.verification_result ?? last?.details?.verification_result)], ["Verified by", actorName(last, ctx) || val(ctx.record.raw.verified_by)], ["Verification date", formatDate(last?.created_at || ctx.record.raw.verified_at)]])];
     },
     photos_log: (ctx) => [recordPhotos(ctx), signoffLogTable(eventsFor(ctx, ctx.record), ctx)],
     signature: (ctx) => recordSignatures(ctx, [
