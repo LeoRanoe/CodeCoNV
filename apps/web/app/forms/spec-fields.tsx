@@ -103,10 +103,10 @@ export function SpecFields({
   const idBase = useId();
   const directory = useSpecDirectory();
   const values = withInitial(form, rawValues);
-  const fields = specForms[form].filter((field) => (!only || only.includes(field.key)) && !skip?.includes(field.key) && isVisible(field, values)
+  const fields = specForms[form].filter((field) => !field.autoBarOnly && (!only || only.includes(field.key)) && !skip?.includes(field.key) && isVisible(field, values)
     && (!field.sensitive || directory.canSeeSensitive || !values.__stored));
   const currentUser = directory.currentUser;
-  const autoUserKey = fields.find((field) => field.defaultsToCurrentUser && !values[field.key])?.key;
+  const autoUserKey = specForms[form].find((field) => field.defaultsToCurrentUser && !values[field.key] && !skip?.includes(field.key))?.key;
   useEffect(() => {
     if (!autoUserKey || !currentUser || disabled) return;
     onChange({ ...setSpecValue(form, values, autoUserKey, currentUser.name), [refKey(autoUserKey)]: `user:${currentUser.id}` });

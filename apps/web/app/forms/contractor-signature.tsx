@@ -49,6 +49,7 @@ export function ContractorSignatureField({
   declaration,
   locked = false,
   idPrefix,
+  party = "contractor",
 }: {
   value: ContractorSignatureValue;
   onChange: (value: ContractorSignatureValue) => void;
@@ -56,6 +57,8 @@ export function ContractorSignatureField({
   declaration?: string;
   locked?: boolean;
   idPrefix: string;
+  /** Materials Delivery (mockup 08): the supplier / driver signs on the device, optional. */
+  party?: "contractor" | "supplier";
 }) {
   const { text } = useLanguage();
   const signature: HandwrittenSignature | null = signatureFromDetails(value.name, value.signedAt, value.image);
@@ -64,7 +67,7 @@ export function ContractorSignatureField({
     <div className="contractor-signature-field">
       <div className="form-grid-2">
         <label className="form-field">
-          <span>{text("Contractor representative", "Vertegenwoordiger aannemer")}</span>
+          <span>{party === "supplier" ? text("Supplier representative", "Vertegenwoordiger leverancier") : text("Contractor representative", "Vertegenwoordiger aannemer")}</span>
           <input
             list={partyNames.length ? listId : undefined}
             value={value.name}
@@ -80,17 +83,20 @@ export function ContractorSignatureField({
         </label>
       </div>
       <SignatureField
-        label={text("Signature · contractor", "Handtekening · aannemer")}
-        party={{ label: text("Contractor", "Aannemer"), tone: "other" }}
-        declaration={declaration ?? text(
+        label={party === "supplier" ? text("Supplier / driver", "Leverancier / chauffeur") : text("Signature · contractor", "Handtekening · aannemer")}
+        party={party === "supplier" ? { label: text("Supplier", "Leverancier"), tone: "other" } : { label: text("Contractor", "Aannemer"), tone: "other" }}
+        declaration={declaration ?? (party === "supplier" ? text(
+          "By signing, the supplier or driver confirms the delivery as recorded.",
+          "Met deze handtekening bevestigt de leverancier of chauffeur de levering zoals vastgelegd.",
+        ) : text(
           "By signing, the contractor confirms receipt of this record. It is not an acceptance of fault, cost or time.",
           "Met deze handtekening bevestigt de aannemer de ontvangst van deze registratie. Het is geen erkenning van schuld, kosten of tijd.",
-        )}
-        hint={text("Optional. Signed on this device by the contractor's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de aannemer.")}
+        ))}
+        hint={party === "supplier" ? text("Optional · or attach the signed delivery note.", "Optioneel · of voeg de getekende pakbon toe.") : text("Optional. Signed on this device by the contractor's representative.", "Optioneel. Op dit apparaat getekend door de vertegenwoordiger van de aannemer.")}
         nameSuggestion={value.name}
         locked={locked}
         disabled={!value.name.trim()}
-        disabledHint={text("Fill in the contractor representative first.", "Vul eerst de vertegenwoordiger van de aannemer in.")}
+        disabledHint={party === "supplier" ? text("Fill in the supplier representative first.", "Vul eerst de vertegenwoordiger van de leverancier in.") : text("Fill in the contractor representative first.", "Vul eerst de vertegenwoordiger van de aannemer in.")}
         value={signature}
         onChange={(next) => onChange({
           ...value,

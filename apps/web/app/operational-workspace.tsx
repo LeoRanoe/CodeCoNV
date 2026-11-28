@@ -4024,6 +4024,7 @@ function ProjectOperations({
                   {registerContractorSignatureApplies ? (
                     <ContractorSignatureField
                       idPrefix="register"
+                      party={registerForm.type === "delivery" ? "supplier" : "contractor"}
                       value={registerContractorSignature}
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
@@ -4052,6 +4053,7 @@ function ProjectOperations({
                   {registerContractorSignatureApplies ? (
                     <ContractorSignatureField
                       idPrefix="register"
+                      party={registerForm.type === "delivery" ? "supplier" : "contractor"}
                       value={registerContractorSignature}
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}

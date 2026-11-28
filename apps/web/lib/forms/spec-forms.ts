@@ -198,6 +198,8 @@ export type SpecField = {
   rowsFrom?: string;
   /** Starts with the signed-in user ("Auto-filled user … allow supervisor confirmation"). */
   defaultsToCurrentUser?: boolean;
+  /** Shown in the auto bar only (Excel column I "AUTO BAR"): stored and checked, never asked in the form. */
+  autoBarOnly?: boolean;
   /** "Date default" / "Date/time default": starts with today or now, the user may correct it. */
   defaultsToNow?: boolean;
   /** A warning shown under the field while it holds; it never blocks saving ("Supervision decides acceptance"). */
@@ -552,7 +554,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "stored_on_site", label: w("Stored on site", "Op locatie opgeslagen"), kind: "toggle", visible: deliveryAccepted },
     { key: "discrepancy_type", label: w("Discrepancy type", "Soort afwijking"), kind: "multi", options: catalogue.deliveryDiscrepancies, visible: deliveryException, otherExplanation: true },
     { key: "discrepancy_remarks", label: w("Discrepancy / remarks", "Afwijking / opmerkingen"), kind: "text", required: deliveryException, visible: deliveryException },
-    person("received_by", w("Received by", "Ontvangen door"), { required: true, defaultsToCurrentUser: true, people: { users: true, partyTypes: [] }, hint: w("Filled with your name; a supervisor confirms receipt in the sign-off.", "Ingevuld met uw naam; een supervisor bevestigt de ontvangst in de ondertekening.") }),
+    // Row 25 (v5.0): AUTO BAR only; filled with the signed-in user and stored, not asked in the form.
+    person("received_by", w("Received by", "Ontvangen door"), { required: true, defaultsToCurrentUser: true, autoBarOnly: true, people: { users: true, partyTypes: [] }, hint: w("Filled with your name; a supervisor confirms receipt in the sign-off.", "Ingevuld met uw naam; een supervisor bevestigt de ontvangst in de ondertekening.") }),
   ],
   technical_instruction: [
     { key: "instruction_date", label: w("Instruction date", "Datum instructie"), kind: "date", required: true, defaultsToNow: true },
