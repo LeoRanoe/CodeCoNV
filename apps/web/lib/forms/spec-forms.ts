@@ -646,7 +646,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "photo_purpose", label: w("Photo purpose", "Doel van de foto"), kind: "select", options: catalogue.photoPurposes, required: true, otherExplanation: true },
     // v5.0 (25-11-2026) separates what D05 (21-11-2026) had joined: row 4 is the Photo category, filtered by the
     // purpose; row 5 is the optional Work discipline, for photos of construction work.
-    { key: "photo_category", label: w("Photo category", "Fotocategorie"), kind: "dependent", groups: catalogue.photoCategories, parent: "photo_purpose", required: true },
+    { key: "photo_category", label: w("Photo category", "Fotocategorie"), kind: "dependent", groups: catalogue.photoCategories, parent: "photo_purpose", required: true, dropdown: true, hint: w("Options depend on Photo purpose", "Keuzes hangen af van het doel van de foto") },
     { ...discipline("discipline", false, w("Work discipline", "Werkdiscipline")), visible: when(filled("photo_purpose")), hint: w("When the photo shows construction work", "Als de foto bouwwerk toont") },
     { key: "building_area", label: w("Work location", "Werklocatie"), kind: "location" },
     { key: "location_detail", label: w("Location detail", "Locatiedetail"), kind: "text" },

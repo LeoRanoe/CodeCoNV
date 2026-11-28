@@ -60,7 +60,7 @@ async function signIn(page: Page, language: "en" | "nl") {
     await form.locator("button[type='submit']").click();
   }
   await page.locator(".project-selection-grid, .sidebar").first().waitFor({ state: "visible", timeout: 30_000 });
-  const pick = page.getByRole("button", { name: new RegExp(projectName) }).first();
+  const pick = page.locator(".project-selection-grid").getByRole("button", { name: new RegExp(projectName) }).first();
   if (await pick.isVisible().catch(() => false)) await pick.click();
   await expect(page.locator(".sidebar")).toBeVisible({ timeout: 30_000 });
 }
@@ -75,7 +75,7 @@ async function openForm(page: Page, form: (typeof forms)[number]) {
 
 /** For the full-page picture only: the sticky footer is drawn where it ends, not over the middle of the page. */
 async function capture(page: Page, path: string) {
-  const style = await page.addStyleTag({ content: ".record-form-actions, .checklist-sticky-actions, .sheet-action-bar, .record-form-footer { position: static !important; }" });
+  const style = await page.addStyleTag({ content: ".record-form-actions, .checklist-sticky-actions, .sheet-action-bar, .record-form-footer, .sidebar, .topbar { position: static !important; } .skip-link { display: none !important; }" });
   await page.waitForTimeout(250);
   await page.screenshot({ path, fullPage: true });
   await style.evaluate((node) => (node as HTMLElement).remove());
@@ -131,7 +131,7 @@ test("every form opened from Workspace, captured empty and filled at the deliver
   await page.evaluate(() => localStorage.setItem("codeco-language-choice", "nl"));
   await page.reload();
   await page.locator(".project-selection-grid, .sidebar").first().waitFor({ state: "visible", timeout: 30_000 });
-  const again = page.getByRole("button", { name: new RegExp(projectName) }).first();
+  const again = page.locator(".project-selection-grid").getByRole("button", { name: new RegExp(projectName) }).first();
   if (await again.isVisible().catch(() => false)) await again.click();
   await expect(page.locator(".sidebar")).toBeVisible({ timeout: 30_000 });
   for (const form of forms) {

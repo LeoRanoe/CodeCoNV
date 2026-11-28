@@ -103,8 +103,6 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
 
   // Sign-off (mockup 01): the taker signs by hand and confirms; then it can be saved.
   await expect(save).toBeDisabled();
-  await form.getByLabel("I confirm the information in this record is correct and complete.").check();
-  await expect(save, "the confirmation alone does not sign").toBeDisabled();
   await form.locator(".photo-record-signoff").getByRole("button", { name: "Sign now" }).click();
   const pad = page.locator(".signature-modal");
   const canvas = pad.locator("canvas.signature-canvas");

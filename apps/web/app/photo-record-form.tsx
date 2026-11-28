@@ -10,6 +10,7 @@ import { FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
 import { formIcons } from "@/app/forms/form-icons";
 import { LocationBlock } from "@/app/forms/location-block";
 import { RecordBuildingsField, RecordFormShell } from "@/app/forms/record-form-shell";
+import { RecordSignatures } from "@/app/forms/contractor-signature";
 import { SheetCard } from "@/app/forms/sheet-card";
 import { SpecFields } from "@/app/forms/spec-fields";
 import { LocationPicker } from "@/app/location-picker";
@@ -89,7 +90,6 @@ export function PhotoRecordForm({
   const [drawing, setDrawing] = useState<DrawingLocation | null>(null);
   const [buildingIds, setBuildingIds] = useState<string[]>(defaultBuildingId ? [defaultBuildingId] : []);
   const [nodeId, setNodeId] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
   /** Mockup 01: the maker signs by hand ("Taken by · Sign now"); the signature is kept with every photo record. */
   const [signature, setSignature] = useState<HandwrittenSignature | null>(null);
   const [draftState, setDraftState] = useState<"" | "restored" | "saved">("");
@@ -150,7 +150,7 @@ export function PhotoRecordForm({
     ...specMissing("photo", spec, language, ["building_area", "location_detail"]),
     buildingId ? "" : text("Work location", "Werklocatie"),
     effectiveTitle ? "" : text("Title", "Titel"),
-    confirmed && signature ? "" : text("Sign-off", "Ondertekening"),
+    signature ? "" : text("Sign-off", "Ondertekening"),
   ].filter(Boolean);
 
   const saveDraft = async () => {
@@ -216,7 +216,7 @@ export function PhotoRecordForm({
     }, text(`${photos.length} photo(s) saved as photo records.`, `${photos.length} foto('s) opgeslagen als fotoregistraties.`));
     if (okay) {
       await clearFormDraft(draftKey);
-      setPhotos([]); setTitle(""); setCaption(""); setSpec({}); setDrawing(null); setConfirmed(false); setSignature(null); setTakenAtTouched(false); setTakenAt(new Date().toISOString()); setDraftState("");
+      setPhotos([]); setTitle(""); setCaption(""); setSpec({}); setDrawing(null); setSignature(null); setTakenAtTouched(false); setTakenAt(new Date().toISOString()); setDraftState("");
     }
   };
 
@@ -298,22 +298,20 @@ export function PhotoRecordForm({
 
           <SheetCard number={4} title={text("Sign-off / review workflow", "Ondertekening / beoordelingsproces")} hint={<>PHOTO-LOG-SUPERVISION · {text("Workflow status", "Workflowstatus")}: <strong>{text("Draft", "Concept")}</strong> · AUTO</>}>
             <p className="sheet-signoff-line"><span className="sheet-role sheet-role--supervision">{text("Supervision", "Supervisie")}</span> {text("takes & saves photos (final) → linked to records", "neemt en bewaart foto's (definitief) → gekoppeld aan registraties")}</p>
-            <div className="sheet-signature-card photo-record-signoff">
-              <SignatureField
-                label={text("Taken by", "Genomen door")}
-                party={{ label: text("Supervision", "Supervisie"), tone: "supervision" }}
-                declaration={text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
-                nameSuggestion={currentUserName}
-                lockName
-                value={signature}
-                onChange={setSignature}
-                disabled={busy}
-              />
-              <label className="portal-check">
-                <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-                {text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
-              </label>
-              <small className="form-helper">{text("Final when saved; there is no reviewer for photos.", "Definitief bij opslaan; foto's hebben geen beoordelaar.")}</small>
+            <div className="photo-record-signoff">
+              <RecordSignatures>
+                <SignatureField
+                  label={text("Taken by", "Genomen door")}
+                  party={{ label: text("Supervision", "Supervisie"), tone: "supervision" }}
+                  declaration={text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
+                  hint={text("Final when saved; there is no reviewer for photos.", "Definitief bij opslaan; foto's hebben geen beoordelaar.")}
+                  nameSuggestion={currentUserName}
+                  lockName
+                  value={signature}
+                  onChange={setSignature}
+                  disabled={busy}
+                />
+              </RecordSignatures>
             </div>
           </SheetCard>
         </section>
