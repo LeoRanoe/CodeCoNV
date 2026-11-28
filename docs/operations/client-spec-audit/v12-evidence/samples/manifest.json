@@ -1,0 +1,697 @@
+[
+  {
+    "type": "daily",
+    "label": "Daily Supervision Report",
+    "source": "§7.1",
+    "docx": "CDC-2026-014_Daily-Supervision_2026-11-18_v1.docx",
+    "pdf": "CDC-2026-014_Daily-Supervision_2026-11-18_v1.pdf",
+    "docxBytes": 90062,
+    "pdfBytes": 278651,
+    "docxSha256": "8882c6e16dfbb1dcc4cfb891777d7a510c75d9f770fc394357ab64b13e26d702",
+    "pdfSha256": "d691dc926c7debcc1ac657319823fa8e26aed0c4ad8e0359664404a9270e2f26",
+    "ms": 889,
+    "sections": [
+      "1 Summary",
+      "2 Weather & working time",
+      "3 Workforce",
+      "4 Works ongoing",
+      "5 Works completed",
+      "6 Materials delivered",
+      "7 Inspections",
+      "8 Issues, HSE & incidents",
+      "9 Instructions, NCRs, COs, agreements",
+      "10 Delays",
+      "11 Photos",
+      "12 Open actions due",
+      "13 Signature"
+    ],
+    "summary": [
+      "D01A",
+      "D02B",
+      "D04A",
+      "D06C",
+      "S06A",
+      "S07A",
+      "D08B",
+      "D09A",
+      "S09A",
+      "S11A",
+      "D10C",
+      "S16A",
+      "S18A",
+      "REMARK",
+      "D14B"
+    ]
+  },
+  {
+    "type": "weekly",
+    "label": "Weekly Progress Report",
+    "source": "§7.2",
+    "docx": "CDC-2026-014_Weekly-Progress_2026-W47_v1.docx",
+    "pdf": "CDC-2026-014_Weekly-Progress_2026-W47_v1.pdf",
+    "docxBytes": 137625,
+    "pdfBytes": 513954,
+    "docxSha256": "eb71faffd3aac13e34a97e93aa989d47ccf972db794b41f3f06e51d6ed418b37",
+    "pdfSha256": "f6baf80ab4f83fa65f203cc4de666f9fc530f513c2b5bda3dbc7bf7fc2b41535",
+    "ms": 4742,
+    "sections": [
+      "1 Executive summary",
+      "2 Weather & lost time",
+      "3 Workforce",
+      "4 Progress per activity / building",
+      "5 Materials",
+      "6 Quality: inspections & NCRs",
+      "7 HSE",
+      "8 Issues & technical instructions",
+      "9 Delays & critical path",
+      "10 Change orders",
+      "11 Agreements made",
+      "12 Look-ahead / open actions",
+      "13 Photo appendix",
+      "14 Signature"
+    ],
+    "summary": [
+      "W01A",
+      "W05B",
+      "S05A",
+      "S06A",
+      "W09A",
+      "W11B",
+      "D09A",
+      "S09A",
+      "S11A",
+      "D11A",
+      "W04B",
+      "D13B",
+      "S16A",
+      "S17A",
+      "W13C",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "monthly",
+    "label": "Monthly Progress Report",
+    "source": "§7.3",
+    "docx": "CDC-2026-014_Monthly-Progress_2026-11_v1.docx",
+    "pdf": "CDC-2026-014_Monthly-Progress_2026-11_v1.pdf",
+    "docxBytes": 155882,
+    "pdfBytes": 818542,
+    "docxSha256": "b7df646524057fec90a1d9308ff577dcca526f11a97e92f34360d08e90621524",
+    "pdfSha256": "49b17762c68451eb003e69057c05f0358d0deee3756f3a4109a4bfdfa68a205a",
+    "ms": 5760,
+    "sections": [
+      "1 Executive summary",
+      "2 KPI dashboard",
+      "3 Progress & milestones",
+      "4 Weather & lost time",
+      "5 Workforce",
+      "6 Materials",
+      "7 Quality: inspections & NCRs",
+      "8 HSE",
+      "9 Issues & technical instructions",
+      "10 Delays & critical path",
+      "11 Change orders & agreements",
+      "12 Contractor performance",
+      "13 Key photos",
+      "14 Signatures"
+    ],
+    "summary": [
+      "M01B",
+      "S04A",
+      "S05A",
+      "S06A",
+      "M05B",
+      "W09B",
+      "W11B",
+      "D09A",
+      "S11A",
+      "D11A",
+      "W04A",
+      "M03B",
+      "M04B",
+      "D13A",
+      "S16A",
+      "M06A",
+      "S17A",
+      "M07A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "change_order",
+    "label": "Change Order",
+    "source": "§7.4",
+    "docx": "CDC-2026-014_CO-2026-0001_v1.docx",
+    "pdf": "CDC-2026-014_CO-2026-0001_v1.pdf",
+    "docxBytes": 89921,
+    "pdfBytes": 222441,
+    "docxSha256": "94702f1bff84485e6298789f0869a8fd8af0cb1ac9be21d6671a27674e3b2f48",
+    "pdfSha256": "0f48531179f9122782385b042829a49d8b265672158b58f557f060a62e1a347c",
+    "ms": 506,
+    "sections": [
+      "1 Executive summary",
+      "2 Classification",
+      "3 Description",
+      "4 Cost & time impact",
+      "5 Instruction & status",
+      "6 Related records & attachments",
+      "7 Sign-off log",
+      "8 Signatures"
+    ],
+    "summary": [
+      "C01C",
+      "C02A",
+      "REMARK"
+    ]
+  },
+  {
+    "type": "ncr",
+    "label": "Non-Conformance Report",
+    "source": "§7.5",
+    "docx": "CDC-2026-014_NCR-2026-0001_v1.docx",
+    "pdf": "CDC-2026-014_NCR-2026-0001_v1.pdf",
+    "docxBytes": 90661,
+    "pdfBytes": 228274,
+    "docxSha256": "b8d4041d934e6bd7caee742685adab49a86306060379b973de6deaac7099fde9",
+    "pdfSha256": "10e141e1a3e7b03abf873613e37d5cdfd10dfb3d6b55c657621dcbfd5c1c4bd8",
+    "ms": 345,
+    "sections": [
+      "1 Executive summary",
+      "2 Classification",
+      "3 Non-conformance",
+      "4 Containment & disposition",
+      "5 Root cause & corrective action",
+      "6 Contractor response",
+      "7 Verification",
+      "8 Photos & sign-off log",
+      "9 Signatures"
+    ],
+    "summary": [
+      "N01B",
+      "REMARK"
+    ]
+  },
+  {
+    "type": "hse_incident",
+    "label": "HSE Incident Report",
+    "source": "§7.6",
+    "docx": "CDC-2026-014_INC-2026-0001_v1.docx",
+    "pdf": "CDC-2026-014_INC-2026-0001_v1.pdf",
+    "docxBytes": 83517,
+    "pdfBytes": 216347,
+    "docxSha256": "d54d1f1926831d86ab34ef35628b2565ae3776fe680afc37fe466ef91e23cfad",
+    "pdfSha256": "34be58dfa8db89acdabde4e34f0a7683fc1203851764154ec91a2bae054a80f6",
+    "ms": 403,
+    "sections": [
+      "1 Executive summary",
+      "2 Classification",
+      "3 Event description",
+      "4 People & consequences",
+      "5 Response & notification",
+      "6 Investigation",
+      "7 Corrective / preventive actions",
+      "8 Evidence & sign-off log",
+      "9 Signatures"
+    ],
+    "summary": [
+      "H01B",
+      "H03B",
+      "H04A",
+      "H05A",
+      "REMARK"
+    ]
+  },
+  {
+    "type": "inspection",
+    "label": "Inspection Report",
+    "source": "§7.7",
+    "docx": "CDC-2026-014_INS-2026-0003_v1.docx",
+    "pdf": "CDC-2026-014_INS-2026-0003_v1.pdf",
+    "docxBytes": 90635,
+    "pdfBytes": 228209,
+    "docxSha256": "f0f69841ea17eae094646d6717295d7697d3635121d1205e1c765e7908c02be0",
+    "pdfSha256": "43c00e085c091ba2f9bbcbd90546dd5fff6cc7366167f2bff6dea7ba42304540",
+    "ms": 393,
+    "sections": [
+      "1 Executive summary",
+      "2 Scope",
+      "3 Checklist",
+      "4 Result",
+      "5 Follow-up",
+      "6 Photos & sign-off log",
+      "7 Signatures"
+    ],
+    "summary": [
+      "I03A",
+      "I04A",
+      "REMARK"
+    ]
+  },
+  {
+    "type": "ncr_summary",
+    "label": "NCR Summary",
+    "source": "§7.5 Selectie",
+    "docx": "CDC-2026-014_NCR-Summary_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_NCR-Summary_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 110695,
+    "pdfBytes": 268440,
+    "docxSha256": "19585fdd1be2a34ef4c01622fcfadfd435b990ba90b783f806112f58a9dabbc5",
+    "pdfSha256": "e3bfdb50f4b713491ee7392e7f08757a060277a245dd537852f08126bd33ac56",
+    "ms": 941,
+    "sections": [
+      "1 Summary",
+      "2 Non-conformance reports",
+      "3 Photos",
+      "4 Signature"
+    ],
+    "summary": [
+      "S07A",
+      "S09A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "inspection_summary",
+    "label": "Inspection Report (period)",
+    "source": "§7.7 Selectie",
+    "docx": "CDC-2026-014_Inspection-Report_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Inspection-Report_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 111153,
+    "pdfBytes": 295350,
+    "docxSha256": "76009b5bbb13125137e25b72cdf024204ed1200fff547d3779c7ec751a6f4c07",
+    "pdfSha256": "4083642b89a7e7c000f48efce1cddc4da534d9118d640b2d02247e2c7b5d925d",
+    "ms": 1051,
+    "sections": [
+      "1 Summary",
+      "2 Inspection summary",
+      "3 Inspections",
+      "4 Photos",
+      "5 Signature"
+    ],
+    "summary": [
+      "S07A",
+      "S09A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "delay_record",
+    "label": "Project Delay Report",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_PDR-2026-0002_v1.docx",
+    "pdf": "CDC-2026-014_PDR-2026-0002_v1.pdf",
+    "docxBytes": 75087,
+    "pdfBytes": 178678,
+    "docxSha256": "9b9a98f957321bf7a2b5125aefa830314f00d7307280080a639bbe58cd69a217",
+    "pdfSha256": "0537c4e25f078215d3fa7d329f004417f4e467aa5ee783563a06a21002cd95f2",
+    "ms": 326,
+    "sections": [
+      "1 Record",
+      "2 Contractor response",
+      "3 Photos",
+      "4 Sign-off log",
+      "5 Signatures"
+    ],
+    "summary": [
+      "REMARK"
+    ]
+  },
+  {
+    "type": "delay",
+    "label": "Delay Analysis",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Delay-Analysis_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Delay-Analysis_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 111033,
+    "pdfBytes": 287661,
+    "docxSha256": "6085b7e701c1d26f5ec72c99c4d997c4913be52df752e904a473e4905e41dd25",
+    "pdfSha256": "f2cc7882246874d4c0225d0d7262aa9701a3f7a23a7f9368fc9b636e5d0430cf",
+    "ms": 1178,
+    "sections": [
+      "1 Summary",
+      "2 Delays per cause and responsible party",
+      "3 Delay register",
+      "4 Photos",
+      "5 Signature"
+    ],
+    "summary": [
+      "S14A",
+      "S15A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "workforce",
+    "label": "Workforce / Manpower Report",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Workforce_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Workforce_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 94430,
+    "pdfBytes": 237046,
+    "docxSha256": "c7029f763fb55ab7933bab6d18e469e556c975c20c5f9349ae48d04f0822f46f",
+    "pdfSha256": "9a64dff00b26c299d572db15042b5a6d7123f584d5bd43de4e8fdf32b710103c",
+    "ms": 504,
+    "sections": [
+      "1 Summary",
+      "2 Workforce per day, discipline and contractor",
+      "3 Averages and histogram",
+      "4 Photos",
+      "5 Signature"
+    ],
+    "summary": [
+      "S03A",
+      "S04A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "materials",
+    "label": "Materials Delivery Report",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Materials-Delivery_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Materials-Delivery_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 110816,
+    "pdfBytes": 269260,
+    "docxSha256": "c9ccf32d603a3e2af4dda456d11fdc3a4d9adb473893ccaf7577a85f0d99b15f",
+    "pdfSha256": "e7c3c89fbcd9aacecca5c75a97e7665f1651d5a73ed0c676a96d40dd33bf485f",
+    "ms": 839,
+    "sections": [
+      "1 Summary",
+      "2 Ordered versus delivered",
+      "3 Deliveries, rejections and discrepancies",
+      "4 Photos",
+      "5 Signature"
+    ],
+    "summary": [
+      "S06A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "quality",
+    "label": "Quality Report / NCR Summary",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 112238,
+    "pdfBytes": 318274,
+    "docxSha256": "4a262d5b78c3a87412308b1488a4a82f855f4bb28a921a4d8ceacf7e9fa6025f",
+    "pdfSha256": "e8cf7131237b404d25e3d1603268aeeff74c2f552db0a64bec0a9e5deee9c68a",
+    "ms": 963,
+    "sections": [
+      "1 Summary",
+      "2 Inspections",
+      "3 Non-conformance reports",
+      "4 Quality issues",
+      "5 Photos",
+      "6 Signature"
+    ],
+    "summary": [
+      "S07A",
+      "S09A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "hse",
+    "label": "HSE Report and Incident Summary",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_HSE_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_HSE_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 110645,
+    "pdfBytes": 274348,
+    "docxSha256": "34116ad049c92fa92a5d5d7e934312ed28fd337b66519f302df54c6dd485ba21",
+    "pdfSha256": "2261d24c76cbe94eac18ab12e48785b861cef0fcbb087435afd1861bbf968323",
+    "ms": 1038,
+    "sections": [
+      "1 Summary",
+      "2 Observations per risk rating",
+      "3 Incidents per severity",
+      "4 Open actions",
+      "5 Photos",
+      "6 Signature"
+    ],
+    "summary": [
+      "S11A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "change_orders",
+    "label": "Change Order Register",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_CO-Register_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_CO-Register_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 75827,
+    "pdfBytes": 202515,
+    "docxSha256": "48ff68af1c1e7dda1745dcabfb929411e5f270f9c71bde61cbcc824c2b7f7329",
+    "pdfSha256": "f7c707aabf4a6ad353774e980c3b3810f083a580f3245a65f1d4d264a0f9140d",
+    "ms": 536,
+    "sections": [
+      "1 Summary",
+      "2 Change orders",
+      "3 Photos",
+      "4 Signature"
+    ],
+    "summary": [
+      "S16A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "technical_instruction",
+    "label": "Technical Instruction",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_TI-2026-0001_v1.docx",
+    "pdf": "CDC-2026-014_TI-2026-0001_v1.pdf",
+    "docxBytes": 82550,
+    "pdfBytes": 186640,
+    "docxSha256": "0a400ff3961a410dcb72c62f98d5484eb3d523634f02c27b39bd03f829c400bd",
+    "pdfSha256": "43111f2ab6d8fecf64d0c9850858dbe603a9669827cb09ab211e5f0eb735ac17",
+    "ms": 390,
+    "sections": [
+      "1 Record",
+      "2 Contractor response",
+      "3 Photos",
+      "4 Sign-off log",
+      "5 Signatures"
+    ],
+    "summary": [
+      "REMARK"
+    ]
+  },
+  {
+    "type": "issue",
+    "label": "Issue",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_ISS-2026-0001_v1.docx",
+    "pdf": "CDC-2026-014_ISS-2026-0001_v1.pdf",
+    "docxBytes": 74682,
+    "pdfBytes": 166559,
+    "docxSha256": "735df7e1b4749200dc1482d63ad48b7d39fa0f08d76d6b4e9fee7e8f97eb1327",
+    "pdfSha256": "4b376ac81511b37721d35413528de296954bb88364ab9f6d9ccf80ef91f88af2",
+    "ms": 388,
+    "sections": [
+      "1 Record",
+      "2 Contractor response",
+      "3 Photos",
+      "4 Sign-off log",
+      "5 Signatures"
+    ],
+    "summary": [
+      "REMARK"
+    ]
+  },
+  {
+    "type": "agreement",
+    "label": "Agreement",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_AGR-2026-0001_v1.docx",
+    "pdf": "CDC-2026-014_AGR-2026-0001_v1.pdf",
+    "docxBytes": 74823,
+    "pdfBytes": 173129,
+    "docxSha256": "5c74973694b04ef910c722aa3105e5dd488824753c9f37a8b25ae42252578c32",
+    "pdfSha256": "a0691213b8212678b3cec319e2fa0d42bead18d9870adf404aa9660e41b7b73b",
+    "ms": 432,
+    "sections": [
+      "1 Record",
+      "2 Contractor response",
+      "3 Photos",
+      "4 Sign-off log",
+      "5 Signatures"
+    ],
+    "summary": [
+      "REMARK"
+    ]
+  },
+  {
+    "type": "contractor_performance",
+    "label": "Contractor Performance Summary",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Contractor-Performance_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Contractor-Performance_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 75054,
+    "pdfBytes": 175522,
+    "docxSha256": "f09b325c679ccaa253d9f1fd0b9a46f9df55d9edd05541d28f78475f2bfab1a2",
+    "pdfSha256": "af73805efe01f9ccea5ddaa533f77ca23f18f9e37197a5e7f4e764f0299a05c8",
+    "ms": 526,
+    "sections": [
+      "1 Summary",
+      "2 Performance per contractor",
+      "3 Photos",
+      "4 Signature"
+    ],
+    "summary": [
+      "S08A",
+      "S07A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "actions",
+    "label": "Action Register / Overdue Actions",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Actions_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Actions_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 75581,
+    "pdfBytes": 185975,
+    "docxSha256": "dcc530bb2e8cd46e85a43c8bc7bc2820486bf5655b4dfc56964927441f99d02a",
+    "pdfSha256": "f9fadfc8c6ce7ec9e1cd388c92063f151ffcee556e974bc56fcd7930db04acb5",
+    "ms": 1570,
+    "sections": [
+      "1 Summary",
+      "2 Open actions",
+      "3 Overdue actions",
+      "4 Photos",
+      "5 Signature"
+    ],
+    "summary": [
+      "S18A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "photos",
+    "label": "Photo Report",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_Photo-Report_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Photo-Report_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 109416,
+    "pdfBytes": 239707,
+    "docxSha256": "01fbc00a9d747d0e4c6a021fdcc5606cc73613eba49633ae3dc2555842c69925",
+    "pdfSha256": "13acf916e66868122091ccccaf338620175eec61a6379353ccfcb4332af257b8",
+    "ms": 1027,
+    "sections": [
+      "1 Summary",
+      "2 Photos",
+      "3 Signature"
+    ],
+    "summary": [
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "single_record",
+    "label": "Single record",
+    "source": "§7.8",
+    "docx": "CDC-2026-014_DEL-2026-0002_v1.docx",
+    "pdf": "CDC-2026-014_DEL-2026-0002_v1.pdf",
+    "docxBytes": 74997,
+    "pdfBytes": 178147,
+    "docxSha256": "a08f099fd22ab2b2870f3fcf56b68d1f91007692b8bc895cc4de8d2e30ea27e3",
+    "pdfSha256": "9af3661fbf91b22f8afda534af71adfc04c2d08e19b5cefadca9345adcae7b61",
+    "ms": 413,
+    "sections": [
+      "1 Record",
+      "2 Contractor response",
+      "3 Photos",
+      "4 Sign-off log",
+      "5 Signatures"
+    ],
+    "summary": [
+      "REMARK"
+    ]
+  },
+  {
+    "type": "custom",
+    "label": "Custom period report",
+    "source": "Word v2.0 §11.2",
+    "docx": "CDC-2026-014_Custom-Period_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Custom-Period_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 136872,
+    "pdfBytes": 495277,
+    "docxSha256": "a31c7e69621d5a3d1df82eac50095eb2de1a0a7ec142e94741df6c484ae6988c",
+    "pdfSha256": "b0cfa2c3c19c4cba86f9d1d75c737842e31b2389afcab22f189377f9b9f7ef56",
+    "ms": 2260,
+    "sections": [
+      "1 Executive summary",
+      "2 Weather & lost time",
+      "3 Workforce",
+      "4 Progress per activity / building",
+      "5 Materials",
+      "6 Quality: inspections & NCRs",
+      "7 HSE",
+      "8 Issues & technical instructions",
+      "9 Delays & critical path",
+      "10 Change orders",
+      "11 Agreements made",
+      "12 Photo appendix",
+      "13 Signature"
+    ],
+    "summary": [
+      "S01A",
+      "S03A",
+      "S04A",
+      "S05A",
+      "S06A",
+      "S07A",
+      "S08A",
+      "S09A",
+      "S11A",
+      "S13A",
+      "S14A",
+      "S15A",
+      "S16A",
+      "S17A",
+      "S18A",
+      "REMARK",
+      "S19A"
+    ]
+  },
+  {
+    "type": "documents",
+    "label": "Document Register / Outstanding Submittals",
+    "source": "Word v2.0 §11.2",
+    "docx": "CDC-2026-014_Document-Register_2026-11-16_2026-11-22_v1.docx",
+    "pdf": "CDC-2026-014_Document-Register_2026-11-16_2026-11-22_v1.pdf",
+    "docxBytes": 74708,
+    "pdfBytes": 167416,
+    "docxSha256": "3673da1a90281b342be682dbe9c0eb03c9064f1ebe40b1b3a97b5456f0e7b879",
+    "pdfSha256": "c68a0491dbe057c3ca7258f36453a13c24a23d9525cc83102f8afc3487b7d40d",
+    "ms": 309,
+    "sections": [
+      "1 Summary",
+      "2 Documents and outstanding submittals",
+      "3 Photos",
+      "4 Signature"
+    ],
+    "summary": [
+      "REMARK",
+      "S19A"
+    ]
+  }
+]

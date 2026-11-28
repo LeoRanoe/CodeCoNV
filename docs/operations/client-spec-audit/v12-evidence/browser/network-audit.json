@@ -1,0 +1,13 @@
+{
+  "appHost": "localhost:3511",
+  "browserHosts": [
+    "localhost:3511",
+    "127.0.0.1:56621"
+  ],
+  "serverTargets": [
+    "connect 127.0.0.1:56621",
+    "connect 127.0.0.1:3410"
+  ],
+  "browserOutside": [],
+  "serverOutside": []
+}
