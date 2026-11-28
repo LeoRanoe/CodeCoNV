@@ -26,7 +26,7 @@ import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
 import { loadProjectFileBlob } from "@/lib/storage/gateway";
 import type { FileRecord } from "@/lib/supabase/operations";
-import { SpecComplianceCheck } from "@/app/spec-compliance-check";
+import { SpecComplianceCheck, type ComplianceRecord } from "@/app/spec-compliance-check";
 
 type IndexedPage = {
   page: number;
@@ -321,7 +321,7 @@ export function RapidVerifyWorkspace({
  * Rapid Verify as the client's Word 10 describes it: the source search of the project documents, and the
  * spec compliance check of a submittal against the bestek.
  */
-export function RapidVerifyHome({ projectName, projectFiles = [], client, projectId, buildingId, currentUserName, only }: {
+export function RapidVerifyHome({ projectName, projectFiles = [], client, projectId, buildingId, currentUserName, only, records = [] }: {
   /** One of the two tools on its own (the Rapid Verify section menu has an entry for each); without it both show behind a switch. */
   only?: "sources" | "compliance";
   projectName: string;
@@ -330,6 +330,8 @@ export function RapidVerifyHome({ projectName, projectFiles = [], client, projec
   projectId: string;
   buildingId: string;
   currentUserName: string;
+  /** V5-10: the Materials Delivery and Inspection records a compliance check can be about. */
+  records?: ComplianceRecord[];
 }) {
   const { text } = useLanguage();
   const canVerify = useProjectPermissions().can("findings.verify");
@@ -343,7 +345,7 @@ export function RapidVerifyHome({ projectName, projectFiles = [], client, projec
       </div>}
       {view === "sources"
         ? <RapidVerifyWorkspace projectName={projectName} projectFiles={projectFiles} client={client} />
-        : <SpecComplianceCheck client={client} projectId={projectId} projectFiles={projectFiles} buildingId={buildingId} currentUserName={currentUserName} canVerify={canVerify} />}
+        : <SpecComplianceCheck client={client} projectId={projectId} projectFiles={projectFiles} records={records} buildingId={buildingId} currentUserName={currentUserName} canVerify={canVerify} />}
     </div>
   );
 }

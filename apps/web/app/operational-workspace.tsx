@@ -1164,7 +1164,7 @@ export function OperationalWorkspace({
           buildings={buildings}
           parties={parties}
           specSearch={<RapidVerifyHome only="sources" key={projectId} projectName={projectName} projectFiles={snapshot.files} client={client} projectId={projectId} buildingId={buildingId} currentUserName={currentUserName} />}
-          specCompliance={<RapidVerifyHome only="compliance" key={`compliance-${projectId}`} projectName={projectName} projectFiles={snapshot.files} client={client} projectId={projectId} buildingId={buildingId} currentUserName={currentUserName} />}
+          specCompliance={<RapidVerifyHome only="compliance" key={`compliance-${projectId}`} projectName={projectName} projectFiles={snapshot.files} records={complianceRecords(snapshot)} client={client} projectId={projectId} buildingId={buildingId} currentUserName={currentUserName} />}
           openRecord={(recordType, recordId) => {
             if (recordType === "action") { openProjectAction?.(recordId); return; }
             openProjectArea(recordType === "inspection" ? "inspections" : recordType === "register_entry" ? "registers" : "findings", recordId);
@@ -1234,6 +1234,33 @@ export function OperationalWorkspace({
       ) : null}
     </WorkspaceSpecDirectory>
   );
+}
+
+/**
+ * V5-10 · Word §10.1: "a Materials Delivery / Inspection record with its attachments" as the subject of a compliance check:
+ * the deliveries and inspections of the project with the files attached to them (certificates, delivery documents).
+ */
+function complianceRecords(snapshot: OperationSnapshot) {
+  const linked = (recordType: string, recordId: string) => (snapshot.fileLinks ?? []).filter((link) => link.record_type === recordType && link.record_id === recordId).map((link) => link.file_id);
+  const attached = (details: unknown) => {
+    const files = (details as { attachment_files?: Array<{ file_id?: string }> } | null)?.attachment_files;
+    return Array.isArray(files) ? files.map((file) => String(file.file_id ?? "")).filter(Boolean) : [];
+  };
+  return [
+    ...snapshot.registerEntries.filter((entry) => entry.register_type === "delivery").map((entry) => ({
+      kind: "delivery" as const,
+      id: entry.id,
+      label: `${entry.entry_number} · ${entry.title}`,
+      materialGroup: String(((entry.details as { spec?: Record<string, unknown> } | null)?.spec?.material_group) ?? "") || undefined,
+      fileIds: Array.from(new Set([...attached(entry.details), ...linked("register_entry", entry.id)])),
+    })),
+    ...snapshot.inspections.map((inspection) => ({
+      kind: "inspection" as const,
+      id: inspection.id,
+      label: `${inspection.inspection_number} · ${inspection.title}`,
+      fileIds: linked("inspection", inspection.id),
+    })),
+  ];
 }
 
 function ProjectOperations({

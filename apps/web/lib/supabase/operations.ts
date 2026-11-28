@@ -922,8 +922,15 @@ export async function loadProjectOperations(
 /** The signed spec compliance checks that can still need follow-up (Word chapter 9, last row of the table). */
 async function loadComplianceChecksForActions(client: SupabaseClient, projectId: string) {
   const result = await client.from("spec_compliance_checks")
-    .select("id,check_number,subject_kind,subject_file_id,subject_record_id,subject_label,requirement_label,clause,overall_result,signed_by,signed_at,follow_up_finding_id")
+    .select("id,check_number,subject_kind,subject_file_id,subject_record_id,subject_label,requirement_label,clause,overall_result,signed_by,signed_at,follow_up_finding_id,follow_up_kind,resolved_at")
     .eq("project_id", projectId).order("signed_at", { ascending: false }).limit(200);
+  // A database before migration 202611270009 has no follow-up columns yet.
+  if (result.error && /follow_up_kind|resolved_at/.test(result.error.message ?? "")) {
+    const older = await client.from("spec_compliance_checks")
+      .select("id,check_number,subject_kind,subject_file_id,subject_record_id,subject_label,requirement_label,clause,overall_result,signed_by,signed_at,follow_up_finding_id")
+      .eq("project_id", projectId).order("signed_at", { ascending: false }).limit(200);
+    return older.error ? [] : ((older.data ?? []) as Array<Record<string, unknown>>);
+  }
   // A role that may not read the checks simply has none in its list.
   return result.error ? [] : ((result.data ?? []) as Array<Record<string, unknown>>);
 }

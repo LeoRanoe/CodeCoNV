@@ -80,6 +80,8 @@ export function complianceActionRows(checks = []) {
   for (const check of list) {
     if (!["does_not_comply", "complies_with_comments"].includes(str(check.overall_result))) continue;
     if (str(check.follow_up_finding_id)) continue;
+    // V5-10: a check with comments that was resolved leaves Actions ("stays in Actions until resolved").
+    if (str(check.resolved_at)) continue;
     const subject = str(check.subject_file_id) || str(check.subject_record_id) || str(check.subject_label);
     const superseded = list.some((other) => other !== check
       && (str(other.subject_file_id) || str(other.subject_record_id) || str(other.subject_label)) === subject
