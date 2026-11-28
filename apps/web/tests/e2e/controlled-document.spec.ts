@@ -120,15 +120,14 @@ test("historical feedback: technical instruction prioritizes content over repeat
   await expect(form.locator(".register-type-switch")).toHaveCount(0);
   await expect(form.locator("label.form-field").filter({ hasText: "Revision" })).toHaveCount(0);
 
-  // The existing header holds one author. Changing it is an explicit, optional action.
-  const author = form.locator(".controlled-document-author-edit");
-  await expect(author).toHaveCount(1);
-  await author.locator("summary").click();
-  await expect(author.locator("input")).toBeVisible();
+  // Excel v5.0 "Issued by": auto-filled user in the auto bar, read-only (round 5): the author is not changed here.
+  await expect(form.locator(".controlled-document-author-edit")).toHaveCount(0);
 
   // Nothing of the old screen stands beside the sheet.
   await expect(form.locator(".controlled-document-primary")).toHaveCount(0);
   await expect(form.locator(".controlled-document-optional-impact")).toHaveCount(0);
-  await expect(sheet.locator(".controlled-document-upload")).toHaveText("Upload attachment");
+  // Excel row 20 / mockup 10: "Take a picture" and "Add a file" take photos and documents alike.
+  await expect(sheet.locator("[data-sheet-slot='attachments']").getByText("Take a picture")).toBeVisible();
+  await expect(sheet.locator("[data-sheet-slot='attachments']").getByText("Add a file")).toBeVisible();
   await expect(sheet.locator("[data-spec-field='response_required_by'] input[type=date]")).toBeVisible();
 });

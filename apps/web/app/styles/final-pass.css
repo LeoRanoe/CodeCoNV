@@ -1522,7 +1522,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 }
 /* A long card title wraps beside its chip and badge instead of running under the badge (mockups 05-15). */
 .sheet-signoff .signature-field-copy { align-items: flex-start; }
-.sheet-signoff .signature-field-copy > strong { overflow-wrap: anywhere; }
+.sheet-signoff .signature-field-copy > strong { overflow-wrap: break-word; hyphens: auto; }
 .sheet-signoff .signature-field-badge { max-inline-size: 7rem; white-space: normal; text-align: center; }
 /* The exact location inside the Location block takes the full right column (mockups 01, 05-14). */
 .location-block-detail .form-grid-2 { grid-template-columns: minmax(0, 1fr); }

@@ -3407,7 +3407,10 @@ function ProjectOperations({
     responsibleRef = "",
   ) => {
     for (const { audience, name } of requests) {
-      const eligible = parties.filter((party) => audience === "client" ? party.type === "client" : !["client", "supervisor"].includes(party.type));
+      // The contractor portal also serves suppliers: a delivery asks its supplier, every other form a contractor first.
+      const preferred = recordType === "register_entry" && registerForm.type === "delivery" ? ["supplier"] : ["contractor", "subcontractor"];
+      const eligible = parties.filter((party) => audience === "client" ? party.type === "client" : !["client", "supervisor"].includes(party.type))
+        .sort((left, right) => Number(preferred.includes(right.type)) - Number(preferred.includes(left.type)));
       const party = eligible.find((item) => name.trim() && item.name.toLowerCase() === name.trim().toLowerCase())
         ?? eligible.find((item) => responsibleRef === `party:${item.id}` || responsibleRef === item.id)
         ?? eligible[0];
