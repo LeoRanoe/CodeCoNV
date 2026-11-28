@@ -134,7 +134,16 @@ export async function buildServerReport(client, request) {
     period: request.period, recordId: request.recordId, snapshot, signoffs, settings, pins, documents, appUrl: request.appUrl ?? process.env.NEXT_PUBLIC_SITE_URL ?? "", formFields: specForms,
     options: { ...options, library, previousChoices: choices, generatedAt: options.generatedAt ?? now.toISOString(), language },
   });
-  return { model, snapshot, signoffs, settings, project, library, permissions, drawingFiles, anonymized: Boolean(options.anonymize) };
+  // The photo files of exactly the photos the report shows, read with the caller's rights (the snapshot lists captures,
+  // not always their file rows).
+  const photoIds = [...new Set(model.sections.flatMap((section) => section.blocks.filter((block) => block.kind === "photos").flatMap((block) => block.photos.map((photo) => photo.fileId))).filter(Boolean))];
+  const photoFiles = new Map((snapshot.files ?? []).map((file) => [String(file.id), file]));
+  const missingIds = photoIds.filter((id) => !photoFiles.has(id));
+  for (let index = 0; index < missingIds.length; index += 200) {
+    const rows = fail(await client.from("files").select("id,original_name,mime_type,storage_provider,storage_object_key,status").in("id", missingIds.slice(index, index + 200)).eq("status", "available")) ?? [];
+    for (const row of rows) photoFiles.set(String(row.id), row);
+  }
+  return { model, snapshot, signoffs, settings, project, library, permissions, drawingFiles, photoFiles, anonymized: Boolean(options.anonymize) };
 }
 
 /** The caller's permission codes on the project (public.my_project_permissions). */
@@ -146,8 +155,8 @@ export async function projectPermissions(client, projectId) {
 }
 
 /** Photo loader with the caller's rights: only files that came back in the authorised snapshot can be read. */
-export function photoLoader(snapshot, readFileBytes) {
-  const allowed = new Map((snapshot.files ?? []).map((file) => [String(file.id), file]));
+export function photoLoader(snapshot, readFileBytes, photoFiles) {
+  const allowed = photoFiles ?? new Map((snapshot.files ?? []).map((file) => [String(file.id), file]));
   return async (photo) => {
     const file = allowed.get(String(photo.fileId));
     if (!file || !readFileBytes) return null;
@@ -163,7 +172,7 @@ export function photoLoader(snapshot, readFileBytes) {
 export async function renderServerReport(built, { readFileBytes, env = process.env } = {}) {
   const logo = built.settings.logo ?? (await defaultLogo());
   const loadDrawing = async (block) => { const file = built.drawingFiles?.get(block.fileId); if (!file || !readFileBytes) return null; const bytes = await readFileBytes(file); return bytes ? { bytes, mime: file.mime_type } : null; };
-  const assets = await prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes), loadDrawing, font: env.REPORT_FONT_FAMILY || "Gadugi" });
+  const assets = await prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes, built.photoFiles), loadDrawing, font: env.REPORT_FONT_FAMILY || "Gadugi" });
   const started = Date.now();
   const { docx, pdf } = await renderWordAndPdf(built.model, assets, { env });
   return { docx, pdf, assets, ms: Date.now() - started };
@@ -177,9 +186,9 @@ export async function renderServerReport(built, { readFileBytes, env = process.e
 export async function renderServerDataPackage(built, { readFileBytes, anonymize = false, includePhotos = true } = {}) {
   const ruleBased = { ...built.model, ownText: { executiveSummary: null, narrative: null } };
   const logo = built.settings.logo ?? (await defaultLogo());
-  const assets = await prepareReportAssets(ruleBased, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes) });
+  const assets = await prepareReportAssets(ruleBased, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes, built.photoFiles) });
   const docx = await renderReportDocx(ruleBased, assets);
-  return buildDataPackage(built.model, { docx, signoffs: built.signoffs, anonymize, includePhotos, loadPhoto: photoLoader(built.snapshot, readFileBytes) });
+  return buildDataPackage(built.model, { docx, signoffs: built.signoffs, anonymize, includePhotos, loadPhoto: photoLoader(built.snapshot, readFileBytes, built.photoFiles) });
 }
 
 /** Stable key of a report for versions: type + period or record + the options that change the content. */

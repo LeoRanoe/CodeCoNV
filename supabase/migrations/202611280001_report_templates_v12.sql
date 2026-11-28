@@ -369,7 +369,8 @@ $$;
 drop trigger if exists report_file_contents_frozen on public.report_file_contents;
 create trigger report_file_contents_frozen before update or delete on public.report_file_contents for each row execute function app_private.report_file_contents_frozen();
 
--- Issues a report version: stores the Word and PDF of one generation as files (provider 'database'), the issue row with
+-- Issues a report version: stores the Word and PDF of one generation as files (provider 'database'; no document_code,
+-- which is unique per project and belongs to the record itself), the issue row with
 -- hashes and settings, supersedes the previous version of the same report, and optionally publishes the PDF (with the
 -- Word file attached) to the Client Portal of the given client party through share_to_portal (the existing route).
 create or replace function public.issue_report_version(
@@ -421,8 +422,8 @@ begin
   perform set_config('request.jwt.claim.role', 'service_role', true);
   insert into public.files (id, organization_id, project_id, storage_object_key, original_name, mime_type, size_bytes, sha256, status, category, created_by, storage_provider, document_code)
   values
-    (v_docx_file, v_project.organization_id, p_project_id, 'report-issue/' || v_issue_id || '/docx', p_docx_name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', octet_length(v_docx), v_docx_sha, 'available', 'report', v_actor, 'database', p_record_code),
-    (v_pdf_file, v_project.organization_id, p_project_id, 'report-issue/' || v_issue_id || '/pdf', p_pdf_name, 'application/pdf', octet_length(v_pdf), v_pdf_sha, 'available', 'report', v_actor, 'database', p_record_code);
+    (v_docx_file, v_project.organization_id, p_project_id, 'report-issue/' || v_issue_id || '/docx', p_docx_name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', octet_length(v_docx), v_docx_sha, 'available', 'report', v_actor, 'database', null),
+    (v_pdf_file, v_project.organization_id, p_project_id, 'report-issue/' || v_issue_id || '/pdf', p_pdf_name, 'application/pdf', octet_length(v_pdf), v_pdf_sha, 'available', 'report', v_actor, 'database', null);
   insert into public.report_file_contents (file_id, content, sha256) values (v_docx_file, v_docx, v_docx_sha), (v_pdf_file, v_pdf, v_pdf_sha);
   perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
   perform set_config('request.jwt.claim.role', coalesce(v_claim_role, ''), true);

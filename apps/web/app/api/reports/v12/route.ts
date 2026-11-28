@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { get } from "@vercel/blob";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { z } from "zod";
-import { authenticateStorageRequest, isBlobServerConfigured, storageErrorResponse, storageJson } from "@/lib/storage/server";
+import { authenticateStorageRequest, storageErrorResponse, storageJson } from "@/lib/storage/server";
+import { storedFileReader } from "@/lib/reports/v12/files.mjs";
 import { buildServerReport, renderServerDataPackage, renderServerReport, reportKey } from "@/lib/reports/v12/server.mjs";
 import { ConverterUnavailableError } from "@/lib/reports/v12/convert.mjs";
 import { reportDataJson, workbook } from "@/lib/reports/v12/data-package.mjs";
@@ -50,23 +50,6 @@ const requestSchema = z.object({
   .refine((value) => !value.background || value.idempotencyKey, { message: "A background job needs an idempotency key" });
 type Body = z.infer<typeof requestSchema>;
 
-type FileRow = { id: string; storage_provider?: string; storage_object_key?: string };
-
-/** Reads a stored file with the caller's rights (Blob for uploads, report_file_contents for database files). */
-function fileReader(client: SupabaseClient) {
-  return async (file: FileRow) => {
-    if (file.storage_provider === "database") {
-      const row = await client.from("report_file_contents").select("content").eq("file_id", file.id).maybeSingle();
-      const content = row.data?.content as string | undefined;
-      return content ? Buffer.from(content.replace(/^\\x/, ""), "hex") : null;
-    }
-    if (!isBlobServerConfigured() || !file.storage_object_key) return null;
-    const result = await get(file.storage_object_key, { access: "private" });
-    if (!result || result.statusCode !== 200 || !result.stream) return null;
-    return Buffer.from(await new Response(result.stream).arrayBuffer());
-  };
-}
-
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const fileResponse = (bytes: Uint8Array, name: string, type: string, inline = false) => new Response(Buffer.from(bytes), {
   headers: {
@@ -86,7 +69,7 @@ async function produce(userClient: SupabaseClient, body: Body, origin: string): 
   const built = await buildServerReport(userClient, { projectId: body.projectId, type: body.type, period: body.period, recordId: body.recordId, options: body.options, appUrl: origin, publishing: body.output === "issue" && Boolean(body.publishToPartyId) });
   const model = built.model;
   const anonymized = Boolean(built.anonymized);
-  const readFileBytes = fileReader(userClient);
+  const readFileBytes = storedFileReader(userClient);
   const log = (kind: string, name: string, bytes: Uint8Array | null) => userClient.rpc("log_report_export", {
     p_project_id: body.projectId, p_report_type: type.id, p_kind: kind, p_period_start: model.meta.period.start, p_period_end: model.meta.period.end,
     p_record_code: model.meta.record?.recordId ?? null, p_anonymized: anonymized, p_include_photos: body.options.includePhotos !== false,

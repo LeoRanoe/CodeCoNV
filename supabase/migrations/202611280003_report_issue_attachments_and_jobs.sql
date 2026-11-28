@@ -92,7 +92,7 @@ begin
   if octet_length(v_bytes) < 100 or substring(v_bytes from 1 for 2) <> '\x504b'::bytea or p_file_name !~* '\.docx$' then
     raise exception 'The attachment is a Word (.docx) file' using errcode = '22023';
   end if;
-  v_file := app_private.store_database_file(v_issue.project_id, p_file_name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', v_bytes, 'report', v_issue.record_code);
+  v_file := app_private.store_database_file(v_issue.project_id, p_file_name, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', v_bytes, 'report', null);
   v_meta := jsonb_build_object('file_id', v_file, 'original_name', p_file_name, 'sha256', encode(extensions.digest(v_bytes, 'sha256'), 'hex'),
     'attached_by', (select auth.uid()), 'attached_by_name', (select display_name from public.profiles where id = (select auth.uid())), 'attached_at', now(),
     'note', nullif(trim(coalesce(p_note, '')), ''), 'official', false, 'feeds_records', false);

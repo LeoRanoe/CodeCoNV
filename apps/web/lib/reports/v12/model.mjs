@@ -927,7 +927,7 @@ function ncrSummary(ctx) {
 }
 
 /** Word v2.0 §11.2 Document Register / Outstanding Submittals (O-3): current revision of every project document. */
-const finishedReview = /^(approved|accepted|approved_with_comments|for_information|superseded|issued)$/i;
+const finishedReview = /^(approved|accepted|approved_with_comments|for_information|for_construction|superseded|withdrawn|issued)$/i;
 function documentRegister(ctx) {
   const documents = Array.isArray(ctx.documents) ? ctx.documents : [];
   if (!documents.length) return [];
