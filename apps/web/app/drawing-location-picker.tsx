@@ -100,6 +100,17 @@ export function DrawingLocationPicker({
   const [mode, setMode] = useState<"pin" | "area">(initial?.area?.length ? "area" : "pin");
   const [area, setArea] = useState<AreaPoints>(initial && initial.fileId === activeId && initial.area?.length ? initial.area : []);
   const resetSpot = () => { setPoint(null); setArea([]); };
+  // G02: a record opened again receives its stored pin or area after the picker is on screen. While no drawing is chosen
+  // yet, the stored location is taken over once (drawing, page, spot, area), so the shape is shown on the drawing again.
+  const [adoptedFileId, setAdoptedFileId] = useState(initial?.fileId ?? "");
+  if (initial?.fileId && !activeId && adoptedFileId !== initial.fileId) {
+    setAdoptedFileId(initial.fileId);
+    setActiveId(initial.fileId);
+    setPageNumber(initial.pageNumber || 1);
+    setPoint({ xRatio: initial.xRatio, yRatio: initial.yRatio });
+    setMode(initial.area?.length ? "area" : "pin");
+    setArea(initial.area?.length ? initial.area : []);
+  }
 
   const buildingName = (drawing: FileRecord) => buildings.find((building) => building.id === drawing.building_id)?.name
     ?? text("Whole project", "Hele project");
