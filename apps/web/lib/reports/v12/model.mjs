@@ -7,7 +7,7 @@
  */
 import { withReportLanguage, addDays, dayDifference, daysBetween, formatAmount, formatCount, formatDate, formatDateTime, formatDecimal, formatMoney, formatPercent, formatQuantity, isoWeek, isoWeekLabel, missing, monthName, reportFileName } from "./format.mjs";
 import { normalizeSnapshot, inspectionOutcome } from "./normalize.mjs";
-import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, approvedStatuses, monthWeeks } from "./kpis.mjs";
+import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, approvedStatuses, monthWeeks, approvedAmount, approvedDays_ } from "./kpis.mjs";
 import { periodFacts } from "./facts.mjs";
 import { ruleBasedSummary, defaultThresholds, renderSentence, libraryFor } from "./sentences.mjs";
 import { signoffProfiles } from "../../forms/signoff.ts";
@@ -380,7 +380,7 @@ function recordFacts(ctx) {
     Object.assign(values, {
       change_title: record.title || missing, originator: specValue(spec, "originator", ctx), request_date: formatDate(spec.request_date), co_id: record.recordId,
       pm_name: approval?.actor_name || spec.approved_by || missing, approval_date: formatDate(spec.approved_on || approval?.created_at), currency: spec.cost_currency || missing,
-      approved_amount: formatAmount(Number.isFinite(cost) ? cost : null, l), approved_days: formatDecimal(Number.isFinite(time) ? time : null, l), decision_comment: approval?.comments || missing,
+      approved_amount: formatAmount(approvedAmount(spec), l), approved_days: formatDecimal(approvedDays_(spec), l), decision_comment: approval?.comments || missing,
       status: facts.co_status,
     });
     // C05 has two variants with different meanings (no cost / no time); only a variant whose meaning holds may be used.
@@ -599,8 +599,8 @@ function issuesTiBlocks(ctx) {
 function changeOrderRegister(ctx, rows, cumulative) {
   if (!rows.length) return [];
   const money = (record, kind) => (String(record.spec.cost_currency) === kind ? formatAmount(Number(record.spec.cost_impact)) : "");
-  const blocks = [table(["ID", "Title", "Approval status", "Cost SRD", "Cost USD", "Time (days)", "Approved"], rows.map((record) => [
-    linkCell(record, ctx), record.title || missing, status(val(record.spec.approval_status)), money(record, "SRD"), money(record, "USD"), formatDecimal(Number(record.spec.time_impact) || 0), approvedStatuses.has(String(record.spec.approval_status)) ? "Yes" : "No",
+  const blocks = [table(["ID", "Title", "Approval status", "Cost SRD", "Cost USD", "Time (days)", "Approved (PM)"], rows.map((record) => [
+    linkCell(record, ctx), record.title || missing, status(val(record.spec.approval_status)), money(record, "SRD"), money(record, "USD"), formatDecimal(Number(record.spec.time_impact) || 0), approvedStatuses.has(String(record.spec.approval_status)) ? `${record.spec.cost_currency ?? ""} ${formatAmount(approvedAmount(record.spec))} / ${formatDecimal(approvedDays_(record.spec))} d`.trim() : "No",
   ]), { totals: ["Approved total", "", "", formatAmount(ctx.kpis.changeOrders.period.approved.SRD), formatAmount(ctx.kpis.changeOrders.period.approved.USD), formatDecimal(ctx.kpis.changeOrders.period.approvedDays), ""], wide: true })];
   if (cumulative) {
     const c = ctx.kpis.changeOrders.cumulative;
@@ -823,7 +823,7 @@ const builders = {
       const approved = approvedStatuses.has(String(spec.approval_status));
       return [table(["", "Currency", "Cost impact", "Time impact"], [
         ["Requested", val(spec.cost_currency), formatAmount(Number(spec.cost_impact)), `${val(spec.time_impact)} ${val(spec.time_impact_unit)}`],
-        ["Approved", approved ? val(spec.cost_currency) : missing, approved ? formatAmount(Number(spec.cost_impact)) : missing, approved ? `${val(spec.time_impact)} ${val(spec.time_impact_unit)}` : missing],
+        ["Approved (Project Manager)", approved ? val(spec.cost_currency) : missing, approved ? formatAmount(approvedAmount(spec)) : missing, approved ? `${formatDecimal(approvedDays_(spec))} ${val(spec.time_impact_unit)}` : missing],
       ]), fieldRows(ctx, [["Cost / schedule assessment", "assessment"]])];
     },
     instruction_status: (ctx) => {

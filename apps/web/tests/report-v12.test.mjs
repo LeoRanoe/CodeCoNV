@@ -47,9 +47,11 @@ test("A4 weekly totals equal the hand count (3 days, 2 contractors, 4 discipline
   assert.deepEqual([k.delays.days, k.delays.criticalDays, k.delays.mainCause, k.delays.outageHours.EBS, k.delays.customs], [2.5, 2, "Materials & Procurement", 4, 1]);
   const co = k.changeOrders.period;
   assert.deepEqual([co.count, co.approvedCount, co.pendingCount], [3, 2, 1], "the Draft CO never counts");
-  assert.deepEqual(co.approved, { SRD: 10000.5, USD: 1200 }, "SRD and USD apart, never added");
+  // WB-08: approved = the PM's approved amount / days (Excel CO row 20): CO-0001 asked SRD 10,000.50 / 3 d, the PM
+  // approved SRD 9,500.00 / 2 d; CO-0003 has no dialog values, so its requested USD 1,200.00 / 0 d is the default.
+  assert.deepEqual(co.approved, { SRD: 9500, USD: 1200 }, "SRD and USD apart, never added");
   assert.deepEqual(co.proposed, { SRD: 10000.5, USD: 3700 });
-  assert.equal(co.approvedDays, 3);
+  assert.equal(co.approvedDays, 2);
   assert.deepEqual([k.ti.issued, k.ti.unacknowledged, k.ti.overdue], [2, 1, 1]);
   assert.deepEqual([k.agreements.new, k.agreements.overdue], [1, 1]);
   assert.equal(k.overdue.total, 4);
@@ -298,10 +300,10 @@ test("O-1 Dutch report: Dutch set (one variant per code, all 71), Dutch headings
   assert.ok(model.summary.sentences.every((sentence) => !/\{\{/.test(sentence.text)));
   assert.equal(model.sections[1].title, "Weer en werktijd");
   const co = model.sections.find((section) => section.id === "change_orders").blocks[0];
-  assert.equal(co.totals[3], "10.000,50", "NL: thousands with a point, decimals with a comma");
+  assert.equal(co.totals[3], "9.500,00", "NL: thousands with a point, decimals with a comma");
   const empty = build("daily", { period: { start: "2026-11-19", end: "2026-11-19" }, options: { language: "nl" } });
   assert.deepEqual(empty.sections.find((section) => section.id === "delays").blocks, [{ kind: "empty", text: "Geen vertragingen vastgelegd in deze periode." }]);
-  assert.equal(build("weekly").sections.find((section) => section.id === "change_orders").blocks[0].totals[3], "10,000.50", "EN unchanged");
+  assert.equal(build("weekly").sections.find((section) => section.id === "change_orders").blocks[0].totals[3], "9,500.00", "EN unchanged");
 });
 
 test("O-15 the month's week columns are W1–W5 day blocks", () => {

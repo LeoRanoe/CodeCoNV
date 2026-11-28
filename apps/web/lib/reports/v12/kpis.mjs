@@ -9,7 +9,8 @@
  * WB-05 delay hours → days at 8 h = 1 working day; Working Days and Calendar Days are taken as days.
  * WB-06 average workforce over days with a Workforce record, holidays (project list per year) left out of the average.
  * WB-07 pass rate over held inspections (Accepted, Accepted with Comments, Rejected, Re-inspection Required).
- * WB-08 approved CO amount/days = cost/time impact of a CO with Approval status Approved, Implemented or Closed.
+ * WB-08 approved CO amount/days = the Project Manager's approved amount / approved days (Excel v5.0 Change Order row 20,
+ *       entered in the approval dialog); without them the dialog's default, the requested cost / time impact.
  * WB-09 open at period end uses the record's close date (history), overdue is judged at the cut-off day.
  */
 import { addDays, dayDifference, daysBetween } from "./format.mjs";
@@ -26,6 +27,9 @@ const increment = (map, key, by = 1) => map.set(key, (map.get(key) ?? 0) + by);
 const sortedEntries = (map) => [...map.entries()].sort((left, right) => right[1] - left[1] || String(left[0]).localeCompare(String(right[0])));
 
 export const approvedStatuses = new Set(["Approved", "Implemented", "Closed"]);
+/** Excel v5.0 Change Order row 20: approved amount / days from the PM's approval dialog (default = requested impact). */
+export const approvedAmount = (spec) => num(spec.approved_amount) ?? num(spec.cost_impact) ?? 0;
+export const approvedDays_ = (spec) => num(spec.approved_days) ?? num(spec.time_impact) ?? 0;
 export const rejectedStatuses = new Set(["Rejected", "Withdrawn"]);
 export const hoursPerWorkingDay = 8;
 
@@ -231,7 +235,7 @@ export function computeKpis(records, { start, end, cutoff, holidays = [], projec
       const time = num(row.spec.time_impact) ?? 0;
       proposed[currency] += cost;
       proposedDays += time;
-      if (approvedStatuses.has(status)) { approved[currency] += cost; approvedDays += time; approvedCount += 1; }
+      if (approvedStatuses.has(status)) { approved[currency] += approvedAmount(row.spec); approvedDays += approvedDays_(row.spec); approvedCount += 1; }
       if (rejectedStatuses.has(status)) rejectedCount += 1;
     }
     return { count: rows.length, byStatus: Object.fromEntries(byStatus), proposed, approved, proposedDays, approvedDays, approvedCount, rejectedCount, pendingCount: rows.length - approvedCount - rejectedCount };

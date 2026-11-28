@@ -62,7 +62,7 @@ test("A4/A5 the DB report of the supervisor equals the hand count; other project
   assert.equal(k.workforce.workers_avg, 15);
   assert.equal(k.weather.rain_mm, 12, "draft (100 mm) and the other project's record (77 mm) are not counted");
   assert.deepEqual([k.inspections.total, k.inspections.pass, k.inspections.pass_rate], [3, 2, 67]);
-  assert.deepEqual(k.change_orders.period.approved, { SRD: 10000.5, USD: 1200 });
+  assert.deepEqual(k.change_orders.period.approved, { SRD: 9500, USD: 1200 }, "the PM's approved amount (Excel CO row 20)");
   assert.equal(k.overdue_items, 4);
   const text = JSON.stringify(built.model.records);
   assert.ok(!text.includes("Other project must not count") && !text.includes("DRAFT must not count"));
