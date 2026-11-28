@@ -1,0 +1,79 @@
+01-photos empty 1440x900: autoBars=1 overflow=0 sections=1.Photos | 2.Classification | 3.Location | 4.Sign-off / review workflow
+01-photos empty 1366x768: autoBars=1 overflow=0 sections=1.Photos | 2.Classification | 3.Location | 4.Sign-off / review workflow
+01-photos empty 1024x768: autoBars=1 overflow=0 sections=1.Photos | 2.Classification | 3.Location | 4.Sign-off / review workflow
+01-photos empty 844x390: autoBars=1 overflow=0 sections=1.Photos | 2.Classification | 3.Location | 4.Sign-off / review workflow
+01-photos empty 390x844: autoBars=1 overflow=0 sections=1.Photos | 2.Classification | 3.Location | 4.Sign-off / review workflow
+02-works-ongoing empty 1440x900: autoBars=1 overflow=0 sections=1.Location | 2.Work | 3.Progress | 4.Technical details | 5.Blockers & evidence | 6.Sign-off / review workflow
+02-works-ongoing empty 1366x768: autoBars=1 overflow=0 sections=1.Location | 2.Work | 3.Progress | 4.Technical details | 5.Blockers & evidence | 6.Sign-off / review workflow
+02-works-ongoing empty 1024x768: autoBars=1 overflow=0 sections=1.Location | 2.Work | 3.Progress | 4.Technical details | 5.Blockers & evidence | 6.Sign-off / review workflow
+02-works-ongoing empty 844x390: autoBars=1 overflow=0 sections=1.Location | 2.Work | 3.Progress | 4.Technical details | 5.Blockers & evidence | 6.Sign-off / review workflow
+02-works-ongoing empty 390x844: autoBars=1 overflow=0 sections=1.Location | 2.Work | 3.Progress | 4.Technical details | 5.Blockers & evidence | 6.Sign-off / review workflow
+03-works-completed empty 1440x900: autoBars=1 overflow=0 sections=1.Work | 2.Location | 3.Inspection | 4.Evidence | 5.Sign-off / review workflow
+03-works-completed empty 1366x768: autoBars=1 overflow=0 sections=1.Work | 2.Location | 3.Inspection | 4.Evidence | 5.Sign-off / review workflow
+03-works-completed empty 1024x768: autoBars=1 overflow=0 sections=1.Work | 2.Location | 3.Inspection | 4.Evidence | 5.Sign-off / review workflow
+03-works-completed empty 844x390: autoBars=1 overflow=0 sections=1.Work | 2.Location | 3.Inspection | 4.Evidence | 5.Sign-off / review workflow
+03-works-completed empty 390x844: autoBars=1 overflow=0 sections=1.Work | 2.Location | 3.Inspection | 4.Evidence | 5.Sign-off / review workflow
+04-workforce empty 1440x900: autoBars=1 overflow=0 sections=1.Workforce | 2.Sign-off / review workflow
+04-workforce empty 1366x768: autoBars=1 overflow=0 sections=1.Workforce | 2.Sign-off / review workflow
+04-workforce empty 1024x768: autoBars=1 overflow=0 sections=1.Workforce | 2.Sign-off / review workflow
+04-workforce empty 844x390: autoBars=1 overflow=0 sections=1.Workforce | 2.Sign-off / review workflow
+04-workforce empty 390x844: autoBars=1 overflow=0 sections=1.Workforce | 2.Sign-off / review workflow
+05-project-delay-report empty 1440x900: autoBars=1 overflow=0 sections=1.Delay | 2.Location | 3.Cause | 4.Impact | 5.Recovery | 6.Sign-off / review workflow
+05-project-delay-report empty 1366x768: autoBars=1 overflow=0 sections=1.Delay | 2.Location | 3.Cause | 4.Impact | 5.Recovery | 6.Sign-off / review workflow
+05-project-delay-report empty 1024x768: autoBars=1 overflow=0 sections=1.Delay | 2.Location | 3.Cause | 4.Impact | 5.Recovery | 6.Sign-off / review workflow
+05-project-delay-report empty 844x390: autoBars=1 overflow=0 sections=1.Delay | 2.Location | 3.Cause | 4.Impact | 5.Recovery | 6.Sign-off / review workflow
+05-project-delay-report empty 390x844: autoBars=1 overflow=0 sections=1.Delay | 2.Location | 3.Cause | 4.Impact | 5.Recovery | 6.Sign-off / review workflow
+06-issues empty 1440x900: autoBars=1 overflow=0 sections=1.Issue | 2.Location | 3.Priority, impact & follow-up | 4.Sign-off / review workflow
+06-issues empty 1366x768: autoBars=1 overflow=0 sections=1.Issue | 2.Location | 3.Priority, impact & follow-up | 4.Sign-off / review workflow
+06-issues empty 1024x768: autoBars=1 overflow=0 sections=1.Issue | 2.Location | 3.Priority, impact & follow-up | 4.Sign-off / review workflow
+06-issues empty 844x390: autoBars=1 overflow=0 sections=1.Issue | 2.Location | 3.Priority, impact & follow-up | 4.Sign-off / review workflow
+06-issues empty 390x844: autoBars=1 overflow=0 sections=1.Issue | 2.Location | 3.Priority, impact & follow-up | 4.Sign-off / review workflow
+07-hse empty 1440x900: autoBars=1 overflow=0 sections=1.Observation | 2.Location | 3.Risk | 4.Action | 5.Sign-off / review workflow
+07-hse empty 1366x768: autoBars=1 overflow=0 sections=1.Observation | 2.Location | 3.Risk | 4.Action | 5.Sign-off / review workflow
+07-hse empty 1024x768: autoBars=1 overflow=0 sections=1.Observation | 2.Location | 3.Risk | 4.Action | 5.Sign-off / review workflow
+07-hse empty 844x390: autoBars=1 overflow=0 sections=1.Observation | 2.Location | 3.Risk | 4.Action | 5.Sign-off / review workflow
+07-hse empty 390x844: autoBars=1 overflow=0 sections=1.Observation | 2.Location | 3.Risk | 4.Action | 5.Sign-off / review workflow
+08-materials-delivery empty 1440x900: autoBars=1 overflow=0 sections=1.Delivery | 2.Quantity | 3.Inspection on arrival | 4.Sign-off / review workflow
+08-materials-delivery empty 1366x768: autoBars=1 overflow=0 sections=1.Delivery | 2.Quantity | 3.Inspection on arrival | 4.Sign-off / review workflow
+08-materials-delivery empty 1024x768: autoBars=1 overflow=0 sections=1.Delivery | 2.Quantity | 3.Inspection on arrival | 4.Sign-off / review workflow
+08-materials-delivery empty 844x390: autoBars=1 overflow=0 sections=1.Delivery | 2.Quantity | 3.Inspection on arrival | 4.Sign-off / review workflow
+08-materials-delivery empty 390x844: autoBars=1 overflow=0 sections=1.Delivery | 2.Quantity | 3.Inspection on arrival | 4.Sign-off / review workflow
+09-inspections empty 1440x900: autoBars=1 overflow=0 sections=1.Inspection | 2.Location | 3.Checklist
+09-inspections empty 1366x768: autoBars=1 overflow=0 sections=1.Inspection | 2.Location | 3.Checklist
+09-inspections empty 1024x768: autoBars=1 overflow=0 sections=1.Inspection | 2.Location | 3.Checklist
+09-inspections empty 844x390: autoBars=1 overflow=0 sections=1.Inspection | 2.Location | 3.Checklist
+09-inspections empty 390x844: autoBars=1 overflow=0 sections=1.Inspection | 2.Location | 3.Checklist
+09-inspections started 1366x768: sections=1.Inspection | 2.Location | 3.Checklist | 4.Result | 5.Sign-off / review workflow
+10-technical-instructions empty 1440x900: autoBars=1 overflow=0 sections=1.Instruction | 2.Location | 3.Reference | 4.Recipient | 5.Sign-off / review workflow
+10-technical-instructions empty 1366x768: autoBars=1 overflow=0 sections=1.Instruction | 2.Location | 3.Reference | 4.Recipient | 5.Sign-off / review workflow
+10-technical-instructions empty 1024x768: autoBars=1 overflow=0 sections=1.Instruction | 2.Location | 3.Reference | 4.Recipient | 5.Sign-off / review workflow
+10-technical-instructions empty 844x390: autoBars=1 overflow=0 sections=1.Instruction | 2.Location | 3.Reference | 4.Recipient | 5.Sign-off / review workflow
+10-technical-instructions empty 390x844: autoBars=1 overflow=0 sections=1.Instruction | 2.Location | 3.Reference | 4.Recipient | 5.Sign-off / review workflow
+11-change-order empty 1440x900: autoBars=1 overflow=0 sections=1.Change | 2.Location | 3.Impact | 4.Approval | 5.Sign-off / review workflow
+11-change-order empty 1366x768: autoBars=1 overflow=0 sections=1.Change | 2.Location | 3.Impact | 4.Approval | 5.Sign-off / review workflow
+11-change-order empty 1024x768: autoBars=1 overflow=0 sections=1.Change | 2.Location | 3.Impact | 4.Approval | 5.Sign-off / review workflow
+11-change-order empty 844x390: autoBars=1 overflow=0 sections=1.Change | 2.Location | 3.Impact | 4.Approval | 5.Sign-off / review workflow
+11-change-order empty 390x844: autoBars=1 overflow=0 sections=1.Change | 2.Location | 3.Impact | 4.Approval | 5.Sign-off / review workflow
+12-ncr empty 1440x900: autoBars=1 overflow=0 sections=1.Non-conformance | 2.Location | 3.Detection & severity | 4.Corrective action | 5.Sign-off / review workflow
+12-ncr empty 1366x768: autoBars=1 overflow=0 sections=1.Non-conformance | 2.Location | 3.Detection & severity | 4.Corrective action | 5.Sign-off / review workflow
+12-ncr empty 1024x768: autoBars=1 overflow=0 sections=1.Non-conformance | 2.Location | 3.Detection & severity | 4.Corrective action | 5.Sign-off / review workflow
+12-ncr empty 844x390: autoBars=1 overflow=0 sections=1.Non-conformance | 2.Location | 3.Detection & severity | 4.Corrective action | 5.Sign-off / review workflow
+12-ncr empty 390x844: autoBars=1 overflow=0 sections=1.Non-conformance | 2.Location | 3.Detection & severity | 4.Corrective action | 5.Sign-off / review workflow
+13-lessons-learned empty 1440x900: autoBars=1 overflow=0 sections=1.Classification | 2.What happened | 3.Lesson | 4.Sign-off / review workflow
+13-lessons-learned empty 1366x768: autoBars=1 overflow=0 sections=1.Classification | 2.What happened | 3.Lesson | 4.Sign-off / review workflow
+13-lessons-learned empty 1024x768: autoBars=1 overflow=0 sections=1.Classification | 2.What happened | 3.Lesson | 4.Sign-off / review workflow
+13-lessons-learned empty 844x390: autoBars=1 overflow=0 sections=1.Classification | 2.What happened | 3.Lesson | 4.Sign-off / review workflow
+13-lessons-learned empty 390x844: autoBars=1 overflow=0 sections=1.Classification | 2.What happened | 3.Lesson | 4.Sign-off / review workflow
+14-hse-incident empty 1440x900: autoBars=1 overflow=0 sections=1.Incident | 2.Location | 3.People & damage | 4.Response & investigation | 5.Actions & evidence | 6.Sign-off / review workflow
+14-hse-incident empty 1366x768: autoBars=1 overflow=0 sections=1.Incident | 2.Location | 3.People & damage | 4.Response & investigation | 5.Actions & evidence | 6.Sign-off / review workflow
+14-hse-incident empty 1024x768: autoBars=1 overflow=0 sections=1.Incident | 2.Location | 3.People & damage | 4.Response & investigation | 5.Actions & evidence | 6.Sign-off / review workflow
+14-hse-incident empty 844x390: autoBars=1 overflow=0 sections=1.Incident | 2.Location | 3.People & damage | 4.Response & investigation | 5.Actions & evidence | 6.Sign-off / review workflow
+14-hse-incident empty 390x844: autoBars=1 overflow=0 sections=1.Incident | 2.Location | 3.People & damage | 4.Response & investigation | 5.Actions & evidence | 6.Sign-off / review workflow
+15-agreements-made empty 1440x900: autoBars=1 overflow=0 sections=1.Source | 2.Agreement | 3.Follow-up | 4.Sign-off / review workflow
+15-agreements-made empty 1366x768: autoBars=1 overflow=0 sections=1.Source | 2.Agreement | 3.Follow-up | 4.Sign-off / review workflow
+15-agreements-made empty 1024x768: autoBars=1 overflow=0 sections=1.Source | 2.Agreement | 3.Follow-up | 4.Sign-off / review workflow
+15-agreements-made empty 844x390: autoBars=1 overflow=0 sections=1.Source | 2.Agreement | 3.Follow-up | 4.Sign-off / review workflow
+15-agreements-made empty 390x844: autoBars=1 overflow=0 sections=1.Source | 2.Agreement | 3.Follow-up | 4.Sign-off / review workflow
+
+PROBLEMS
+none

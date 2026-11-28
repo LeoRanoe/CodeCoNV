@@ -32,7 +32,7 @@ Statussen: `geverifieerd` · `geïmplementeerd — verificatie open` · `open` �
 
 ## Formulierchecklist
 
-De 333 rij-ID's staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md). Vinkjes worden pas gezet na bewijs op de betreffende commit. Stand: 0 rijen afgevinkt in deze run.
+De 555 controlepunten (waarvan 333 genummerde Excel-rijen) staan in [V5-FORMULIER-CHECKLIST.md](V5-FORMULIER-CHECKLIST.md); het bewijs per ID in [V5-BEWIJSREGISTER.md](V5-BEWIJSREGISTER.md). Vinkjes zijn alleen gezet bij bewijs op de geteste commit. **Stand: 525 afgevinkt, 30 open** (zie Open punten).
 
 ## Uitgevoerde checks
 
@@ -79,3 +79,68 @@ Tijdens deze run wijzigde een ander proces in dezelfde checkout `apps/web/app/do
 ## Uitrolbesluiten
 
 Productie, push, merge en uitrol zijn in deze run niet uitgevoerd; daarvoor is aparte autorisatie nodig.
+
+## Derde ronde (27/28-11-2026): Excel-pariteit, kolom I en mockupvergelijking
+
+Onafhankelijke vergelijking van alle 333 genummerde rijen van het originele Excel v5.0 met de formuliercatalogus en de serverregels (label, control, verplicht, opties, kolom I), daarna een capture van elk formulier via de eigen Workspace-tegel naast mockups 01-15 ([V5-MOCKUP-VERGELIJKING.md](V5-MOCKUP-VERGELIJKING.md)).
+
+| Bron | Bevinding | Herstel | Bewijs |
+|---|---|---|---|
+| Excel ISS r11, INS r9, WO r9-10 | Labels "Discipline / work package", "Work discipline", "Rainfall (mm)" week af; Issue-discipline niet vergrendeld; inspectiediscipline niet uit het gekoppelde record | Letterlijke labels, eenheid achter het veld; vergrendeling uit categorie / gekoppeld record (`202611270011`) | `ce78291`; spec-forms, link-prefill |
+| Excel ISS r13/13.1, PDR r10 | Responsible party was een vaste rollenlijst; persoon geen eigen veld | Project Company Register, persoon apart (max 100), serverwaarborg (`202611270012`) | `a8d141d`; pgTAP 059 |
+| Excel Technical Prompts | Works vroegen de ontwikkelaarsnotities van de Activity Detail Guide als vragen | 225 technische velden voor 56 activiteiten, verplicht in UI en server (`202611270013`), berekende rijen | `37680d9`; pgTAP 060, `v5-technical-prompts` |
+| Excel kolom I | WC discipline/activiteit/eenheid/ploeg, NCR-discipline, WO-gebouw, TI closed-by, MAT received-by, status-rijen niet zoals kolom I | Vergrendeld of naar de auto bar | `40b534e`, `b0acddc`, `842dfbb`, `1b24113` |
+| Excel WF r7, Auto-fill r71 | Geen lege startrij; kopie nam aantallen mee; afwijkingsmelding zonder bron | Eén lege rij, "Copy yesterday" zonder aantallen, melding weg | `95adb23` |
+| Mockups 01-15 | Location-blok, Photos-handtekening, CO-sign-off en auto bar, Supplier-kaart, afhankelijke dropdowns, enz. | Zie de tabel in de mockupvergelijking | captures |
+| Capture-ronde | HSE Incident-tegel opende het observatieconcept | Eigen concept per formulier | `7939e9c`; `v5-workforce-incident` |
+| Capture-ronde | Meldingslink en first-use-rondleiding wachtten niet op de rechten (portaal kreeg intern scherm) | Wachten op bekende rechten | `a8d141d`; `notification-destinations`, `visual-walkthrough` |
+| Gate | pgTAP-regressies door `202611270010` (hernummerde ook bewust gegeven nummers) en oude fixtures | Alleen oude nummervormen vervangen; fixtures naar v5 | `ce78291`; pgTAP 60 bestanden groen |
+| Gate | Excel-export liet "Contractor responses" weg in een periode zonder reacties | Blad blijft, met "geen reacties" | `57d0e17`; `period-report` |
+
+### Gate op de oplevercommit
+
+Volledige gate (`gate.sh`) op `1b24113` in de eigen worktree en stack (55321), 28-11-2026 03:22–04:03:
+
+| Stap | Resultaat |
+|---|---|
+| `npm run lint` | exit 0 |
+| `npm run test:design` | 9/9 |
+| `npx tsc --noEmit` | exit 0 |
+| `npm test` (productiebuild + unit) | 393/393 |
+| `supabase db reset` (schone installatie, alle migraties t/m `202611270013`) | exit 0 |
+| `supabase db lint --level error` | geen meldingen |
+| `supabase test db` | 60 bestanden, 1092 tests, PASS |
+| Fixtures en demodata | exit 0 |
+| Browser CI-selectie, alle viewports, `CODECO_E2E_REQUIRED=1` | 168 geslaagd, 160 viewport-skips (per spec beperkt tot één viewport), **5 mislukt**: `launch-units` ×2 en `sheet-forms` delivery (Received by niet gevuld na een teruggezet concept), `two-party-signature` CO (test verwachtte de verwijderde contractorhandtekening), `portal-preview` (navigatie afgebroken tijdens reload) |
+| Browser v5- en extra specs (o.a. `v5-technical-prompts`, `v5-link-first`, `period-report`, `ui-stability-audit`, `v5-mockup-captures`) | 38 geslaagd, 0 mislukt |
+| Mockupcaptures (structuurcontrole alle breedtes, NL) | geen problemen |
+
+Herstel van de vijf in `c3593b1`, daarna opnieuw gedraaid op `c3593b1` (zelfde stack, nieuwe build):
+
+| Stap | Resultaat |
+|---|---|
+| `npm run lint`, `npx tsc --noEmit`, unit (`node --test tests/*.test.mjs`) | exit 0; 402/402 |
+| Browser, `CODECO_E2E_REQUIRED=1`: `launch-units`, `sheet-forms`, `two-party-signature`, `portal-preview`, `works-ongoing-one-field`, `issue-card-decision-dialog`, `issue-return-for-correction`, `close-verify-approve-dialog`, `v5-delivery-po` | 25 geslaagd, 0 mislukt (50 viewport-skips) |
+
+Tussen `1b24113` en `c3593b1` wijzigden alleen `operational-workspace.tsx` (de Received by-waarde van een levering) en één e2e-test; geen migratie, geen serverregel.
+
+### Open punten
+
+Status: **niet gereed voor klantreview**; 30 controlepunten zijn open. Ze staan per ID in het bewijsregister en per formulier in de mockupvergelijking.
+
+- **O1:** vrije tekst "Exact location / grid / level" ontbreekt op Issue, HSE, TI, CO, NCR en HSE Incident (Q-41).
+- **O2:** gebouwkeuze boven de titel op Materials Delivery, Lessons Learned en Agreements (Q-42, klantbesluit).
+- **O3:** sign-off van Agreements met drie kaarten volgens mockup 15 (Q-43).
+- **O4:** "HSE reviewer" op het incidentformulier (Q-44, klantbesluit).
+- **PDR-H226:** verplicht "Duration is" (Q-45, klantbesluit).
+- **Browserbewijs ontbreekt** voor: elke inspectiestatus van Works Completed (WC-VIS09), Form Log en rapportfilter van Lessons Learned (LL-VIS09) en de beperking van letselgegevens bij heropenen, in log en export (INC-VIS09).
+- **Labels van de Technical Prompts:** in een Nederlandse sessie staan ze in het Engels (VELD-01).
+
+### Uitrolbesluiten (aanvulling)
+
+- Nieuwe migraties: `202611270011` (serverregels met letterlijke labels), `202611270012` (bedrijvenregister voor Issue/PDR) en `202611270013` (verplichte technische velden). Alle drie zijn voorwaarts en idempotent (`create or replace`, `drop trigger if exists`).
+- De nieuwe controles gelden alleen voor opslag vanuit het v5-formulier (`_rules`). Bestaande records houden hun waarden zolang die niet wijzigen.
+- `202611270010` is in deze ronde zelf aangepast. Hij stond nog op geen enkele omgeving (alleen in deze branch).
+- `lib/release.ts` verwacht schemaversie `202611270013`.
+- Geen push, merge, productie of echte ontvangers.
+
