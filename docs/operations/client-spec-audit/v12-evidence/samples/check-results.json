@@ -3,7 +3,7 @@
     "type": "daily",
     "docx": "CDC-2026-014_Daily-Supervision_2026-11-18_v1.docx",
     "pdf": "CDC-2026-014_Daily-Supervision_2026-11-18_v1.pdf",
-    "pages": 4,
+    "pages": 3,
     "pdf_version": "PDF 1.7",
     "fonts": [
       "BAAAAA+Gadugi",
@@ -89,7 +89,7 @@
     "type": "monthly",
     "docx": "CDC-2026-014_Monthly-Progress_2026-11_v1.docx",
     "pdf": "CDC-2026-014_Monthly-Progress_2026-11_v1.pdf",
-    "pages": 23,
+    "pages": 22,
     "pdf_version": "PDF 1.7",
     "fonts": [
       "BAAAAA+Gadugi",
@@ -176,7 +176,7 @@
     "type": "ncr",
     "docx": "CDC-2026-014_NCR-2026-0001_v1.docx",
     "pdf": "CDC-2026-014_NCR-2026-0001_v1.pdf",
-    "pages": 3,
+    "pages": 4,
     "pdf_version": "PDF 1.7",
     "fonts": [
       "BAAAAA+Gadugi",
@@ -566,7 +566,7 @@
     "type": "quality",
     "docx": "CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.docx",
     "pdf": "CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.pdf",
-    "pages": 4,
+    "pages": 3,
     "pdf_version": "PDF 1.7",
     "fonts": [
       "BAAAAA+Gadugi",
@@ -1053,7 +1053,8 @@
       "FAAAAA+Gadugi-Bold",
       "GAAAAA+Gadugi",
       "HAAAAA+Gadugi-Bold",
-      "IAAAAA+Gadugi"
+      "IAAAAA+Gadugi",
+      "JAAAAA+Gadugi-Bold"
     ],
     "checks": {
       "A1_docx_parses": true,

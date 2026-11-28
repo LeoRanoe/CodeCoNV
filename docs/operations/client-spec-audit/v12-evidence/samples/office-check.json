@@ -75,7 +75,7 @@
         "file":  "CDC-2026-014_Daily-Supervision_2026-11-18_v1.docx",
         "app":  "Microsoft Word 16.0",
         "opened":  true,
-        "pages":  4,
+        "pages":  3,
         "contentControls":  [
                                 "ExecutiveSummary|ExecutiveSummary",
                                 "Narrative|Narrative"
@@ -193,7 +193,7 @@
         "file":  "CDC-2026-014_Monthly-Progress_2026-11_v1.docx",
         "app":  "Microsoft Word 16.0",
         "opened":  true,
-        "pages":  23,
+        "pages":  22,
         "contentControls":  [
                                 "Contents|",
                                 "ExecutiveSummary|ExecutiveSummary",
@@ -206,7 +206,7 @@
         "file":  "CDC-2026-014_NCR-2026-0001_v1.docx",
         "app":  "Microsoft Word 16.0",
         "opened":  true,
-        "pages":  3,
+        "pages":  4,
         "contentControls":  [
                                 "ExecutiveSummary|ExecutiveSummary",
                                 "Narrative|Narrative"
@@ -343,7 +343,7 @@
         "file":  "CDC-2026-014_Daily-Supervision_2026-11-18_v1.pdf",
         "app":  "Adobe Acrobat",
         "opened":  true,
-        "pages":  4,
+        "pages":  3,
         "error":  ""
     },
     {
@@ -413,14 +413,14 @@
         "file":  "CDC-2026-014_Monthly-Progress_2026-11_v1.pdf",
         "app":  "Adobe Acrobat",
         "opened":  true,
-        "pages":  23,
+        "pages":  22,
         "error":  ""
     },
     {
         "file":  "CDC-2026-014_NCR-2026-0001_v1.pdf",
         "app":  "Adobe Acrobat",
         "opened":  true,
-        "pages":  3,
+        "pages":  4,
         "error":  ""
     },
     {
@@ -448,7 +448,7 @@
         "file":  "CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.pdf",
         "app":  "Adobe Acrobat",
         "opened":  true,
-        "pages":  4,
+        "pages":  3,
         "error":  ""
     },
     {

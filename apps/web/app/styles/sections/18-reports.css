@@ -283,7 +283,7 @@ button.prompt-source:hover > svg { color: var(--green); }
 .report-sentence-row textarea { width: 100%; min-height: 3.5rem; resize: vertical; }
 .record-row-extra { display: contents; }
 .record-report-export { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-@media (max-width: 720px) {
+@media (max-width: 640px) {
   .report-sentence-row { grid-template-columns: 1fr; }
   .report-own-text-check { grid-template-columns: 1fr; }
 }
