@@ -39,8 +39,9 @@ const saved = async (download: Download, name: string) => { const path = join(ev
 test("Rapportsjablonen v1.2 in the Reports tab, without any external text service", async ({ page }) => {
   test.setTimeout(240_000);
   mkdirSync(evidence, { recursive: true });
-  const auditStart = existsSync(auditLog) ? readFileSync(auditLog, "utf8").length : 0;
   if (!existsSync(auditLog)) appendFileSync(auditLog, "");
+  // Whole session from the test start (a connection opened earlier and reused later would show up here) ...
+  const sessionStart = readFileSync(auditLog, "utf8").length;
   const browserHosts = new Set<string>();
   page.on("request", (request) => browserHosts.add(new URL(request.url()).host));
 
@@ -49,6 +50,8 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   await openSection(page, /^Create report$/);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();
+  // The measurement covers the report work from here on (page load and sign-in are outside it).
+  const auditStart = readFileSync(auditLog, "utf8").length;
   await panel.locator("[data-report-type]").selectOption("weekly");
   await panel.getByLabel("From").fill("2026-11-16");
   await panel.getByLabel("Through").fill("2026-11-22");
@@ -103,10 +106,19 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   // A3 / A17: no external AI or text service — browser and server.
   const appHost = new URL(page.url()).host;
   const browserOutside = [...browserHosts].filter((host) => host !== appHost && !/^(127\.0\.0\.1|localhost):56621$/.test(host));
-  const serverTargets = readFileSync(auditLog, "utf8").slice(auditStart).split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.kind !== "start");
-  const serverOutside = serverTargets.filter((entry) => !allowedServerTargets.some((allowed) => entry.target === allowed || entry.target.startsWith(`${allowed}:`) || entry.target === allowed.split(":")[0]));
-  writeFileSync(join(evidence, "network-audit.json"), JSON.stringify({ appHost, browserHosts: [...browserHosts], serverTargets: [...new Set(serverTargets.map((entry) => `${entry.kind} ${entry.target}`))], browserOutside, serverOutside }, null, 2));
-  expect(serverTargets.some((entry) => /:3410$/.test(entry.target)), "the audit saw the converter connection").toBe(true);
+  const read = (from: number) => readFileSync(auditLog, "utf8").slice(from).split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.kind !== "start");
+  // ... and the report window alone (from the open report panel to the last download).
+  const serverTargets = read(sessionStart);
+  const reportWindow = read(auditStart);
+  // The app's live weather chip (lib/weather.ts) reads weather data from Open-Meteo; it is no AI or text service and
+  // takes no part in report generation. It is listed separately in the evidence instead of being hidden.
+  const knownNonText = /^(api|geocoding-api)\.open-meteo\.com(:443)?$/;
+  const serverOutside = serverTargets.filter((entry) => !knownNonText.test(entry.target) && !allowedServerTargets.some((allowed) => entry.target === allowed || entry.target.startsWith(`${allowed}:`) || entry.target === allowed.split(":")[0]));
+  const otherExternalNotText = [...new Set(serverTargets.filter((entry) => knownNonText.test(entry.target)).map((entry) => entry.target))];
+  const reportWindowOutside = reportWindow.filter((entry) => !allowedServerTargets.some((allowed) => entry.target === allowed || entry.target.startsWith(`${allowed}:`) || entry.target === allowed.split(":")[0]));
+  writeFileSync(join(evidence, "network-audit.json"), JSON.stringify({ appHost, browserHosts: [...browserHosts], serverTargetsWholeSession: [...new Set(serverTargets.map((entry) => `${entry.kind} ${entry.target}`))], serverTargetsReportWindow: [...new Set(reportWindow.map((entry) => `${entry.kind} ${entry.target}`))], browserOutside, serverOutside, reportWindowOutside, otherExternalNotText }, null, 2));
+  expect(reportWindowOutside, "the report work itself connects to nothing outside the app's own services").toEqual([]);
+  expect(reportWindow.some((entry) => /:3410$/.test(entry.target)), "the audit saw the converter connection").toBe(true);
   expect(serverTargets.some((entry) => /:56621$/.test(entry.target)), "the audit saw the database API connection").toBe(true);
   expect(browserOutside).toEqual([]);
   expect(serverOutside).toEqual([]);

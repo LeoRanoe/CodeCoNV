@@ -4,10 +4,15 @@
     "localhost:3511",
     "127.0.0.1:56621"
   ],
-  "serverTargets": [
+  "serverTargetsWholeSession": [
     "connect 127.0.0.1:56621",
     "connect 127.0.0.1:3410"
   ],
+  "serverTargetsReportWindow": [
+    "connect 127.0.0.1:3410"
+  ],
   "browserOutside": [],
-  "serverOutside": []
+  "serverOutside": [],
+  "reportWindowOutside": [],
+  "otherExternalNotText": []
 }

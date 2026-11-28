@@ -23,6 +23,14 @@ const run = randomBytes(3).toString("hex");
 const password = `Rapport-${randomBytes(9).toString("hex")}-Aa9`;
 const must = (result, what) => { if (result.error) throw new Error(`${what}: ${result.error.message}`); return result.data; };
 
+// Direct reads/writes of the fixture setup run in the local database container (the service role has no table grants).
+const dbContainer = env.REPORT_DB_CONTAINER ?? "supabase_db_CodeCoNV-rapportsjablonen";
+const sqlJson = (query) => {
+  const out = execFileSync("docker", ["exec", "-i", dbContainer, "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: `with result as (${query}) select coalesce(json_agg(row_to_json(result)), '[]') from result;` }).toString().trim();
+  return JSON.parse(out.split(/\r?\n/).pop());
+};
+const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
 async function user(key, name) {
   const email = `report-v12-${key}-${run}@example.test`;
   const created = must(await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: name } }), `user ${key}`);
@@ -40,23 +48,23 @@ const projectB = await workspace(`OTH-${run}`, "Other Project");
 const idOf = (value) => (typeof value === "object" ? value.project_id ?? value.id : value);
 const A = idOf(projectA);
 const B = idOf(projectB);
-must(await admin.from("projects").update({ start_date: "2026-06-01" }).eq("id", A), "start date");
+sqlJson(`update public.projects set start_date = '2026-06-01' where id = ${q(A)} returning id`);
 
 const people = { supervisor: await user("supervisor", "S. Supervisor"), pm: await user("pm", "P. Manager"), viewer: await user("viewer", "V. Viewer"), other: await user("other", "O. Other"), client: await user("client", "C. Client") };
-const roles = must(await admin.from("roles").select("id,code").eq("organization_id", orgId), "roles");
+const roles = sqlJson(`select id, code from public.roles where organization_id = ${q(orgId)}`);
 const roleCode = (preferred) => preferred.find((code) => roles.some((role) => role.code === code));
 for (const [key, role, project] of [["supervisor", roleCode(["supervisor"]), A], ["pm", roleCode(["project_manager", "supervisor"]), A], ["viewer", roleCode(["viewer", "read_only", "client_viewer"]) ?? roleCode(["supervisor"]), A], ["other", roleCode(["supervisor"]), B]]) {
   must(await owner.client.rpc("provision_internal_user", { p_organization_id: orgId, p_user_id: people[key].id, p_display_name: people[key].name, p_role_code: role, p_project_id: project }), `provision ${key}`);
 }
 
 // Parties and buildings of the fixture, mapped onto project A.
-const parties = must(await admin.from("parties").select("id,name,party_type").eq("project_id", A), "parties");
+const parties = sqlJson(`select id, name, party_type from public.parties where project_id = ${q(A)}`);
 const partyA = parties.find((party) => party.name === "Alpha Bouw N.V.")?.id;
-const partyB = must(await admin.from("parties").insert({ organization_id: orgId, project_id: A, code: "BETA", name: "Beta Installatie N.V.", party_type: "contractor", created_by: owner.id }).select("id").single(), "party B").id;
-const clientParty = parties.find((party) => party.party_type === "client")?.id ?? must(await admin.from("parties").insert({ organization_id: orgId, project_id: A, code: "MOH", name: "Ministry of Health", party_type: "client", created_by: owner.id }).select("id").single(), "client party").id;
-const buildings = must(await admin.from("buildings").select("id,name").eq("project_id", A), "buildings");
+const partyB = sqlJson(`insert into public.parties (organization_id, project_id, code, name, party_type, created_by) values (${q(orgId)}, ${q(A)}, 'BETA', 'Beta Installatie N.V.', 'contractor', ${q(owner.id)}) returning id`)[0].id;
+const clientParty = parties.find((party) => party.party_type === "client")?.id ?? sqlJson(`insert into public.parties (organization_id, project_id, code, name, party_type, created_by) values (${q(orgId)}, ${q(A)}, 'MOH', 'Ministry of Health', 'client', ${q(owner.id)}) returning id`)[0].id;
+const buildings = sqlJson(`select id, name from public.buildings where project_id = ${q(A)}`);
 const blockA = buildings[0].id;
-const blockB = must(await admin.from("buildings").insert({ organization_id: orgId, project_id: A, code: "B", name: "Block B", created_by: owner.id }).select("id").single(), "block B").id;
+const blockB = sqlJson(`insert into public.buildings (organization_id, project_id, code, name, created_by) values (${q(orgId)}, ${q(A)}, 'B', 'Block B', ${q(owner.id)}) returning id`)[0].id;
 const map = { [fixture.ids.A]: partyA, [fixture.ids.B]: partyB, [fixture.ids.BLOCK_A]: blockA, [fixture.ids.BLOCK_B]: blockB };
 const remap = (row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "string" && map[value] ? map[value] : value]));
 
@@ -95,7 +103,7 @@ await insert("attendance_entries", snapshot.attendance.map((row) => { const { pr
 await insert("project_register_entries", snapshot.register_entries.map((row) => ({ ...base(row), occurred_at: row.occurred_at ?? row.created_at })));
 await insert("findings", snapshot.findings.map((row) => base(row)));
 await insert("hse_events", snapshot.hse_events.map((row) => base(row)));
-const template = must(await admin.from("checklist_templates").select("id").or(`project_id.eq.${A},project_id.is.null`).limit(1), "template")[0]?.id;
+const template = sqlJson(`select id from public.checklist_templates where project_id = ${q(A)} or project_id is null limit 1`)[0]?.id;
 await insert("inspections", snapshot.inspections.map((row) => ({ ...base(row), template_id: template })));
 await insert("actions", snapshot.open_actions.map((row) => ({ ...base(row), owner_party_id: map[row.owner_party_id] })));
 const kindOf = new Map([...snapshot.findings.map((row) => [row.id, ["finding", row.finding_type === "ncr" ? "NCR-CORRECTIVE" : "ISSUE-CLOSEOUT"]]), ...snapshot.hse_events.map((row) => [row.id, ["hse_event", "HSE-OBSERVATION"]]), ...snapshot.inspections.map((row) => [row.id, ["inspection", "INSPECTION-WITNESS"]]), ...snapshot.register_entries.map((row) => [row.id, ["register_entry", row.register_type === "change_order" ? "CHANGE-APPROVAL" : "TECH-INSTRUCTION"]])]);
