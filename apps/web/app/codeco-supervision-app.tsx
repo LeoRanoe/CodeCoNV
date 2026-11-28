@@ -1213,7 +1213,11 @@ export function CodecoSupervisionApp() {
     const project = query.get("project");
     return id && project ? { id, project } : null;
   });
-  useScreenHistory(screen, applyScreen, Boolean(deliveryLink));
+  // G09: a record link (from a report, a mail or a shared address) waits in the address bar until it has been opened.
+  // While the sign-in is in front, or the projects are still loading, the history hook would otherwise replace it with
+  // the start screen, and a reload or a second sign-in attempt lost the destination.
+  const [urlScreenPending, setUrlScreenPending] = useState(() => Boolean(screenFromSearch(initialSearch).project));
+  useScreenHistory(screen, applyScreen, Boolean(deliveryLink) || urlScreenPending);
   // The projects arrive from the server, so the screen in the address bar can only be
   // restored once they are there. That is exactly what an effect is for.
   useEffect(() => {
@@ -1222,12 +1226,13 @@ export function CodecoSupervisionApp() {
     if (!projects?.length) return;
     restoredFromUrlRef.current = true;
     const fromUrl = screenFromSearch(initialSearch);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address bar can only be restored once the projects have loaded
+    setUrlScreenPending(false);
     if (!fromUrl.project) return;
     const project = projects.find((candidate) => candidate.id === fromUrl.project);
     if (!project) {
       // A link to a project this account cannot open (or that no longer exists) says so,
       // instead of landing on the project list as if nothing had been asked.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the address bar can only be checked once the projects have loaded
       setAccountNotice(text("That project is not available to this account. Choose one from the list.", "Dat project is niet beschikbaar voor dit account. Kies een project uit de lijst."));
       return;
     }

@@ -19,9 +19,9 @@ export const waitingForConverter = "Waiting for the document conversion service 
 export async function deliverScheduledReport(admin, delivery, { send, readFileBytes, env = process.env, now = new Date() }) {
   try {
     if (!delivery.recipient_email) throw new Error("The recipient has no e-mail address.");
-    const head = await admin.from("report_schedule_deliveries").select("run_id, report_schedule_runs(period_start, project_id, projects(start_date))").eq("id", delivery.id).maybeSingle();
+    const head = await admin.from("report_schedule_deliveries").select("run_id, report_schedule_runs(period_start, period_end, project_id, projects(start_date))").eq("id", delivery.id).maybeSingle();
     const run = head.data?.report_schedule_runs;
-    const payload = await admin.rpc("scheduled_report_snapshot_v12", { p_delivery_id: delivery.id, p_history_start: scheduledHistoryStart(run?.period_start ?? projectDayOf(now.toISOString()), run?.projects?.start_date ?? "") });
+    const payload = await admin.rpc("scheduled_report_snapshot_v12", { p_delivery_id: delivery.id, p_history_start: scheduledHistoryStart(run?.period_start ?? projectDayOf(now.toISOString()), run?.projects?.start_date ?? "", run?.period_end ?? run?.period_start ?? projectDayOf(now.toISOString())) });
     if (payload.error) throw new Error(payload.error.message);
     const report = await buildScheduledReportV12(payload.data, { env, now, readFileBytes });
     await send({

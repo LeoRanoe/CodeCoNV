@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as fixture from "./fixtures/report-v12/fixture.mjs";
 import { buildReportModel } from "../lib/reports/v12/model.mjs";
-import { scheduledOptions } from "../lib/reports/v12/scheduled.mjs";
+import { scheduledHistoryStart, scheduledOptions } from "../lib/reports/v12/scheduled.mjs";
 import { processReportDeliveries, waitingForConverter } from "../lib/reports/v12/scheduled-run.mjs";
 import { specForms } from "../lib/forms/spec-forms.ts";
 
@@ -63,4 +63,28 @@ test("G05 a scheduled report and the same report by hand have the same sections,
   assert.ok(scheduled.sections.some((section) => section.id === "photos"));
   const none = make(scheduledOptions({ v12: { sections, maxPhotosPerRecord: 0 } }, {}));
   assert.equal(none.sections.flatMap((section) => section.blocks).filter((block) => block.kind === "photos").flatMap((block) => block.photos).length, 0, "a limit of 0 means no photos");
+});
+
+test("G05 the snapshot of a scheduled run stays inside the database's 367-day window", () => {
+  const days = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  // A project without a start date: a year back from the period end, never more.
+  for (const [start, end] of [["2026-11-16", "2026-11-22"], ["2026-10-01", "2026-10-31"], ["2026-11-18", "2026-11-18"]]) {
+    const history = scheduledHistoryStart(start, "", end);
+    assert.ok(days(history, end) <= 366, `${start}..${end} from ${history}`);
+    assert.ok(history <= start);
+  }
+  // A recent project start is used as it is; an old one is cut to the window.
+  assert.equal(scheduledHistoryStart("2026-11-16", "2026-06-01", "2026-11-22"), "2026-06-01");
+  assert.equal(days(scheduledHistoryStart("2026-11-16", "2020-01-01", "2026-11-22"), "2026-11-22"), 366);
+});
+
+test("the manual report route reads at most the database's 367 days, also without or with an old project start", async () => {
+  const { reportHistoryStart } = await import("../lib/reports/v12/server.mjs");
+  const days = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  // No project start (a Single record report runs through today) and a project older than a year: 366 days back.
+  assert.equal(days(reportHistoryStart(null, "2026-11-28", "2026-11-28"), "2026-11-28"), 366);
+  assert.equal(days(reportHistoryStart("2024-01-01", "2026-11-16", "2026-11-22"), "2026-11-22"), 366);
+  // A recent project start and the two months before the period are kept.
+  assert.equal(reportHistoryStart("2026-06-01", "2026-11-16", "2026-11-22"), "2026-06-01");
+  assert.equal(reportHistoryStart("2026-11-01", "2026-11-16", "2026-11-22"), "2026-09-15");
 });

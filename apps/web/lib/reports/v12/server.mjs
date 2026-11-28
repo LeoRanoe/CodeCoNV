@@ -21,6 +21,17 @@ import { scopeReportSnapshot } from "../report-scope.mjs";
 import { specForms } from "../../forms/spec-forms.ts";
 import { addDays, projectDayOf } from "./format.mjs";
 
+/**
+ * The first day the snapshot reads: the project start (open items, days since LTI, previous period) and at least two
+ * months before the period, but never more than the 367 days the database allows up to the period end. Without the
+ * last bound a project without a start date (400 days back) or one older than a year gave no report at all.
+ */
+export function reportHistoryStart(projectStart, periodStart, end) {
+  const wanted = [projectStart || addDays(end, -400), addDays(periodStart || end, -62)].sort()[0];
+  const floor = addDays(end, -366);
+  return wanted < floor ? floor : wanted;
+}
+
 const fail = (result) => { if (result?.error) throw Object.assign(new Error(result.error.message), { code: result.error.code }); return result?.data; };
 
 /** The project's library: the approved start set with the project's current own versions (§6.1, A11). */
@@ -82,7 +93,7 @@ export async function buildServerReport(client, request) {
 
   // History window: from the project start (open items, days since LTI, previous period), never later than a year back.
   const end = type.record ? today : request.period.end;
-  const historyStart = [project.start_date ?? addDays(end, -400), addDays(request.period?.start ?? end, -62)].sort()[0];
+  const historyStart = reportHistoryStart(project.start_date, request.period?.start ?? end, end);
   let snapshot = request.snapshot;
   if (!snapshot) {
     let result = await client.rpc("build_client_period_report_snapshot", { p_project_id: request.projectId, p_start_date: historyStart, p_end_date: end });

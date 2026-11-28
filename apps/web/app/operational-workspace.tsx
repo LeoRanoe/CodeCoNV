@@ -3791,6 +3791,7 @@ function ProjectOperations({
   };
   /** The counted days of the Workforce register: one line per day and building. */
   const reportDates = new Map((data.dayReports ?? []).map((report) => [report.id, report.report_date]));
+  const workforceNumbers = new Map((data.dayReports ?? []).map((report) => [report.id, report.workforce_number ?? ""]));
   const workforceDays = Array.from((data.attendance ?? []).reduce((days, entry) => {
     const key = `${entry.day_report_id}:${entry.building_id}`;
     const day = days.get(key) ?? { key, reportId: entry.day_report_id, buildingId: entry.building_id, headcount: 0, visitors: 0, signedBy: "" };
@@ -3805,6 +3806,7 @@ function ProjectOperations({
       return {
         ...day,
         reportDate,
+        recordNumber: workforceNumbers.get(day.reportId) ?? "",
         date: reportDate ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(`${reportDate}T12:00:00-03:00`)) : "",
       };
     })
@@ -5965,6 +5967,7 @@ function ProjectOperations({
             icon: Users,
             title: day.headcount === 1 ? text("1 person on site", "1 persoon op de bouwplaats") : text(`${day.headcount} people on site`, `${day.headcount} personen op de bouwplaats`),
             meta: [
+              day.recordNumber,
               day.date,
               buildings.find((building) => building.id === day.buildingId)?.name ?? "",
               day.visitors ? text(`${day.visitors} visitor(s)`, `${day.visitors} bezoeker(s)`) : "",
@@ -5972,6 +5975,8 @@ function ProjectOperations({
             ].filter(Boolean).join(" · "),
             status: day.signedBy ? text("Signed", "Ondertekend") : text("Counted", "Geteld"),
             tone: day.signedBy ? "green" : "",
+            // G08: the workforce record (one day report's headcount) has Export and Export data too.
+            actions: day.recordNumber && day.headcount > 0 ? <RecordReportExport client={client} projectId={projectId} recordId={day.recordNumber} form="workforce" /> : undefined,
           }))} />
         </section>
       ) : null}

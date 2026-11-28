@@ -1,6 +1,7 @@
 "use client";
 
 import { PortalSharePanel } from "@/app/portal-share-panel";
+import { RecordReportExport } from "@/app/record-report-export";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -256,6 +257,8 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
           </div>
           {/* Release this photo to the client portal (21.1 Photos & Site Updates). */}
           <PortalSharePanel client={client} projectId={projectId} recordType="file" recordId={file.id} recordTitle={file.original_name.replace(/\.[^.]+$/, "")} defaultAudience="client" />
+          {/* G08 · Rapportsjablonen §7.4 / §12.2: a photo record has Export and Export data like every other record. */}
+          {capture?.capture_number ? <RecordReportExport client={client} projectId={projectId} recordId={capture.id} form="photo" /> : null}
         </div>
 
         <footer className="modal-actions media-detail-actions">

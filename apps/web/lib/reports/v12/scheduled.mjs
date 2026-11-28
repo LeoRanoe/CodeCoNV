@@ -40,9 +40,13 @@ export function scheduledOptions(template = {}, settings = {}) {
   };
 }
 
-/** The history start the snapshot needs for the builder's calculations (project start, at most a year back). */
-export function scheduledHistoryStart(periodStart, projectStart) {
-  const yearBack = addDays(periodStart, -365);
+/**
+ * The history start the snapshot needs for the builder's calculations: the project start, at most a year back. The
+ * snapshot covers history start through period end and the database allows 367 days, so the year is counted back from
+ * the period end (a project without a start date asked for 365 days before a whole week and every delivery failed).
+ */
+export function scheduledHistoryStart(periodStart, projectStart, periodEnd = periodStart) {
+  const yearBack = addDays(periodEnd || periodStart, -366);
   return projectStart && projectStart > yearBack ? projectStart : yearBack;
 }
 
