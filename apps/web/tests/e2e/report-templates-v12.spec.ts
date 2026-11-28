@@ -19,7 +19,10 @@ const auditLog = process.env.NET_AUDIT_LOG ?? join(tmpdir(), "codeco-net-audit.j
 // The app's own services: the local Supabase API and the report converter of apps/web/.env.local.
 const appEnv = existsSync(join(process.cwd(), ".env.local")) ? readFileSync(join(process.cwd(), ".env.local"), "utf8") : "";
 const converterPort = new URL(/^REPORT_CONVERTER_URL=(.*)$/m.exec(appEnv)?.[1]?.trim() || "http://127.0.0.1:3410").port;
-const allowedServerTargets = (process.env.REPORT_ALLOWED_TARGETS ?? `127.0.0.1:56621,localhost:56621,127.0.0.1:${converterPort},localhost:${converterPort},127.0.0.1,localhost,::1`).split(",");
+// The local Supabase API of this checkout (the e2e environment, else the app's development settings).
+const devEnv = existsSync(join(process.cwd(), ".env.development.local")) ? readFileSync(join(process.cwd(), ".env.development.local"), "utf8") : "";
+const apiPort = new URL(process.env.CODECO_E2E_SUPABASE_URL || /^NEXT_PUBLIC_SUPABASE_URL=(.*)$/m.exec(`${appEnv}\n${devEnv}`)?.[1]?.trim() || "http://127.0.0.1:56621").port;
+const allowedServerTargets = (process.env.REPORT_ALLOWED_TARGETS ?? `127.0.0.1:${apiPort},localhost:${apiPort},127.0.0.1:${converterPort},localhost:${converterPort},127.0.0.1,localhost,::1`).split(",");
 test.skip(!email || !password, "The fixture account (tests/fixtures/report-v12/seed-db.mjs) is required.");
 
 async function signIn(page: Page) {
@@ -108,7 +111,7 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
 
   // A3 / A17: no external AI or text service — browser and server.
   const appHost = new URL(page.url()).host;
-  const browserOutside = [...browserHosts].filter((host) => host !== appHost && !/^(127\.0\.0\.1|localhost):56621$/.test(host));
+  const browserOutside = [...browserHosts].filter((host) => host !== appHost && ![`127.0.0.1:${apiPort}`, `localhost:${apiPort}`].includes(host));
   const read = (from: number) => readFileSync(auditLog, "utf8").slice(from).split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.kind !== "start");
   // ... and the report window alone (from the open report panel to the last download).
   const serverTargets = read(sessionStart);
@@ -122,7 +125,7 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   writeFileSync(join(evidence, "network-audit.json"), JSON.stringify({ appHost, browserHosts: [...browserHosts], serverTargetsWholeSession: [...new Set(serverTargets.map((entry) => `${entry.kind} ${entry.target}`))], serverTargetsReportWindow: [...new Set(reportWindow.map((entry) => `${entry.kind} ${entry.target}`))], browserOutside, serverOutside, reportWindowOutside, otherExternalNotText }, null, 2));
   expect(reportWindowOutside, "the report work itself connects to nothing outside the app's own services").toEqual([]);
   expect(reportWindow.some((entry) => entry.target.endsWith(`:${converterPort}`)), "the audit saw the converter connection").toBe(true);
-  expect(serverTargets.some((entry) => /:56621$/.test(entry.target)), "the audit saw the database API connection").toBe(true);
+  expect(serverTargets.some((entry) => entry.target.endsWith(`:${apiPort}`)), "the audit saw the database API connection").toBe(true);
   expect(browserOutside).toEqual([]);
   expect(serverOutside).toEqual([]);
 });

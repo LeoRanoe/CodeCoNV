@@ -8,6 +8,7 @@ import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
 import { reportTypes, reportTypeById, defaultPeriodFor } from "@/lib/reports/v12/report-types.mjs";
 import { reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
+import { enqueueReport, flushReportQueue, queueKey, queuedOutputs, readQueue, type QueuedReport } from "@/lib/reports/v12/offline-queue.mjs";
 
 /**
  * Rapportsjablonen v1.2 §2: the report builder for the fixed Word/PDF templates. Type → default period, sections and
@@ -21,7 +22,6 @@ type Filters = Record<string, string | string[]>;
 type Issue = { id: string; report_type: string; title: string; version: number; status: string; issued_at: string; issued_by_name: string | null; docx_file_id: string; pdf_file_id: string; docx_sha256: string; pdf_sha256: string; edited_word: { file_id: string; original_name: string } | null; portal_share_id: string | null };
 type Summary = { title: string; fileName: string; sections: Array<{ id: string; number: number; title: string }>; ruleBasedText: Array<{ code: string; letter: string; text: string }>; keyFigures: Array<[string, string]> };
 
-const offlineQueueKey = "codeco.report-v12.queue";
 const presetLabels: Record<string, [string, string]> = { today: ["Today", "Vandaag"], yesterday: ["Yesterday", "Gisteren"], this_week: ["This week", "Deze week"], last_week: ["Last week", "Vorige week"], this_month: ["This month", "Deze maand"], last_month: ["Last month", "Vorige maand"] };
 
 /** Pasted HTML (Word, a browser, a chat) as plain text that keeps paragraphs, bullets and bold (**…**). */
@@ -94,6 +94,19 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
   const [language, setLanguage] = useState<"en" | "nl">("en");
   const [retryBody, setRetryBody] = useState<Record<string, unknown> | null>(null);
   const [issues, setIssues] = useState<Issue[]>([]);
+  // G06: the account the queue belongs to (read from the stored session, so it is known offline too).
+  const [userId, setUserId] = useState("");
+  const [queued, setQueued] = useState<QueuedReport[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void client.auth.getSession().then(({ data }) => {
+      if (!alive) return;
+      const id = data.session?.user.id ?? "";
+      setUserId(id);
+      setQueued(id ? readQueue(localStorage, queueKey(id, projectId)) : []);
+    });
+    return () => { alive = false; };
+  }, [client, projectId]);
 
   const chooseType = (id: string) => {
     const next = reportTypeById(id) ?? reportTypes[0];
@@ -151,7 +164,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
   }, [client, text]);
 
   /** §10 Wachtrij: follow a background job until it is ready (or failed), then hand over its files. */
-  const follow = useCallback(async (jobId: string, body: Record<string, unknown>) => {
+  const follow = useCallback(async (jobId: string, body: Record<string, unknown>): Promise<{ status: "done" | "failed"; error?: string }> => {
     const started = Date.now();
     for (;;) {
       const row = await client.from("report_generation_jobs").select("status,result,failure_reason").eq("id", jobId).maybeSingle();
@@ -161,9 +174,9 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
         if (job.result?.issue) { setMessage(text(`Ready: issued as version ${job.result.issue.version}${body.publishToPartyId ? " and published to the Client Portal" : ""}.`, `Klaar: uitgegeven als versie ${job.result.issue.version}${body.publishToPartyId ? " en gepubliceerd in het klantportaal" : ""}.`)); await loadIssues(); }
         else setMessage(job.result?.warning || text("Ready.", "Klaar."));
         setRetryBody(null);
-        return;
+        return { status: "done" };
       }
-      if (job?.status === "failed") { setError(job.failure_reason ?? text("The report failed.", "Het rapport is mislukt.")); setRetryBody(body); setMessage(""); return; }
+      if (job?.status === "failed") { const reason = job.failure_reason ?? text("The report failed.", "Het rapport is mislukt."); setError(reason); setRetryBody(body); setMessage(""); return { status: "failed", error: reason }; }
       setMessage(text(`The report is being made in the background (${Math.round((Date.now() - started) / 1000)} s). You can keep working.`, `Het rapport wordt op de achtergrond gemaakt (${Math.round((Date.now() - started) / 1000)} s). Je kunt doorwerken.`));
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
@@ -175,8 +188,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     const background = output === "issue" || (type.id === "monthly" && ["pdf", "docx", "xlsx", "zip"].includes(output));
     const body = request(output, background ? { idempotencyKey: crypto.randomUUID(), ...extra, background: true } : extra);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      const queue = JSON.parse(localStorage.getItem(offlineQueueKey) ?? "[]") as unknown[];
-      localStorage.setItem(offlineQueueKey, JSON.stringify([...queue, { label, body }]));
+      // G06: a file or an issue waits on this device, for this account and project, as a background job with its key.
+      if (!queuedOutputs.includes(output) || !userId) { setError(text("A preview needs a connection.", "Een voorbeeld heeft verbinding nodig.")); return; }
+      enqueueReport(localStorage, { userId, projectId, label, body: { ...body, ...extra } });
+      setQueued(readQueue(localStorage, queueKey(userId, projectId)));
+      setError("");
       setMessage("Rapport wordt gemaakt zodra er verbinding is");
       return;
     }
@@ -198,7 +214,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     } finally {
       setBusy("");
     }
-  }, [request, call, text, type.id, follow]);
+  }, [request, call, text, type.id, follow, userId, projectId]);
 
   const retry = async () => {
     if (!retryBody) return;
@@ -220,27 +236,32 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     if (result.error) setError(result.error.message); else await loadIssues();
   };
 
+  /** G06: works through this account's queue for this project; an item leaves it only once its file was handed over. */
+  const flushQueue = useCallback(async () => {
+    if (!userId || !navigator.onLine) return;
+    const result = await flushReportQueue({
+      storage: localStorage, userId, projectId,
+      submit: async (body) => {
+        const response = await call(body);
+        const payload = await response.json();
+        return { jobId: String(payload.job.id) };
+      },
+      followJob: (jobId, item) => follow(jobId, item.body),
+      onChange: setQueued,
+    });
+    if (result.done) setMessage(text("The queued report is ready.", "Het wachtende rapport is klaar."));
+  }, [userId, projectId, call, follow, text]);
+
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     update();
-    const flush = async () => {
-      update();
-      const queue = JSON.parse(localStorage.getItem(offlineQueueKey) ?? "[]") as Array<{ label: string; body: Record<string, unknown> }>;
-      if (!queue.length || !navigator.onLine) return;
-      localStorage.setItem(offlineQueueKey, "[]");
-      for (const item of queue) {
-        try {
-          const response = await call(item.body);
-          if (item.body.output !== "summary" && item.body.output !== "issue") save(await response.blob(), fileName(response, `report.${String(item.body.output)}`));
-          setMessage(text("The queued report is ready.", "Het wachtende rapport is klaar."));
-        } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-      }
-    };
+    const flush = () => { update(); void flushQueue(); };
     window.addEventListener("online", flush);
     window.addEventListener("offline", update);
-    void flush();
-    return () => { window.removeEventListener("online", flush); window.removeEventListener("offline", update); };
-  }, [call, text]);
+    // On start too: a request queued before a reload is resumed (after the first render).
+    const start = window.setTimeout(flush, 0);
+    return () => { window.clearTimeout(start); window.removeEventListener("online", flush); window.removeEventListener("offline", update); };
+  }, [flushQueue]);
 
   const pasteInto = (setter: (value: string) => void, current: string) => (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const html = event.clipboardData.getData("text/html");
@@ -269,6 +290,20 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, record
     <section className="ui-panel report-templates-v12" data-report-templates-v12 aria-label={text("Report templates", "Rapportsjablonen")}>
       <div className="period-report-copy"><h2>{text("Word and PDF report", "Rapport in Word en PDF")}</h2></div>
       {!online ? <p className="form-helper" role="status">Rapport wordt gemaakt zodra er verbinding is</p> : null}
+      {queued.length ? (
+        <div className="report-offline-queue" data-report-queue={queued.length}>
+          <strong>{text(`${queued.length} report request(s) waiting on this device`, `${queued.length} rapportverzoek(en) wachten op dit apparaat`)}</strong>
+          <ul>
+            {queued.map((item) => (
+              <li key={item.id} data-report-queued={item.body.output}>
+                <span>{String(item.body.type)} · {String(item.body.output).toUpperCase()} · {new Date(item.queuedAt).toLocaleString("nl-NL", { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })}{item.jobId ? ` · ${text("being made", "wordt gemaakt")}` : ""}</span>
+                {item.lastError ? <small>{item.lastError}</small> : null}
+              </li>
+            ))}
+          </ul>
+          {online ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void flushQueue()} data-report-queue-retry>{text("Try again now", "Nu opnieuw proberen")}</button> : null}
+        </div>
+      ) : null}
       <label className="form-field"><span>{text("Report language", "Rapporttaal")}</span>
         <select value={language} onChange={(event) => setLanguage(event.target.value as "en" | "nl")} data-report-language>
           <option value="en">English</option><option value="nl">Nederlands</option>
