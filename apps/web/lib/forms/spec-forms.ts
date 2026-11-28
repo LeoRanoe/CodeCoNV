@@ -1003,7 +1003,8 @@ export type SheetSection = { from: string; title: Words; hint?: Words };
 export const sheetSpans: Partial<Record<SpecFormKey, Record<string, number>>> = {};
 
 /** Fields the mockups show as a row of pills although their list is long (a dropdown elsewhere). */
-export const chipFields: readonly string[] = ["issue_type", "hse_type", "incident_type", "element_type", "delivery_status", "arrival_condition", "delay_cause_type", "detected_during", "root_cause_category", "reason", "meeting_source", "environmental_impact", "property_damage", "injury_classification", "injury_nature", "body_part", "discrepancy_type"];
+// Mockup 01 shows Photo purpose as separate pills, like the other type buttons.
+export const chipFields: readonly string[] = ["photo_purpose", "issue_type", "hse_type", "incident_type", "element_type", "delivery_status", "arrival_condition", "delay_cause_type", "detected_during", "root_cause_category", "reason", "meeting_source", "environmental_impact", "property_damage", "injury_classification", "injury_nature", "body_part", "discrepancy_type"];
 /** Fields the mockups show as one segmented control although their list has six values. */
 export const segmentedFields: readonly string[] = ["disposition", "inspection_status", "inspection_result"];
 

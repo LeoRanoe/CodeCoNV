@@ -1437,3 +1437,15 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .inspection-sheet .checklist-section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inspection-sheet .checklist-section > header { grid-column: 1 / -1; }
 }
+
+/* V5-01 · mockup 01: the Photos form (thumbnails beside the two upload buttons, the photo date corrected in the auto bar). */
+.photo-record-thumb { position: relative; display: inline-flex; width: 56px; height: 56px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line); }
+.photo-record-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-record-thumb .spec-chip-remove { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 24px; min-height: 24px; background: var(--surface); border-radius: var(--radius-pill); }
+.form-auto-correct { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.form-auto-correct:hover, .form-auto-correct:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.photo-library-new { display: flex; justify-content: flex-end; margin-block-end: var(--space-3); }
+.photo-record-signoff { display: grid; gap: var(--space-2); max-width: 32rem; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.location-block { display: grid; gap: var(--space-3); }
+.location-block-all { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.location-block-warning { display: flex; align-items: center; gap: var(--space-2); }

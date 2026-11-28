@@ -20,3 +20,9 @@ test("silence, rules and ordinary failures keep the offline copy", () => {
   assert.equal(isSessionRejected(null), false);
   assert.equal(isSessionRejected("boom"), false);
 });
+
+test("a token issued a moment ahead of the server clock is not a refused session", () => {
+  assert.equal(isSessionRejected({ code: "PGRST303", status: 401, message: "JWT issued at future" }), false);
+  assert.equal(isSessionRejected({ code: "PGRST303", status: 401, message: "JWT not yet valid" }), false);
+  assert.equal(isSessionRejected({ code: "PGRST303", status: 401, message: "JWT expired" }), true);
+});

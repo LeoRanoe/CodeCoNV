@@ -23,6 +23,9 @@ const rejectionCodes = [
 export function isSessionRejected(error) {
   if (!error || typeof error !== "object") return false;
   const { status, code, name, message } = /** @type {{ status?: unknown, code?: unknown, name?: unknown, message?: unknown }} */ (error);
+  // A token that is "issued at future" or "not yet valid" is a clock difference between the servers for a second, not a
+  // refused session: signing out then threw away a sign-in that had just succeeded. The request is simply tried again.
+  if (/issued at future|not yet valid/i.test(String(message ?? ""))) return false;
   if (typeof code === "string" && rejectionCodes.includes(code)) return true;
   if (name === "AuthApiError" && (status === 401 || status === 403)) return true;
   return (status === 401 || status === 403) && /jwt|token|session|sub claim/i.test(String(message ?? ""));

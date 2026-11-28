@@ -1829,7 +1829,10 @@ test("processes the feedback of 4 August: photos first, written signatures, an N
   // foto's, daarna met de optie uploaden of foto maken en 360 upload": the tile opens the
   // library, and the four ways to add something stand on top of the photos themselves.
   assert.match(workspaceHome, /openPhotoLibrary: \(\) => void;/);
-  assert.match(operations, /openPhotoLibrary=\{\(\) => switchTab\("files"\)\}/);
+  // v5 (Word §2.1, mockup 01) replaces that start: the tile opens the Photos form itself, which still does not
+  // open the camera on its own (Take a picture / Add a file are its buttons); the library is one tap away (V5-01).
+  assert.match(operations, /openPhotoLibrary=\{\(\) => \{ setPhotoFormOpen\(true\); switchTab\("files"\); \}\}/);
+  assert.match(operations, /<PhotoRecordForm /);
   assert.doesNotMatch(app, /openQuickCamera=/);
   assert.match(media, /media-choice-bar/);
   assert.match(media, /Take photo|Maak foto/);

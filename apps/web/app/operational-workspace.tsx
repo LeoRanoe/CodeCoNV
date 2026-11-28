@@ -76,6 +76,7 @@ import { ProjectInformationPanel } from "@/app/project-information";
 import { CompanyRegister } from "@/app/company-register";
 import { LocationBlock } from "@/app/forms/location-block";
 import { PurchaseOrderRegister } from "@/app/purchase-order-register";
+import { PhotoRecordForm } from "@/app/photo-record-form";
 import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner";
 import { SharedLessons } from "@/app/forms/shared-lessons";
 import { InspectionSpecEditor } from "@/app/forms/inspection-spec-editor";
@@ -1369,6 +1370,8 @@ function ProjectOperations({
   const permissions = useProjectPermissions();
   // A module opens with its form ready, except when a link points at one record: that record is the page.
   const [wantsForm, setShowForm] = useState(initialTab !== "home" && !focusRecordId);
+  // V5-01: the Photos tab shows the Photos form when it is opened from its Workspace tile.
+  const [photoFormOpen, setPhotoFormOpen] = useState(false);
   // What a user may write depends on the module. A reader (the client) gets the list and the
   // records, not a form that could only be refused when it is sent.
   const mayCreateHere = tab === "inspections" ? permissions.can("inspections.manage")
@@ -4028,7 +4031,7 @@ function ProjectOperations({
                 openProjectArea(recordTab as Parameters<typeof openProjectArea>[0], recordId);
               }
             }}
-            openPhotoLibrary={() => switchTab("files")}
+            openPhotoLibrary={() => { setPhotoFormOpen(true); switchTab("files"); }}
             openTask={openTask}
             openWorkforce={() => switchTab("workforce")}
             openFinding={openFinding}
@@ -5836,7 +5839,19 @@ function ProjectOperations({
 
       {tab === "tools" ? <FieldTools data={data} projectId={projectId} buildingId={buildingId} buildings={buildings} parties={parties} reportId={reportId} currentUserName={currentUserName} client={client} busy={busy} run={run} /> : null}
 
-      {tab === "files" ? <MediaLibraryWorkspace mode="photos" organizationId={organizationId} focusRecordId={focusRecordId} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} initialFiles={initialCameraFiles} onInitialFilesConsumed={onInitialCameraFilesConsumed} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} /> : null}
+      {/* V5-01 · Word §2.1: the Workspace Photos tile opens the Photos form itself (mockup 01); the library is one tap away. */}
+      {tab === "files" && photoFormOpen ? (
+        <PhotoRecordForm client={client} projectId={projectId} organizationId={organizationId} buildings={buildings} defaultBuildingId={buildingId} reportId={reportId}
+          files={data.files} locationNodes={data.locationNodes} maxFileSizeMb={data.settings?.max_file_size_mb ?? 20} currentUserName={currentUserName} busy={busy} run={run}
+          folderId={(forBuildingId) => existingMediaFolderId(text("Daily progress", "Dagvoortgang"), forBuildingId)} syncNow={syncQueuedEvidenceNow}
+          close={() => { setPhotoFormOpen(false); switchTab("home"); }} openLibrary={() => setPhotoFormOpen(false)} />
+      ) : null}
+      {tab === "files" && !photoFormOpen ? (
+        <>
+          <div className="photo-library-new"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setPhotoFormOpen(true)}>{text("New photo record", "Nieuwe fotoregistratie")}</button></div>
+          <MediaLibraryWorkspace mode="photos" organizationId={organizationId} focusRecordId={focusRecordId} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} initialFiles={initialCameraFiles} onInitialFilesConsumed={onInitialCameraFilesConsumed} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} />
+        </>
+      ) : null}
 
       {tab === "assets" ? <MediaLibraryWorkspace mode="assets" focusRecordId={focusRecordId} organizationId={organizationId} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} openRecord={(recordTab, recordId) => openProjectArea(recordTab as Parameters<typeof openProjectArea>[0], recordId)} /> : null}
     </>
