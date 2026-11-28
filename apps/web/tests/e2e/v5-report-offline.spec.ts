@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openSection } from "./section-nav";
+import { openModule, openSection } from "./section-nav";
 
 /**
  * Gecombineerde audit 28-11-2026 · G06 (Rapportsjablonen v1.2 §3 Offline): a report asked for without a connection waits
@@ -32,7 +32,7 @@ async function signIn(page: Page) {
 }
 
 async function openPanel(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();
@@ -66,7 +66,7 @@ test("G06 an offline report request survives a failure and a reload and is made 
 
   // A reload keeps the request (same account and project).
   await page.reload();
-  await expect(page.getByRole("region", { name: "Project command center" }).or(page.locator(".sidebar"))).toBeVisible();
+  await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   panel = await openPanel(page);
   await expect(panel.locator("[data-report-queue]")).toHaveAttribute("data-report-queue", "1", { timeout: 30_000 });
 

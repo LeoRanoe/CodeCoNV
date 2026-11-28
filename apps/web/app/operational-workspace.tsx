@@ -2060,13 +2060,25 @@ function ProjectOperations({
     meta: `${recordContextLabel(event.building_id, event.location_node_id, event.building_ids)} · ${formatDate(event.occurred_at, locale)}`,
   });
   const viewHse = (event: HseEvent) => setViewedRecord(hseRecord(event));
+  const registerRecord = (entry: RegisterEntry): ViewedWorkspaceRecord => ({
+    kind: "register_entry", id: entry.id, code: entry.entry_number, title: entry.title,
+    status: statusText(entry.status, text),
+    description: [
+      String(entry.details?.description ?? ""),
+      ...deliveryLinesFromDetails(entry.details).map((line) => [deliveryLineLabel(line), line.description].filter(Boolean).join(" · ")),
+    ].filter(Boolean).join("\n"),
+    meta: `${recordContextLabel(entry.building_id, entry.location_node_id, entry.building_ids)} · ${formatDate(entry.occurred_at, locale)}`,
+  });
   const linkedInspection = tab === "inspections" && data.inspections.find((item) => item.id === focusRecordId);
   const linkedFinding = (tab === "findings" || tab === "ncr") && data.findings.find((item) => item.id === focusRecordId);
   const linkedHse = tab === "hse" && data.hseEvents.find((item) => item.id === focusRecordId);
+  // G09: a link to a register entry (change order, technical instruction, delivery …) opens that entry as well.
+  const linkedRegister = tab === "registers" && data.registerEntries.find((item) => item.id === focusRecordId);
   const viewedRecord = manualRecord ?? (dismissedRecordId === focusRecordId ? null
     : linkedInspection ? inspectionRecord(linkedInspection)
     : linkedFinding ? findingRecord(linkedFinding)
-    : linkedHse ? hseRecord(linkedHse) : null);
+    : linkedHse ? hseRecord(linkedHse)
+    : linkedRegister ? registerRecord(linkedRegister) : null);
   const closeViewedRecord = () => {
     setViewedRecord(null);
     if (viewedRecord?.id === focusRecordId) {
@@ -2142,15 +2154,7 @@ function ProjectOperations({
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const viewRegister = (entry: RegisterEntry) => setViewedRecord({
-    kind: "register_entry", id: entry.id, code: entry.entry_number, title: entry.title,
-    status: statusText(entry.status, text),
-    description: [
-      String(entry.details?.description ?? ""),
-      ...deliveryLinesFromDetails(entry.details).map((line) => [deliveryLineLabel(line), line.description].filter(Boolean).join(" · ")),
-    ].filter(Boolean).join("\n"),
-    meta: `${recordContextLabel(entry.building_id, entry.location_node_id, entry.building_ids)} · ${formatDate(entry.occurred_at, locale)}`,
-  });
+  const viewRegister = (entry: RegisterEntry) => setViewedRecord(registerRecord(entry));
   const withdrawRecord = (record: ViewedWorkspaceRecord) => {
     // A day closeout is corrected in the day log, never withdrawn: the day report stands on it.
     const kind = record.kind;
@@ -3794,13 +3798,14 @@ function ProjectOperations({
   const workforceNumbers = new Map((data.dayReports ?? []).map((report) => [report.id, report.workforce_number ?? ""]));
   const workforceDays = Array.from((data.attendance ?? []).reduce((days, entry) => {
     const key = `${entry.day_report_id}:${entry.building_id}`;
-    const day = days.get(key) ?? { key, reportId: entry.day_report_id, buildingId: entry.building_id, headcount: 0, visitors: 0, signedBy: "" };
+    const day = days.get(key) ?? { key, reportId: entry.day_report_id, buildingId: entry.building_id, headcount: 0, visitors: 0, signedBy: "", entryIds: [] as string[] };
+    day.entryIds.push(entry.id);
     if (entry.entry_type === "visitor") day.visitors += 1;
     else if (isOnSiteWorkforce(entry.entry_type, entry.spec)) day.headcount += Number(entry.headcount) || 0;
     day.signedBy = day.signedBy || entry.signed_by || "";
     days.set(key, day);
     return days;
-  }, new Map<string, { key: string; reportId: string; buildingId: string; headcount: number; visitors: number; signedBy: string }>()).values())
+  }, new Map<string, { key: string; reportId: string; buildingId: string; headcount: number; visitors: number; signedBy: string; entryIds: string[] }>()).values())
     .map((day) => {
       const reportDate = reportDates.get(day.reportId) ?? "";
       return {
@@ -5962,7 +5967,8 @@ function ProjectOperations({
       {tab === "workforce" ? (
         <section className="operation-panel">
           <RenderSlot render={dailyForms.renderWorkforce} input={{ close: () => switchTab("home") }} />
-          <RecordList empty={text("No workforce recorded yet.", "Nog geen bezetting vastgelegd.")} rows={workforceDays.map((day) => ({
+          {/* G09: a report link names one workforce row; the day it belongs to is the record that is shown. */}
+          <RecordList focusRecordId={workforceDays.find((day) => day.entryIds.includes(focusRecordId))?.key ?? ""} empty={text("No workforce recorded yet.", "Nog geen bezetting vastgelegd.")} rows={workforceDays.map((day) => ({
             id: day.key,
             icon: Users,
             title: day.headcount === 1 ? text("1 person on site", "1 persoon op de bouwplaats") : text(`${day.headcount} people on site`, `${day.headcount} personen op de bouwplaats`),

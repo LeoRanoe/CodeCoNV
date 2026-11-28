@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Download, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
-import { openSection } from "./section-nav";
+import { openModule, openSection } from "./section-nav";
 
 /**
  * Rapportsjablonen v1.2 through the normal Reports route in a browser: type, period, own text (paste with bullets and
@@ -40,19 +40,42 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
 }
+/**
+ * Gecombineerde audit · "Bewijs de echte PDF-pagina's in de voorbeeldweergave": the preview draws the PDF's pages (pdf.js
+ * canvases); the first page has content (not a blank frame) and the page count matches the file.
+ */
+async function expectPreviewPages(panel: ReturnType<Page["locator"]>) {
+  const pages = panel.locator("[data-report-preview] canvas[role='img']");
+  await expect(pages.first()).toBeVisible({ timeout: 90_000 });
+  const ink = () => pages.first().evaluate((canvas: HTMLCanvasElement) => {
+    const context = canvas.getContext("2d")!;
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let dark = 0;
+    for (let index = 0; index < data.length; index += 16) if (data[index] < 200 || data[index + 1] < 200 || data[index + 2] < 200) dark += 1;
+    return { share: dark / (data.length / 16), width: canvas.width, height: canvas.height };
+  });
+  // The canvas is placed before pdf.js has drawn it: wait for the drawn page.
+  await expect.poll(async () => (await ink()).share, { message: "ink on page 1", timeout: 60_000 }).toBeGreaterThan(0.002);
+  const inked = await ink();
+  expect(inked.height).toBeGreaterThan(inked.width);
+  return pages.count();
+}
+
 const saved = async (download: Download, name: string) => { const path = join(evidence, name); await download.saveAs(path); return readFileSync(path); };
 
-test("Rapportsjablonen v1.2 in the Reports tab, without any external text service", async ({ page }) => {
+test("Rapportsjablonen v1.2 in the Reports tab, without any external text service", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "Issues a version: one run (the preview on tablet has its own test).");
   test.setTimeout(240_000);
   mkdirSync(evidence, { recursive: true });
   if (!existsSync(auditLog)) appendFileSync(auditLog, "");
   // Whole session from the test start (a connection opened earlier and reused later would show up here) ...
   const sessionStart = readFileSync(auditLog, "utf8").length;
   const browserHosts = new Set<string>();
-  page.on("request", (request) => browserHosts.add(new URL(request.url()).host));
+  // Network requests only: the preview reads its own blob: URL, which never leaves the browser.
+  page.on("request", (request) => { const target = new URL(request.url()); if (/^https?:$/.test(target.protocol)) browserHosts.add(target.host); });
 
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();
@@ -79,7 +102,7 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   await expect(check).toContainText("Own text (replaces the default)");
 
   await panel.locator("[data-report-preview-pdf]").click();
-  await expect(panel.locator("iframe.report-preview-pdf")).toBeVisible({ timeout: 60_000 });
+  await expectPreviewPages(panel);
   await panel.screenshot({ path: join(evidence, "reports-tab-panel.png") });
 
   const [word] = await Promise.all([page.waitForEvent("download"), panel.locator("[data-report-word]").click()]);
@@ -90,7 +113,30 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   expect(documentXml).toContain('<w:alias w:val="Narrative"/>');
 
   const [pdf] = await Promise.all([page.waitForEvent("download"), panel.locator("[data-report-pdf]").click()]);
-  expect((await saved(pdf, pdf.suggestedFilename())).subarray(0, 5).toString()).toBe("%PDF-");
+  const pdfBytes = await saved(pdf, pdf.suggestedFilename());
+  expect(pdfBytes.subarray(0, 5).toString()).toBe("%PDF-");
+
+  // G09 · §4.3: the Record IDs in the PDF link to the record in the app. One link per record type is followed in a new
+  // tab of the signed-in browser: it lands on that record's own screen and opens it.
+  const pdfLinks = [...new Set([...pdfBytes.toString("latin1").matchAll(/\/URI\s*\((https?:[^)]+)\)/g)].map((match) => match[1].replace(/\\\)/g, ")")))]
+    .filter((link) => link.includes("record="));
+  const byScreen = new Map<string, string>();
+  for (const link of pdfLinks) { const query = new URL(link).searchParams; const kind = `${query.get("nav")}:${query.get("tab") ?? ""}`; if (!byScreen.has(kind)) byScreen.set(kind, link); }
+  expect(byScreen.size, `record types linked in the PDF: ${[...byScreen.keys()].join(", ")}`).toBeGreaterThanOrEqual(2);
+  const linkResults: Record<string, string> = {};
+  for (const [kind, link] of byScreen) {
+    const tab = await page.context().newPage();
+    const target = new URL(link);
+    await tab.goto(`${target.pathname}${target.search}`);
+    await expect(tab, kind).toHaveURL(new RegExp(`[?&]record=${target.searchParams.get("record")}`), { timeout: 60_000 });
+    // A record with a detail view opens it; a workforce day (no detail view) is the highlighted row of its list.
+    await expect(tab.getByRole("dialog").or(tab.locator(".record-row.record-focused")).first(), `${kind} opens the record`).toBeVisible({ timeout: 60_000 });
+    await expect(tab.locator(".access-form")).toHaveCount(0);
+    await tab.screenshot({ path: join(evidence, `pdf-link-${kind.replace(/[^a-z]+/g, "-")}.png`) });
+    linkResults[kind] = `${target.pathname}${target.search}`;
+    await tab.close();
+  }
+  writeFileSync(join(evidence, "pdf-record-links.json"), JSON.stringify({ linksInPdf: pdfLinks.length, followed: linkResults }, null, 2));
   const [excel] = await Promise.all([page.waitForEvent("download"), panel.locator("[data-report-excel]").click()]);
   expect(excel.suggestedFilename()).toMatch(/\.xlsx$/);
   await saved(excel, excel.suggestedFilename());
@@ -142,11 +188,12 @@ async function signInAs(page: Page, address: string) {
   await form.locator("button[type='submit']").click();
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
 }
 
-test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence", async ({ page }) => {
+test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "Settings and sentence library: one run.");
   test.skip(!adminEmail, "CODECO_E2E_ADMIN_EMAIL (the organisation admin of the seed) is required.");
   test.setTimeout(180_000);
   const consoleLines: string[] = [];
@@ -177,7 +224,8 @@ test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the 
   await expect(panel.locator("[data-report-check]")).toContainText(/Admin opening [ABC] of week 47 for Paramaribo Health Centre\./);
 });
 
-test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment", async ({ page }) => {
+test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "Issues versions: one run.");
   test.setTimeout(300_000);
   mkdirSync(evidence, { recursive: true });
   await signInAs(page, email!);
@@ -204,4 +252,24 @@ test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions
   await expect(panel.getByRole("status")).toContainText("edited Word file is attached");
   await expect(panel.locator("[data-report-issues] tbody tr").first()).toContainText("Edited Word (not official)");
   await panel.screenshot({ path: join(evidence, "issued-versions.png") });
+});
+
+test("the PDF preview shows the report's own pages on desktop and tablet", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office" && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
+  test.setTimeout(240_000);
+  mkdirSync(evidence, { recursive: true });
+  await signIn(page);
+  await openModule(page, "Reports");
+  await openSection(page, /^Create report$/);
+  const panel = page.locator("[data-report-templates-v12]");
+  await panel.locator("[data-report-type]").selectOption("weekly");
+  await panel.getByLabel("From").fill("2026-11-16");
+  await panel.getByLabel("Through").fill("2026-11-22");
+  await panel.locator("[data-report-preview-pdf]").click();
+  const count = await expectPreviewPages(panel);
+  expect(count).toBeGreaterThan(1);
+  const preview = panel.locator("[data-report-preview]");
+  await preview.scrollIntoViewIfNeeded();
+  await preview.screenshot({ path: join(evidence, `preview-pages-${testInfo.project.name}.png`) });
+  writeFileSync(join(evidence, `preview-pages-${testInfo.project.name}.json`), JSON.stringify({ viewport: page.viewportSize(), pagesDrawn: count }, null, 2));
 });

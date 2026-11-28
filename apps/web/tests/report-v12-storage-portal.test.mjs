@@ -138,7 +138,8 @@ test("O-12 / O-5 / B3: a published incident report is anonymised for the client,
   const rendered = await renderServerReport(published, { readFileBytes: storedFileReader(supervisor), env: converterEnv });
   const text = await pdfText(rendered.pdf);
   assert.ok(!text.includes("J. Pinas") && !text.includes("R. Sabajo"), "no person names of the incident in the published report");
-  assert.match(text, /Person 1/);
+  // G04: persons are numbered once for the whole report (the same person keeps one number in every section).
+  assert.match(text, /People involved Person d+/);
   assert.match(text, /Alpha Bouw N\.V\./, "company names stay");
   const issue = await supervisor.rpc("issue_report_version", {
     p_project_id: seed.projectA, p_report_type: "hse_incident", p_report_key: reportKey(published.model), p_period_start: published.model.meta.period.start, p_period_end: published.model.meta.period.end,

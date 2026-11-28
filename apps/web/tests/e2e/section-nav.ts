@@ -28,3 +28,16 @@ export async function openSavedRecords(page: Page) {
   if (await fold.evaluate((element) => (element as HTMLDetailsElement).open)) return;
   await fold.locator("summary").click();
 }
+
+/**
+ * Opens a main module whichever navigation the viewport has: the desktop sidebar, the phone and tablet bottom bar, or
+ * the bottom bar's "More" sheet.
+ */
+export async function openModule(page: Page, module: string) {
+  const sidebar = page.locator(".sidebar").getByRole("button", { name: module, exact: true });
+  if (await sidebar.isVisible().catch(() => false)) return sidebar.click();
+  const bottom = page.locator(".mobile-bottom-nav").getByRole("button", { name: module, exact: true });
+  if (await bottom.count()) return bottom.click();
+  await page.locator(".mobile-bottom-nav").getByRole("button", { name: "More" }).click();
+  await page.locator(".mobile-module-sheet").getByRole("button", { name: new RegExp(module) }).first().click();
+}

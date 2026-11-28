@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Download, Eye, FileArchive, FileText, Loader2, Send, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import JSZip from "jszip";
+import { DocumentPreview } from "@/app/document-preview";
 import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
 import { reportTypes, reportTypeById, defaultPeriodFor } from "@/lib/reports/v12/report-types.mjs";
@@ -435,7 +436,9 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           </table>
         </details>
       ) : null}
-      {previewUrl ? <iframe className="report-preview-pdf" title={text("Report preview (PDF)", "Voorbeeld van het rapport (PDF)")} src={previewUrl} style={{ width: "100%", height: 720, border: "1px solid var(--line, #ddd)" }} /> : null}
+      {/* The preview draws the PDF's own pages with pdf.js: a PDF in an iframe stays blank on Android Chrome, shows part of
+          the first page on an iPad and is blocked by the CSP's object-src. */}
+      {previewUrl ? <section className="report-preview-pdf" aria-label={text("Report preview (PDF)", "Voorbeeld van het rapport (PDF)")} data-report-preview><DocumentPreview key={previewUrl} url={previewUrl} mimeType="application/pdf" title="report-preview.pdf" /></section> : null}
     </section>
   );
 }
