@@ -128,7 +128,7 @@ test("technical instruction: the issuer signs as themself, the recipient signs t
   expect(docx.suggestedFilename()).toMatch(/\.docx$/);
 });
 
-test("change order: title and description once, one issuer signature, contractor acknowledgement kept", async ({ page }, testInfo) => {
+test("change order: title and description once, the originator signs, the PM approves after notification", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-office", "The document workflow is the same on every viewport.");
   test.setTimeout(180_000);
   const title = `Two-party CO ${Date.now().toString(36)} · extra anchor row`;
@@ -147,13 +147,13 @@ test("change order: title and description once, one issuer signature, contractor
   await sheet.locator("[data-sheet-slot='title'] input").fill(title);
   await sheet.locator("[data-sheet-slot='description'] textarea").fill("Add a second row of cast-in anchors along gridline C.");
 
-  // Issuer: the account's own name. Contractor: a different person, signing on this device.
+  // Issuer: the account's own name. Excel CHANGE-APPROVAL-SUPERVISION and mockup 11: "Originator + Project Manager",
+  // no contractor or client signature; the PM card signs after the notification, in the approval action.
   await form.locator(".signature-field").filter({ hasText: "Originator" }).getByRole("button", { name: "Sign now" }).click();
   await expect(page.locator(".signature-modal input").first()).toHaveAttribute("readonly", "");
   await drawSignature(page);
-  await form.locator("label.form-field").filter({ hasText: "Contractor representative" }).locator("input").fill("Cees Contractor");
-  await form.locator(".signature-field").filter({ hasText: "Signature · contractor" }).getByRole("button", { name: "Sign now" }).click();
-  await drawSignature(page);
+  await expect(form.locator(".signature-field").filter({ hasText: "Signature · contractor" })).toHaveCount(0);
+  await expect(form.locator(".signature-field").filter({ hasText: "PM approval" }).getByRole("button", { name: "Sign now" })).toBeDisabled();
   await fillSpecFields(page.locator(".record-form-shell").first());
   await form.getByRole("button", { name: "Sign, submit & notify" }).click();
 

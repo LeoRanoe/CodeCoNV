@@ -2462,7 +2462,13 @@ function ProjectOperations({
   const sheetRegisterValues: SpecValues = registerForm.type === "works_ongoing"
     ? { ...registerSpec, weather: registerSpec.weather ?? (dayWeather(typeof registerSpec.report_date === "string" ? registerSpec.report_date : new Date().toISOString().slice(0, 10)) || undefined) }
     : registerForm.type === "delivery"
-    ? { ...registerSpec, delivered_quantity: registerSpec.delivered_quantity ?? registerLines[0]?.quantity ?? "", unit: registerSpec.unit ?? registerLines[0]?.unit ?? "" }
+    ? {
+      ...registerSpec,
+      delivered_quantity: registerSpec.delivered_quantity ?? registerLines[0]?.quantity ?? "",
+      unit: registerSpec.unit ?? registerLines[0]?.unit ?? "",
+      // Row 25 "Received by": the signed-in user, shown in the auto bar only (stored with the record).
+      ...(registerSpec.received_by ? {} : { received_by: currentUserName, received_by_ref: `user:${currentUserId}` }),
+    }
     : registerForm.type === "technical_instruction"
       ? { ...registerSpec, response_required_by: registerForm.dueDate, issued_to: registerSpec.issued_to ?? registerForm.requestedTo }
       : registerForm.type === "change_order"
