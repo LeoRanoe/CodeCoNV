@@ -659,7 +659,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "rainfall", label: w("Rainfall", "Neerslag"), unit: w("mm", "mm"), kind: "number", min: 0, max: 500, visible: rainyWeather, hint: w("From the site rain gauge, if there is one", "Van de regenmeter op de bouwplaats, als die er is") },
     { key: "weather_hours_lost", label: w("Working time lost due to weather", "Werktijd verloren door weer"), unit: w("hours", "uren"), kind: "number", min: 0, max: 24, visible: rainyWeather, hint: w("Hours this crew could not work; supports a delay report", "Uren dat deze ploeg niet kon werken; ondersteunt een vertragingsrapport") },
     discipline("discipline", true),
-    discipline("secondary_discipline", false, w("Secondary discipline", "Tweede discipline")),
+    // Not a row of Excel v5.0 nor of mockups 02 / 03: kept only so an older record still shows the value it holds.
+    { ...discipline("secondary_discipline", false, w("Secondary discipline", "Tweede discipline")), visible: when(filled("secondary_discipline")) },
     { key: "activity", label: w("Activity", "Activiteit"), kind: "activity", parent: "discipline", required: true },
     ...locationFields(),
     // Works Ongoing row 16 (v5.0): click buttons, multi-select, the options of Activity Detail Guide column H for the chosen
@@ -694,7 +695,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "based_on", label: w("Based on Works Ongoing record", "Gebaseerd op Werkzaamheden-gaande-record"), kind: "record", recordKinds: ["register:works_ongoing"], required: true, hint: w("Fills discipline, activity, location, unit and crew; you can still change them", "Vult discipline, activiteit, locatie, eenheid en ploeg in; u kunt ze nog aanpassen") },
     { key: "completion_date", label: w("Completion date", "Datum gereed"), kind: "date", required: true, defaultsToNow: true },
     discipline("discipline", true),
-    discipline("secondary_discipline", false, w("Secondary discipline", "Tweede discipline")),
+    // Not a row of Excel v5.0 nor of mockups 02 / 03: kept only so an older record still shows the value it holds.
+    { ...discipline("secondary_discipline", false, w("Secondary discipline", "Tweede discipline")), visible: when(filled("secondary_discipline")) },
     { key: "activity", label: w("Activity", "Activiteit"), kind: "activity", parent: "discipline", required: true },
     ...locationFields(w("The exact completed section, e.g. Level 1, grids A-D/1-4", "Het exacte gereedgekomen deel, bv. Niveau 1, stramien A-D/1-4")),
     { key: "completed_items", label: w("What was completed?", "Wat is gereed?"), kind: "completion", parent: "activity", required: true, otherExplanation: true, hint: w("Photo evidence is recommended: add before/after or completion photos to this record.", "Fotobewijs wordt aanbevolen: voeg voor/na- of opleverfoto's toe aan deze registratie.") },

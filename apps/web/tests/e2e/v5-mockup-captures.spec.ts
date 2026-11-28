@@ -59,9 +59,10 @@ async function signIn(page: Page, language: "en" | "nl") {
     await form.locator("input[type='password']").fill(password!);
     await form.locator("button[type='submit']").click();
   }
+  await page.locator(".project-selection-grid, .sidebar").first().waitFor({ state: "visible", timeout: 30_000 });
   const pick = page.getByRole("button", { name: new RegExp(projectName) }).first();
-  if (await pick.isVisible({ timeout: 15_000 }).catch(() => false)) await pick.click();
-  await expect(page.locator(".sidebar")).toBeVisible();
+  if (await pick.isVisible().catch(() => false)) await pick.click();
+  await expect(page.locator(".sidebar")).toBeVisible({ timeout: 30_000 });
 }
 
 /** Opens the form from its Workspace tile at desktop width; the form stays open when the window is resized. */
@@ -129,7 +130,10 @@ test("every form opened from Workspace, captured empty and filled at the deliver
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => localStorage.setItem("codeco-language-choice", "nl"));
   await page.reload();
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await page.locator(".project-selection-grid, .sidebar").first().waitFor({ state: "visible", timeout: 30_000 });
+  const again = page.getByRole("button", { name: new RegExp(projectName) }).first();
+  if (await again.isVisible().catch(() => false)) await again.click();
+  await expect(page.locator(".sidebar")).toBeVisible({ timeout: 30_000 });
   for (const form of forms) {
     await openForm(page, form);
     await page.setViewportSize({ width: 1366, height: 768 });

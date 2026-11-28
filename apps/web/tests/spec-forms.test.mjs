@@ -174,7 +174,12 @@ test("works: crossing midnight, quantity N/A, secondary discipline and the locat
   assert.equal(cleanSpecValues("works_ongoing", { ...base, crosses_midnight: "yes" }).crosses_midnight, "yes");
   assert.ok(specMissing("works_completed", {}).includes("Quantity completed"));
   assert.ok(!specMissing("works_completed", { quantity_na: "yes" }).includes("Quantity completed"));
-  assert.ok(specForms.works_ongoing.some((field) => field.key === "secondary_discipline"));
+  // WO-H137 / WC-H170: no second discipline on a new record (Excel v5.0 and mockups 02 / 03); an older value stays readable.
+  for (const form of ["works_ongoing", "works_completed"]) {
+    const second = specForms[form].find((field) => field.key === "secondary_discipline");
+    assert.equal(second.visible({}), false);
+    assert.equal(second.visible({ secondary_discipline: "Finishes" }), true);
+  }
   assert.ok(specMissing("works_ongoing", {}).includes("Building / area"));
   assert.ok(specForms.works_completed.find((field) => field.key === "completed_items").hint.en.includes("Photo evidence is recommended"));
 });
