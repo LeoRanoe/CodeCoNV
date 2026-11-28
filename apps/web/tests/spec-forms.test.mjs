@@ -317,7 +317,18 @@ test("every Workspace form is its workbook sheet, row by row", () => {
   const field = (form, key) => specForms[form].find((item) => item.key === key);
   assert.deepEqual(field("issue", "responsible_party").options, ["Client", "Consultant", "Main Contractor", "Subcontractor", "Supplier", "Utility Provider", "Authority", "Weather", "Shared", "Undetermined"]);
   assert.equal(field("issue", "responsible_party").required, true);
-  assert.equal(field("issue", "discipline").label.en, "Discipline / work package");
+  // Issue row 11 and Inspections row 9 (v5.0) say "Discipline"; NCR row 10 says "Discipline / work package".
+  assert.equal(field("issue", "discipline").label.en, "Discipline");
+  assert.equal(field("inspection", "discipline").label.en, "Discipline");
+  assert.equal(field("inspection", "discipline").followsLink, "related_record");
+  // Issue row 11: the category's fixed discipline is locked; a category without one leaves the field open.
+  assert.equal(field("issue", "discipline").lockedWhen.test({ issue_category: "Concrete Works" }), true);
+  assert.equal(field("issue", "discipline").lockedWhen.test({ issue_category: "Design Clash" }), false);
+  // Works Ongoing rows 9-10: the literal labels; the unit of column C follows the input.
+  assert.equal(field("works_ongoing", "rainfall").label.en, "Rainfall");
+  assert.equal(field("works_ongoing", "rainfall").unit.en, "mm");
+  assert.equal(field("works_ongoing", "weather_hours_lost").label.en, "Working time lost due to weather");
+  assert.equal(field("works_ongoing", "weather_hours_lost").unit.en, "hours");
   assert.equal(field("ncr", "discipline").label.en, "Discipline / work package");
   assert.equal(field("technical_instruction", "discipline").label.en, "Discipline");
   assert.equal(field("lessons_learned", "discipline").label.en, "Discipline");

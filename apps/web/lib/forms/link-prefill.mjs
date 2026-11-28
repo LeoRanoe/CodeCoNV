@@ -46,7 +46,7 @@ export function candidatesNotYetCompleted(records, { activity = "", keep = "" } 
  * The values to add to a form when `source` (a directory record with `linkSpec`) is linked.
  * `formKeys` are the field keys of the target form, `values` what it holds now.
  */
-export function linkPrefillPatch(source, formKeys, values) {
+export function linkPrefillPatch(source, formKeys, values, follow = []) {
   const given = source?.linkSpec;
   if (!given) return {};
   const keys = new Set(formKeys);
@@ -59,10 +59,11 @@ export function linkPrefillPatch(source, formKeys, values) {
   }
   const patch = {};
   for (const key of linkPrefillKeys) {
-    if (!keys.has(key) || !given[key] || text(values?.[key])) continue;
+    // A key that follows the link (Inspections row 9: the discipline) is replaced; the others are only filled.
+    if (!keys.has(key) || !given[key] || (text(values?.[key]) && !follow.includes(key))) continue;
     // An activity belongs to a discipline: it is copied only with, or into, the same discipline.
     if (key === "activity") {
-      const discipline = text(values?.discipline) || patch.discipline;
+      const discipline = patch.discipline || text(values?.discipline);
       if (!discipline || (given.discipline && discipline !== given.discipline)) continue;
     }
     patch[key] = given[key];

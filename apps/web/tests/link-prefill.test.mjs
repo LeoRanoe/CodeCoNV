@@ -72,3 +72,10 @@ test("V5-05 Materials Delivery row 5: a register PO fills and locks supplier, ma
   // Delivered quantity stays the user's own entry.
   assert.equal(specForms.delivery.find((item) => item.key === "delivered_quantity").lockedBy, undefined);
 });
+
+test("Inspections row 9: the discipline follows the linked work record, replacing an earlier choice", () => {
+  const source = { linkSpec: { discipline: "Concrete & Reinforced Concrete", activity: "Concrete Pouring" } };
+  const values = { discipline: "Finishes" };
+  assert.deepEqual(linkPrefillPatch(source, ["discipline"], values), {}, "without follow an earlier choice is kept");
+  assert.deepEqual(linkPrefillPatch(source, ["discipline", "activity"], values, ["discipline"]), { discipline: "Concrete & Reinforced Concrete", activity: "Concrete Pouring" });
+});

@@ -156,9 +156,15 @@ export type SpecField = {
   freeText?: boolean;
   /** Read-only while this key holds a register link: the value follows the linked record (Materials Delivery row 5). */
   lockedBy?: string;
+  /** Read-only while this holds: the value is fixed by another answer (Issue row 11: the category's discipline). */
+  lockedWhen?: { test: (values: SpecValues) => boolean; source: Words };
+  /** The value follows this linked-record field and is read-only while that record gives one (Inspections row 9). */
+  followsLink?: string;
   hint?: Words;
   min?: number;
   max?: number;
+  /** Column C's unit of a number, shown after the input (Works Ongoing rows 9-10: "Number (mm)", "Number (hours)"). */
+  unit?: Words;
   /** A number between `min` and `max` shown as a slider with its value (mockup 02, "Progress percentage"). */
   slider?: boolean;
   /** The value a new record starts with, e.g. a new issue is Open (workbook status lists). */
@@ -371,7 +377,12 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "identified_at", label: w("Date/time identified", "Datum/tijd vastgesteld"), kind: "datetime", required: true, defaultsToNow: true, hint: w("When the issue was observed or raised", "Wanneer het issue is waargenomen of gemeld") },
     { key: "issue_type", label: w("Issue type", "Soort issue"), kind: "select", options: catalogue.issueTypes, required: true },
     { key: "issue_category", label: w("Category", "Categorie"), kind: "dependent", groups: catalogue.issueCategories, parent: "issue_type", required: true },
-    discipline("discipline", false, w("Discipline / work package", "Discipline / werkpakket")),
+    // Row 11 (v5.0): "Discipline", filled from the category and locked when the category fixes one; otherwise from the
+    // related record, or chosen (optional).
+    {
+      ...discipline("discipline", false, w("Discipline", "Discipline")),
+      lockedWhen: { test: (values) => Boolean(issueCategoryDisciplines[one(values, "issue_category")]), source: w("From the category", "Uit de categorie") },
+    },
     // Row 13: the sheet's own list; the name of the person or company follows in the same row.
     { key: "responsible_party", label: w("Responsible party", "Verantwoordelijke partij"), kind: "select", options: catalogue.responsibleParties, required: true },
     { key: "priority", label: w("Priority", "Prioriteit"), kind: "select", options: catalogue.priorities, required: true, hint: w("Critical notifies the project team at once", "Kritiek meldt het projectteam direct") },
@@ -629,8 +640,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "report_date", label: w("Report date", "Rapportdatum"), kind: "date", required: true, defaultsToNow: true },
     { key: "shift", label: w("Shift", "Dienst"), kind: "select", listKey: "shifts", otherExplanation: true },
     { key: "weather", label: w("Weather", "Weer"), kind: "select", options: catalogue.weatherConditions, required: true, hint: w("One value per shift; the first record of the day sets it for the others", "Eén waarde per dienst; het eerste record van de dag vult de andere in") },
-    { key: "rainfall", label: w("Rainfall (mm)", "Neerslag (mm)"), kind: "number", min: 0, max: 500, visible: rainyWeather, hint: w("From the site rain gauge, if there is one", "Van de regenmeter op de bouwplaats, als die er is") },
-    { key: "weather_hours_lost", label: w("Working time lost due to weather (hours)", "Werktijd verloren door weer (uren)"), kind: "number", min: 0, max: 24, visible: rainyWeather, hint: w("Hours this crew could not work; supports a delay report", "Uren dat deze ploeg niet kon werken; ondersteunt een vertragingsrapport") },
+    { key: "rainfall", label: w("Rainfall", "Neerslag"), unit: w("mm", "mm"), kind: "number", min: 0, max: 500, visible: rainyWeather, hint: w("From the site rain gauge, if there is one", "Van de regenmeter op de bouwplaats, als die er is") },
+    { key: "weather_hours_lost", label: w("Working time lost due to weather", "Werktijd verloren door weer"), unit: w("hours", "uren"), kind: "number", min: 0, max: 24, visible: rainyWeather, hint: w("Hours this crew could not work; supports a delay report", "Uren dat deze ploeg niet kon werken; ondersteunt een vertragingsrapport") },
     discipline("discipline", true),
     discipline("secondary_discipline", false, w("Secondary discipline", "Tweede discipline")),
     { key: "activity", label: w("Activity", "Activiteit"), kind: "activity", parent: "discipline", required: true },
@@ -698,7 +709,8 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // Excel v5.0 Inspections 7-10 and mockup 09: asked when the inspection starts, type, category and discipline required.
     { key: "inspection_type", label: w("Inspection type", "Soort inspectie"), kind: "select", options: catalogue.inspectionTypes, required: true, otherExplanation: true, dropdown: true },
     { key: "inspection_category", label: w("Inspection category", "Inspectiecategorie"), kind: "dependent", groups: catalogue.inspectionCategories, parent: "inspection_type", required: true, otherExplanation: true, dropdown: true },
-    discipline("discipline", true),
+    // Row 9 (v5.0): "AUTO from the linked work / material record (7)", shown read-only once that record filled it.
+    { ...discipline("discipline", true, w("Discipline", "Discipline")), followsLink: "related_record" },
     { key: "related_record", label: w("Work activity / material", "Werkactiviteit / materiaal"), kind: "record", recordKinds: ["register:works_ongoing", "register:works_completed", "register:delivery", "ncr", "finding"], hint: w("Linked work record or material: it fills the discipline", "Gekoppeld werkrecord of materiaal: het vult de discipline") },
     { key: "drawing_reference", label: w("Drawing / specification reference", "Tekening- / specificatiereferentie"), kind: "document", hint: w("Add a spec clause if needed", "Voeg zo nodig een bestekclausule toe") },
     { key: "checklist_version", label: w("Checklist version", "Checklistversie"), kind: "text", auto: true, visible: when(filled("checklist_version")), hint: w("Revision and upload date of the checklist, kept with the inspection", "Revisie en uploaddatum van de checklist, bewaard bij de inspectie") },

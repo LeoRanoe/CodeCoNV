@@ -54,7 +54,7 @@ create temporary table specs on commit drop as select
     'agreement_category', 'Submission / Information Required', 'agreed_by', jsonb_build_array('Lena Lead', 'Contractor A NV'),
     'action_required', 'Yes') as agreement,
   jsonb_build_object('_rules', '1', 'report_date', '2026-11-24', 'discipline', 'Surveying & Setting Out', 'activity', 'Building / Grid Setting Out',
-    'exact_location', 'Grid A-3', 'work_item', 'Grid lines', 'progress_status', 'In Progress', 'crew', jsonb_build_array('Contractor A NV'),
+    'exact_location', 'Grid A-3', 'work_items', jsonb_build_array('Building grid / axis'), 'work_item', 'Grid lines', 'progress_status', 'In Progress', 'crew', jsonb_build_array('Contractor A NV'),
     'quantity_na', 'yes', 'weather', 'Dry / sunny') as works,
   '{"_rules":"1","incident_at":"2026-11-24T09:00","incident_type":"Injury / Illness","incident_category":"Struck by / against object",
     "immediate_response":"Provide first aid","incident_severity":"Level 1 - Minor","investigation_required":"No","hse_reviewer":"Lena Lead",

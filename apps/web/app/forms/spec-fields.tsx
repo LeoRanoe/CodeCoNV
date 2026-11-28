@@ -300,13 +300,21 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   );
 
   // Materials Delivery row 5 (mockup 08): what a linked purchase order filled follows the order, read-only.
-  if (field.lockedBy && String(values[field.lockedBy] ?? "")) {
+  // Issue row 11: a discipline the category fixes is shown the same way.
+  const lockedByLink = Boolean(field.lockedBy && String(values[field.lockedBy] ?? ""));
+  const followed = field.followsLink
+    ? directory.records.find((record) => `${record.kind}:${record.id}` === String(values[refKey(field.followsLink!)] ?? ""))?.linkSpec?.[field.key]
+    : undefined;
+  if (lockedByLink || followed || field.lockedWhen?.test(values)) {
     const lockedValue = many.map((item) => show(item)).join(", ");
+    const source = lockedByLink ? text("From the purchase order", "Uit de inkooporder")
+      : followed ? text("From the linked record", "Uit het gekoppelde record")
+      : text(field.lockedWhen!.source.en, field.lockedWhen!.source.nl);
     return (
       <div className="form-field spec-field spec-readonly spec-locked" data-spec-readonly={field.key} data-spec-field={field.key}>
         <span>{label} {required ? <em className="record-section-required">*</em> : null} <span className="form-auto-tag">{text("Auto", "Auto")}</span></span>
-        <strong>{lockedValue || "—"} <Lock size={14} aria-label={text("Follows the purchase order", "Volgt de inkooporder")} /></strong>
-        <p className="form-helper">{text("From the purchase order", "Uit de inkooporder")}</p>
+        <strong>{lockedValue || "—"} <Lock size={14} aria-label={lockedByLink ? text("Follows the purchase order", "Volgt de inkooporder") : source} /></strong>
+        <p className="form-helper">{source}</p>
       </div>
     );
   }
@@ -397,7 +405,8 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         onChange={(number, reference) => {
           // Link first, then fill: the record that is linked gives its discipline, activity and location.
           const source = number && linkFirstFields.includes(field.key) ? directory.records.find((record) => `${record.kind}:${record.id}` === reference) : undefined;
-          setMany({ [field.key]: number, [refKey(field)]: reference, ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values) : {}) });
+          const follow = specForms[form].filter((item) => item.followsLink === field.key).map((item) => item.key);
+          setMany({ [field.key]: number, [refKey(field)]: reference, ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values, follow) : {}) });
         }} text={text} disabled={disabled} directory={directory} />
     );
   }
@@ -504,6 +513,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         onChange={(event) => set(field.key, event.target.value)}
       />
     );
+    if (field.unit) control = <span className="spec-unit-input">{control}<span className="spec-unit">{text(field.unit.en, field.unit.nl)}</span></span>;
   }
 
   const prompts = field.key === "activity_details" ? activityGuide(String(values.discipline ?? ""), String(values.activity ?? ""))?.prompts ?? [] : [];

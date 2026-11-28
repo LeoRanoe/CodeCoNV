@@ -51,8 +51,8 @@ begin
   else v_type := null; v_supplied := new.inspection_number;
   end if;
   -- A row written without a session (a restore, an import, a seed) keeps the number it brings. In a session, a v5
-  -- form gets its v5 number unless it already carries one: the creation functions of earlier releases hand in numbers
-  -- of other shapes (Q-2026-0001, WO-0001, CO-001, TI-<PROJECT>-001), which are replaced (V5, START HERE row 29).
+  -- form gets its v5 number when the creation functions of earlier releases hand in one of their own shapes
+  -- (Q-2026-0001, WO-0001, CO-001, TI-<PROJECT>-001) (V5, START HERE row 29).
   v_code := public.v5_form_code(tg_table_name, v_type);
   if v_code is null then
     return new;
@@ -62,9 +62,12 @@ begin
     return new;
   end if;
   if coalesce(btrim(v_supplied), '') <> '' then
+    -- Only the shapes the earlier creation functions generate are replaced; a number handed in on purpose stays.
     if (select auth.uid()) is null
-      or (left(v_supplied, char_length(v_project) + char_length(v_code) + 2) = v_project || '-' || v_code || '-'
-        and substring(v_supplied from char_length(v_project) + char_length(v_code) + 3) ~ '^[0-9]{4}-[0-9]{4}$') then
+      or not (v_supplied ~ '^[A-Z]{1,4}-([0-9]{4}-)?[0-9]{4}$'
+        or (v_code = 'CO' and v_supplied ~ '^CO-[0-9]{3,}$')
+        or (v_code = 'TI' and left(v_supplied, 3) = 'TI-'
+          and substring(v_supplied from 4) ~ ('^' || regexp_replace(v_project, '[^A-Z0-9-]+', '', 'g') || '-[0-9]{3,}$'))) then
       return new;
     end if;
   end if;

@@ -102,8 +102,10 @@ set local request.jwt.claims = '{}';
 
 -- A Tuesday after 18:00 in Paramaribo (UTC-3): the schedule is due once.
 select is(public.run_due_report_schedules('2026-11-24 22:30:00+00'::timestamptz), 1, 'the scheduler finds the due schedule');
-select is((select count(*) from public.notifications where notification_type = 'report_scheduled'), 1::bigint,
-  'the recipient is told that the report is ready to make');
+-- V5-10: the scheduler no longer only announces the report; it queues one delivery of the PDF per recipient
+-- (056 proves the delivery and the notification that follows it).
+select is((select count(*) from public.report_schedule_deliveries where recipient_user_id = '00000000-0000-0000-0000-0000000046b2'::uuid), 1::bigint,
+  'the recipient gets one queued delivery of the report');
 select is(public.run_due_report_schedules('2026-11-24 23:30:00+00'::timestamptz), 0, 'the same day it does not run twice');
 select is(public.run_due_report_schedules('2026-11-24 20:00:00+00'::timestamptz), 0, 'before the set time nothing runs');
 

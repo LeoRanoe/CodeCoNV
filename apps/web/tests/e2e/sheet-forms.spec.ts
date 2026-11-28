@@ -40,7 +40,7 @@ async function openTile(page: Page, id: string) {
 
 /** The first rows of each sheet, in the order of the mockups v6 (the title bar first; labels as the screen shows them). */
 const sheets: Array<{ tile: string; form: string; heading: string; save: RegExp; first: string[] }> = [
-  { tile: "issues", form: "issue", heading: "Issues", save: /^Sign, submit & notify$/, first: ["Title", "Issue type", "Category", "Discipline / work package", "Description", "Location"] },
+  { tile: "issues", form: "issue", heading: "Issues", save: /^Sign, submit & notify$/, first: ["Title", "Issue type", "Category", "Discipline", "Description", "Location"] },
   { tile: "ncr", form: "ncr", heading: "NCR", save: /^Raise & notify contractor$/, first: ["Title", "NCR type", "Category", "Non-conformance description", "Discipline / work package", "Requirement reference"] },
   { tile: "hse", form: "hse", heading: "HSE", save: /^Sign, submit & notify$/, first: ["Title", "Issue type", "Category", "Person / contractor involved", "Observation / hazard description"] },
   { tile: "hse-incident", form: "hse_incident", heading: "HSE incident registration", save: /^Sign, submit & notify$/, first: ["Incident title", "Incident type", "Incident category", "Detailed event description"] },
