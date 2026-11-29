@@ -264,6 +264,11 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await archive.locator(".portal-list").getByText(instruction.entry_number, { exact: false }).first().click();
   // F17: the saved record is headed by its own form, and its viewer shows the reference.
   await expect(page.locator(".workspace-current-module h1")).toHaveText("Technical instructions");
+  // G09: a register record opened from the archive (or a report link) opens its detail first.
+  const opened = page.getByRole("dialog").filter({ hasText: instruction.entry_number });
+  await expect(opened).toBeVisible();
+  await opened.getByRole("button", { name: "Close" }).first().click();
+  await expect(opened).toHaveCount(0);
   await page.locator("article").filter({ hasText: instruction.entry_number }).getByRole("button", { name: "Open record & history" }).click();
   await expect(page.locator(".spec-link-chip [data-revision-stale='true']")).toContainText("Rev B is approved", { timeout: 60_000 });
 
