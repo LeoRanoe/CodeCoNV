@@ -107,8 +107,8 @@ Na ronde 4 is elk formulier opnieuw vastgelegd en naast zijn mockup gelegd. Gevo
 
 ### Verschillen die blijven (verklaard)
 
-- **"FROM PIN":** de exacte locatie wordt niet uit de pin gevuld, want het tekeningenregister heeft geen stramien-gegevens; Form Steps L3: "otherwise user completes text" (D-55).
-- **Photos, exacte locatie:** optioneel, omdat de snelle "Take photo" in de kop ook fotorecords maakt (D-56).
+- **"FROM PIN":** een tekening met stramien in het documentenregister vult de exacte locatie uit de pin of het gebied ("Grid C/4"), bewerkbaar; zonder stramien zegt het scherm dat en wordt de tekst getypt (D-60, vervangt D-55).
+- **Photos, exacte locatie:** verplicht, ook bij de snelle "Take photo" (Excel Photos rij 9; D-59, vervangt D-56).
 - **Gestippelde "Shown when …"-kaders** van de mockups: dezelfde velden verschijnen onder dezelfde voorwaarde, zonder apart kader.
 - **"Agreed by", personen en getuigen:** de registerkeuze met "Other / not in the list" (vrije namen) in plaats van één meerkeuzelijst.
 - De algemene verschillen hierboven (app-shell, geen '± min', ongetekende kaart, fixture zonder uitgegeven tekening).

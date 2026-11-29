@@ -217,3 +217,50 @@ De 225 overgeslagen browsertests draaien bewust op één viewport; de vereiste v
 - Nieuw verplicht bij v5-opslag: de exacte locatie op Issue, HSE, Incident, TI, CO, NCR, PDR (en Inspections bij afronden). Een ouder record dat na een retour opnieuw wordt ingediend, vraagt dan om dit veld.
 - `lib/release.ts` verwacht schemaversie `202611270014`.
 - Geen push, merge, productie of echte ontvangers.
+
+## Gecombineerde audit G01–G10 (integratie, 28-11-2026)
+
+Werklijst: `V5-GECOMBINEERDE-AUDIT-2026-11-28.md` (hoofdcheckout). Branch `v5/integratie` in worktree `D:/CodeCoNV-integratie`: de v5-formulierbranch en Rapportsjablonen v1.2 samengevoegd (`c913830`), eigen Supabase-stack (56321), app 3280, nep-Blob 3621, converter `codeco-rapport-converter-segoe` (3413). Alleen synthetische data.
+
+| ID | Status | Commit | Bewijs | Besluit |
+|---|---|---|---|---|
+| G01 gezamenlijke versie | geverifieerd | `c913830`, `978328e` | Eén migratiereeks tot `202611290001`, `lib/release.ts` verwacht die. Schone installatie + pgTAP 1126/1126 in de gate. Upgrade vanaf `main` (`202611250001`) met records uit `main`'s eigen seed: aantallen gelijk, findings/actions bytegelijk, WF/PH-nummers aangevuld, 5 browserspecs groen op de opgewaardeerde databank ([bewijs](v5/g01-upgrade/README.md)) | — |
+| G02 locatiegebied | geverifieerd | `6e2cd6c`, `869ccdc` | pgTAP 062; e2e `v5-location-area` (gebied van 4 punten op tekening met stramien, pin = zwaartepunt, opgeslagen `area_points`, heropenen toont tekening en vorm), `v5-location-block` | D-60, D-61 |
+| G03 locatie Photos | geverifieerd | `6e2cd6c` | Exacte locatie verplicht op Photos en snelle opname; stramien vult "Grids D-E / 3-4"; tekening zonder stramien meldt dat. Unit `drawing-grid`, e2e `v5-location-area`, `camera-capture`, `v5-photo-record` | D-59 |
+| G04 anonimiseren ZIP | geverifieerd | `3e025e3`, `1015c37` | Unit/integratie A15 + storage/portaal: namen vervangen in Word, PDF, JSON, Excel, foto-index, sign-off en reacties; bedrijfsnamen blijven | D-68 |
+| G05 sjabloon en planning | geverifieerd | `666df52` | Unit `report-v12-scheduled-run` 6/6; planningstest 1/1 (converter uit → wachtend, opnieuw versturen, outbox met één Word en één PDF); e2e `v5-scheduled-report` (twee secties, PDF + Word) | D-62 |
+| G06 offline hervatten | geverifieerd | `8b89ce7` | Unit `report-v12-offline-queue` 6/6; e2e `v5-report-offline` op desktop en tablet (offline, mislukte poging, herladen, één job, bestand) | D-63 |
+| G07 één selectie | geverifieerd | `a446477` | Unit `report-v12-audit-g` (4 G07-tests: uitgevinkt formulier weg uit elke uitvoer, lege lijst, nummering 1..n) | D-64 |
+| G08 Single record | geverifieerd | `a446477`, `c2ff844` | e2e `v5-report-single-record`: PH en WF via Reports (Word, PDF, ZIP met het recordnummer) en via Export op het fotodetail en de workforcerij | — |
+| G09 PDF-recordlinks | geverifieerd | `a446477`, `c2ff844`, `9c1f869`, `90a6400` | e2e `v5-report-record-links` (link overleeft inloggen, andere organisatie krijgt niets); `report-templates-v12` volgt één link per recordtype uit een echte week-PDF (dialoog of gemarkeerde rij); `word-17-journeys` aangepast aan het openen van het detail | D-65 |
+| G10 projectdatum | geverifieerd | `6e2cd6c` | Unit G10-grenzen (23:59 / 00:00 SRT, week- en maandgrens) in `report-v12-audit-g` | D-69 |
+
+Bijkomend gevonden en opgelost: rapporthistorie over meer dan 367 dagen liet handmatige en geplande rapporten falen (D-66, `c2ff844`); de PDF-preview bleef leeg op tablets en werd door de CSP geblokkeerd, nu pdf.js (D-67, `9c1f869`); een heropend record toonde het opgeslagen gebied niet (`869ccdc`).
+
+Rapportvoorbeelden op `f8e1f9c` (zelfde app-code als `90a6400`, [bewijs](v12-evidence/integratie-f8e1f9c/)): 25 typen EN + NL, Word en Acrobat openen 50/50, LibreOffice Writer 25/25, eigen tekst 12/12, prestaties binnen 30 s en de MB-grens. `report-v12-check.py` meldt `S4_gadugi` (deze converter heeft Segoe UI, Gadugi alleen met licentie; de terugval is het besluit) en voor NL `A8_every_page`: de checker zoekt de Engelse voettekst; alle 102 NL-pagina's dragen "Pagina X van Y", project, bedrijf en aanmaakregel.
+
+### Gate op de eindcommit `90a6400`
+
+[gate.log](v5/gate-90a6400/gate.log) · [script](v5/gate-90a6400/gate.sh) · browserresultaten per test in [v5/gate-90a6400](v5/gate-90a6400/)
+
+| Stap | Resultaat |
+|---|---|
+| lint · tsc | 0 fouten |
+| `test:design` | 9/9 |
+| `npm test` (build + unit) | 458/458 |
+| `db reset` schone installatie · `db lint` | geslaagd · schoon |
+| pgTAP | 62 bestanden, 1126/1126 |
+| Browser CI-selectie (33 specs, drie viewports) | 171 passed, 0 failed, 162 viewport-skips |
+| Browser v5 + extra (24 specs, o.a. Rapid Verify, mockup-captures, UI-stabiliteit, compliance-viewer, G02/G08/G09) | 51 passed, 0 failed, 69 viewport-skips |
+| Rapport-integratie + storage/portaal (verse rapportseed) | 9/9 |
+| Planningstest (converter uit, opnieuw, outbox) | 1/1 |
+| Browser rapportsjablonen + offline (desktop, tablet) | 7 passed, 0 failed, 3 desktop-only skips |
+
+De vorige gate op `f8e1f9c` gaf 1 failure (`word-17-journeys` 17.2: de test klikte onder het nu automatisch geopende recorddetail); alleen de test is aangepast in `90a6400`. Verplichte v5-specs draaien met `CODECO_E2E_REQUIRED=1`.
+
+### Uitrolbesluiten (integratie)
+
+- Nieuwe migratie `202611290001` (gebied, stramien, wachtende levering); `lib/release.ts` verwacht `202611290001`.
+- Nieuw verplicht: exacte locatie op Photos, ook bij snelle opname (D-59).
+- Geplande rapporten hebben een converter nodig (`REPORT_CONVERTER_URL`); zonder converter wachten leveringen zichtbaar.
+- Geen push, merge, deploy of echte ontvangers.

@@ -1,0 +1,58 @@
+commit 90a6400e069ea9c5b4700e4e3242b729e51605ca dirty outside docs=0 (docs: 77)
+== 22:00:47 lint
+exit=0
+== 22:01:46 test:design
+exit=0
+ℹ pass 9
+ℹ fail 0
+== 22:01:46 tsc
+exit=0
+== 22:01:52 npm test (build + unit)
+exit=0
+ℹ tests 458
+ℹ pass 458
+ℹ fail 0
+== 22:02:12 db reset (clean install)
+exit=0
+== 22:03:02 db lint
+exit=0
+{"results":[],"message":"db lint"}
+== 22:03:07 pgTAP
+exit=0
+Files=62, Tests=1126, 30 wallclock secs ( 0.41 usr  0.13 sys +  0.52 cusr  0.35 csys =  1.41 CPU)
+Result: PASS
+== 22:03:42 seed main fixtures
+fixtures exit=0
+demo exit=0
+media exit=0
+== 22:04:03 serve (build + start on 3280, fake Blob 3621)
+app http=200
+== 22:04:25 browser: CI selection (all viewports)
+
+  162 skipped
+  171 passed (16.4m)
+exit=0
+== 22:20:55 browser: v5 and required extra specs
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  69 skipped
+  51 passed (18.1m)
+exit=0
+== 22:44:08 phase B: reset + report-v12 seed
+exit=0
+report seed exit=0
+== 22:45:24 report integration + storage/portal tests
+exit=0
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+== 22:45:40 report schedule test (converter down, retry, outbox)
+exit=0
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+== 22:45:47 browser: report specs (report seed accounts)
+
+  3 skipped
+  7 passed (1.3m)
+exit=0
+== 22:49:12 done

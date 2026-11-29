@@ -56,6 +56,15 @@ De 71 zincodes zijn machinaal uit de Word-bron gehaald (`sentence-library.en.jso
 | WB-18 | NL-rapport: zinnen, koppen, lege-sectiezinnen, kop/voet en getalnotatie in het Nederlands; veldnamen blijven de Excel v5.0-namen (Engels), veldwaarden zoals ingevoerd. NL-zinnen getalneutraal geformuleerd. | B1, §6.1 |
 | WB-19 | Rapporttypenamen (Weekly Progress Report e.a.) blijven de bronnamen, ook in NL. | §7 |
 | WB-20 | Uitgiftebestanden krijgen geen `document_code` (uniek per project, hoort bij het record zelf). | databank |
+| WB-21 | Anonimiseren nummert een persoon één keer per rapport (rol + nummer), gelijk in Word, PDF, JSON, Excel en foto-index; bedrijfsnamen blijven (G04, D-68). | §12.2, A15 |
+| WB-22 | Geplande levering = Word én PDF van het opgeslagen sjabloon; zonder converter wacht de levering met reden en kan opnieuw verstuurd worden, nooit een Excel-vervanging (G05, D-62). | §3, Word §11.1 |
+| WB-23 | Offline aanvraag = achtergrondjob met vaste idempotentiesleutel, per account en project, blijft staan tot het bestand is overgedragen (G06, D-63). | §3, §10 |
+| WB-24 | Eén formulierselectie voor scherm, Word, PDF, Excel, ZIP en planning; sectie zonder formulieren vervalt, nummering 1..n; lege lijst = geen (G07, D-64). | §2, §12.2 |
+| WB-25 | Single record bevat ook Photos (PH) en Workforce (WF), in Reports en via Export op het record (G08). | §7.8 |
+| WB-26 | Recordlink = `?project=&nav=project&tab=<formulier>&record=`; blijft bewaard tijdens inloggen; zonder projecttoegang een melding (G09, D-65). | §4.3 |
+| WB-27 | Projectdag = Paramaribo-dag voor uitgiftedatum, peildatum en overdue (G10, D-69). | §4.3, §9 |
+| WB-28 | Historievenster van een rapport hoogstens 366 dagen vóór het periode-einde (databanklimiet 367 dagen; D-66). | databank |
+| WB-29 | Preview tekent de PDF-pagina's met de eigen pdf.js-viewer in plaats van een iframe (leeg op Android, CSP; D-67). | §3 |
 | B1–B7 | EN met NL optioneel; PM Issued by uit; anonimiseren bij klantpublicatie aan; startset; bedrijfsgegevens via instellingen; drempels 90/75/±10/75/30 instelbaar; geen auteursvermelding eigen tekst. | §13 |
 | Font | Gadugi alleen waar de licentie het toelaat (CODECO-besluit); anders Segoe UI → Arial/Liberation Sans, aangetoond in `v12-evidence/fonts/`. | §3 |
 
@@ -152,3 +161,19 @@ Open eisen: 0. Overgeslagen verplichte checks: 0. Status: **gereed voor klantrev
 Kanttekeningen (geen open eis): Gadugi wordt alleen meegeleverd als CODECO de licentie regelt; zonder Gadugi valt de
 converter terug op Segoe UI → Arial/Liberation Sans (aangetoond). Integratietests draaien sequentieel
 (`--test-concurrency=1`) omdat ze dezelfde testdatabase delen.
+
+## 8. Integratie met v5 en gecombineerde audit (28-11-2026)
+
+Branch `v5/integratie`, eindcommit `90a6400`. G04–G10 uit de gecombineerde audit zijn opgelost (WB-21 … WB-29, besluiten D-62 … D-69 in het [besluitenregister](V5-DECISION-REGISTER.md)); per punt het bewijs in het [opleverregister](V5-OPLEVERREGISTER.md#gecombineerde-audit-g01g10-integratie-28-11-2026).
+
+| Gate op `90a6400` | Resultaat |
+|---|---|
+| `npm test` (build + unit, incl. `report-v12`, `report-v12-audit-g`, `report-v12-scheduled-run`, `report-v12-offline-queue`) | 458/458 |
+| pgTAP schone installatie | 1126/1126 |
+| Integratie + storage/portaal (verse rapportseed, sequentieel) | 9/9 |
+| Planning (converter uit → wachtend, opnieuw, outbox Word + PDF) | 1/1 |
+| Browser `report-templates-v12` + `v5-report-offline` (desktop en tablet; PDF-preview tekent pagina's, recordlinks uit de PDF openen het record) | 7 passed, 0 failed |
+| Browser G05/G08/G09 (`v5-scheduled-report`, `v5-report-single-record`, `v5-report-record-links`) | groen in de v5-batch |
+| Voorbeelden op `f8e1f9c` (zelfde app-code): Word + Acrobat / LibreOffice / eigen tekst / prestaties | 50/50 / 25/25 / 12/12 / binnen grenzen ([bewijs](v12-evidence/integratie-f8e1f9c/)) |
+
+`report-v12-check.py` toetst de voettekst in het Engels; voor de NL-voorbeelden is "Pagina X van Y" apart nagelopen (102/102 pagina's). `S4_gadugi` faalt zolang de converter geen gelicentieerde Gadugi heeft; dan geldt de terugval Segoe UI.
