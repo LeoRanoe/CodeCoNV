@@ -9,6 +9,7 @@
 /** Builder option id → the model's record forms (normalize.mjs). */
 export const optionForms = {
   photos: ["photo"],
+  key_photos: ["photo"],
   works_ongoing: ["works_ongoing"],
   works_completed: ["works_completed"],
   workforce: ["workforce"],
@@ -49,9 +50,11 @@ export const sectionForms = {
   delays: ["delay_report"],
   change_orders: ["change_order"],
   agreements: ["agreement"],
+  change_orders_agreements: ["change_order", "agreement"],
   lookahead: ["action"],
   actions: ["action"],
   photos: ["photo"],
+  key_photos: ["photo"],
 };
 
 /**

@@ -25,7 +25,11 @@ const table = (columns, rows, extra = {}) => ({ kind: "table", columns, rows, ..
 const quote = (text, recordId, link) => ({ kind: "quote", text, recordId, link });
 const heading = (text) => ({ kind: "subheading", text });
 const status = (text) => ({ text, status: statusTone(text) });
-const linkCell = (record, ctx) => ({ text: record.recordId, link: recordLink(ctx, record) });
+// G07: every record a section prints by its ID is remembered, so the data package exports exactly those records.
+const linkCell = (record, ctx) => {
+  if (ctx.shown && ctx.section) (ctx.shown[ctx.section] ??= new Map()).set(record.id, record);
+  return { text: record.recordId, link: recordLink(ctx, record) };
+};
 
 /** §4.3 status label colours: green = Closed/Pass, orange = Open/In progress, red = Overdue/Fail/Critical. */
 export function statusTone(value) {
@@ -325,7 +329,9 @@ function buildModel(input) {
     previousChoices: options.previousChoices ?? {}, remark: String(options.remarks?.summary ?? "").slice(0, 1000),
   });
 
+  ctx.shown = {};
   const sections = visible.map((section) => {
+    ctx.section = section.id;
     const blocks = (builders[type.id]?.[section.id] ?? builders.common[section.id] ?? (() => []))(ctx, summary).filter(Boolean);
     const hasContent = blocks.some((block) => block.kind !== "remark");
     const nl = language === "nl" ? dutchSection[section.id] : null;
@@ -334,6 +340,7 @@ function buildModel(input) {
     if (remark.trim() && section.id !== "summary") out.blocks.push({ kind: "remark", text: remark });
     return out;
   });
+  ctx.section = null;
 
   const ownSummary = cleanOwnText(options.ownText?.executiveSummary);
   const ownNarrative = cleanOwnText(options.ownText?.narrative);
@@ -373,6 +380,8 @@ function buildModel(input) {
     facts, values,
     fx: settings.fx?.rate && settings.fx?.date ? { rate: Number(settings.fx.rate), date: settings.fx.date, from: settings.fx.from ?? "USD", to: settings.fx.to ?? "SRD" } : null,
     records: recordsForExport(ctx),
+    sectionRecords: Object.fromEntries(Object.entries(ctx.shown).map(([id, shown]) => [id, [...shown.values()]])),
+    documents: ctx.documents,
     anonymisation: anon.enabled ? anon.entries() : [],
   };
 }

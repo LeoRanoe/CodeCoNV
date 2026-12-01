@@ -10,6 +10,7 @@ import { reportWorkbook } from "../register-xlsx.mjs";
 import { preparePhoto } from "./assets.mjs";
 import { makeAnonymiser, anonRole } from "./model.mjs";
 import { specForms } from "../../forms/spec-forms.ts";
+import { sectionForms as selectionSectionForms } from "./form-selection.mjs";
 
 export const dataSchemaVersion = "codeco.report-data.v1";
 export const packageTargetBytes = 25 * 1024 * 1024;
@@ -81,11 +82,21 @@ function ruleBasedText(model) {
 /** report_data.json (§12.2). Pure: the same model gives the same document (except the photo file names chosen). */
 export function reportDataJson(model, { signoffs = new Map(), anonymize = false, includePhotos = true, anon: given } = {}) {
   const anon = given ?? packageAnonymiser(model, anonymize, signoffs);
+  // Each record once, in its first section; Weather only holds the Works Ongoing records no other section takes.
+  const seen = new Set();
+  const visibleIds = model.sections.map((section) => section.id);
+  const once = (records) => records.filter((record) => !seen.has(record.id) && seen.add(record.id));
+  const sectionRecords = (sectionId) => {
+    if (sectionId === "weather" && visibleIds.some((id) => id !== "weather" && sectionForms(model.type.id, id).includes("works_ongoing"))) return [];
+    // The records the section prints by ID (open items from before the period, the actions it lists) and its forms' records of the period.
+    return once([...(model.sectionRecords?.[sectionId] ?? []), ...sectionForms(model.type.id, sectionId).flatMap((form) => model.records[form] ?? [])])
+      .map((record) => exportRecord(record, signoffs, anon));
+  };
   const sections = model.sections.map((section) => ({
     number: section.number,
     id: section.id,
     title: section.title,
-    records: sectionForms(model.type.id, section.id).flatMap((form) => (model.records[form] ?? []).map((record) => exportRecord(record, signoffs, anon))),
+    records: section.id === "documents" ? (model.documents ?? []).map(exportDocument) : sectionRecords(section.id),
     supervisor_remark: section.blocks.find((block) => block.kind === "remark")?.text ?? null,
     empty_sentence: section.blocks.find((block) => block.kind === "empty")?.text ?? null,
   }));
@@ -121,20 +132,26 @@ export function packageAnonymiser(model, anonymize, signoffs = new Map()) {
   return anon;
 }
 
-/** Which forms' records belong to a section in the export (each record once, in its first section). */
+/**
+ * G07: which forms' records a section of a period report exports: the same forms the builder's selection keys on
+ * (form-selection.mjs), Weather from the Works Ongoing records it reads, and the tables of the §7.8 register reports.
+ * Records a section prints by ID are exported with it as well (model.sectionRecords).
+ */
+const typeSectionForms = {
+  ncr_summary: { table: ["ncr"] }, inspection_summary: { table: ["inspection"], details: ["inspection"] }, delay: { by_cause: ["delay_report"], register: ["delay_report"] },
+  workforce: { matrix: ["workforce"], averages: ["workforce"] }, materials: { groups: ["delivery"], register: ["delivery"] },
+  quality: { inspections: ["inspection"], ncr: ["ncr"], issues: ["issue"] }, hse: { observations: ["hse"], incidents: ["hse_incident"], actions: ["action"] },
+  change_orders: { register: ["change_order"] }, actions: { open: ["action"], overdue: ["action"] },
+};
 function sectionForms(type, sectionId) {
-  const map = {
-    weather: ["works_ongoing"], workforce: ["workforce"], works_ongoing: [], works_completed: ["works_completed"], progress: ["works_completed"], materials: ["delivery"],
-    inspections: ["inspection"], quality: ["inspection", "ncr"], issues_hse: ["issue", "hse", "hse_incident"], hse: ["hse", "hse_incident"], issues_ti: ["issue", "technical_instruction"],
-    instructions: ["technical_instruction", "ncr", "change_order", "agreement"], delays: ["delay_report"], change_orders: ["change_order"], agreements: ["agreement"],
-    change_orders_agreements: ["change_order", "agreement"], photos: ["photo"], key_photos: ["photo"], fields: null, classification: null,
-  };
-  if (type === "daily" && sectionId === "quality") return [];
-  if (["summary", "signature", "kpi_dashboard", "lookahead", "contractor_performance", "actions"].includes(sectionId)) return [];
-  if (map[sectionId] === null) return [];
-  if (map[sectionId]) return map[sectionId];
-  return [];
+  return typeSectionForms[type]?.[sectionId] ?? (sectionId === "weather" ? ["works_ongoing"] : selectionSectionForms[sectionId] ?? []);
 }
+
+/** A Project Document of the Document Register report as a data-package row. */
+const exportDocument = (doc) => ({
+  record_id: String(doc.number || doc.id || ""), form: "Project Documents", title: doc.title || "", status: String(doc.reviewStatus || "").replace(/_/g, " "), date: doc.received || null,
+  fields: Object.fromEntries(Object.entries({ Revision: doc.revision, Discipline: doc.discipline, Received: doc.received }).filter(([, value]) => value)), contractor_responses: [], signoff_summary: [],
+});
 
 export const photoFileName = (photo) => `${photo.number}_${String(photo.recordId).replace(/[^A-Za-z0-9._-]+/g, "-")}.jpg`;
 

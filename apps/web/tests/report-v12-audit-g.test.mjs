@@ -221,6 +221,75 @@ test("G07 a per-record report is its own record whatever the form selection", ()
   assert.equal(model.meta.record.recordId, ncrId);
 });
 
+// G07 regression (1-12-2026): Works Ongoing only, or a register report, gave records in the report but none in the ZIP.
+/** The record IDs of a model, its report_data.json and its report_data.xlsx (sheet rows), per format. */
+async function idsPerFormat(model) {
+  const pack = await buildDataPackage(model, { signoffs: fixture.signoffs(), includePhotos: false });
+  const data = JSON.parse(await (await JSZip.loadAsync(pack.bytes)).file("report_data.json").async("string"));
+  const json = data.sections.flatMap((section) => section.records.map((record) => record.record_id));
+  const xlsxText = (await zipText(pack.bytes))["report_data.xlsx"];
+  return { data, json, xlsxText, model: JSON.stringify(model.sections) };
+}
+const woIds = ["CDC-2026-014-WO-2026-0001", "CDC-2026-014-WO-2026-0002", "CDC-2026-014-WO-2026-0003", "CDC-2026-014-WO-2026-0004"];
+
+test("G07 weekly with only Progress and Works Ongoing: the four Works Ongoing records are in the model, JSON and Excel", async () => {
+  const model = build("weekly", { options: { sections: ["progress"], forms: ["works_ongoing"] } });
+  assert.deepEqual(model.sections.map((section) => section.id), ["progress", "signature"]);
+  assert.equal(model.kpis.progress.works_ongoing_records, 4, "the model counts four Works Ongoing records");
+  const { data, json, xlsxText } = await idsPerFormat(model);
+  assert.deepEqual(json.sort(), woIds, "the JSON has exactly the four Works Ongoing records, each once");
+  assert.equal(data.sections.find((section) => section.id === "progress").records.length, 4);
+  for (const id of woIds) assert.ok(xlsxText.includes(id), `${id} in the Excel Works Ongoing sheet`);
+  assert.ok(data.sections.flatMap((section) => section.records).every((record) => record.form === "Works Ongoing"), "one form, so one Works Ongoing sheet next to KPI");
+});
+
+test("G07 daily with only Works ongoing: its records are in the JSON under that section and in Excel", async () => {
+  const model = build("daily", { period: { start: "2026-11-16", end: "2026-11-16" }, options: { sections: ["works_ongoing"], forms: ["works_ongoing"] } });
+  const { data, json, xlsxText, model: text } = await idsPerFormat(model);
+  assert.deepEqual(json.sort(), woIds.slice(0, 2));
+  assert.deepEqual(data.sections.find((section) => section.id === "works_ongoing").records.map((record) => record.record_id).sort(), woIds.slice(0, 2));
+  for (const id of woIds.slice(0, 2)) assert.ok(text.includes(id) && xlsxText.includes(id), `${id} in the report and the Excel`);
+});
+
+test("G07 overlap and mixed sections: Weather + Progress + Works Ongoing gives every record once; the selection decides the forms", async () => {
+  const full = await idsPerFormat(build("weekly", { options: { forms: allOptions } }));
+  // Workforce rows of one day share the day's WF number; every other Record ID is exported once.
+  const single = full.json.filter((id) => !/-WF-/.test(id));
+  assert.equal(new Set(single).size, single.length, "no record twice across sections");
+  assert.deepEqual(full.data.sections.find((section) => section.id === "weather").records, [], "Works Ongoing are under Progress, not Weather");
+  for (const id of woIds) assert.ok(full.json.includes(id));
+  const mixed = await idsPerFormat(build("weekly", { options: { sections: ["weather", "progress", "quality"], forms: ["works_completed", "inspections"] } }));
+  assert.ok(mixed.json.every((id) => /-(WC|INS)-/.test(id)), `only Works Completed and Inspections: ${mixed.json.join(", ")}`);
+  assert.ok(mixed.json.some((id) => /-WC-/.test(id)) && mixed.json.some((id) => /-INS-/.test(id)));
+  const weatherOnly = await idsPerFormat(build("weekly", { options: { sections: ["weather"], forms: ["works_ongoing"] } }));
+  assert.deepEqual(weatherOnly.json.sort(), woIds, "Weather alone exports the Works Ongoing records it reads");
+  const empty = await idsPerFormat(build("weekly", { options: { forms: [] } }));
+  assert.deepEqual(empty.json, [], "an explicitly empty form selection exports no records");
+  assert.ok(!/Works Ongoing|Works Completed/.test(empty.xlsxText.replace(/Works Ongoing records|works_ongoing/gi, "")), "Excel then has the KPI sheet only");
+});
+
+test("G07 actions: the ZIP holds exactly the actions the section prints, and none when Actions is switched off", async () => {
+  const model = build("weekly", { options: { forms: allOptions } });
+  const printed = [...JSON.stringify(model.sections.find((section) => section.id === "lookahead")?.blocks ?? []).matchAll(/"text":"((?:[A-Z0-9-]+-)?ACT-[0-9-]+)"/g)].map((match) => match[1]);
+  const { data } = await idsPerFormat(model);
+  const exported = data.sections.find((section) => section.id === "lookahead")?.records.map((record) => record.record_id) ?? [];
+  assert.deepEqual(exported.sort(), [...new Set(printed)].sort());
+  const off = await idsPerFormat(build("weekly", { options: { forms: allOptions.filter((id) => id !== "deadlines") } }));
+  assert.ok(!off.data.sections.some((section) => section.id === "lookahead"), "Look-ahead left out without Actions");
+});
+
+for (const [type, pattern] of [["change_orders", /-CO-/], ["materials", /-DEL-/], ["delay", /-PDR-/], ["ncr_summary", /-NCR-/], ["inspection_summary", /-INS-/], ["quality", /-(INS|NCR|ISS)-/], ["hse", /-(HSE|INC)-/]]) {
+  test(`G07 the ${type} report exports the records of its own tables`, async () => {
+    const model = build(type, { period: { start: "2026-11-01", end: "2026-11-30" } });
+    const { json, xlsxText, model: text } = await idsPerFormat(model);
+    const shown = [...new Set([...text.matchAll(/CDC-2026-014-[A-Z]+-2026-\d{4}/g)].map((match) => match[0]))].filter((id) => pattern.test(id));
+    assert.ok(shown.length, `the ${type} report shows records`);
+    for (const id of shown) assert.ok(json.includes(id) && xlsxText.includes(id), `${id} in JSON and Excel`);
+    const single = json.filter((id) => !/-WF-/.test(id));
+    assert.equal(new Set(single).size, single.length);
+  });
+}
+
 // ---------------------------------------------------------------- G08
 test("G08 a photo is a Single record: its Record ID, its fields and the photo itself", () => {
   const model = build("single_record", { recordId: "CDC-2026-014-PH-2026-0001" });
