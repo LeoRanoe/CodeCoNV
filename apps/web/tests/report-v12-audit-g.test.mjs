@@ -86,6 +86,66 @@ test("G04 without the option the names are printed (internal report, B3)", async
   assert.ok(JSON.stringify(data).includes("K. Contractor"));
 });
 
+// G04 regression (1-12-2026): a known person in a photo's location label or a record's exact location stayed in the ZIP.
+/** The synthetic set with known persons inside location fields: a photo location label and a Works Ongoing exact location. */
+function locationSnapshot() {
+  const snapshot = namedSnapshot();
+  for (const capture of snapshot.visual_captures ?? []) capture.location_label = "Level 1, mixer bay of J. Pinas";
+  const wo = snapshot.register_entries.find((row) => row.register_type === "works_ongoing");
+  wo.details.spec.exact_location = "Grid A-C next to R. Sabajo";
+  return snapshot;
+}
+async function locationPackage(anonymize) {
+  const options = { anonymize, preparedBy: { name: "S. Supervisor", role: "Supervisor" }, people: [{ name: "M. Kromo", role: "Contractor" }, { name: "S. Supervisor", role: "Supervisor" }] };
+  const signoffs = namedSignoffs();
+  const model = build("weekly", { snapshot: locationSnapshot(), signoffs, options: { ...options, forms: allOptions } });
+  const docx = await renderReportDocx(model, await prepareReportAssets(model, {}));
+  const pack = await buildDataPackage(model, { docx, signoffs, anonymize, includePhotos: true, loadPhoto: async () => null });
+  return { model, parts: await zipText(pack.bytes) };
+}
+
+test("G04 a known person in a photo location or an exact location is role + number in JSON, photo index, Excel and Word; the place stays", async () => {
+  const { parts } = await locationPackage(true);
+  const data = JSON.parse(parts["report_data.json"]);
+  const csv = parts["photos/photo_index.csv"];
+  assert.ok(data.photos.length && csv.split("\r\n").length > 2, "the photos are in the package");
+  for (const [part, text] of Object.entries(parts)) for (const name of ["J. Pinas", "R. Sabajo"]) assert.ok(!text.includes(name), `${name} still in ${part}`);
+  const pinas = /mixer bay of (Person|Worker|Witness) \d+/.exec(data.photos[0].location)?.[0];
+  assert.ok(pinas, `photo location keeps the place and names a role + number: ${data.photos[0].location}`);
+  for (const part of ["photos/photo_index.csv", "report_rule_based.docx"]) assert.ok(parts[part].includes(pinas), `${part} has the same "${pinas}"`);
+  const wo = data.sections.flatMap((section) => section.records).find((record) => record.record_id === "CDC-2026-014-WO-2026-0001");
+  const sabajo = /Grid A-C next to (Person|Worker|Witness) \d+/.exec(JSON.stringify(wo))?.[0];
+  assert.ok(sabajo, "exact location keeps the grid and names a role + number");
+  // Excel carries the record fields (not the photo locations); the Word file prints both.
+  for (const part of ["report_data.xlsx"]) assert.ok(parts[part].includes(sabajo), `${part} has the same "${sabajo}"`);
+  assert.ok(parts["report_data.xlsx"].includes("Alpha Bouw N.V."), "company names stay");
+});
+
+test("G04 without the option a location keeps the person's name in every part", async () => {
+  const { parts } = await locationPackage(false);
+  for (const part of ["report_data.json", "photos/photo_index.csv", "report_rule_based.docx"]) assert.ok(parts[part].includes("mixer bay of J. Pinas"), `J. Pinas printed in ${part}`);
+  for (const part of ["report_data.json", "report_data.xlsx"]) assert.ok(parts[part].includes("Grid A-C next to R. Sabajo"), `R. Sabajo printed in ${part}`);
+});
+
+test("G04 the PDF of the same report (real converter) names the role + number in the photo location, and the person without the option", { skip: process.env.REPORT_CONVERTER_URL ? false : "REPORT_CONVERTER_URL not set" }, async () => {
+  const { convertDocxToPdf } = await import("../lib/reports/v12/convert.mjs");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdfText = async (bytes) => {
+    const document = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+    let text = "";
+    for (let page = 1; page <= document.numPages; page++) text += ` ${(await (await document.getPage(page)).getTextContent()).items.map((item) => item.str).join(" ")}`;
+    return text.replace(/\s+/g, " ");
+  };
+  for (const anonymize of [true, false]) {
+    const { model, parts } = await locationPackage(anonymize);
+    const docx = await renderReportDocx(model, await prepareReportAssets(model, {}));
+    const text = await pdfText(await convertDocxToPdf(docx));
+    const label = /mixer bay of ((Person|Worker|Witness) \d+|J\. Pinas)/.exec(parts["photos/photo_index.csv"])?.[0];
+    assert.ok(label && text.includes(label), `the PDF prints "${label}" like the photo index`);
+    assert.equal(text.includes("J. Pinas"), !anonymize, anonymize ? "no J. Pinas in the anonymised PDF" : "J. Pinas printed without the option");
+  }
+});
+
 // ---------------------------------------------------------------- G10
 test("G10 issue date and cut-off are the Paramaribo day: 23:59 SRT is still that day, 00:00 SRT the next", () => {
   const late = build("daily", { period: { start: "2026-11-22", end: "2026-11-22" }, generatedAt: "2026-11-23T02:59:00Z" });

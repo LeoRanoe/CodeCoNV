@@ -273,7 +273,15 @@ function buildModel(input) {
   const generatedAt = options.generatedAt ?? new Date().toISOString();
   const { records: allRecords, names } = normalizeSnapshot(input.snapshot);
   const anon = makeAnonymiser(Boolean(options.anonymize));
-  if (anon.enabled) primeAnonymiser(anon, { records: allRecords, signoffs: input.signoffs, options });
+  if (anon.enabled) {
+    primeAnonymiser(anon, { records: allRecords, signoffs: input.signoffs, options });
+    // G04: a known person named in a location or title (e.g. a photo's location label) becomes role + number in every output.
+    for (const item of Object.values(allRecords).flat()) {
+      item.location = anon.text(item.location);
+      item.title = anon.text(item.title);
+      item.spec = Object.fromEntries(Object.entries(item.spec ?? {}).map(([key, value]) => [key, /location|title/.test(key) && typeof value === "string" ? anon.text(value) : value]));
+    }
+  }
   const thresholds = { ...defaultThresholds, ...(settings.thresholds ?? {}) };
 
   let record = null;
