@@ -1,0 +1,15 @@
+
+Running 1 test using 1 worker
+
+[1/1] [mobile-field] › tests\e2e\zz-probe-resolve.spec.ts:4:1 › probe
+[mobile-field] › tests\e2e\zz-probe-resolve.spec.ts:4:1 › probe
+before {"x":217,"y":2052.609375,"width":114.078125,"height":48} after {"x":16,"y":2108.609375,"width":114.078125,"height":48} hit none viewport {"width":390,"height":844}
+
+disabled false value Probe note
+
+PAGE CLICK <ul class="spec-compliance-list"><li><strong>E2E-001-SPC-2026-0005</strong> · Does not comply<span>SUB-MX58FAK1.pdf · DO
+
+rpc NOT sent
+
+  1 passed (13.2s)
+exit=0

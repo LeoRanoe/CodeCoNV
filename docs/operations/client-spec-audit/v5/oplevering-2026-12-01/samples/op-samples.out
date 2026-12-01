@@ -1,0 +1,22 @@
+commit 496514e
+samples en exit=0
+samples nl exit=0
+check en exit=0
+documents                en font=Segoe UI (allowed fallback) pages=  2 failed=[] 
+ALL PASS
+check nl exit=0
+documents                nl font=Segoe UI (allowed fallback) pages=  2 failed=[] 
+ALL PASS
+libreoffice exit=0
+25
+office exit=0
+
+
+
+owntext exit=0
+ "no_author_shown_B7": true
+}
+performance exit=0
+{"label":"weekly-photo-appendix","type":"weekly","photos":20,"ms":16679,"photoSourceMs":12480,"pdfMb":4.67,"docxMb":4.35,"targetMb":25,"withinSize":true}
+{"label":"monthly-12-large","type":"monthly","photos":12,"ms":11499,"photoSourceMs":7391,"pdfMb":3.21,"docxMb":2.66,"targetMb":40,"withinSize":true}
+{"label":"weekly-data-package","type":"zip","photos":20,"mb":6.52,"targetMb":25,"withinSize":true}

@@ -1,0 +1,38 @@
+✔ G04 weekly: with "anonymise names" no original person name is left in any ZIP part; company names stay (393.8888ms)
+✔ G04 ncr: with "anonymise names" no original person name is left in any ZIP part; company names stay (86.8802ms)
+✔ G04 hse_incident: with "anonymise names" no original person name is left in any ZIP part; company names stay (53.6752ms)
+✔ G04 change_order: with "anonymise names" no original person name is left in any ZIP part; company names stay (65.0708ms)
+✔ G04 inspection: with "anonymise names" no original person name is left in any ZIP part; company names stay (81.1993ms)
+✔ G04 without the option the names are printed (internal report, B3) (11.5679ms)
+✔ G04 a known person in a photo location or an exact location is role + number in JSON, photo index, Excel and Word; the place stays (176.2666ms)
+✔ G04 without the option a location keeps the person's name in every part (174.2983ms)
+✔ G04 the PDF of the same report (real converter) names the role + number in the photo location, and the person without the option (3519.714ms)
+✔ G10 issue date and cut-off are the Paramaribo day: 23:59 SRT is still that day, 00:00 SRT the next (20.9683ms)
+✔ G10 week and month boundaries are taken from the project day (4.1724ms)
+✔ G07 one form switched off inside a shared section: the section stays, the form's records are gone from Word, Excel and the ZIP (181.9335ms)
+✔ G07 an explicitly empty selection keeps only the parts without form records, numbered 1..n (33.1028ms)
+✔ G07 sections without a selected form are left out and the rest is numbered without gaps (34.6091ms)
+✔ G07 a per-record report is its own record whatever the form selection (13.2056ms)
+✔ G07 weekly with only Progress and Works Ongoing: the four Works Ongoing records are in the model, JSON and Excel (19.2611ms)
+✔ G07 daily with only Works ongoing: its records are in the JSON under that section and in Excel (20.8234ms)
+✔ G07 overlap and mixed sections: Weather + Progress + Works Ongoing gives every record once; the selection decides the forms (92.8154ms)
+✔ G07 actions: the ZIP holds exactly the actions the section prints, and none when Actions is switched off (100.8397ms)
+✔ G07 the change_orders report exports the records of its own tables (18.2811ms)
+✔ G07 the materials report exports the records of its own tables (22.9167ms)
+✔ G07 the delay report exports the records of its own tables (39.3252ms)
+✔ G07 the ncr_summary report exports the records of its own tables (22.4137ms)
+✔ G07 the inspection_summary report exports the records of its own tables (25.3906ms)
+✔ G07 the quality report exports the records of its own tables (25.5567ms)
+✔ G07 the hse report exports the records of its own tables (22.8126ms)
+✔ G08 a photo is a Single record: its Record ID, its fields and the photo itself (12.5306ms)
+✔ G08 a workforce record is a Single record: every row of its day report and the total (10.7069ms)
+✔ G09 every record link in the report opens the record in its own module (17.4053ms)
+✔ G09 the Word file (and the PDF made from it) carries the same record links (168.9198ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6105.2052

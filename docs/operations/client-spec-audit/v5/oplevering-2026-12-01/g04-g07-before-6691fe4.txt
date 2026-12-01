@@ -1,0 +1,400 @@
+✔ G04 weekly: with "anonymise names" no original person name is left in any ZIP part; company names stay (392.9357ms)
+✔ G04 ncr: with "anonymise names" no original person name is left in any ZIP part; company names stay (86.1294ms)
+✔ G04 hse_incident: with "anonymise names" no original person name is left in any ZIP part; company names stay (61.4143ms)
+✔ G04 change_order: with "anonymise names" no original person name is left in any ZIP part; company names stay (70.0822ms)
+✔ G04 inspection: with "anonymise names" no original person name is left in any ZIP part; company names stay (88.903ms)
+✔ G04 without the option the names are printed (internal report, B3) (15.4702ms)
+✖ G04 a known person in a photo location or an exact location is role + number in JSON, photo index, Excel and Word; the place stays (218.0786ms)
+✔ G04 without the option a location keeps the person's name in every part (186.4813ms)
+✖ G04 the PDF of the same report (real converter) names the role + number in the photo location, and the person without the option (2707.4351ms)
+✔ G07 one form switched off inside a shared section: the section stays, the form's records are gone from Word, Excel and the ZIP (251.8876ms)
+✔ G07 an explicitly empty selection keeps only the parts without form records, numbered 1..n (38.3239ms)
+✔ G07 sections without a selected form are left out and the rest is numbered without gaps (37.4077ms)
+✔ G07 a per-record report is its own record whatever the form selection (11.5303ms)
+✖ G07 weekly with only Progress and Works Ongoing: the four Works Ongoing records are in the model, JSON and Excel (31.4332ms)
+✖ G07 daily with only Works ongoing: its records are in the JSON under that section and in Excel (24.7181ms)
+✖ G07 overlap and mixed sections: Weather + Progress + Works Ongoing gives every record once; the selection decides the forms (41.7789ms)
+✖ G07 actions: the ZIP holds exactly the actions the section prints, and none when Actions is switched off (72.5674ms)
+✖ G07 the change_orders report exports the records of its own tables (30.3043ms)
+✖ G07 the materials report exports the records of its own tables (25.9774ms)
+✖ G07 the delay report exports the records of its own tables (27.3994ms)
+✖ G07 the ncr_summary report exports the records of its own tables (27.4665ms)
+✖ G07 the inspection_summary report exports the records of its own tables (29.1087ms)
+✖ G07 the quality report exports the records of its own tables (28.2351ms)
+✖ G07 the hse report exports the records of its own tables (25.0206ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 11
+ℹ fail 13
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5205.4444
+
+✖ failing tests:
+
+test at tests\report-v12-audit-g.test.mjs:107:1
+✖ G04 a known person in a photo location or an exact location is role + number in JSON, photo index, Excel and Word; the place stays (218.0786ms)
+  AssertionError [ERR_ASSERTION]: J. Pinas still in report_data.json
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:112:106)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:130:1
+✖ G04 the PDF of the same report (real converter) names the role + number in the photo location, and the person without the option (2707.4351ms)
+  AssertionError [ERR_ASSERTION]: no J. Pinas in the anonymised PDF
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:145:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:235:1
+✖ G07 weekly with only Progress and Works Ongoing: the four Works Ongoing records are in the model, JSON and Excel (31.4332ms)
+  AssertionError [ERR_ASSERTION]: the JSON has exactly the four Works Ongoing records, each once
+  + actual - expected
+  
+  + []
+  - [
+  -   'CDC-2026-014-WO-2026-0001',
+  -   'CDC-2026-014-WO-2026-0002',
+  -   'CDC-2026-014-WO-2026-0003',
+  -   'CDC-2026-014-WO-2026-0004'
+  - ]
+  
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:240:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'CDC-2026-014-WO-2026-0001', 'CDC-2026-014-WO-2026-0002', 'CDC-2026-014-WO-2026-0003', 'CDC-2026-014-WO-2026-0004' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:246:1
+✖ G07 daily with only Works ongoing: its records are in the JSON under that section and in Excel (24.7181ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'CDC-2026-014-WO-2026-0001',
+  -   'CDC-2026-014-WO-2026-0002'
+  - ]
+  
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:249:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'CDC-2026-014-WO-2026-0001', 'CDC-2026-014-WO-2026-0002' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:254:1
+✖ G07 overlap and mixed sections: Weather + Progress + Works Ongoing gives every record once; the selection decides the forms (41.7789ms)
+  AssertionError [ERR_ASSERTION]: Works Ongoing are under Progress, not Weather
+  + actual - expected
+  
+  + [
+  +   {
+  +     building: 'Block A',
+  +     closed: null,
+  +     contractor_responses: [],
+  +     created: '2026-11-16',
+  +     date: '2026-11-16',
+  +     description: null,
+  +     due: null,
+  +     fields: {
+  +       'Crew / contractor': [
+  +         'Alpha Bouw N.V.'
+  +       ],
+  +       'Exact location / grid / level': 'Grid A-C next to R. Sabajo',
+  +       'Progress percentage': '30',
+  +       'Progress status': 'In Progress',
+  +       'Quantity completed': '25',
+  +       'Report date': '2026-11-16',
+  +       'Start time': '07:00',
+  +       'What exactly is being worked on?': [
+  +         'Block walls'
+  +       ],
+  +       'Workflow status': 'Open',
+  +       'Working time lost due to weather': '2',
+  +       Activity: 'Masonry Walls',
+  +       Rainfall: '12',
+  +       Remarks: 'M. Kromo (foreman, Alpha Bouw N.V.) asked for more formwork.',
+  +       Shift: 'Day',
+  +       Weather: 'Light rain',
+  +       supervisor_name: 'S. Supervisor',
+  +       unit: 'm2'
+  +     },
+  +     form: 'Works Ongoing',
+  +     location: 'Block A · Grid A-C next to R. Sabajo',
+  +     record_id: 'CDC-2026-014-WO-2026-0001',
+  +     remarks: 'M. Kromo (foreman, Alpha Bouw N.V.) asked for more formwork.',
+  +     responsible: 'Alpha Bouw N.V.',
+  +     signoff_summary: [],
+  +     status: 'Open',
+  +     title: 'Masonry Block A'
+  +   },
+  +   {
+  +     building: 'Block A',
+  +     closed: null,
+  +     contractor_responses: [],
+  +     created: '2026-11-16',
+  +     date: '2026-11-16',
+  +     description: null,
+  +     due: null,
+  +     fields: {
+  +       'Crew / contractor': [
+  +         'Alpha Bouw N.V.'
+  +       ],
+  +       'Exact location / grid / level': 'Level 1, grid A-C',
+  +       'Progress percentage': '35',
+  +       'Progress status': 'In Progress',
+  +       'Quantity completed': '5',
+  +       'Report date': '2026-11-16',
+  +       'Start time': '13:00',
+  +       'Workflow status': 'Open',
+  +       'Working time lost due to weather': '1',
+  +       Activity: 'Masonry Walls',
+  +       Rainfall: '5',
+  +       Shift: 'Day',
+  +       Weather: 'Heavy rain',
+  +       unit: 'm2'
+  +     },
+  +     form: 'Works Ongoing',
+  +     location: 'Block A · Level 1, grid A-C',
+  +     record_id: 'CDC-2026-014-WO-2026-0002',
+  +     remarks: null,
+  +     responsible: 'Alpha Bouw N.V.',
+  +     signoff_summary: [],
+  +     status: 'Open',
+  +     title: 'Masonry Block A afternoon'
+  +   },
+  +   {
+  +     building: 'Block A',
+  +     closed: null,
+  +     contractor_responses: [],
+  +     created: '2026-11-16',
+  +     date: '2026-11-17',
+  +     description: null,
+  +     due: null,
+  +     fields: {
+  +       'Crew / contractor': [
+  +         'Alpha Bouw N.V.'
+  +       ],
+  +       'Details for this activity': {
+  +         settlement_mm: '4.5'
+  +       },
+  +       'Exact location / grid / level': 'Level 1, grid A-C',
+  +       'Progress percentage': '55',
+  +       'Progress status': 'In Progress',
+  +       'Quantity completed': '30',
+  +       'Report date': '2026-11-17',
+  +       'Start time': '07:00',
+  +       'Workflow status': 'Open',
+  +       'Working time lost due to weather': '0',
+  +       Activity: 'Masonry Walls',
+  +       Rainfall: '0',
+  +       Shift: 'Day',
+  +       Weather: 'Dry / sunny',
+  +       unit: 'm2'
+  +     },
+  +     form: 'Works Ongoing',
+  +     location: 'Block A · Level 1, grid A-C',
+  +     record_id: 'CDC-2026-014-WO-2026-0003',
+  +     remarks: null,
+  +     responsible: 'Alpha Bouw N.V.',
+  +     signoff_summary: [],
+  +     status: 'Open',
+  +     title: 'Masonry Block A day 2'
+  +   },
+  +   {
+  +     building: 'Block B',
+  +     closed: null,
+  +     contractor_responses: [],
+  +     created: '2026-11-16',
+  +     date: '2026-11-18',
+  +     description: null,
+  +     due: null,
+  +     fields: {
+  +       'Crew / contractor': [
+  +         'Beta Installatie N.V.'
+  +       ],
+  +       'Exact location / grid / level': 'Ground floor',
+  +       'Progress percentage': '20',
+  +       'Progress status': 'In Progress',
+  +       'Quantity completed': '40',
+  +       'Report date': '2026-11-18',
+  +       'Start time': '07:30',
+  +       'Workflow status': 'Open',
+  +       'Working time lost due to weather': '0',
+  +       Activity: 'Electrical Rough-in',
+  +       Rainfall: '0',
+  +       Shift: 'Day',
+  +       Weather: 'Cloudy',
+  +       unit: 'm'
+  +     },
+  +     form: 'Works Ongoing',
+  +     location: 'Block B · Ground floor',
+  +     record_id: 'CDC-2026-014-WO-2026-0004',
+  +     remarks: null,
+  +     responsible: 'Beta Installatie N.V.',
+  +     signoff_summary: [],
+  +     status: 'Open',
+  +     title: 'Electrical rough-in Block B'
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:259:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { record_id: 'CDC-2026-014-WO-2026-0001', form: 'Works Ongoing', title: 'Masonry Block A', status: 'Open', date: '2026-11-16', created: '2026-11-16', closed: null, due: null, responsible: 'Alpha Bouw N.V.', building: 'Block A', location: 'Block A · Grid A-C next to R. Sabajo', description: null, remarks: 'M. Kromo (foreman, Alpha Bouw N.V.) asked for more formwork.', fields: [Object], contractor_responses: [], signoff_summary: [] }, { record_id: 'CDC-2026-014-WO-2026-0002', form: 'Works Ongoing', title: 'Masonry Block A afternoon', status: 'Open', date: '2026-11-16', created: '2026-11-16', closed: null, due: null, responsible: 'Alpha Bouw N.V.', building: 'Block A', location: 'Block A · Level 1, grid A-C', description: null, remarks: null, fields: [Object], contractor_responses: [], signoff_summary: [] }, { record_id: 'CDC-2026-014-WO-2026-0003', form: 'Works Ongoing', title: 'Masonry Block A day 2', status: 'Open', date: '2026-11-17', created: '2026-11-16', closed: null, due: null, responsible: 'Alpha Bouw N.V.', building: 'Block A', location: 'Block A · Level 1, grid A-C', description: null, remarks: null, fields: [Object], contractor_responses: [], signoff_summary: [] }, { record_id: 'CDC-2026-014-WO-2026-0004', form: 'Works Ongoing', title: 'Electrical rough-in Block B', status: 'Open', date: '2026-11-18', created: '2026-11-16', closed: null, due: null, responsible: 'Beta Installatie N.V.', building: 'Block B', location: 'Block B · Ground floor', description: null, remarks: null, fields: [Object], contractor_responses: [], signoff_summary: [] } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:271:1
+✖ G07 actions: the ZIP holds exactly the actions the section prints, and none when Actions is switched off (72.5674ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'ACT-0001',
+  -   'ACT-0002'
+  - ]
+  
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:276:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'ACT-0001', 'ACT-0002' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the change_orders report exports the records of its own tables (30.3043ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-CO-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the materials report exports the records of its own tables (25.9774ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-DEL-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the delay report exports the records of its own tables (27.3994ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-PDR-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the ncr_summary report exports the records of its own tables (27.4665ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-NCR-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the inspection_summary report exports the records of its own tables (29.1087ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-INS-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the quality report exports the records of its own tables (28.2351ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-NCR-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests\report-v12-audit-g.test.mjs:282:3
+✖ G07 the hse report exports the records of its own tables (25.0206ms)
+  AssertionError [ERR_ASSERTION]: CDC-2026-014-INC-2026-0001 in JSON and Excel
+      at TestContext.<anonymous> (file:///D:/CodeCoNV-oplevering/apps/web/tests/report-v12-audit-g.test.mjs:287:36)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

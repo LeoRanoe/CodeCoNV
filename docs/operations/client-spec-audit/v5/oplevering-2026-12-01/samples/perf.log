@@ -1,0 +1,4 @@
+{"label":"A9-daily-24-photos","type":"daily","photos":24,"ms":17493,"photoSourceMs":15899,"pdfMb":5.35,"docxMb":5.17,"targetMb":10,"withinSize":true}
+{"label":"weekly-photo-appendix","type":"weekly","photos":20,"ms":16679,"photoSourceMs":12480,"pdfMb":4.67,"docxMb":4.35,"targetMb":25,"withinSize":true}
+{"label":"monthly-12-large","type":"monthly","photos":12,"ms":11499,"photoSourceMs":7391,"pdfMb":3.21,"docxMb":2.66,"targetMb":40,"withinSize":true}
+{"label":"weekly-data-package","type":"zip","photos":20,"mb":6.52,"targetMb":25,"withinSize":true}
