@@ -67,7 +67,7 @@ test.beforeAll(async () => {
   // A critical finding notifies everyone who manages findings, the supervisor among them (create_project_finding).
   const finding = await lead.client.rpc("create_project_finding", {
     p_project_id: projectId, p_building_id: building.id, p_day_report_id: null, p_inspection_id: null, p_inspection_response_id: null,
-    p_finding_type: "ncr", p_title: "Notification fixture: critical finding", p_description: "Synthetic, for the delivery-link journeys.",
+    p_finding_type: "ncr", p_title: "Notification fixture: urgent finding", p_description: "Synthetic, for the delivery-link journeys.",
     p_severity: "critical", p_responsible_party_id: parties.find((row) => row.party_type === "contractor")?.id ?? null, p_assigned_user_id: null,
     p_idempotency_key: "e2e-notify-critical-finding", p_issue_management: { issue_type: "quality", disposition: "to_be_corrected" },
   });

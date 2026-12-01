@@ -1,0 +1,23 @@
+370-[61/63] [desktop-office] › tests\e2e\word-17-journeys.spec.ts:92:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round
+371-[62/63] [desktop-office] › tests\e2e\word-17-journeys.spec.ts:169:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision
+372:  9) [desktop-office] › tests\e2e\word-17-journeys.spec.ts:169:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision 
+373-
+374-    Test timeout of 420000ms exceeded.
+375-
+376-    Error: locator.click: Test ended.
+377-    Call log:
+378-      - waiting for locator('.portal-detail').getByRole('button', { name: 'Respond', exact: true })
+379-
+380-
+381-      290 |   await item.locator(".portal-response-actions .ui-button--primary").click();
+382-      291 |   await expect(item.getByText("Acknowledged").first()).toBeVisible();
+383-    > 292 |   await item.getByRole("button", { name: "Respond", exact: true }).click();
+384-          |                                                                    ^
+385-      293 |   await item.getByLabel("Comment", { exact: true }).fill("Stirrups added at 150 mm; method attached to site file.");
+386-      294 |   await item.locator(".portal-response-actions .ui-button--primary").click();
+387-      295 |   await expect(item.getByText("Response submitted").first()).toBeVisible();
+388-        at D:\CodeCoNV-oplevering\apps\web\tests\e2e\word-17-journeys.spec.ts:292:68
+389-
+390-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+391-    test-results\artifacts\word-17-journeys-17-2-and--6864b--against-its-exact-revision-desktop-office\test-failed-2.png
+392-    ────────────────────────────────────────────────────────────────────────────────────────────────

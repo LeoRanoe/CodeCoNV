@@ -1,3 +1,4 @@
+import { openSection } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
@@ -195,9 +196,9 @@ test("a client is not told to assign a record nobody owns", async ({ page }, tes
   await signInAs(page, clientEmail!, clientPassword!);
   await ensureUnassignedFinding(page);
   await page.reload();
-  await expect(page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true })).toBeVisible();
+  await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
   await goTo(page, "Actions");
-  await page.getByRole("tab", { name: /All project work/ }).click();
+  await openSection(page, /All project work/);
   await page.locator(".action-center-summary button", { hasText: "All records" }).click();
   const row = page.locator(".unified-action-list > button").filter({ hasText: unassignedFindingTitle });
   // A client cannot assign; the list says what the record waits for instead of giving an order.
@@ -210,9 +211,9 @@ test("a supervisor is still told to assign a record nobody owns", async ({ page 
   await signInAs(page, supervisorEmail!, supervisorPassword!);
   await ensureUnassignedFinding(page);
   await page.reload();
-  await expect(page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true })).toBeVisible();
+  await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
   await goTo(page, "Actions");
-  await page.getByRole("tab", { name: /All project work/ }).click();
+  await openSection(page, /All project work/);
   await page.locator(".action-center-summary button", { hasText: "All records" }).click();
   await expect(page.locator(".unified-action-list > button").filter({ hasText: unassignedFindingTitle }).getByText("Assign who has to do this")).toBeVisible();
 });

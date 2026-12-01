@@ -7,6 +7,8 @@ import type { Locator, Page } from "@playwright/test";
  */
 export async function openSection(page: Page, name: string | RegExp) {
   const visibleTab = page.getByRole("tab", { name }).filter({ visible: true });
+  // A screen that is still loading has neither yet: wait for the tab in view or the menu bar that holds it.
+  await visibleTab.or(page.locator(".section-nav--menu .section-nav__trigger").filter({ visible: true })).first().waitFor();
   if (await visibleTab.count()) {
     await visibleTab.first().click();
     return;
@@ -48,6 +50,6 @@ export async function openModule(page: Page, module: string) {
   }
   const bottom = nav.getByRole("button", { name: module, exact: true });
   if (await bottom.count()) return bottom.click();
-  await nav.getByRole("button", { name: "More" }).click();
+  await nav.getByRole("button", { name: /^(More|Meer)$/ }).click();
   await page.locator(".mobile-module-sheet").getByRole("button", { name: new RegExp(module) }).first().click();
 }

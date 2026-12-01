@@ -61,7 +61,7 @@ async function openSection(page: Page, scope: string, name: RegExp) {
 }
 
 async function nav(page: Page, name: string) {
-  await page.locator(".sidebar").getByRole("button", { name, exact: true }).click();
+  await openModule(page, name);
 }
 
 /** The database API signed in as one of the fixture accounts (row-level security applies). */

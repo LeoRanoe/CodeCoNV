@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -32,7 +33,7 @@ test("Records & Photos folders carry the Workspace names and open their records"
   test.setTimeout(180_000);
   const project = await signIn(page);
 
-  await page.locator(".sidebar .nav-button", { hasText: "Workspace" }).first().click();
+  await openModule(page, "Workspace");
   await expect(page.locator("[data-workspace-destination]").first()).toBeVisible({ timeout: 30_000 });
   const tiles = (await page.locator("[data-workspace-destination] strong").allTextContents()).map((name) => name.trim());
   expect(tiles.length).toBeGreaterThanOrEqual(10);

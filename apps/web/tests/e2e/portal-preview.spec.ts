@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -44,8 +45,8 @@ for (const portal of [
     const before = await events();
 
     // It is in the menu, between Reports and Management.
-    await expect(page.getByRole("button", { name: portal.label, exact: true }).first()).toBeVisible();
-    await page.getByRole("button", { name: portal.label, exact: true }).first().click();
+    // On a phone or tablet it is in the bottom bar's More sheet.
+    await openModule(page, portal.label);
     await expect(page).toHaveURL(new RegExp(`nav=${portal.nav}`));
     await expect(page.getByRole("note").filter({ hasText: portal.banner })).toBeVisible();
     await expect(page.getByRole("tablist", { name: portal.section }).or(page.getByRole("button", { name: new RegExp(`^${portal.section}`) })).first()).toBeVisible();

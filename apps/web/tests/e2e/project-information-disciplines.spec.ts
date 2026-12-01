@@ -73,7 +73,7 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 /** After a reload the app resumes where it was; a project picker appears only when it cannot. */
 async function reopen(page: Page) {
   await page.reload();
-  await page.locator(".sidebar, .project-selection-grid").first().waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator(".sidebar, .mobile-bottom-nav, .project-selection-grid").filter({ visible: true }).first().waitFor({ state: "visible", timeout: 60_000 });
   if (await page.locator(".project-selection-grid").isVisible().catch(() => false)) await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
   await page.waitForLoadState("networkidle").catch(() => undefined);
