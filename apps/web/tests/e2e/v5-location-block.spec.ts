@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * V5-03 · Excel `Form Steps & Location` row 5 and L1-L4: on an Issue the drawing is chosen first, Building and Level follow
@@ -53,7 +54,7 @@ async function api() {
 }
 
 test.beforeAll(async ({ }, testInfo) => {
-  if (testInfo.project.name !== "desktop-office") return;
+  if ((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS)) return;
   // A floor in the Location Register of the fixture project's first building (synthetic).
   const admin = await api();
   const project = await admin.from("projects").select("id,organization_id").eq("name", projectName).single();
@@ -86,13 +87,13 @@ async function signIn(page: Page) {
 }
 
 test("an Issue takes building and level from the drawing and keeps its pin", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The flow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The flow is the same on every viewport.");
   test.setTimeout(240_000);
   const drawingTitle = `Level 1 plan ${stamp}`;
   await signIn(page);
 
   // Project Documents: register the drawing with its building and level.
-  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
+  await openModule(page, "Project Documents");
   const register = page.locator(".document-register");
   await expect(register).toBeVisible({ timeout: 30_000 });
   await register.getByRole("button", { name: "Register document" }).click();
@@ -112,7 +113,7 @@ test("an Issue takes building and level from the drawing and keeps its pin", asy
   expect(issued, "the fixture account may issue a drawing For Construction").toBe(1);
 
   // Workspace → Issues: the Location card starts with the drawing.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='issues']").click();
   const form = page.locator("[data-sheet-form='issue']");
   await expect(form).toBeVisible();

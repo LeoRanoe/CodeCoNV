@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 
 /**
  * Gecombineerde audit 28-11-2026 · G02 / G03 (Excel `Form Steps & Location` L3, Photos row 9): on a drawing with a grid
@@ -84,14 +84,14 @@ async function chooseDrawing(block: Locator, label: string) {
 }
 
 test("G02/G03 an area on a drawing with a grid fills the exact location and comes back; a drawing without a grid says so", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The flow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The flow is the same on every viewport.");
   test.setTimeout(300_000);
   const gridNumber = `G-${stamp}`;
   const plainNumber = `P-${stamp}`;
   await signIn(page);
 
   // Project Documents: two drawings; one gets a grid A-H / 1-12 over the whole page.
-  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
+  await openModule(page, "Project Documents");
   await expect(page.locator(".document-register")).toBeVisible({ timeout: 30_000 });
   await registerDrawing(page, gridNumber, `Grid plan ${stamp}`);
   await registerDrawing(page, plainNumber, `Plain plan ${stamp}`);
@@ -107,7 +107,7 @@ test("G02/G03 an area on a drawing with a grid fills the exact location and come
   await expect(page.locator(".modal-backdrop")).toHaveCount(0);
 
   // Issue: the drawing with the grid, an area of four corners.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='issues']").click();
   const form = page.locator("[data-sheet-form='issue']");
   const block = form.locator("[data-location-block='issue']");
@@ -174,7 +174,7 @@ test("G02/G03 an area on a drawing with a grid fills the exact location and come
 
   // A drawing without a grid: the exact location is to be typed.
   await page.goto(`/supervisie?project=${(await api.from("projects").select("id").eq("name", projectName).single()).data!.id}&nav=project&tab=findings`);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='issues']").click();
   const plainBlock = page.locator("[data-sheet-form='issue'] [data-location-block='issue']");
   const plainSurface = await chooseDrawing(plainBlock, `${plainNumber} · Plain plan ${stamp} · Rev A`);

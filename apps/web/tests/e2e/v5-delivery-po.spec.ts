@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * V5-05 · Excel Materials Delivery rows 4-12 (v5.0), mockup 08: the purchase order is picked first. An order from the
@@ -22,7 +23,7 @@ if (process.env.CODECO_E2E_REQUIRED === "1" && !(email && password && url && key
 test.skip(!email || !password || !url || !key, "The fixture account and the local Supabase keys are required.");
 
 test.beforeAll(async ({ }, testInfo) => {
-  if (testInfo.project.name !== "desktop-office") return;
+  if ((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS)) return;
   const client = createClient(url!, key!, { auth: { persistSession: false } });
   const signedIn = await client.auth.signInWithPassword({ email: email!, password: password! });
   if (signedIn.error) throw signedIn.error;
@@ -55,13 +56,13 @@ async function signIn(page: Page) {
 }
 
 test("a delivery takes supplier, material and the remaining quantity from a register purchase order", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The flow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The flow is the same on every viewport.");
   test.setTimeout(180_000);
   const poNumber = `PO-E2E-${Date.now().toString(36).toUpperCase()}`;
   await signIn(page);
 
   // Management → Project information → Purchase orders.
-  await page.locator(".sidebar").getByRole("button", { name: "Management", exact: true }).click();
+  await openModule(page, "Management");
   const informationTab = page.getByRole("tab", { name: "Project information" }).first();
   if (!(await informationTab.isVisible().catch(() => false))) await page.locator(".section-nav__trigger").first().click();
   await informationTab.click();
@@ -78,7 +79,7 @@ test("a delivery takes supplier, material and the remaining quantity from a regi
   await expect(register.locator("tr", { hasText: poNumber })).toContainText("24 m³");
 
   // Workspace → Materials Delivery: pick the order first.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='materials-delivery']").click();
   const form = page.locator("[data-sheet-form='delivery']");
   await expect(form).toBeVisible();

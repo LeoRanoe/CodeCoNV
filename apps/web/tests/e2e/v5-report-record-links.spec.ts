@@ -32,7 +32,7 @@ async function followSignedOut(page: Page, path: string, account: { email: strin
 }
 
 test("G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing", async ({ page, browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
   test.setTimeout(240_000);
   const api = createClient(url!, key!, { auth: { persistSession: false } });
   const signedIn = await api.auth.signInWithPassword({ email: email!, password: password! });

@@ -77,7 +77,7 @@ async function downloadEverything(page: Page) {
 
 test("a second account on the same device cannot read the first account's offline data", async ({ page }, testInfo) => {
   test.setTimeout(300_000);
-  test.skip(testInfo.project.name !== "desktop-office", "Storage behaviour is identical on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Storage behaviour is identical on every viewport.");
 
   await signIn(page, emailA!, passwordA!);
   await openProject(page, projectA);

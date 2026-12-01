@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * Third round of the client's developer specification (21-11-2026): people and records are
@@ -31,12 +32,12 @@ async function signIn(page: Page) {
 }
 
 async function openTile(page: Page, id: string) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
 test("an incident's people and corrective actions come from the registers, with no HSE reviewer", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openTile(page, "hse-incident");
   const spec = page.locator("[data-spec-form='hse_incident']").last();
@@ -59,7 +60,7 @@ test("an incident's people and corrective actions come from the registers, with 
 });
 
 test("the risk rating is calculated once likelihood and severity are chosen", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openTile(page, "hse");
   const spec = page.locator("[data-spec-form='hse']").last();
@@ -74,9 +75,9 @@ test("the risk rating is calculated once likelihood and severity are chosen", as
 });
 
 test("Management keeps the project's lists and workflow settings", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Management", exact: true }).click();
+  await openModule(page, "Management");
   // With Portals and Document settings the bar may fold into its menu.
   if (!(await page.getByRole("tab", { name: "Workflows & lists" }).isVisible().catch(() => false))) await page.locator("#main-content button[aria-haspopup='true']").first().click();
   await page.getByRole("tab", { name: "Workflows & lists" }).click();

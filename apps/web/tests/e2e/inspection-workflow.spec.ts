@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
+import { openModule } from "./section-nav";
 
 /**
  * An inspection from start to signed completion, the way a supervisor really works it:
@@ -36,12 +37,12 @@ async function signIn(page: Page) {
 }
 
 async function openInspections(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination=inspections]").click();
 }
 
 test("inspection: failed point, approve section, NCR detour, resume, sign and complete", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The workflow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The workflow is the same on every viewport.");
   test.setTimeout(240_000);
   await signIn(page);
   await openInspections(page);

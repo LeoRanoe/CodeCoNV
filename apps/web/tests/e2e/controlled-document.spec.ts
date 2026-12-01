@@ -1,4 +1,4 @@
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 import { fillSpecFields } from "./spec-fill";
 import { finishSigning } from "./sign-popup";
@@ -41,13 +41,13 @@ function field(page: Page, label: string | RegExp) {
 }
 
 test("an RFI is recorded, answered by a named respondent and keeps its response", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document workflow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document workflow is the same on every viewport.");
   test.setTimeout(120_000);
   const title = `Release gate RFI ${Date.now().toString(36)} · slab penetrations level 2`;
   await signIn(page);
 
   // Record the request.
-  await page.locator(".sidebar").getByRole("button", { name: "Management", exact: true }).click();
+  await openModule(page, "Management");
   await page.getByRole("button", { name: "Record external submission" }).click();
   await expect(page.getByRole("heading", { name: "Formal documents & registers" })).toBeVisible();
   // The button opens the submission form it names, not the default register.
@@ -94,7 +94,7 @@ test("an RFI is recorded, answered by a named respondent and keeps its response"
   // The response is on the record, not only on this screen.
   await page.reload();
   // Contractor submissions are listed under Management, not in the supervision workspace.
-  await page.locator(".sidebar").getByRole("button", { name: "Management", exact: true }).click();
+  await openModule(page, "Management");
   await page.getByRole("button", { name: "Record external submission" }).click();
   await openSavedRecords(page);
   const reloaded = page.locator(".controlled-document-card").filter({ hasText: title }).first();
@@ -104,9 +104,9 @@ test("an RFI is recorded, answered by a named respondent and keeps its response"
 });
 
 test("historical feedback: technical instruction prioritizes content over repeated metadata", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Desktop release gate covers document structure.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Desktop release gate covers document structure.");
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator('[data-workspace-destination="technical-instructions"]').click();
   const form = page.locator(".controlled-document-form");
   await expect(form).toBeVisible();

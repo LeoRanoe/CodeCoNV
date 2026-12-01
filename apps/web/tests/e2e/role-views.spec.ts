@@ -151,7 +151,7 @@ function addressOf(page: Page, nav: string) {
 }
 
 test("a contractor who types the Reports address lands back on the overview, with the reason", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The address check does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The address check does not depend on the viewport.");
   await signInAs(page, contractorEmail!, contractorPassword!);
   await page.goto(addressOf(page, "rapporten"));
   await expect(page.locator(".portal-shell")).toBeVisible();
@@ -160,7 +160,7 @@ test("a contractor who types the Reports address lands back on the overview, wit
 });
 
 test("Management offers a contractor and a client only what their role may do", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The address check does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The address check does not depend on the viewport.");
   const admin = ["Team and access", "Project rules", "Structure and parties", "Continuity controls", "Manage tasks", "Assign follow-up", "Manage employees"];
 
   await signInAs(page, contractorEmail!, contractorPassword!);
@@ -184,14 +184,14 @@ test("Management offers a contractor and a client only what their role may do", 
 });
 
 test("a link to a project the account cannot open says so", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The address check does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The address check does not depend on the viewport.");
   await signInAs(page, supervisorEmail!, supervisorPassword!);
   await page.goto("/supervisie?project=00000000-0000-4000-8000-000000000000&nav=project");
   await expect(page.getByText("That project is not available to this account.")).toBeVisible();
 });
 
 test("a client is not told to assign a record nobody owns", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The wording does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The wording does not depend on the viewport.");
   await signInAs(page, clientEmail!, clientPassword!);
   await ensureUnassignedFinding(page);
   await page.reload();
@@ -206,7 +206,7 @@ test("a client is not told to assign a record nobody owns", async ({ page }, tes
 });
 
 test("a supervisor is still told to assign a record nobody owns", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The wording does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The wording does not depend on the viewport.");
   await signInAs(page, supervisorEmail!, supervisorPassword!);
   await ensureUnassignedFinding(page);
   await page.reload();

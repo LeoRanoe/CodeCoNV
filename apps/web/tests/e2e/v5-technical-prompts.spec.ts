@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
+import { openModule } from "./section-nav";
 
 /**
  * Excel v5.0 `Technical Prompts` (Works Ongoing field 16), mockup 02 "Technical details · Only shown for the selected
@@ -39,11 +40,11 @@ async function signIn(page: Page) {
 }
 
 test("Works ongoing asks the activity's technical fields, calculates the Result and stores it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the rule.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the rule.");
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36);
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='works-ongoing']").click();
   const form = page.locator("[data-sheet-form='works_ongoing']");
   await expect(form).toBeVisible();

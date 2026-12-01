@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
+import { openModule } from "./section-nav";
 
 /**
  * Browser proof of three checklist points that were only proven in unit and database tests:
@@ -54,7 +55,7 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 }
 
 async function openTile(page: Page, id: string) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
@@ -67,7 +68,7 @@ async function openSection(page: Page, name: RegExp) {
 }
 
 async function openFormLog(page: Page, tab: RegExp) {
-  await page.locator(".sidebar").getByRole("button", { name: "Records & Photos", exact: true }).click();
+  await openModule(page, "Records & Photos");
   await openSection(page, /^Form Logs$/);
   const tabs = page.locator("[data-form-logs] .form-log-types");
   await expect(tabs).toBeVisible({ timeout: 30_000 });
@@ -114,7 +115,7 @@ test("WC-VIS09: Works Completed asks what each inspection status needs and is si
 });
 
 test("LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log and in a report filtered to it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough.");
   test.setTimeout(240_000);
   await signIn(page, supervisor);
   await openTile(page, "lessons-learned");
@@ -138,7 +139,7 @@ test("LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log an
   await expect(log.locator(".form-log-table")).toContainText(title, { timeout: 30_000 });
   await capture(page, "13-lessons-learned-form-log-1366x768", testInfo);
 
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const card = page.locator(".period-report-card");
   await expect(card).toBeVisible();
@@ -151,7 +152,7 @@ test("LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log an
 });
 
 test("INC-VIS09: injury data is seen by HSE management only, also when reopened, in the Form Log and its export", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough.");
   test.skip(!url || !key || !secret, "The local Supabase keys are required to create the reader account.");
   test.setTimeout(300_000);
   const stamp = Date.now().toString(36).toUpperCase();
@@ -234,7 +235,7 @@ test("INC-VIS09: injury data is seen by HSE management only, also when reopened,
 });
 
 test("EIND-03: every form's Form Log opens, lists the saved records of its form and exports them", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough.");
   test.setTimeout(240_000);
   await signIn(page, supervisor);
   const log = await openFormLog(page, /^Photos/);

@@ -28,7 +28,7 @@ async function signIn(page: Page) {
 }
 
 test("Records & Photos folders carry the Workspace names and open their records", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the folder names.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the folder names.");
   test.setTimeout(180_000);
   const project = await signIn(page);
 

@@ -40,7 +40,7 @@ async function openPanel(page: Page) {
 }
 
 test("G06 an offline report request survives a failure and a reload and is made once", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
   test.setTimeout(240_000);
   await signIn(page);
   let panel = await openPanel(page);

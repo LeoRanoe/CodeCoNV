@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
+import { openModule } from "./section-nav";
 
 /**
  * The client's workbook (FINAL v2), START HERE: "Use the relevant form sheet to build each
@@ -34,7 +35,7 @@ async function signIn(page: Page) {
 }
 
 async function openTile(page: Page, id: string) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
@@ -68,7 +69,7 @@ async function rowLabels(page: Page, form: string) {
 
 for (const sheet of sheets) {
   test(`${sheet.form}: the Workspace form is its sheet, row by row, and saves`, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-office", "The order is the same on every viewport.");
+    test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The order is the same on every viewport.");
     test.setTimeout(150_000);
     await signIn(page);
     await openTile(page, sheet.tile);

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Download, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
-import { openSection } from "./section-nav";
+import { openSection, openModule } from "./section-nav";
 
 /**
  * Gecombineerde audit 28-11-2026 · G08 (Rapportsjablonen v1.2 §7.8 and §12.2): a Photos record (PH) and a Workforce
@@ -39,7 +39,7 @@ const bytes = async (download: Download) => {
 const documentText = async (docx: Buffer) => (await (await JSZip.loadAsync(docx)).file("word/document.xml")!.async("string")).replace(/<[^>]+>/g, "");
 
 test("G08 Photos and Workforce records as Single record, in Reports and from the record", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One desktop run: the downloads are the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One desktop run: the downloads are the same on every viewport.");
   test.setTimeout(420_000);
   const api = createClient(url!, key!, { auth: { persistSession: false } });
   const signedIn = await api.auth.signInWithPassword({ email: email!, password: password! });
@@ -70,7 +70,7 @@ test("G08 Photos and Workforce records as Single record, in Reports and from the
   await signIn(page);
   await page.getByRole("button", { name: new RegExp(projectName!) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();

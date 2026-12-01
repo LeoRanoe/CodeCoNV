@@ -35,7 +35,7 @@ async function signIn(page: Page) {
 }
 
 test("a contractor responds in its portal but cannot create a form", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The portal offers the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The portal offers the same on every viewport.");
   await signIn(page);
   const tab = page.getByRole("tab", { name: /Responses & submissions/ }).first();
   if (!(await tab.isVisible().catch(() => false))) await page.locator(".portal-main button[aria-haspopup='true']").first().click();

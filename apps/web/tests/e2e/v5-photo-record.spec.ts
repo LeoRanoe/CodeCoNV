@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * V5-01 · Excel `Photos` rows 1-11, `Sign-off Workflow` row 14 (PHOTO-LOG-SUPERVISION), Word §2.1, mockup 01: the Photos
@@ -42,7 +43,7 @@ async function signIn(page: Page) {
 }
 
 async function openPhotos(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='photos']").click();
   const form = page.locator("[data-sheet-form='photo']");
   await expect(form).toBeVisible();
@@ -50,7 +51,7 @@ async function openPhotos(page: Page) {
 }
 
 test("the Photos tile opens the Photos form; a saved photo is a PH record", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The flow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The flow is the same on every viewport.");
   test.setTimeout(240_000);
   const stamp = Date.now().toString(36).toUpperCase();
   await signIn(page);
@@ -78,7 +79,7 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
   await expect(page.getByText("draft saved on this device")).toBeVisible();
   await page.reload();
   // The session and the open project survive the reload.
-  await expect(page.getByRole("region", { name: "Project command center" }).or(page.locator(".sidebar"))).toBeVisible();
+  await expect(page.getByRole("region", { name: "Project command center" }).or(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first())).toBeVisible();
   form = await openPhotos(page);
   await expect(page.getByText("Draft restored")).toBeVisible();
   await expect(form.locator(".photo-record-thumb")).toHaveCount(1);

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
+import { openModule, openSection } from "./section-nav";
 
 /**
  * V5-10 · Word §10.1: the spec compliance check of Rapid Verify. A Materials Delivery record with its certificate is
@@ -65,7 +66,7 @@ async function api() {
 }
 
 async function openCompliance(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Rapid Verify", exact: true }).click();
+  await openModule(page, "Rapid Verify");
   const tab = page.getByRole("tab", { name: /Spec compliance check/i }).first();
   if (!(await tab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
   await tab.click();
@@ -95,7 +96,7 @@ async function signAndStore(page: Page, check: Locator) {
 }
 
 test("Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the workflow.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the workflow.");
   test.setTimeout(300_000);
   const stamp = Date.now().toString(36).toUpperCase();
   // A material group from the Excel list (Materials Delivery row 7); its requirement list gets a new version per save.
@@ -103,7 +104,7 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   await signIn(page);
 
   // Project Documents: a submittal (the certificate of the delivery) and the bestek.
-  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
+  await openModule(page, "Project Documents");
   const register = page.locator(".document-register");
   await expect(register).toBeVisible({ timeout: 30_000 });
   const registerDocument = async (number: string, title: string, kind: string, lines: string[]) => {
@@ -135,7 +136,7 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   });
   if (delivery.error) throw delivery.error;
   await page.reload();
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
 
   // 1. A delivery record with its certificate against the bestek clause; the group comes from the delivery.
   let check = await openCompliance(page);
@@ -194,4 +195,21 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   const submittal = await client.from("files").select("id").eq("project_id", project.data.id).eq("original_name", `SUB-${stamp}.pdf`).single();
   const revision = await client.from("project_document_revisions").select("review_status,review_comment").eq("file_id", submittal.data!.id).single();
   expect(revision.data).toMatchObject({ review_status: "revise_resubmit", review_comment: "Strength class C25/30 is below C30/37" });
+
+  // 4. After a reload the stored checks keep their result and follow-up; Actions holds only the returned check.
+  await page.reload();
+  check = await openCompliance(page);
+  const ours = check.locator(".spec-compliance-list li").filter({ hasText: stamp });
+  await expect(ours.filter({ hasText: "Returned to the contractor" })).toHaveCount(1);
+  await expect(ours.filter({ hasText: "Resolved: Cover confirmed on shop drawing rev B" })).toHaveCount(1);
+  await expect(ours.filter({ hasText: "Issue created" })).toHaveCount(1);
+  await openModule(page, "Actions");
+  await openSection(page, /Follow-up per form/);
+  const followUps = page.locator("[data-auto-actions]");
+  await expect(followUps).toBeVisible();
+  // The Issue created from a check is listed under Issues; of the checks themselves only the returned submittal waits.
+  const rows = followUps.locator("tbody tr").filter({ hasText: stamp }).filter({ hasText: "Spec compliance check" });
+  await expect(rows, "only the returned submittal waits on the contractor").toHaveCount(1);
+  await expect(rows.first()).toContainText("Does not comply");
+  await page.screenshot({ path: testInfo.outputPath("rapid-verify-after-reload-actions.png"), fullPage: true });
 });

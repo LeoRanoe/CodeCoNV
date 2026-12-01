@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 
 /**
  * V5-07 · Excel `Change Order` rows 14, 16 and 20, `Sign-off Workflow` CHANGE-APPROVAL-SUPERVISION, Word §3.1: the form
@@ -41,7 +41,7 @@ async function signIn(page: Page, project: string) {
 }
 
 test("a supervisor submits a Change Order and another Project Manager approves it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the workflow.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the workflow.");
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36).toUpperCase();
   const title = `Extra drainage ${stamp}`;
@@ -68,7 +68,7 @@ test("a supervisor submits a Change Order and another Project Manager approves i
 
   // The Project Manager opens it in the app.
   await signIn(page, secondProject);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='change-order']").click();
   // Row 14: only the two time units; row 16: the approval status is shown, not chosen.
   const form = page.locator("[data-sheet-form='change_order']");

@@ -24,7 +24,7 @@ if (process.env.CODECO_E2E_REQUIRED === "1" && !(email && password && url && key
 test.skip(!email || !password || !url || !key || !cronSecret || !outbox, "The fixture account, the cron secret and a local outbox are required.");
 
 test("a due schedule delivers its report once, built for the recipient", async ({ request }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "No browser needed; run once.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "No browser needed; run once.");
   test.setTimeout(180_000);
   const client = createClient(url!, key!, { auth: { persistSession: false } });
   const signedIn = await client.auth.signInWithPassword({ email: email!, password: password! });

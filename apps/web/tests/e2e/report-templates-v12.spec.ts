@@ -64,7 +64,7 @@ async function expectPreviewPages(panel: ReturnType<Page["locator"]>) {
 const saved = async (download: Download, name: string) => { const path = join(evidence, name); await download.saveAs(path); return readFileSync(path); };
 
 test("Rapportsjablonen v1.2 in the Reports tab, without any external text service", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Issues a version: one run (the preview on tablet has its own test).");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Issues a version: one run (the preview on tablet has its own test).");
   test.setTimeout(240_000);
   mkdirSync(evidence, { recursive: true });
   if (!existsSync(auditLog)) appendFileSync(auditLog, "");
@@ -193,7 +193,7 @@ async function signInAs(page: Page, address: string) {
 }
 
 test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Settings and sentence library: one run.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Settings and sentence library: one run.");
   test.skip(!adminEmail, "CODECO_E2E_ADMIN_EMAIL (the organisation admin of the seed) is required.");
   test.setTimeout(180_000);
   const consoleLines: string[] = [];
@@ -225,7 +225,7 @@ test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the 
 });
 
 test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Issues versions: one run.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Issues versions: one run.");
   test.setTimeout(300_000);
   mkdirSync(evidence, { recursive: true });
   await signInAs(page, email!);
@@ -255,7 +255,7 @@ test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions
 });
 
 test("the PDF preview shows the report's own pages on desktop and tablet", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) && testInfo.project.name !== "tablet-field", "Desktop and tablet.");
   test.setTimeout(240_000);
   mkdirSync(evidence, { recursive: true });
   await signIn(page);

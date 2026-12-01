@@ -35,9 +35,19 @@ export async function openSavedRecords(page: Page) {
  */
 export async function openModule(page: Page, module: string) {
   const sidebar = page.locator(".sidebar").getByRole("button", { name: module, exact: true });
-  if (await sidebar.isVisible().catch(() => false)) return sidebar.click();
-  const bottom = page.locator(".mobile-bottom-nav").getByRole("button", { name: module, exact: true });
+  // Above 1024px (system.css) the sidebar is the navigation; right after a reload it may not be drawn yet, so wait for it.
+  if ((page.viewportSize()?.width ?? 1280) > 1024) return sidebar.click();
+  const nav = page.locator(".mobile-bottom-nav");
+  // A form open on a phone or tablet hides the bottom bar; its back button names the module it returns to.
+  if (!(await nav.isVisible().catch(() => false))) {
+    const back = page.locator("main").getByRole("button", { name: module, exact: true }).first();
+    if (await back.isVisible().catch(() => false)) return back.click();
+    const leave = page.getByRole("button", { name: "Leave this screen" }).first();
+    if (await leave.isVisible().catch(() => false)) await leave.click();
+    await nav.waitFor({ state: "visible" });
+  }
+  const bottom = nav.getByRole("button", { name: module, exact: true });
   if (await bottom.count()) return bottom.click();
-  await page.locator(".mobile-bottom-nav").getByRole("button", { name: "More" }).click();
+  await nav.getByRole("button", { name: "More" }).click();
   await page.locator(".mobile-module-sheet").getByRole("button", { name: new RegExp(module) }).first().click();
 }

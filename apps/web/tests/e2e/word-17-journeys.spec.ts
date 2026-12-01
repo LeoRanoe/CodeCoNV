@@ -6,6 +6,7 @@ import { expect, type Browser, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
 import { fillSpecFields } from "./spec-fill";
 import { finishSigning } from "./sign-popup";
+import { openModule } from "./section-nav";
 
 /**
  * Word section 17, the three journeys end to end on the local fixture stack, plus the F05 photo
@@ -89,7 +90,7 @@ async function contractorPortal(browser: Browser) {
 }
 
 test("17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One journey; the screens are covered per viewport elsewhere.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One journey; the screens are covered per viewport elsewhere.");
   test.setTimeout(300_000);
   const lead = await api(supervisor);
   const { projectId, buildingId, partyId } = await projectContext(lead);
@@ -166,7 +167,7 @@ test("17.1 an NCR is assigned, corrected in the contractor portal, verified and 
 });
 
 test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads, "Needs the fake Blob stack for document uploads.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads, "Needs the fake Blob stack for document uploads.");
   test.setTimeout(420_000);
   const page = await (await browser.newContext()).newPage();
   await signIn(page, supervisor);
@@ -192,7 +193,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
 
   await detail.getByRole("button", { name: "Close" }).click();
   // The Technical Instruction refers to exactly revision A, chosen from the register.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='technical-instructions']").click();
   const form = page.locator("[data-sheet-form='technical_instruction']");
   await expect(form).toBeVisible();
@@ -307,7 +308,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
 });
 
 test("F05 photos keep each capture time and original bytes online, offline and after markup", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads || photos.length < 2, "Needs the fake Blob stack and two fixture photos.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads || photos.length < 2, "Needs the fake Blob stack and two fixture photos.");
   test.setTimeout(240_000);
   // Two photos taken on different days (file times as the camera wrote them).
   const dir = testInfo.outputPath("batch");

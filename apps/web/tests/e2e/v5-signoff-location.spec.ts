@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
+import { openModule } from "./section-nav";
 
 /**
  * Client documentation as the lead (round 4, 28-11-2026):
@@ -61,7 +62,7 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 }
 
 async function openTile(page: Page, id: string) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
@@ -120,7 +121,7 @@ test("O1: the Location card ends in the exact location text on the seven forms, 
 });
 
 test("O2: Materials Delivery, Lessons Learned and Agreements Made do not ask for a building", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Same form on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Same form on every viewport.");
   test.setTimeout(120_000);
   await signIn(page, supervisor);
   for (const [tile, form] of [["materials-delivery", "delivery"], ["lessons-learned", "lessons_learned"], ["agreements-made", "agreement"]] as const) {
@@ -138,7 +139,7 @@ test.describe("O3 and Send to app", () => {
   let shareParty = "";
 
   test("O3: the agreement ends with three cards; the contractor is asked to sign in the portal", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-office", "One run is enough.");
+    test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One run is enough.");
     test.setTimeout(180_000);
     await signIn(page, supervisor);
     await openTile(page, "agreements-made");
@@ -181,7 +182,7 @@ test.describe("O3 and Send to app", () => {
   });
 
   test("Send to app: the contractor signs the agreement in the portal; the sign-off log keeps it", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-office", "One run is enough.");
+    test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One run is enough.");
     test.skip(!title || !shareParty, "Needs the agreement of the previous step.");
     test.setTimeout(180_000);
     // The contractor's representative: a local account linked to the company the request went to.

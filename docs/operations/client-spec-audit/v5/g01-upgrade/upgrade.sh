@@ -3,7 +3,7 @@
 # then the 32 newer migrations applied on top (migration up), the way a production database is upgraded.
 S="${S:?set S to a scratch folder}"
 export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
-cd /d/CodeCoNV-integratie || exit 1
+cd /d/CodeCoNV-oplevering || exit 1
 eval "$(npx --yes supabase@2.109.1 status -o env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"
 case "$API_URL" in http://127.0.0.1:56321*) ;; *) echo "refusing: not the integratie stack"; exit 1;; esac
 echo "== reset to main's schema"
@@ -20,13 +20,13 @@ export CODECO_E2E_SUPABASE_URL="$API_URL" CODECO_E2E_PUBLISHABLE_KEY="$PUBLISHAB
 node tests/e2e/upgrade-main/seed-local-fixtures.mjs > "$S/upgrade-seed-env.txt" 2>&1; echo "main fixtures exit=$?"
 CODECO_E2E_DEMO_DATA=1 node tests/e2e/upgrade-main/seed-ui-demo-data.mjs > "$S/upgrade-seed-demo.log" 2>&1; echo "main demo data exit=$?"
 rm -rf tests/e2e/upgrade-main
-cd /d/CodeCoNV-integratie
-psql < "$S/upgrade-extra.sql" && echo "main-era workforce row and photo added"
-COUNTS="select json_build_object('findings',(select count(*) from public.findings),'actions',(select count(*) from public.actions),'hse',(select count(*) from public.hse_events),'registers',(select count(*) from public.project_register_entries),'day_reports',(select count(*) from public.day_reports),'attendance',(select count(*) from public.attendance_entries),'files',(select count(*) from public.files),'captures',(select count(*) from public.visual_captures),'users',(select count(*) from auth.users))"
+cd /d/CodeCoNV-oplevering
+psql < docs/operations/client-spec-audit/v5/g01-upgrade/upgrade-extra.sql && echo "main-era workforce row and photo added"
+COUNTS="select json_build_object('findings',(select count(*) from public.findings),'actions',(select count(*) from public.actions),'hse',(select count(*) from public.hse_events),'registers',(select count(*) from public.project_register_entries),'day_reports',(select count(*) from public.day_reports),'attendance',(select count(*) from public.attendance_entries),'files',(select count(*) from public.files),'captures',(select count(*) from public.visual_captures),'users',(select count(*) from auth.users),'notifications',(select count(*) from public.notifications),'portal_shares',(select count(*) from public.portal_shares))"
 psql -c "$COUNTS" > "$S/upgrade-before.json"; echo "before: $(cat "$S/upgrade-before.json")"
 psql -c "copy (select id, finding_number, title, status from public.findings order by id) to stdout" > "$S/upgrade-findings-before.tsv"
 psql -c "copy (select id, action_number, title, status from public.actions order by id) to stdout" > "$S/upgrade-actions-before.tsv"
-echo "== migration up (32 newer migrations)"
+echo "== migration up (every newer migration)"
 npx --yes supabase@2.109.1 migration up --local > "$S/upgrade-up.log" 2>&1; echo "migration up exit=$?"
 echo "schema after: $(psql -c "select max(version) from supabase_migrations.schema_migrations")"
 psql -c "$COUNTS" > "$S/upgrade-after.json"; echo "after: $(cat "$S/upgrade-after.json")"

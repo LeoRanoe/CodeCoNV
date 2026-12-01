@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * A record made in the real form, with and without a connection.
@@ -55,7 +56,7 @@ async function signIn(page: Page) {
 }
 
 async function openActionCentre(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true }).click();
+  await openModule(page, "Actions");
   await expect(page.getByRole("button", { name: "New action" })).toBeVisible();
 }
 
@@ -78,7 +79,7 @@ async function createAction(page: Page, title: string) {
 }
 
 test("an action is saved online, and one written offline is sent when the connection returns", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The queue is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The queue is the same on every viewport.");
   test.setTimeout(240_000);
   const stamp = Date.now().toString(36);
   const onlineTitle = `Release gate online action ${stamp}`;

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
-import { openSection } from "./section-nav";
+import { openSection, openModule } from "./section-nav";
 
 /**
  * V5-11 · Word §11.1: the report builder offers the 15 forms + Actions + Project Documents, the filters building / area,
@@ -51,7 +51,7 @@ async function pdfText(path: string) {
 }
 
 test("the report builder filters by building and previews the records the files hold", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The builder is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The builder is the same on every viewport.");
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36).toUpperCase();
   const client = createClient(url!, key!, { auth: { persistSession: false } });
@@ -72,7 +72,7 @@ test("the report builder filters by building and previews the records the files 
   }
 
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const card = page.locator(".period-report-card");
   await expect(card).toBeVisible();

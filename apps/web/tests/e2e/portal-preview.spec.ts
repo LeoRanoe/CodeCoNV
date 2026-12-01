@@ -35,7 +35,7 @@ for (const portal of [
   { nav: "clientportal", label: "Client Portal", banner: /Preview of the Client Portal/, section: "Client portal" },
 ]) {
   test(`supervision previews the ${portal.label}, read-only`, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the preview.");
+    test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the preview.");
     test.setTimeout(180_000);
     const api = createClient(url!, key!, { auth: { persistSession: false } });
     expect((await api.auth.signInWithPassword({ email: email!, password: password! })).error).toBeNull();

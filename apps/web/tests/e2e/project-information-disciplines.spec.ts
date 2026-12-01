@@ -4,6 +4,7 @@ import JSZip from "jszip";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { openModule } from "./section-nav";
 
 /**
  * Word 13 and 4.2, end to end on the local fixture stack:
@@ -74,7 +75,7 @@ async function reopen(page: Page) {
   await page.reload();
   await page.locator(".sidebar, .project-selection-grid").first().waitFor({ state: "visible", timeout: 60_000 });
   if (await page.locator(".project-selection-grid").isVisible().catch(() => false)) await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
   await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
@@ -86,7 +87,7 @@ async function openSection(page: Page, name: RegExp) {
 }
 
 async function openManagement(page: Page, section: RegExp) {
-  await page.locator(".sidebar").getByRole("button", { name: "Management", exact: true }).click();
+  await openModule(page, "Management");
   await openSection(page, section);
 }
 
@@ -130,7 +131,7 @@ test.afterAll(async () => {
 });
 
 test("Project information persists after a reload and rejects an impossible date range", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page, supervisor);
   await openManagement(page, /^Project information$/);
   const panel = page.locator("[data-project-information]");
@@ -169,7 +170,7 @@ test("Project information persists after a reload and rejects an impossible date
 });
 
 test("a role without project.configure cannot change the project information", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   const before = (await (await api(supervisor)).from("projects").select("client_name,currency,version").eq("id", mainProjectId).single()).data!;
   // The database refuses the write for every role that is not a project manager: the update touches no row.
   for (const account of [fieldSupervisor, contractor, clientAccount]) {
@@ -196,7 +197,7 @@ test("a role without project.configure cannot change the project information", a
 });
 
 test("Management keeps the project's disciplines: the workbook's 18 stay, the project adds its own, for this project only", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page, supervisor);
   await openManagement(page, /^Workflows & lists$/);
   const panel = page.getByRole("region", { name: "Specification settings" });
@@ -227,10 +228,10 @@ test("Management keeps the project's disciplines: the workbook's 18 stay, the pr
 });
 
 test("Project Documents uses the project's list on create and edit, keeps older values, filters and exports the saved discipline", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads, "Needs the fake Blob stack for uploads.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads, "Needs the fake Blob stack for uploads.");
   test.setTimeout(240_000);
   await signIn(page, supervisor);
-  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
+  await openModule(page, "Project Documents");
   const register = page.locator(".document-register");
   await expect(register).toBeVisible();
   await register.getByRole("button", { name: "Register document" }).click();
@@ -292,7 +293,7 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   const older = await supervisorApi.rpc("update_project_document", { p_document_id: id, p_document_number: doc.document_number, p_title: doc.title, p_folder_code: doc.folder_code, p_discipline: olderDiscipline, p_document_type: doc.document_type, p_originator_party_id: doc.originator_party_id, p_originator_name: doc.originator_name, p_building_ids: doc.building_ids, p_work_package: doc.work_package });
   expect(older.error).toBeNull();
   await reopen(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
+  await openModule(page, "Project Documents");
   const filterAgain = page.locator(".document-register .document-register-filters label", { hasText: "Discipline" }).locator("select");
   expect(await filterAgain.locator("option").allTextContents()).toContain(olderDiscipline);
   await page.locator(".document-register").getByRole("button", { name: documentTitle }).click();
@@ -309,9 +310,9 @@ test("Project Documents uses the project's list on create and edit, keeps older 
 });
 
 test("another project's register does not offer this project's discipline", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !second.email, "desktop route with the second organisation account");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !second.email, "desktop route with the second organisation account");
   await signIn(page, second, secondProject);
-  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
+  await openModule(page, "Project Documents");
   const register = page.locator(".document-register");
   await expect(register).toBeVisible();
   await register.getByRole("button", { name: "Register document" }).click();
@@ -369,11 +370,11 @@ test("the new Management, Documents and Inspections screens fit every viewport a
 });
 
 test("the new screens read in Dutch", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page, supervisor);
   await page.evaluate(() => localStorage.setItem("codeco-language-choice", "nl"));
   await reopen(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Beheer", exact: true }).click();
+  await openModule(page, "Beheer");
   await openSection(page, /^Projectgegevens$/);
   const panel = page.locator("[data-project-information]");
   for (const label of ["Projectnaam", "Projectcode", "Opdrachtgever", "Adres projectlocatie", "Startdatum", "Geplande opleverdatum", "Valuta", "Tijdzone"]) await expect(panel.getByLabel(label, { exact: true })).toBeVisible();

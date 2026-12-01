@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
+import { openModule } from "./section-nav";
 
 /**
  * V5-02 · Excel `Workforce` rows 3, 4-8.1 and START HERE row 29, mockup 04: the day's count is a table of discipline,
@@ -40,7 +41,7 @@ async function signIn(page: Page) {
 }
 
 const openTile = async (page: Page, tile: string) => {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${tile}']`).click();
 };
 
@@ -50,7 +51,7 @@ const firstOption = async (select: ReturnType<Page["locator"]>) => {
 };
 
 test("Workforce: discipline, contractor and number rows, a total, and the WF Record ID after submitting", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the counting rule.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the counting rule.");
   test.setTimeout(180_000);
   await signIn(page);
   await openTile(page, "workforce");
@@ -79,7 +80,7 @@ test("Workforce: discipline, contractor and number rows, a total, and the WF Rec
 });
 
 test("HSE Incident: Level 1-5 suggested from the injury and kept when corrected; numbered INC", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the rule.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the rule.");
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36).toUpperCase();
   await signIn(page);

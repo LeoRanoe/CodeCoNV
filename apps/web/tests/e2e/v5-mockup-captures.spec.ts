@@ -41,6 +41,7 @@ const sizes = [
   { name: "1440x900", width: 1440, height: 900 },
   { name: "1366x768", width: 1366, height: 768 },
   { name: "1024x768", width: 1024, height: 768 },
+  { name: "820x1180", width: 820, height: 1180 },
   { name: "844x390", width: 844, height: 390 },
   { name: "390x844", width: 390, height: 844 },
 ];
@@ -121,7 +122,7 @@ test("every form opened from Workspace, captured empty and filled at the deliver
     // The filled state of the mockup: every visible field gets a valid value (a draft on screen, not submitted).
     await page.setViewportSize({ width: 1440, height: 900 });
     await fillSpecFields(page.locator("main")).catch((error) => problems.push(`${form.mockup} fill: ${String(error).slice(0, 160)}`));
-    for (const size of [sizes[1], sizes[4]]) {
+    for (const size of [sizes[1], sizes[3], sizes[5]]) {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.waitForTimeout(400);
       await capture(page, `${dir}/${form.mockup}-filled-${size.name}.png`);
@@ -133,7 +134,7 @@ test("every form opened from Workspace, captured empty and filled at the deliver
       await expect(page.locator("main .sheet-section-title").last()).toContainText("Sign-off", { timeout: 30_000 });
       const started = await facts(page);
       report.push(`${form.mockup} started 1366x768: sections=${started.sections.map((section) => `${section.n}.${section.t}`).join(" | ")}`);
-      for (const size of [sizes[1], sizes[4]]) {
+      for (const size of [sizes[1], sizes[3], sizes[5]]) {
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.waitForTimeout(400);
         await capture(page, `${dir}/${form.mockup}-started-${size.name}.png`);

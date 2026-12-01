@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * Developer package v5, "link first, then fill" (Excel START HERE, Word 3): choosing the record a form is about copies
@@ -28,7 +29,7 @@ async function api() {
 }
 
 test.beforeAll(async ({ }, testInfo) => {
-  if (testInfo.project.name !== "desktop-office") return;
+  if ((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS)) return;
   const admin = await api();
   const project = await admin.from("projects").select("id").eq("name", projectName).single();
   if (project.error) throw project.error;
@@ -64,7 +65,7 @@ async function signIn(page: Page) {
 }
 
 async function openNcr(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='ncr']").click();
   await expect(page.locator("[data-sheet-form='ncr']")).toBeVisible();
 }
@@ -72,7 +73,7 @@ async function openNcr(page: Page) {
 // Excel v5.0 NCR row 10: "AUTO from the Related inspection (12) ... Editable dropdown only when neither gives a
 // discipline." The linked inspection's discipline is shown read-only, and it replaces one chosen before linking.
 test("an NCR linked to an inspection takes its discipline, read-only", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openNcr(page);
   const form = page.locator("[data-sheet-form='ncr']");
@@ -87,7 +88,7 @@ test("an NCR linked to an inspection takes its discipline, read-only", async ({ 
 });
 
 test("a discipline chosen before linking gives way to the inspection's", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openNcr(page);
   const form = page.locator("[data-sheet-form='ncr']");

@@ -1,4 +1,4 @@
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 import { mkdir } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { fillSpecFields } from "./spec-fill";
@@ -50,12 +50,12 @@ async function drawSignature(page: Page) {
 }
 
 test("technical instruction: the issuer signs as themself, the recipient signs the response", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document workflow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document workflow is the same on every viewport.");
   test.setTimeout(180_000);
   const title = `Two-party TI ${Date.now().toString(36)} · anchor bolt torque`;
   await signIn(page);
 
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator('[data-workspace-destination="technical-instructions"]').click();
   const form = page.locator(".controlled-document-form");
   await expect(form).toBeVisible();
@@ -103,7 +103,7 @@ test("technical instruction: the issuer signs as themself, the recipient signs t
 
   // Both signatures are on the record after a reload.
   await page.reload();
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator('[data-workspace-destination="technical-instructions"]').click();
   await openSavedRecords(page);
   const reloaded = page.locator(".controlled-document-card").filter({ hasText: title }).first();
@@ -129,11 +129,11 @@ test("technical instruction: the issuer signs as themself, the recipient signs t
 });
 
 test("change order: title and description once, the originator signs, the PM approves after notification", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document workflow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document workflow is the same on every viewport.");
   test.setTimeout(180_000);
   const title = `Two-party CO ${Date.now().toString(36)} · extra anchor row`;
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.getByRole("button", { name: /^Change order/ }).click();
   const form = page.locator(".controlled-document-form");
   await expect(form).toBeVisible();
