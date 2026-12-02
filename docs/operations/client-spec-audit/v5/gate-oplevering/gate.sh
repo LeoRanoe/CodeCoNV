@@ -9,6 +9,7 @@ step() { echo "== $(date +%H:%M:%S) $1" >> "$LOG"; }
 waitauth() { ok=0; for i in $(seq 1 60); do if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:56321/auth/v1/health)" = "200" ]; then ok=$((ok+1)); [ $ok -ge 2 ] && break; else ok=0; fi; sleep 5; done; sleep 10; }
 stopserve() { powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 3290,3631 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id \$_.OwningProcess -Force }"; sleep 2; }
 export CODECO_E2E_ALL_VIEWPORTS=1
+export REPORT_CONVERTER_URL=http://127.0.0.1:3413  # the G04 PDF regression and A1-A17 use the real converter
 export PATH="/c/Program Files/Docker/Docker/resources/bin:$PATH"
 cd "$W" || exit 1
 echo "commit $(git rev-parse HEAD) dirty outside docs=$(git status --porcelain | grep -v '^??' | grep -v ' docs/' | wc -l) (docs: $(git status --porcelain | grep -v '^??' | grep -c ' docs/'))" >> "$LOG"
