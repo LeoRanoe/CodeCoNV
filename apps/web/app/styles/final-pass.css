@@ -1534,3 +1534,5 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* The exact location inside the Location block takes the full right column (mockups 01, 05-14). */
 .location-block-detail .form-grid-2 { grid-template-columns: minmax(0, 1fr); }
 .location-block-detail .record-section { padding: 0; border: 0; background: none; }
+/* The bottom bar's Actions carries the same follow-up count as the sidebar. */
+.mobile-nav-button .nav-badge { background: var(--ink-100); border-radius: var(--radius-pill); color: var(--ink-900); font-size: var(--text-xs); font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); left: calc(50% + 6px); line-height: 1.25rem; min-width: 1.25rem; padding: 0 var(--space-1); position: absolute; text-align: center; top: 2px; }

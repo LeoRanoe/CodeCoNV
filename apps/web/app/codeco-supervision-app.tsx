@@ -2080,11 +2080,16 @@ export function CodecoSupervisionApp() {
         ) : null}
         {localizedNavigation.filter((item) => item.id === "acties").map((item) => {
           const Icon = item.icon;
+          // The follow-up count of the sidebar, also on a phone or tablet.
           return (
-            <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => navigate(item.id)} key={item.id}>
-              <Icon size={20} />
-              {item.label}
-            </button>
+            <Fragment key={item.id}>
+              <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => navigate(item.id)} aria-describedby={item.badge ? `mobile-nav-badge-${item.id}` : undefined}>
+                <Icon size={20} />
+                {item.label}
+                {item.badge ? <span className="nav-badge" aria-hidden="true">{item.badge}</span> : null}
+              </button>
+              {item.badge ? <span className="sr-only" id={`mobile-nav-badge-${item.id}`}>{text(`${item.badge} open follow-ups`, `${item.badge} openstaande acties`)}</span> : null}
+            </Fragment>
           );
         })}
         <button

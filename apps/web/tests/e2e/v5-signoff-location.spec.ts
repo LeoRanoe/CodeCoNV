@@ -95,7 +95,7 @@ const locationForms = [
 ];
 
 test("O1: the Location card ends in the exact location text on the seven forms, without a GPS map", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The fields are the same on every viewport; the captures cover the widths.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The fields are the same on every viewport; the captures cover the widths.");
   test.setTimeout(240_000);
   await signIn(page, supervisor);
   for (const item of locationForms) {
@@ -109,7 +109,9 @@ test("O1: the Location card ends in the exact location text on the seven forms, 
     await expect(cell.locator("input")).toHaveAttribute("maxlength", "120");
     await expect(form.locator("[data-sheet-cell='exact_location']"), `${item.form}: not a row of its own`).toHaveCount(0);
     const [blockBox, cellBox] = await Promise.all([form.locator("[data-location-block]").boundingBox(), cell.boundingBox()]);
-    expect(cellBox!.x, `${item.form}: right column`).toBeGreaterThan(blockBox!.x + blockBox!.width / 2);
+    // A phone or tablet stacks the two columns (mockup captures at 390 px); on a desktop the exact location is the right column.
+    if ((page.viewportSize()?.width ?? 1280) > 1024) expect(cellBox!.x, `${item.form}: right column`).toBeGreaterThan(blockBox!.x + blockBox!.width / 2);
+    else expect(cellBox!.y, `${item.form}: under the drawing`).toBeGreaterThan(blockBox!.y);
     await expect(form.locator(".record-location-map")).toHaveCount(0);
   }
   // HSE Incident: Word v2.0 has no reviewer, Excel v5.0 no reviewer row.

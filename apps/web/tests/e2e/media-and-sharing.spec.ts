@@ -1,5 +1,5 @@
 import { choosePhotoPurpose } from "./photo-purpose";
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 import { expect, type Browser, type Page, test } from "@playwright/test";
 import { basename, extname } from "node:path";
 import { fillSpecFields } from "./spec-fill";
@@ -42,7 +42,7 @@ async function openAuthenticatedWorkspace(page: Page) {
 }
 
 async function openWorkspaceHome(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   const back = page.locator(".workspace-back-button");
   if (await back.isVisible().catch(() => false)) await back.click();
   await expect(page.getByRole("heading", { name: "Workspace", exact: true })).toBeVisible();
@@ -76,7 +76,6 @@ async function createStackedFinding(page: Page, title: string) {
   await photoInput.setInputFiles(photoTwo!);
   await photoInput.setInputFiles(photoThree!);
   await expect(page.getByText("Describe", { exact: true })).toHaveCount(3);
-  await page.getByPlaceholder("First and last name").fill("Demo Hoofdaannemer");
   await fillSpecFields(page.locator(".record-form-shell").first());
   await page.getByRole("button", { name: "Sign, submit & notify" }).click();
   await finishSigning(page);
@@ -156,7 +155,7 @@ async function uploadAndMarkPanorama(page: Page, title: string) {
 
 async function uploadDrawingAndCreatePin(page: Page, findingTitle: string) {
   // The coordinated drawing opens from the Action center.
-  await page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true }).click();
+  await openModule(page, "Actions");
   await page.getByRole("button", { name: /Open coordinated drawing/ }).click();
   await expect(page.getByRole("heading", { name: "Pins that open the exact project record" })).toBeVisible();
   await page.locator(".drawing-upload-strip input[type='file']").setInputFiles(drawing!);
@@ -215,7 +214,7 @@ async function uploadDrawingAndCreatePin(page: Page, findingTitle: string) {
   }
 
   await page.reload();
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await openWorkspaceHome(page);
   await page.locator('[data-workspace-destination="issues"]').click();
   await openSavedRecords(page);
@@ -329,7 +328,7 @@ async function testExternalShareAndRevocation(page: Page, browser: Browser, find
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS));
   await openAuthenticatedWorkspace(page);
 });
 
@@ -357,7 +356,7 @@ test("a placed pin is confirmed on screen, its record opens from the pin, and a 
   await createStackedFinding(page, findingTitle);
 
   const photoCount = async () => {
-    await page.locator(".sidebar").getByRole("button", { name: "Overview", exact: true }).click();
+    await openModule(page, "Overview");
     const tile = page.locator(".overview-metrics > *").filter({ hasText: "Pictures" });
     await expect(tile).toBeVisible();
     // The count follows the data a moment after the screen opens; read it once it stops moving.
@@ -372,7 +371,7 @@ test("a placed pin is confirmed on screen, its record opens from the pin, and a 
   };
   const before = await photoCount();
 
-  await page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true }).click();
+  await openModule(page, "Actions");
   await page.getByRole("button", { name: /Open coordinated drawing/ }).click();
   await page.locator(".drawing-upload-strip input[type='file']").setInputFiles(drawing!);
   await page.getByRole("button", { name: "Upload drawing" }).click();

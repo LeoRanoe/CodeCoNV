@@ -66,6 +66,13 @@ async function openProject(page: Page, name: string) {
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
 }
 
+/** Signs out from the sidebar, or on a phone or tablet from the bottom bar's "More" sheet. */
+async function clickSignOut(page: Page) {
+  const bottom = page.locator(".mobile-bottom-nav");
+  if (await bottom.isVisible()) await bottom.getByRole("button", { name: /^(More|Meer)$/ }).click();
+  await page.getByRole("button", { name: /Sign out|afmelden/i }).filter({ visible: true }).first().click();
+}
+
 async function downloadEverything(page: Page) {
   await page.getByRole("button", { name: /Offline availability|Offline beschikbaarheid/ }).click();
   await page.getByRole("button", { name: /Make everything available offline|Alles offline beschikbaar maken|Update offline copy|Offline kopie bijwerken/ }).click();
@@ -117,7 +124,7 @@ test("a second account on the same device cannot read the first account's offlin
   });
 
   // Signing out with unsent work asks first, and keeping the work is the default action.
-  await page.getByRole("button", { name: /Sign out|afmelden/i }).first().click();
+  await clickSignOut(page);
   await expect(page.getByRole("alertdialog", { name: /unsent work|niet-verstuurd werk/i })).toBeVisible();
   await page.getByRole("button", { name: /Keep work and sign out|Werk bewaren en afmelden/ }).click();
   await expect(page.locator(".access-form")).toBeVisible();
@@ -159,10 +166,10 @@ test("a second account on the same device cannot read the first account's offlin
   await page.keyboard.press("Escape");
 
   // A signs back in: the unsent work is A's again, and A may discard it explicitly.
-  await page.getByRole("button", { name: /Sign out|afmelden/i }).first().click();
+  await clickSignOut(page);
   await expect(page.locator(".access-form")).toBeVisible();
   await signIn(page, emailA!, passwordA!);
-  await page.getByRole("button", { name: /Sign out|afmelden/i }).first().click();
+  await clickSignOut(page);
   await page.getByRole("button", { name: /Discard unsent work|Niet-verstuurd werk weggooien/ }).click();
   await page.getByRole("button", { name: /Delete and sign out|Verwijderen en afmelden/ }).click();
   await expect(page.locator(".access-form")).toBeVisible();

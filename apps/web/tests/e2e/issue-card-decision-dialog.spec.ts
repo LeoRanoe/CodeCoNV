@@ -1,4 +1,4 @@
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -70,7 +70,7 @@ async function open(page: Page, title: string, status = "Pending verification") 
   }
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='issues']").click();
   await openSavedRecords(page);
   const card = page.locator("article", { hasText: title });
@@ -79,7 +79,7 @@ async function open(page: Page, title: string, status = "Pending verification") 
 }
 
 test("Verify on the Issue card is a dialog: the closure note is required and lands in the sign-off log", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   const title = `Verify dialog ${Date.now()}`;
   const { client, id } = await readyIssue(title);
   const card = await open(page, title);
@@ -115,7 +115,7 @@ test("Verify on the Issue card is a dialog: the closure note is required and lan
 });
 
 test("Return on the Issue card is a dialog: the reason and the next responsible are required and logged", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   const title = `Return dialog ${Date.now()}`;
   const { client, id } = await readyIssue(title);
   const card = await open(page, title);

@@ -1,3 +1,4 @@
+import { openModule, openSection as openSectionNav } from "./section-nav";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -45,14 +46,13 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 /** A section bar shows its tabs, or one button that opens them on a narrow screen. */
 async function openSection(page: Page, scope: string, name: RegExp) {
   // Wait for the section bar itself: on a slow first load the screen is still rendering.
-  await page.locator(scope).locator("[role='tablist'], button[aria-haspopup='true']").first().waitFor({ timeout: 60_000 });
-  const tab = page.locator(scope).getByRole("tab", { name }).first();
-  if (!(await tab.isVisible().catch(() => false))) await page.locator(`${scope} button[aria-haspopup='true']`).first().click();
-  await page.locator(scope).getByRole("tab", { name }).first().click();
+  await page.locator(scope).locator("[role='tablist'], button[aria-haspopup='true'], .section-nav__trigger").first().waitFor({ timeout: 60_000 });
+  // The shared helper opens the folded section menu of a phone or tablet when the tab is not in view.
+  await openSectionNav(page, name);
 }
 
 async function nav(page: Page, name: string) {
-  await page.locator(".sidebar").getByRole("button", { name, exact: true }).click();
+  await openModule(page, name);
 }
 
 /** Seeds one action through the database API as the supervisor (the UI form is covered elsewhere). */
@@ -83,12 +83,25 @@ async function seedAction() {
 }
 
 test("the main menu follows the client's mind map and the overview shows every panel", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The menu order and panels do not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The menu order and panels do not depend on the viewport.");
   test.setTimeout(120_000);
   await signIn(page, supervisor);
-  // The follow-up number beside "Actions" is a badge, not part of the name.
-  const labels = await page.locator(".sidebar .nav-button").evaluateAll((buttons) => buttons.map((button) => [...button.childNodes].filter((node) => !(node instanceof Element && node.classList.contains("nav-badge"))).map((node) => node.textContent).join("").trim()));
-  expect(labels).toEqual(["Overview", "Workspace", "Actions", "Rapid Verify", "Project Documents", "Records & Photos", "Reports", "Contractor Portal", "Client Portal", "Management"]);
+  const order = ["Overview", "Workspace", "Actions", "Rapid Verify", "Project Documents", "Records & Photos", "Reports", "Contractor Portal", "Client Portal", "Management"];
+  if ((page.viewportSize()?.width ?? 1280) > 1024) {
+    // The follow-up number beside "Actions" is a badge, not part of the name.
+    const labels = await page.locator(".sidebar .nav-button").evaluateAll((buttons) => buttons.map((button) => [...button.childNodes].filter((node) => !(node instanceof Element && node.classList.contains("nav-badge"))).map((node) => node.textContent).join("").trim()));
+    expect(labels).toEqual(order);
+  } else {
+    // A phone or tablet: the bottom bar holds the daily menus and its More sheet the rest, in the same order.
+    const bottom = page.locator(".mobile-bottom-nav");
+    for (const name of ["Overview", "Workspace", "Actions"]) await expect(bottom.getByRole("button", { name, exact: true })).toBeVisible();
+    await bottom.getByRole("button", { name: /^(More|Meer)$/ }).click();
+    const sheet = await page.locator(".mobile-module-sheet").innerText();
+    const positions = order.slice(3).map((name) => sheet.indexOf(name));
+    expect(positions.every((at) => at >= 0), sheet).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    await page.locator(".mobile-module-sheet").getByRole("button", { name: "Close" }).click();
+  }
   const panels = page.locator(".overview-panels");
   await expect(panels).toBeVisible();
   for (const heading of ["Progress", "Quality", "HSE", "Inspections", "Verification", "Contractors", "Documents"]) {
@@ -99,7 +112,7 @@ test("the main menu follows the client's mind map and the overview shows every p
 });
 
 test("a document is registered, revised and superseded without losing the earlier revision", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads, "Needs the fake Blob stack for uploads.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads, "Needs the fake Blob stack for uploads.");
   test.setTimeout(180_000);
   await signIn(page, supervisor);
   await nav(page, "Project Documents");
@@ -154,7 +167,7 @@ test("a document is registered, revised and superseded without losing the earlie
 });
 
 test("a client approver approves the routed document in the client portal", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads, "Follows the document registered above.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads, "Follows the document registered above.");
   test.setTimeout(120_000);
   await signIn(page, clientPortal);
   await expect(page.locator(".portal-shell")).toBeVisible();
@@ -171,7 +184,7 @@ test("a client approver approves the routed document in the client portal", asyn
 });
 
 test("a contractor reports an action complete with a photo and Rapid Verify closes it", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads || !photo, "Needs the fake Blob stack and a fixture photo.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads || !photo, "Needs the fake Blob stack and a fixture photo.");
   test.setTimeout(240_000);
   const actionId = await seedAction();
   test.skip(!actionId, "Needs the local database API.");
@@ -210,7 +223,7 @@ test("a contractor reports an action complete with a photo and Rapid Verify clos
 });
 
 test("Records & Photos, the register reports, the action views and document settings open", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Screen structure does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Screen structure does not depend on the viewport.");
   test.setTimeout(150_000);
   await signIn(page, supervisor);
 

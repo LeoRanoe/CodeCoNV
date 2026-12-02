@@ -82,7 +82,7 @@ test("the Action center views are tall, horizontal and inside the window on ever
  * button leaves in the list.
  */
 test("a number on a tile or a tab is the number of rows it leaves", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Layout is not under test.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Layout is not under test.");
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page);
   await openActions(page);
@@ -134,7 +134,7 @@ test("the Action center tabs are not coloured like a late record and show no 'n/
  * chosen contractor; the option counts are the rows it leaves in the state "All records"; the filter resets.
  */
 test("the Action center can be filtered to one contractor and reset", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Layout is not under test.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Layout is not under test.");
   const supabaseUrl = process.env.CODECO_E2E_SUPABASE_URL;
   const publishableKey = process.env.CODECO_E2E_PUBLISHABLE_KEY;
   test.skip(!supabaseUrl || !publishableKey, "The local Supabase keys are required to seed the contractor's issues.");

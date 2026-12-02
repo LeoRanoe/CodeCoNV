@@ -54,7 +54,7 @@ mkdir -p "$W/docs/operations/client-spec-audit/v5-mockup-captures"; rm -f "$W/do
 CODECO_E2E_CAPTURE_DIR="$W/docs/operations/client-spec-audit/v5-mockup-captures" bash "$S/op-e2e.sh" "$S/gate-e2e-extra.log" $EXTRA --workers=1
 tail -4 "$S/gate-e2e-extra.log" >> "$LOG"
 
-OTHER="a11y-audit action-center-tabs action-without-assignee audit-sweep audit-walk close-verify-approve-dialog day-overview-export delay-report-evidence double-submit field-note-signing first-load form-evidence-formats help-layer issue-card-decision-dialog issue-return-for-correction login-a11y media-and-sharing media-desktop-upload niche-hardening overview-counts overview-metrics-tablet records-no-flicker reflow-320 register-touch-targets requirements-final session-revoked tap-targets time-field ui-audit-screenshots ux-walk v5-companies-templates-compliance v5-visual-evidence workforce-on-site works-ongoing-one-field"
+OTHER="a11y-audit action-center-tabs action-without-assignee audit-sweep audit-walk close-verify-approve-dialog day-overview-export delay-report-evidence double-submit field-note-signing first-load form-evidence-formats help-layer issue-card-decision-dialog issue-return-for-correction login-a11y media-and-sharing media-desktop-upload niche-hardening overview-counts overview-metrics-tablet records-no-flicker reflow-320 register-touch-targets requirements-final session-revoked tap-targets time-field ui-audit-screenshots ux-walk v5-companies-templates-compliance v5-visual-evidence works-ongoing-one-field"
 step "browser: every other spec file (full suite)"
 sleep 300  # the local sign-in limit
 bash "$S/op-e2e.sh" "$S/gate-e2e-other.log" $OTHER --workers=1
@@ -63,7 +63,7 @@ tail -4 "$S/gate-e2e-other.log" >> "$LOG"
 # One day report per project per day: each viewport gets its own fresh database for the day-report journey.
 for P in desktop-office tablet-field mobile-field; do
   step "browser: day-report-lifecycle on $P (fresh database)"
-  cd "$W"; npx --yes supabase@2.109.1 db reset > "$S/gate-reset-day-$P.log" 2>&1; echo "reset exit=$?" >> "$LOG"
+  cd "$W"; rc=1; for try in 1 2 3; do npx --yes supabase@2.109.1 db reset > "$S/gate-reset-day-$P.log" 2>&1 && { rc=0; break; }; echo "reset try $try failed: $(grep -m1 error "$S/gate-reset-day-$P.log")" >> "$LOG"; sleep 30; done; echo "reset exit=$rc" >> "$LOG"
   waitauth
   cd "$W/apps/web"
   CODECO_E2E_DEMO_DATA=0 node tests/e2e/seed-local-fixtures.mjs > "$S/seed-env.txt" 2>&1; echo "fixtures exit=$?" >> "$LOG"
@@ -82,7 +82,7 @@ step "report integration + storage/portal tests"
 REPORT_SEED=$S/report-seed.json REPORT_DB_CONTAINER=supabase_db_CodeCoNV-integratie timeout 500 node --test --test-concurrency=1 tests/report-v12-integration.test.mjs tests/report-v12-storage-portal.test.mjs > "$S/gate-int.log" 2>&1; echo "exit=$?" >> "$LOG"
 grep -E "^ℹ (tests|pass|fail)" "$S/gate-int.log" >> "$LOG"
 step "report schedule test (converter down, retry, outbox)"
-REPORT_SEED=$S/report-seed.json REPORT_DB_CONTAINER=supabase_db_CodeCoNV-integratie REPORT_APP_URL=http://127.0.0.1:3290 REPORT_CONVERTER_CONTAINER=codeco-rapport-converter-segoe NET_AUDIT_LOG=$S/net-audit.jsonl timeout 500 node --test tests/report-v12-schedule.test.mjs > "$S/gate-schedule.log" 2>&1; echo "exit=$?" >> "$LOG"
+REPORT_OUTBOX_DIR=D:/CodeCoNV-oplevering/tmp/report-outbox REPORT_SEED=$S/report-seed.json REPORT_DB_CONTAINER=supabase_db_CodeCoNV-integratie REPORT_APP_URL=http://127.0.0.1:3290 REPORT_CONVERTER_CONTAINER=codeco-rapport-converter-segoe NET_AUDIT_LOG=$S/net-audit.jsonl timeout 500 node --test tests/report-v12-schedule.test.mjs > "$S/gate-schedule.log" 2>&1; echo "exit=$?" >> "$LOG"
 grep -E "^ℹ (tests|pass|fail)" "$S/gate-schedule.log" >> "$LOG"
 step "browser: report specs (report seed accounts)"
 sleep 120

@@ -1,4 +1,4 @@
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -58,12 +58,12 @@ async function signIn(page: Page) {
 }
 
 test("supervision sends a finished repair back with a reason, and the issue is open again", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   const title = `Return round ${Date.now()}`;
   await repairReadyIssue(title);
 
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='issues']").click();
   await openSavedRecords(page);
 

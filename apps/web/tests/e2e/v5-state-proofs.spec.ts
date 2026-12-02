@@ -82,7 +82,7 @@ async function capture(page: Page, name: string, testInfo: { outputPath: (name: 
 }
 
 test("WC-VIS09: Works Completed asks what each inspection status needs and is signed by Supervision only", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough; the captures cover the widths.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough; the captures cover the widths.");
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await signIn(page, supervisor);

@@ -14,7 +14,7 @@ if (process.env.CODECO_E2E_REQUIRED === "1" && !(email && password)) {
 test.skip(!email || !password, "A fixture account is required (tests/e2e/seed-local-fixtures.mjs).");
 
 test("the Help window is on top of the sidebar", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The sidebar is a desktop layout.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The sidebar is a desktop layout.");
   await page.goto("/supervisie");
   await page.evaluate(() => {
     localStorage.setItem("codeco-field-guide-seen-v3", "yes"); localStorage.setItem("codeco-portal-guide-seen-v1-contractor", "yes"); localStorage.setItem("codeco-portal-guide-seen-v1-client", "yes");

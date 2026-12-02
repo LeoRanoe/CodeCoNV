@@ -65,7 +65,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
 }
 
 test("the More actions menu of an Issue card opens over the cards under it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One width is enough for the stacking rule.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One width is enough for the stacking rule.");
   await page.setViewportSize({ width: 1280, height: 720 });
   await signIn(page);
   await openWorkspaceTile(page, "issues");

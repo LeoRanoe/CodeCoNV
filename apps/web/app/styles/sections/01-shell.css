@@ -1,5 +1,7 @@
 .sr-only {
   position: absolute;
+  /* At the left edge of its box: a label inside a sideways-scrolling table can never make the page wider. */
+  left: 0;
   width: 1px;
   height: 1px;
   padding: 0;

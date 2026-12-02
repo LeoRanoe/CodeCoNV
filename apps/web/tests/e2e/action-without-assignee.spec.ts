@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -15,7 +16,7 @@ if (process.env.CODECO_E2E_REQUIRED === "1" && !(email && password)) {
 test.skip(!email || !password, "A fixture account is required (tests/e2e/seed-local-fixtures.mjs).");
 
 test("a manager creates an action without choosing an employee", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The form is the same on every width.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The form is the same on every width.");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/supervisie");
   await page.evaluate(() => {
@@ -30,7 +31,7 @@ test("a manager creates an action without choosing an employee", async ({ page }
   await form.locator("button[type='submit']").click();
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true }).click();
+  await openModule(page, "Actions");
   await page.getByRole("button", { name: "New action" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Create central action" });

@@ -18,7 +18,7 @@ async function openLogin(page: import("@playwright/test").Page, hash = "") {
 }
 
 test("a refused sign-in field is announced and linked to its message", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The markup is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The markup is the same on every viewport.");
   await openLogin(page);
   await expect(page.getByRole("main")).toHaveCount(1);
   await page.locator(".access-form input[type='email']").fill("geen-adres");
@@ -38,7 +38,7 @@ test("a refused sign-in field is announced and linked to its message", async ({ 
 });
 
 test("an expired recovery link is explained and a new one can be asked for", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The markup is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The markup is the same on every viewport.");
   await openLogin(page, "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
   await expect(page.locator(".access-message.error")).toContainText("Deze link is verlopen of al gebruikt");
   await expect(page.getByRole("button", { name: "Wachtwoord vergeten?" })).toBeVisible();

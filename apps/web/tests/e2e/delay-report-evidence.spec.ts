@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 import { fillSpecFields } from "./spec-fill";
 import { finishSigning } from "./sign-popup";
@@ -36,7 +37,7 @@ async function openDelayReport(page: Page) {
   await form.locator("button[type='submit']").click();
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='delay-report']").click();
   // F17: the page heading is the form's own name (the form repeats it in its own head).
   await expect(page.getByRole("heading", { level: 1, name: "Project Delay Report (PDR)" })).toBeVisible();
@@ -76,7 +77,7 @@ async function liveReports(page: Page, cause: string) {
 }
 
 test("a delay report is saved with its attached photo confirmed", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One width is enough; the rule is the same everywhere.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One width is enough; the rule is the same everywhere.");
   await openDelayReport(page);
   const description = `Rain stopped the pour ${Date.now().toString(36)}`;
   await fillDelayReport(page, description);
@@ -90,7 +91,7 @@ test("a delay report is saved with its attached photo confirmed", async ({ page 
 });
 
 test("a delay report whose attached photo is not confirmed is not left behind", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One width is enough; the rule is the same everywhere.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One width is enough; the rule is the same everywhere.");
   // The photo cannot reach the store: every write to it is refused.
   await page.route(/\/\?pathname=.*vercel-blob-signature/, (route) => route.fulfill({ status: 500, body: "refused" }));
   await openDelayReport(page);

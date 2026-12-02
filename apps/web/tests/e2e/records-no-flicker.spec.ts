@@ -31,7 +31,7 @@ async function signIn(page: Page) {
 }
 
 test("the records stay on the screen once they have appeared", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The loading order does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The loading order does not depend on the viewport.");
   await signIn(page);
   const project = new URL(page.url()).searchParams.get("project");
   await page.addInitScript(() => {

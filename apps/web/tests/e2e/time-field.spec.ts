@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -17,7 +18,7 @@ test.skip(!email || !password, "A fixture account is required (tests/e2e/seed-lo
 test.use({ locale: "en-US" });
 
 test("a shift time is picked on a 24-hour clock whatever the browser language", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One width is enough; the lists are the same everywhere.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One width is enough; the lists are the same everywhere.");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/supervisie");
   await page.evaluate(() => {
@@ -32,7 +33,7 @@ test("a shift time is picked on a 24-hour clock whatever the browser language", 
   await form.locator("button[type='submit']").click();
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='workforce']").click();
   // v5.0 removed the shift of a worker line; a visitor's arrival and departure are still picked on the 24-hour clock.
   // Visitors are not on the Excel sheet: they are folded under the table (mockup 04).

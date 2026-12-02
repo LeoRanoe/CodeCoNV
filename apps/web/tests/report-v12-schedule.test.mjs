@@ -20,7 +20,8 @@ const seed = seedPath ? JSON.parse(readFileSync(seedPath, "utf8")) : null;
 const env = Object.fromEntries(readFileSync(new URL("../.env.local", import.meta.url), "utf8").split(/\r?\n/).filter((line) => line.includes("=")).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
 const psql = (sql) => execFileSync("docker", ["exec", "-i", env.REPORT_DB_CONTAINER ?? "supabase_db_CodeCoNV-rapportsjablonen", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input: sql }).toString().trim();
 const cron = async () => (await fetch(`${appUrl}/api/cron/reports`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })).json();
-const outbox = env.REPORT_OUTBOX_DIR;
+// The app server's own outbox when the gate names it; otherwise the one in .env.local.
+const outbox = process.env.REPORT_OUTBOX_DIR ?? env.REPORT_OUTBOX_DIR;
 const converterContainer = process.env.REPORT_CONVERTER_CONTAINER ?? "codeco-rapport-gotenberg";
 const auditLog = process.env.NET_AUDIT_LOG ?? join(tmpdir(), "codeco-net-audit.jsonl");
 

@@ -8,6 +8,10 @@ import type { Locator } from "@playwright/test";
  */
 export async function fillSpecFields(scope: Locator) {
   await fillVisibleSpecFields(scope);
+  // G03 / D-59: the Location card's exact location sits outside the spec fields and is required on submit.
+  // It may sit in the Location block beside the shell, so the open form's page is searched.
+  const exact = scope.page().getByRole("textbox", { name: /^Exact location \/ grid \/ level/ }).filter({ visible: true });
+  if (await exact.count() && !(await exact.first().inputValue())) await exact.first().fill("Level 1, grid B / 2");
   // Developer package v5, Materials Delivery: traceable material (cement, steel, precast, piles) needs its
   // certificate. The upload sits beside the form fields, so it is attached here when the form shows it.
   const certificate = scope.locator("[data-sheet-slot='certificate'] input[type='file']");
