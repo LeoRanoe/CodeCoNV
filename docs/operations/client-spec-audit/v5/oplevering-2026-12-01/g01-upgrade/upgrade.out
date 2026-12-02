@@ -1,0 +1,22 @@
+== reset to main's schema
+reset exit=0
+schema before: 202611250001
+== main's seed scripts (records as main makes them)
+main fixtures exit=0
+main demo data exit=0
+DO
+main-era workforce row and photo added
+before: {"findings" : 4, "actions" : 3, "hse" : 1, "registers" : 3, "day_reports" : 1, "attendance" : 1, "files" : 1, "captures" : 1, "users" : 5, "notifications" : 4, "portal_shares" : 3}
+== migration up (every newer migration)
+migration up exit=0
+schema after: 202612010001
+after: {"findings" : 4, "actions" : 3, "hse" : 1, "registers" : 3, "day_reports" : 1, "attendance" : 1, "files" : 1, "captures" : 1, "users" : 5, "notifications" : 4, "portal_shares" : 3}
+findings unchanged: yes
+actions unchanged: yes
+record ids after upgrade:
+day reports with attendance and no WF id: 0
+register entries without number: 0
+findings without number: 0
+photos without PH id: 0
+sample PH: E2E-001-PH-2026-0001
+sample WF: E2E-001-WF-2026-0001
