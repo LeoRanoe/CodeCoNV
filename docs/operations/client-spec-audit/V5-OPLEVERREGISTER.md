@@ -264,3 +264,25 @@ De vorige gate op `f8e1f9c` gaf 1 failure (`word-17-journeys` 17.2: de test klik
 - Nieuw verplicht: exacte locatie op Photos, ook bij snelle opname (D-59).
 - Geplande rapporten hebben een converter nodig (`REPORT_CONVERTER_URL`); zonder converter wachten leveringen zichtbaar.
 - Geen push, merge, deploy of echte ontvangers.
+
+## Klantreview-ronde 05-12-2026 (Rapid Verify)
+
+Startpunt `fba5226`; wijzigingen `bdce837` (twee ingangen, Bestekcontrole in drie stappen, inzending links / bron rechts, telefoonwissel), `8568ba2` en volgende (BOQ-item als bron met bron, status en artikel per rij; reviewproject; Nederlandse screenshots), `7ac56f5` (specs voor beide talen, alle breedtes, rolweigering). Documenten: `docs/operations/review/`.
+
+| Eis | Bewijs | Status |
+|---|---|---|
+| Twee ingangen "Te verifiëren werk" / "Bestekcontrole starten" + "Zoeken in projectdocumenten", NL en EN | `rapid-verify-boq-and-roles` (en, nl; mobiel, tablet, desktop) 6/6, geen zijwaartse scroll | bewezen op `7ac56f5` |
+| Drie stappen met "Nog nodig: ..." per stap | `v5-rapid-verify` 3/3 viewports, `compliance-viewer` desktop | bewezen |
+| Inzending links, bron rechts; telefoonwissel behoudt invoer | `compliance-viewer` (bounding box links < rechts; invoer blijft na wissel, 390 px) | bewezen (desktop-run met resize) |
+| BOQ-item als bron, per rij bron / status / artikel opgeslagen, `requirement_file_id` leeg | `rapid-verify-boq-and-roles` BOQ-test (desktop) | bewezen |
+| Tekeningen kiesbaar als bron | code; geen aparte test | open: aparte browsercontrole |
+| Account zonder verificatierecht: geen module, server weigert (42501) | `rapid-verify-boq-and-roles` 3/3 | bewezen |
+| Traag laden | `rapid-verify-delayed` (desktop; 0 en 3000 ms, geen layoutverschuiving) | bewezen |
+| UI-stabiliteit | `ui-stability-audit` desktop | bewezen (tablet/mobiel: in gate) |
+| Reviewproject, handleiding, klantbericht, checklist | `docs/operations/review/`, `seed-review-project.mjs`, `review-project-documents.spec.ts` | gebouwd; lokaal bruikbaar |
+
+### Volledige gate op `7ac56f5`
+
+Gestart 05-12-2026 16:02 (script: scratchpad `gate.sh`, kopie van `v5/gate-oplevering/gate.sh` plus `rapid-verify-boq-and-roles`). Tussenstand: lint, `test:design` 9/9, tsc, `npm test` 472/472 geslaagd. Resultaten volgen hieronder zodra de gate klaar is. Bij onderbreking: log `gate.log` in de scratchpad, eerstvolgende stap = de stap na de laatste regel in dat log; eerdere uitkomsten van oudere commits gelden niet.
+
+Open tot de gate klaar is: pgTAP, schone installatie, upgrade, alle browserbatches op alle breedtes, rapportuitvoer (Word, PDF, Excel, ZIP) via converter, geplande levering via outbox, A1-A17, G01-G10, 555 criteria, mockups 01-15. **Niet "gereed voor klantreview" gemarkeerd.**
