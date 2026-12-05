@@ -151,8 +151,8 @@ export function VerificationWorkspace({
     { id: "evidence", label: text("Evidence review", "Bewijs beoordelen"), count: queue.evidence.length },
     { id: "pending", label: text("Pending verification", "Wacht op verificatie"), count: queue.all.length },
     { id: "history", label: text("Verification history", "Verificatiehistorie"), count: historyQuery.data?.verifications.length },
-    { id: "specs", label: text("Check against specs", "Toetsen aan specificaties") },
-    { id: "compliance", label: text("Spec compliance check", "Bestekcontrole") },
+    { id: "specs", label: text("Search project documents", "Zoeken in projectdocumenten") },
+    { id: "compliance", label: text("Start spec compliance check", "Bestekcontrole starten") },
   ];
 
   const list = (items: QueueItem[], empty: string) => {
@@ -212,6 +212,19 @@ export function VerificationWorkspace({
     const todayDone = done.filter((row) => row.verified_at.slice(0, 10) === today);
     body = (
       <>
+        <div className="rapid-entries">
+          <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("pending")}>
+            <strong>{text("Work to verify", "Te verifiëren werk")}</strong>
+            <span>{text("Completed work, NCR corrections and contractor evidence waiting for you. Open an item, record the result and add a photo or comment.", "Afgerond werk, NCR-correcties en bewijs van de aannemer die op jou wachten. Open een item, leg het resultaat vast en voeg een foto of opmerking toe.")}</span>
+            <small>{queue.all.length} {text("waiting", "wachten")}</small>
+          </button>
+          <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("compliance")}>
+            <strong>{text("Start spec compliance check", "Bestekcontrole starten")}</strong>
+            <span>{text("Formally compare a submittal, delivery or inspection with the specification, then sign the result.", "Vergelijk een inzending, levering of inspectie formeel met het bestek en onderteken het resultaat.")}</span>
+            <small>{text("3 steps: source, compare, sign", "3 stappen: bron, vergelijken, ondertekenen")}</small>
+          </button>
+        </div>
+        <p className="portal-note"><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setSection("specs")}>{text("Search project documents", "Zoeken in projectdocumenten")}</button></p>
         <div className="portal-stats" role="list">
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.all.length}</span><span className="ui-stat__label">{text("Waiting for verification", "Wacht op verificatie")}</span></div>
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></div>

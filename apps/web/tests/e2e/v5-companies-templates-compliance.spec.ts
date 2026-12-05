@@ -132,7 +132,7 @@ test("Actions shows its follow-up count and lists an unresolved compliance check
   await actions.click();
   await openSection(page, /Follow-up per form/);
   const list = page.locator("[data-auto-actions]");
-  await expect(list.getByRole("tab", { name: /Spec compliance check/ })).toBeVisible();
+  await expect(list.getByRole("tab", { name: /Start spec compliance check/ })).toBeVisible();
   const row = list.locator("tbody tr").filter({ hasText: subject });
   await expect(row).toContainText("Spec compliance check");
   await expect(row).toContainText("Submitting contractor");

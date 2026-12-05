@@ -78,7 +78,7 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   await registerDocument(`Datasheet ${stamp}`, "submittal", ["Supplier datasheet", "Concrete strength class 35 MPa", "Reinforcement cover 45 mm", "Slump 70 mm"]);
 
   await page.locator(".sidebar").getByRole("button", { name: "Rapid Verify", exact: true }).click();
-  const complianceTab = page.getByRole("tab", { name: /Spec compliance check/i }).first();
+  const complianceTab = page.getByRole("tab", { name: /Start spec compliance check/i }).first();
   if (!(await complianceTab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
   await complianceTab.click();
   const check = page.locator(".spec-compliance");

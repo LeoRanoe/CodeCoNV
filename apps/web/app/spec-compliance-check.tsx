@@ -69,7 +69,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   canVerify: boolean;
 }) {
   const { language, locale, text } = useLanguage();
-  const documents = useMemo(() => projectFiles.filter((file) => file.category !== "photo" && file.category !== "drawing" && file.mime_type !== "image/jpeg"), [projectFiles]);
+  const documents = useMemo(() => projectFiles.filter((file) => file.category !== "photo" && file.mime_type !== "image/jpeg"), [projectFiles]);
   const [subjectId, setSubjectId] = useState("");
   // V5-10: what is checked: a submittal document, or a Materials Delivery / Inspection record with one of its attachments.
   const [subjectKind, setSubjectKind] = useState<"document" | "delivery" | "inspection">("document");
@@ -91,6 +91,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   /** The assistant proposed rows: the stored check says so, and says that a person confirmed them. */
   const [assisted, setAssisted] = useState(false);
   const [assistantMessage, setAssistantMessage] = useState("");
+  /** Phone: one document at a time; both panes stay mounted so the comparison keeps its place. */
+  const [shownPane, setShownPane] = useState<"submittal" | "bestek">("submittal");
 
   const fetchChecks = useCallback(async () => {
     return client.from("spec_compliance_checks")
@@ -145,6 +147,9 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const verdict = complianceVerdict(rows, comments) as keyof typeof overallLabels;
   const rowProblem = rows.some((row) => !row.parameter.trim());
   const ready = Boolean(subject && requirement && clause.trim() && rows.length && !rowProblem && signature?.image);
+  const missing1 = [!subject && text("submittal", "inzending"), !requirement && text("source", "bron"), !clause.trim() && text("section or clause", "artikel of paragraaf")].filter(Boolean) as string[];
+  const missing2 = [!rows.length || rowProblem ? text("a parameter on every row", "een parameter op elke rij") : "", rows.every((row) => !row.required.trim() && !row.submitted.trim()) ? text("required and submitted values", "vereiste en aangeboden waarden") : ""].filter(Boolean) as string[];
+  const missing3 = [!signature?.image && text("signature", "handtekening")].filter(Boolean) as string[];
   const stateLabel = (fileId: string | null) => {
     const file = projectFiles.find((item) => item.id === fileId);
     return file ? file.status : "";
@@ -301,6 +306,9 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       {canVerify ? (
         <div className="spec-compliance-form">
           {documents.length ? null : <p className="form-hint" role="status">{text("No specification or submittal documents yet. Register them under Project Documents with a type other than Drawing, then choose them here.", "Nog geen bestekken of inzendingen. Registreer ze onder Projectdocumenten met een ander type dan Tekening en kies ze dan hier.")}</p>}
+          <section className="compliance-step" aria-labelledby="cs-1">
+          <h3 id="cs-1">{text("1. Choose the submittal and the source", "1. Kies de inzending en de bron")}</h3>
+          <p className="form-hint" role="status">{missing1.length ? `${text("Still missing", "Nog nodig")}: ${missing1.join(", ")}` : text("Step 1 is complete.", "Stap 1 is compleet.")}</p>
           <div className="form-grid-2">
             <label className="form-field"><span>{text("What is checked", "Wat wordt gecontroleerd")}</span>
               <select value={subjectKind} onChange={(event) => { setSubjectKind(event.target.value as typeof subjectKind); setRecordId(""); setSubjectId(""); }}>
@@ -333,7 +341,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
                 </label>
               </>
             )}
-            <label className="form-field"><span>{text("Bestek / specification", "Bestek / specificatie")}</span>
+            <label className="form-field"><span>{text("Source: bestek, drawing or BOQ document", "Bron: bestek, tekening of BOQ-document")}</span>
               <select value={requirementId} onChange={(event) => setRequirementId(event.target.value)}><option value="">{text("Choose a document", "Kies een document")}</option>{documents.map(fileOption)}</select>
             </label>
             <label className="form-field"><span>{text("Material group (optional)", "Materiaalgroep (optioneel)")}</span>
@@ -347,12 +355,22 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
               {suggestedClause && !clause ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setClause(suggestedClause)}>{text(`Use last clause: ${suggestedClause}`, `Laatst gebruikt: ${suggestedClause}`)}</button> : null}
             </label>
           </div>
+          </section>
 
+          <section className="compliance-step" aria-labelledby="cs-2">
+          <h3 id="cs-2">{text("2. Compare each requirement", "2. Vergelijk per eis")}</h3>
+          <p className="form-hint" role="status">{missing2.length ? `${text("Still missing", "Nog nodig")}: ${missing2.join(", ")}` : text("Step 2 is complete.", "Stap 2 is compleet.")}</p>
           {subject && requirement ? (
-            <div className="compliance-viewer" data-compliance-viewer>
-              <ComplianceDocumentPane client={client} file={requirement} label={text("Bestek / specification", "Bestek / specificatie")} />
-              <ComplianceDocumentPane client={client} file={subject} label={text("Submittal", "Inzending")} page={viewPage} />
+            <>
+            <div className="compliance-pane-switch" role="group" aria-label={text("Document shown", "Getoond document")}>
+              <button type="button" className={`ui-button ui-button--${shownPane === "submittal" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "submittal"} onClick={() => setShownPane("submittal")}>{text("Submittal", "Inzending")}</button>
+              <button type="button" className={`ui-button ui-button--${shownPane === "bestek" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "bestek"} onClick={() => setShownPane("bestek")}>{text("Source (bestek)", "Bron (bestek)")}</button>
             </div>
+            <div className="compliance-viewer" data-compliance-viewer data-shown={shownPane}>
+              <div className="compliance-pane compliance-pane--submittal"><ComplianceDocumentPane client={client} file={subject} label={text("Submittal", "Inzending")} page={viewPage} /></div>
+              <div className="compliance-pane compliance-pane--bestek"><ComplianceDocumentPane client={client} file={requirement} label={text("Bestek / specification", "Bestek / specificatie")} /></div>
+            </div>
+            </>
           ) : null}
           <div className="compliance-assistant">
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !subject || !requirement} onClick={() => void suggestRows()} data-compliance-assistant>
@@ -384,6 +402,11 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
             ) : null}
           </div>
 
+          </section>
+
+          <section className="compliance-step" aria-labelledby="cs-3">
+          <h3 id="cs-3">{text("3. Review and sign", "3. Beoordelen en ondertekenen")}</h3>
+          <p className="form-hint" role="status">{missing3.length ? `${text("Still missing", "Nog nodig")}: ${missing3.join(", ")}` : text("Ready to sign.", "Klaar om te ondertekenen.")}</p>
           <label className="form-field"><span>{text("Comments on the whole check", "Opmerkingen bij de hele controle")}</span><textarea rows={2} maxLength={2000} value={comments} onChange={(event) => setComments(event.target.value)} /></label>
           <p className={`spec-compliance-verdict ${verdict}`} role="status"><strong>{text("Overall result", "Totaalresultaat")}:</strong> {text(overallLabels[verdict].en, overallLabels[verdict].nl)}</p>
           <SignatureField
@@ -398,9 +421,11 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !ready} onClick={() => void save()}>
             {busy ? <Loader2 className="spin" size={15} /> : <CheckCircle2 size={15} />} {text("Sign and store the check", "Controle ondertekenen en bewaren")}
           </button>
+          </section>
         </div>
       ) : <p className="form-helper">{text("Only a verifier can record a compliance check.", "Alleen een verificateur kan een bestekcontrole vastleggen.")}</p>}
 
+      {saved ? <p className="operation-alert" role="status">{saved.check_number} · {text(overallLabels[saved.overall_result].en, overallLabels[saved.overall_result].nl)}{saved.overall_result === "does_not_comply" ? ` · ${text("choose a follow-up below", "kies hieronder een vervolgactie")}` : saved.overall_result === "complies_with_comments" ? ` · ${text("stays in Actions until resolved", "blijft in Acties tot opgelost")}` : ""}</p> : null}
       {saved && saved.overall_result === "does_not_comply" && !saved.follow_up_finding_id ? (
         <div className="operation-alert warning"><AlertTriangle size={17} /><div><strong>{text("Does not comply", "Voldoet niet")}</strong><span>{saved.check_number}</span></div>
           {followUpActions(saved)}

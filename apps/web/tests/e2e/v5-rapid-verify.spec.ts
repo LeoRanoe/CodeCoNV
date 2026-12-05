@@ -67,7 +67,7 @@ async function api() {
 
 async function openCompliance(page: Page) {
   await openModule(page, "Rapid Verify");
-  const tab = page.getByRole("tab", { name: /Spec compliance check/i }).first();
+  const tab = page.getByRole("tab", { name: /Start spec compliance check/i }).first();
   if (!(await tab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
   await tab.click();
   const check = page.locator(".spec-compliance");

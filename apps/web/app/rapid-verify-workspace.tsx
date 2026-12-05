@@ -340,8 +340,8 @@ export function RapidVerifyHome({ projectName, projectFiles = [], client, projec
   return (
     <div className="rapid-verify-home">
       {only ? null : <div className="rapid-verify-switch" role="tablist" aria-label={text("Rapid Verify", "Rapid Verify")}>
-        <button className={`ui-button ui-button--${view === "sources" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "sources"} onClick={() => setView("sources")}>{text("Search project documents", "Projectdocumenten doorzoeken")}</button>
-        <button className={`ui-button ui-button--${view === "compliance" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "compliance"} onClick={() => setView("compliance")}>{text("Spec compliance check", "Bestekcontrole")}</button>
+        <button className={`ui-button ui-button--${view === "sources" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "sources"} onClick={() => setView("sources")}>{text("Search project documents", "Zoeken in projectdocumenten")}</button>
+        <button className={`ui-button ui-button--${view === "compliance" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "compliance"} onClick={() => setView("compliance")}>{text("Start spec compliance check", "Bestekcontrole starten")}</button>
       </div>}
       {view === "sources"
         ? <RapidVerifyWorkspace projectName={projectName} projectFiles={projectFiles} client={client} />

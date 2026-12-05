@@ -104,7 +104,7 @@ for (const size of sizes) {
     await step("rapid verify compliance", async () => {
       await nav("verify");
       await page.locator(".section-nav__trigger").first().click();
-      await page.getByRole("tab", { name: /Spec compliance check/i }).first().click();
+      await page.getByRole("tab", { name: /Start spec compliance check/i }).first().click();
       await shoot("16-rapid-verify-compliance", { full: true });
     });
     await step("project documents", async () => { await nav("projectdocs"); await shoot("17-project-documents", { full: true }); });
