@@ -1,0 +1,3 @@
+  12 skipped
+  120 passed (37.9m)
+exit=0

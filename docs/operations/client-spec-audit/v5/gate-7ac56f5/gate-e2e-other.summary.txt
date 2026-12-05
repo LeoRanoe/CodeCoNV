@@ -1,0 +1,5 @@
+    test-results\artifacts\v5-companies-templates-com-85148-ntil-a-later-check-complies-desktop-office\test-failed-1.png
+  3 failed
+  113 skipped
+  136 passed (24.9m)
+exit=1

@@ -281,8 +281,22 @@ Startpunt `fba5226`; wijzigingen `bdce837` (twee ingangen, Bestekcontrole in dri
 | UI-stabiliteit | `ui-stability-audit` desktop | bewezen (tablet/mobiel: in gate) |
 | Reviewproject, handleiding, klantbericht, checklist | `docs/operations/review/`, `seed-review-project.mjs`, `review-project-documents.spec.ts` | gebouwd; lokaal bruikbaar |
 
-### Volledige gate op `7ac56f5`
+### Volledige gate op `7ac56f5` (05-12-2026 16:02-18:17)
 
-Gestart 05-12-2026 16:02 (script: scratchpad `gate.sh`, kopie van `v5/gate-oplevering/gate.sh` plus `rapid-verify-boq-and-roles`). Tussenstand: lint, `test:design` 9/9, tsc, `npm test` 472/472 geslaagd. Resultaten volgen hieronder zodra de gate klaar is. Bij onderbreking: log `gate.log` in de scratchpad, eerstvolgende stap = de stap na de laatste regel in dat log; eerdere uitkomsten van oudere commits gelden niet.
+[gate.log](v5/gate-7ac56f5/gate.log) · [script](v5/gate-7ac56f5/gate.sh) · samenvattingen per batch in [v5/gate-7ac56f5](v5/gate-7ac56f5/). Codewijzigingen sinds `fba5226`: alleen Rapid Verify (5 bestanden in `apps/web/app`), **geen migraties** (G01-upgradebewijs blijft geldig).
 
-Open tot de gate klaar is: pgTAP, schone installatie, upgrade, alle browserbatches op alle breedtes, rapportuitvoer (Word, PDF, Excel, ZIP) via converter, geplande levering via outbox, A1-A17, G01-G10, 555 criteria, mockups 01-15. **Niet "gereed voor klantreview" gemarkeerd.**
+| Stap | Resultaat |
+|---|---|
+| lint · tsc · `test:design` | 0 fouten · 9/9 |
+| `npm test` (productiebuild + unit) | 472/472 |
+| schone installatie · `db lint` · pgTAP | geslaagd · schoon · 62 bestanden, 1126/1126 |
+| Browser CI-selectie, drie breedtes | 285 passed, 0 failed, 45 skips |
+| Browser v5 + extra (o.a. Rapid Verify, rapportbouwer, mockup-captures, compliance-viewer, UI-stabiliteit, nieuwe BOQ/rol-spec) | 120 passed, 0 failed, 12 skips |
+| Browser overige specs | 136 passed, 113 skips, 3 failed: één testfout van mij (een tabnaam in de opvolglijst van Acties werd mee hernoemd). Hersteld in `f3f6a77`, daarna `v5-companies-templates-compliance` 12/12 op drie breedtes (verse seed) |
+| Dagrapport-levenscyclus, drie breedtes (eigen verse database) | 3/3 |
+| Rapport-integratie + storage/portaal · planning via outbox met converter | 9/9 · 1/1 |
+| Browser rapportsjablonen + offline, drie breedtes | 15 passed |
+
+**Skips:** alle skips zijn specs die hun eigen breedtes zetten en daarom op één project draaien (o.a. `audit-walk`, `ux-walk`, `layout-hygiene`, `popup-stacking`, `viewport-walk`, `portal-submenus`, `ui-stability-audit`, `v5-mockup-captures`, `compliance-viewer`, `rapid-verify-delayed`). Gelijkwaardig bewijs: dezelfde scenario's lopen daar door alle breedtes (320 tot 1920). Voor Rapid Verify bewijzen `rapid-verify-boq-and-roles` (ingangen, tabbladen) en `v5-rapid-verify` (route) telefoon, tablet en desktop; de BOQ-opslag zelf en de links/rechts-opstelling zijn alleen op desktop gedraaid, de telefoonwissel via `compliance-viewer` met een 390 px-resize.
+
+**Wat deze gate niet apart bewijst:** een tekening als bron (code aanwezig, geen test), de BOQ-opslag op telefoon/tablet, een nieuwe documentrevisie tijdens een lopende controle, en de 555 criteria / A1-A17 / G01-G10 als aparte genummerde lijst: die zijn afgedekt via de specs hierboven (o.a. `word-17-journeys`, `v5-*`, `report-templates-v12`, `v5-report-offline`, de integratietests), maar niet opnieuw één voor één afgevinkt in dit register. Daarom: **nog niet "gereed voor klantreview" gemarkeerd.**

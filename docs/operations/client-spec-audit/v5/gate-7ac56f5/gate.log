@@ -1,0 +1,81 @@
+commit 7ac56f5524407ef31516e9a3ce6f8d58f9f1c1b4 dirty outside docs=0 (docs: 73)
+== 16:02:50 lint
+exit=0
+== 16:03:50 test:design
+exit=0
+ℹ pass 9
+ℹ fail 0
+== 16:03:52 tsc
+exit=0
+== 16:04:00 npm test (build + unit)
+exit=0
+ℹ tests 472
+ℹ pass 472
+ℹ fail 0
+== 16:04:28 db reset (clean install)
+exit=0
+== 16:05:28 db lint
+exit=0
+{"results":[],"message":"db lint"}
+== 16:05:35 pgTAP
+exit=0
+Files=62, Tests=1126, 50 wallclock secs ( 0.58 usr  0.15 sys +  0.76 cusr  0.41 csys =  1.90 CPU)
+Result: PASS
+== 16:06:31 seed main fixtures
+fixtures exit=0
+demo exit=0
+media exit=0
+== 16:06:55 serve (build + start on 3290, fake Blob 3631)
+app http=200
+== 16:07:19 browser: CI selection (all viewports)
+
+  45 skipped
+  285 passed (38.8m)
+exit=0
+== 16:46:15 browser: v5 and required extra specs
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  12 skipped
+  120 passed (37.9m)
+exit=0
+== 17:29:22 browser: every other spec file (full suite)
+  113 skipped
+  3 did not run
+  136 passed (24.9m)
+exit=1
+== 17:59:30 browser: day-report-lifecycle on desktop-office (fresh database)
+reset exit=0
+fixtures exit=0
+
+  1 passed (16.3s)
+exit=0
+== 18:03:08 browser: day-report-lifecycle on tablet-field (fresh database)
+reset exit=0
+fixtures exit=0
+
+  1 passed (15.7s)
+exit=0
+== 18:06:34 browser: day-report-lifecycle on mobile-field (fresh database)
+reset exit=0
+fixtures exit=0
+
+  1 passed (20.4s)
+exit=0
+== 18:09:59 phase B: reset + report-v12 seed
+exit=0
+report seed exit=0
+== 18:11:03 report integration + storage/portal tests
+exit=0
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+== 18:11:24 report schedule test (converter down, retry, outbox)
+exit=0
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+== 18:11:30 browser: report specs (report seed accounts)
+  ok 15 [desktop-office] › tests\e2e\v5-report-offline.spec.ts:42:1 › G06 an offline report request survives a failure and a reload and is made once (9.1s)
+
+  15 passed (3.4m)
+exit=0
+== 18:16:58 done
