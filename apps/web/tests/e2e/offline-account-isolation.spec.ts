@@ -24,6 +24,18 @@ test.skip(!configured, "Two fixture accounts are required (tests/e2e/seed-local-
 type StoreDump = Record<string, Array<{ id: string; ownerUserId?: string; title?: string }>>;
 
 async function dumpOfflineStores(page: Page): Promise<StoreDump> {
+  // The service worker that takes over reloads the page once (providers.tsx); a read caught by that reload is retried.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await readOfflineStores(page);
+    } catch (error) {
+      if (attempt >= 2 || !/Execution context was destroyed/.test(String(error))) throw error;
+      await page.waitForLoadState("load");
+    }
+  }
+}
+
+async function readOfflineStores(page: Page): Promise<StoreDump> {
   return page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("codeco-field-v1");

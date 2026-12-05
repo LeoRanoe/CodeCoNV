@@ -74,7 +74,7 @@ for P in desktop-office tablet-field mobile-field; do
 done
 
 step "phase B: reset + report-v12 seed"
-cd "$W"; npx --yes supabase@2.109.1 db reset > "$S/gate-reset2.log" 2>&1; echo "exit=$?" >> "$LOG"
+cd "$W"; rc=1; for try in 1 2 3; do npx --yes supabase@2.109.1 db reset > "$S/gate-reset2.log" 2>&1 && { rc=0; break; }; echo "reset try $try failed: $(grep -m1 -i "error\|not ready" "$S/gate-reset2.log")" >> "$LOG"; sleep 30; done; echo "exit=$rc" >> "$LOG"
 waitauth
 cd "$W/apps/web"
 REPORT_SEED_OUT="$S/report-seed.json" node tests/fixtures/report-v12/seed-db.mjs > "$S/report-seed.log" 2>&1; echo "report seed exit=$?" >> "$LOG"

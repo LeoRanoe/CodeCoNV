@@ -26,9 +26,17 @@ export async function openSavedRecords(page: Page) {
   const fold = page.locator("details.saved-records-fold").first();
   // The module may still be loading; give the bar a moment to appear before deciding.
   await fold.waitFor({ state: "attached", timeout: 15_000 }).catch(() => undefined);
-  if (!(await fold.count())) return;
-  if (await fold.evaluate((element) => (element as HTMLDetailsElement).open)) return;
-  await fold.locator("summary").click();
+  // The form, and the fold with it, can close just after it was counted (a save that comes back): look again then.
+  for (let attempt = 0; ; attempt += 1) {
+    if (!(await fold.count())) return;
+    if (await fold.evaluate((element) => (element as HTMLDetailsElement).open).catch(() => false)) return;
+    try {
+      await fold.locator("summary").click({ timeout: 10_000 });
+      return;
+    } catch (error) {
+      if (attempt >= 2) throw error;
+    }
+  }
 }
 
 /**
