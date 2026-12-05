@@ -12,7 +12,7 @@ import { proposeComplianceRows } from "@/lib/verification/compliance-assistant.m
 import { complianceRowResults, complianceVerdict, flagSupersededChecks } from "@/lib/verification/spec-compliance.mjs";
 import { createFinding, type FileRecord } from "@/lib/supabase/operations";
 
-type ComplianceRow = { parameter: string; required: string; submitted: string; result: "complies" | "does_not_comply" | "not_stated" | "not_applicable"; comment: string; page: string };
+type ComplianceRow = { parameter: string; required: string; submitted: string; result: "complies" | "does_not_comply" | "not_stated" | "not_applicable"; comment: string; page: string; /** Stored with each row: the source, its status at signing and the clause. */ source?: string; source_status?: string; reference?: string };
 
 type StoredCheck = {
   id: string;
@@ -36,7 +36,7 @@ type StoredCheck = {
 };
 
 /** V5-10 · Word §10.1: "a Materials Delivery / Inspection record with its attachments" can be the subject of a check. */
-export type ComplianceRecord = { kind: "delivery" | "inspection"; id: string; label: string; materialGroup?: string; fileIds: string[] };
+export type ComplianceRecord = { kind: "delivery" | "inspection" | "boq"; id: string; label: string; materialGroup?: string; fileIds: string[]; /** BOQ item: the line text the submittal is compared with. */ text?: string };
 type RequirementList = { id: string; material_group: string; version: number; rows: Array<{ parameter: string; required: string }> };
 
 const resultLabels = {
@@ -77,6 +77,9 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const [requirementList, setRequirementList] = useState<RequirementList | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [requirementId, setRequirementId] = useState("");
+  // §10.1: the source is a bestek or drawing document, or a BOQ item of the project.
+  const [sourceKind, setSourceKind] = useState<"document" | "boq">("document");
+  const [boqId, setBoqId] = useState("");
   const [clause, setClause] = useState("");
   const [materialGroup, setMaterialGroup] = useState("");
   const [rows, setRows] = useState<ComplianceRow[]>([emptyRow()]);
@@ -143,11 +146,13 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     if (result.error) { setError(result.error.message); return; }
     setRequirementList(result.data as RequirementList);
   };
-  const requirement = documents.find((file) => file.id === requirementId);
+  const boqItem = sourceKind === "boq" ? records.find((item) => item.kind === "boq" && item.id === boqId) : undefined;
+  const requirement = sourceKind === "document" ? documents.find((file) => file.id === requirementId) : undefined;
+  const source = requirement ?? boqItem;
   const verdict = complianceVerdict(rows, comments) as keyof typeof overallLabels;
   const rowProblem = rows.some((row) => !row.parameter.trim());
-  const ready = Boolean(subject && requirement && clause.trim() && rows.length && !rowProblem && signature?.image);
-  const missing1 = [!subject && text("submittal", "inzending"), !requirement && text("source", "bron"), !clause.trim() && text("section or clause", "artikel of paragraaf")].filter(Boolean) as string[];
+  const ready = Boolean(subject && source && clause.trim() && rows.length && !rowProblem && signature?.image);
+  const missing1 = [!subject && text("submittal", "inzending"), !source && text("source", "bron"), !clause.trim() && text("section or clause", "artikel of paragraaf")].filter(Boolean) as string[];
   const missing2 = [!rows.length || rowProblem ? text("a parameter on every row", "een parameter op elke rij") : "", rows.every((row) => !row.required.trim() && !row.submitted.trim()) ? text("required and submitted values", "vereiste en aangeboden waarden") : ""].filter(Boolean) as string[];
   const missing3 = [!signature?.image && text("signature", "handtekening")].filter(Boolean) as string[];
   const stateLabel = (fileId: string | null) => {
@@ -187,7 +192,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const setRow = (index: number, patch: Partial<ComplianceRow>) => setRows((current) => current.map((row, position) => (position === index ? { ...row, ...patch } : row)));
 
   const save = async () => {
-    if (!ready || !subject || !requirement || !signature) return;
+    if (!ready || !subject || !source || !signature) return;
     setBusy(true);
     setError("");
     const result = await client.rpc("record_spec_compliance_check", {
@@ -196,11 +201,11 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       p_subject_file_id: subject.id,
       p_subject_record_id: subjectKind === "document" ? null : recordId || null,
       p_subject_label: `${record ? `${record.label} · ` : ""}${subject.original_name}${subject.document_code ? ` · ${subject.document_code}` : ""}`.slice(0, 240),
-      p_requirement_file_id: requirement.id,
-      p_requirement_label: `${requirement.original_name}${requirement.document_code ? ` · ${requirement.document_code}` : ""}`,
+      p_requirement_file_id: requirement?.id ?? null,
+      p_requirement_label: requirement ? `${requirement.original_name}${requirement.document_code ? ` · ${requirement.document_code}` : ""}` : `BOQ ${boqItem!.label}`.slice(0, 240),
       p_clause: clause.trim(),
       p_material_group: materialGroup.trim() || null,
-      p_rows: rows.map((row) => ({ ...row, parameter: row.parameter.trim() })),
+      p_rows: rows.map((row) => ({ ...row, parameter: row.parameter.trim(), source: requirement ? `${requirement.original_name}${requirement.document_code ? ` · ${requirement.document_code}` : ""}` : `BOQ ${boqItem!.label}`, source_status: requirement?.status ?? "boq", reference: clause.trim() })),
       p_comments: comments.trim() || null,
       p_proposed_by_assistant: assisted,
       p_signed_by: signature.name,
@@ -341,9 +346,24 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
                 </label>
               </>
             )}
-            <label className="form-field"><span>{text("Source: bestek, drawing or BOQ document", "Bron: bestek, tekening of BOQ-document")}</span>
-              <select value={requirementId} onChange={(event) => setRequirementId(event.target.value)}><option value="">{text("Choose a document", "Kies een document")}</option>{documents.map(fileOption)}</select>
+            <label className="form-field"><span>{text("Kind of source", "Soort bron")}</span>
+              <select value={sourceKind} onChange={(event) => { setSourceKind(event.target.value as typeof sourceKind); setRequirementId(""); setBoqId(""); }}>
+                <option value="document">{text("Bestek or drawing (document)", "Bestek of tekening (document)")}</option>
+                <option value="boq">{text("BOQ item", "BOQ-item")}</option>
+              </select>
             </label>
+            {sourceKind === "document" ? (
+              <label className="form-field"><span>{text("Source: bestek, drawing or BOQ document", "Bron: bestek, tekening of BOQ-document")}</span>
+                <select value={requirementId} onChange={(event) => setRequirementId(event.target.value)}><option value="">{text("Choose a document", "Kies een document")}</option>{documents.map(fileOption)}</select>
+              </label>
+            ) : (
+              <label className="form-field"><span>{text("BOQ item", "BOQ-item")}</span>
+                <select value={boqId} onChange={(event) => setBoqId(event.target.value)}>
+                  <option value="">{records.some((item) => item.kind === "boq") ? text("Choose a BOQ item", "Kies een BOQ-item") : text("This project has no BOQ items yet", "Dit project heeft nog geen BOQ-items")}</option>
+                  {records.filter((item) => item.kind === "boq").map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+            )}
             <label className="form-field"><span>{text("Material group (optional)", "Materiaalgroep (optioneel)")}</span>
               <input value={materialGroup} maxLength={120} onChange={(event) => setMaterialGroup(event.target.value)} />
               {requirementList ? (
@@ -360,7 +380,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
           <section className="compliance-step" aria-labelledby="cs-2">
           <h3 id="cs-2">{text("2. Compare each requirement", "2. Vergelijk per eis")}</h3>
           <p className="form-hint" role="status">{missing2.length ? `${text("Still missing", "Nog nodig")}: ${missing2.join(", ")}` : text("Step 2 is complete.", "Stap 2 is compleet.")}</p>
-          {subject && requirement ? (
+          {subject && source ? (
             <>
             <div className="compliance-pane-switch" role="group" aria-label={text("Document shown", "Getoond document")}>
               <button type="button" className={`ui-button ui-button--${shownPane === "submittal" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "submittal"} onClick={() => setShownPane("submittal")}>{text("Submittal", "Inzending")}</button>
@@ -368,7 +388,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
             </div>
             <div className="compliance-viewer" data-compliance-viewer data-shown={shownPane}>
               <div className="compliance-pane compliance-pane--submittal"><ComplianceDocumentPane client={client} file={subject} label={text("Submittal", "Inzending")} page={viewPage} /></div>
-              <div className="compliance-pane compliance-pane--bestek"><ComplianceDocumentPane client={client} file={requirement} label={text("Bestek / specification", "Bestek / specificatie")} /></div>
+              <div className="compliance-pane compliance-pane--bestek">{requirement ? <ComplianceDocumentPane client={client} file={requirement} label={text("Bestek / specification", "Bestek / specificatie")} /> : <section className="compliance-pane-boq"><h4>{text("BOQ item", "BOQ-item")}</h4><p><strong>{boqItem!.label}</strong></p><p>{boqItem!.text}</p></section>}</div>
             </div>
             </>
           ) : null}
@@ -376,7 +396,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !subject || !requirement} onClick={() => void suggestRows()} data-compliance-assistant>
               {text("Propose rows from the documents", "Rijen voorstellen uit de documenten")}
             </button>
-            {assistantMessage ? <p className="form-hint" role="status">{assistantMessage}</p> : <p className="form-hint">{text("The assistant reads figures with a unit (for example min. 500 MPa) and proposes a row for each. It only proposes; you decide.", "De assistent leest getallen met eenheid (bijvoorbeeld min. 500 MPa) en stelt per eis een rij voor. Hij stelt alleen voor; jij beslist.")}</p>}
+            {assistantMessage ? <p className="form-hint" role="status">{assistantMessage}</p> : <p className="form-hint">{sourceKind === "boq" ? text("Proposing rows needs a source document; with a BOQ item, type the rows yourself.", "Rijen voorstellen vraagt een brondocument; bij een BOQ-item vul je de rijen zelf in.") : text("The assistant reads figures with a unit (for example min. 500 MPa) and proposes a row for each. It only proposes; you decide.", "De assistent leest getallen met eenheid (bijvoorbeeld min. 500 MPa) en stelt per eis een rij voor. Hij stelt alleen voor; jij beslist.")}</p>}
           </div>
 
           <div className="spec-compliance-table" role="table" aria-label={text("Comparison table", "Vergelijkingstabel")}>

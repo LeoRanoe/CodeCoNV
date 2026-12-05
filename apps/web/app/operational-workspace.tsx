@@ -1257,6 +1257,13 @@ function complianceRecords(snapshot: OperationSnapshot) {
       materialGroup: String(((entry.details as { spec?: Record<string, unknown> } | null)?.spec?.material_group) ?? "") || undefined,
       fileIds: Array.from(new Set([...attached(entry.details), ...linked("register_entry", entry.id)])),
     })),
+    ...snapshot.registerEntries.filter((entry) => entry.register_type === "boq").map((entry) => ({
+      kind: "boq" as const,
+      id: entry.id,
+      label: `${entry.entry_number} · ${entry.title}`,
+      fileIds: [],
+      text: Object.entries(entry.details ?? {}).filter(([, value]) => typeof value === "string" || typeof value === "number").map(([key, value]) => `${key.replace(/_/g, " ")}: ${value}`).join(" · "),
+    })),
     ...snapshot.inspections.map((inspection) => ({
       kind: "inspection" as const,
       id: inspection.id,

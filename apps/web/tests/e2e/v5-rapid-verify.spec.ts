@@ -143,7 +143,7 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   await check.getByLabel("What is checked").selectOption("delivery");
   await pick(check.getByRole("combobox", { name: "Materials Delivery", exact: true }), `Ready-mix ${stamp}`);
   await pick(check.getByRole("combobox", { name: "Attachment of the record" }), `CERT-${stamp}`);
-  await pick(check.getByLabel(/Bestek \/ specification/), `BEST-${stamp}`);
+  await pick(check.getByLabel(/Source: bestek, drawing or BOQ/), `BEST-${stamp}`);
   await expect(check.getByLabel("Material group (optional)")).toHaveValue(group);
   await check.getByLabel("Section / clause").fill("Bestek § 4.3 Beton");
   await expect(page.locator(".compliance-viewer canvas")).toHaveCount(2, { timeout: 30_000 });
@@ -164,7 +164,7 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   check = await openCompliance(page);
   await check.getByLabel("What is checked").selectOption("document");
   await pick(check.getByLabel("Submittal / datasheet to check"), `SUB-${stamp}`);
-  await pick(check.getByLabel(/Bestek \/ specification/), `BEST-${stamp}`);
+  await pick(check.getByLabel(/Source: bestek, drawing or BOQ/), `BEST-${stamp}`);
   await check.getByLabel("Material group (optional)").fill(group);
   await check.locator("[data-requirement-list]").click();
   await expect(check.locator(".spec-compliance-row").first().getByLabel("Parameter")).toHaveValue("Strength class");
@@ -184,7 +184,7 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   check = await openCompliance(page);
   await check.getByLabel("What is checked").selectOption("document");
   await pick(check.getByLabel("Submittal / datasheet to check"), `SUB-${stamp}`);
-  await pick(check.getByLabel(/Bestek \/ specification/), `BEST-${stamp}`);
+  await pick(check.getByLabel(/Source: bestek, drawing or BOQ/), `BEST-${stamp}`);
   await check.getByLabel("Section / clause").fill("Bestek § 4.3 Beton");
   await fillRow(check, { parameter: "Strength class", required: "C30/37", submitted: "C25/30", result: "does_not_comply" });
   await signAndStore(page, check);
