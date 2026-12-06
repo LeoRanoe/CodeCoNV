@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { ComplianceDocumentPane } from "@/app/compliance-document-pane";
@@ -112,6 +113,22 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     return () => { alive = false; };
   }, [fetchChecks]);
 
+  /** The revision letter of every registered file, so a stored check names the revision that was really used. Read afresh on open and on focus: a revision may be approved meanwhile. */
+  const revisionQuery = useQuery({
+    queryKey: ["compliance-revisions", projectId, projectFiles.length],
+    queryFn: async () => {
+      const result = await client.from("project_document_revisions").select("file_id,revision,superseded_at").eq("project_id", projectId).limit(10000);
+      if (result.error) throw result.error;
+      return new Map(((result.data ?? []) as Array<{ file_id: string; revision: string; superseded_at: string | null }>).map((row) => [row.file_id, { revision: row.revision, superseded: Boolean(row.superseded_at) }] as const));
+    },
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  const revisions = revisionQuery.data ?? new Map<string, { revision: string; superseded: boolean }>();
+  const fileLabel = (file: FileRecord) => `${file.original_name}${file.document_code ? ` · ${file.document_code}` : ""}${revisions.get(file.id) ? ` · rev ${revisions.get(file.id)!.revision}` : ""}`;
+  // A replaced revision keeps its file; only the revision row says it was superseded.
+  const isSuperseded = (file: FileRecord | null | undefined) => Boolean(file && (file.status === "superseded" || revisions.get(file.id)?.superseded));
+
   // "The last used clause for the same material group is suggested."
   const suggestedClause = useMemo(() => {
     if (!materialGroup.trim()) return "";
@@ -155,11 +172,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const missing1 = [!subject && text("submittal", "inzending"), !source && text("source", "bron"), !clause.trim() && text("section or clause", "artikel of paragraaf")].filter(Boolean) as string[];
   const missing2 = [!rows.length || rowProblem ? text("a parameter on every row", "een parameter op elke rij") : "", rows.every((row) => !row.required.trim() && !row.submitted.trim()) ? text("required and submitted values", "vereiste en aangeboden waarden") : ""].filter(Boolean) as string[];
   const missing3 = [!signature?.image && text("signature", "handtekening")].filter(Boolean) as string[];
-  const stateLabel = (fileId: string | null) => {
-    const file = projectFiles.find((item) => item.id === fileId);
-    return file ? file.status : "";
-  };
-  const flagged = useMemo(() => (flagSupersededChecks as (checks: StoredCheck[], isSuperseded: (fileId: string) => boolean) => Array<{ check: StoredCheck; superseded: boolean }>)(checks, (fileId: string | null) => stateLabel(fileId) === "superseded"), [checks, projectFiles]); // eslint-disable-line react-hooks/exhaustive-deps
+  const supersededId = (fileId: string | null) => isSuperseded(projectFiles.find((item) => item.id === fileId));
+  const flagged = useMemo(() => (flagSupersededChecks as (checks: StoredCheck[], isSuperseded: (fileId: string) => boolean) => Array<{ check: StoredCheck; superseded: boolean }>)(checks, (fileId: string | null) => supersededId(fileId)), [checks, projectFiles, revisions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The assistant reads both documents here in the browser and proposes the rows; the supervisor confirms them. */
   const suggestRows = async () => {
@@ -200,12 +214,12 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       p_subject_kind: subjectKind,
       p_subject_file_id: subject.id,
       p_subject_record_id: subjectKind === "document" ? null : recordId || null,
-      p_subject_label: `${record ? `${record.label} · ` : ""}${subject.original_name}${subject.document_code ? ` · ${subject.document_code}` : ""}`.slice(0, 240),
+      p_subject_label: `${record ? `${record.label} · ` : ""}${fileLabel(subject)}`.slice(0, 240),
       p_requirement_file_id: requirement?.id ?? null,
-      p_requirement_label: requirement ? `${requirement.original_name}${requirement.document_code ? ` · ${requirement.document_code}` : ""}` : `BOQ ${boqItem!.label}`.slice(0, 240),
+      p_requirement_label: requirement ? fileLabel(requirement).slice(0, 240) : `BOQ ${boqItem!.label}`.slice(0, 240),
       p_clause: clause.trim(),
       p_material_group: materialGroup.trim() || null,
-      p_rows: rows.map((row) => ({ ...row, parameter: row.parameter.trim(), source: requirement ? `${requirement.original_name}${requirement.document_code ? ` · ${requirement.document_code}` : ""}` : `BOQ ${boqItem!.label}`, source_status: requirement?.status ?? "boq", reference: clause.trim() })),
+      p_rows: rows.map((row) => ({ ...row, parameter: row.parameter.trim(), source: requirement ? fileLabel(requirement) : `BOQ ${boqItem!.label}`, source_status: requirement ? (isSuperseded(requirement) ? "superseded" : requirement.status) : "boq", reference: clause.trim() })),
       p_comments: comments.trim() || null,
       p_proposed_by_assistant: assisted,
       p_signed_by: signature.name,
@@ -302,7 +316,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     : check.follow_up_kind === "ncr" || check.follow_up_finding_id ? text("NCR created", "NCR aangemaakt")
     : check.resolved_at ? `${text("Resolved", "Opgelost")}: ${check.resolution_note ?? ""}` : "";
 
-  const fileOption = (file: FileRecord) => <option value={file.id} key={file.id}>{file.original_name}{file.document_code ? ` · ${file.document_code}` : ""}{file.status === "superseded" ? ` (${text("superseded", "vervangen")})` : ""}</option>;
+  const fileOption = (file: FileRecord) => <option value={file.id} key={file.id}>{fileLabel(file)}{isSuperseded(file) ? ` (${text("superseded", "vervangen")})` : ""}</option>;
   const when = (stamp: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(stamp));
 
   return (
@@ -386,6 +400,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
               <button type="button" className={`ui-button ui-button--${shownPane === "submittal" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "submittal"} onClick={() => setShownPane("submittal")}>{text("Submittal", "Inzending")}</button>
               <button type="button" className={`ui-button ui-button--${shownPane === "bestek" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "bestek"} onClick={() => setShownPane("bestek")}>{text("Source (bestek)", "Bron (bestek)")}</button>
             </div>
+            {[subject, requirement].some((file) => isSuperseded(file)) ? <p className="field-warning" role="status">{text("A document in this check has been superseded by a newer revision. Check against the current revision unless you mean to use this one.", "Een document in deze controle is vervangen door een nieuwere revisie. Controleer tegen de actuele revisie, tenzij je dit document bewust gebruikt.")}</p> : null}
             <div className="compliance-viewer" data-compliance-viewer data-shown={shownPane}>
               <div className="compliance-pane compliance-pane--submittal"><ComplianceDocumentPane client={client} file={subject} label={text("Submittal", "Inzending")} page={viewPage} /></div>
               <div className="compliance-pane compliance-pane--bestek">{requirement ? <ComplianceDocumentPane client={client} file={requirement} label={text("Bestek / specification", "Bestek / specificatie")} /> : <section className="compliance-pane-boq"><h4>{text("BOQ item", "BOQ-item")}</h4><p><strong>{boqItem!.label}</strong></p><p>{boqItem!.text}</p></section>}</div>

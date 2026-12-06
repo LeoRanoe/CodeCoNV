@@ -26,6 +26,8 @@ type QueueItem = {
   buildingId: string | null;
   partyId: string | null;
   since: string | null;
+  locationNodeId?: string | null;
+  exactLocation?: string;
   sourceRecordType?: string;
   sourceRecordId?: string;
 };
@@ -132,13 +134,15 @@ export function VerificationWorkspace({
 
   const buildingName = (id: string | null) => buildings.find((item) => item.id === id)?.name ?? "";
   const partyName = (id: string | null) => parties.find((item) => item.id === id)?.name ?? "";
+  // Exact location on the source record; room or building when the record has none.
+  const placeOf = (item: QueueItem) => item.exactLocation || data.locationNodes.find((node) => node.id === item.locationNodeId)?.name || buildingName(item.buildingId);
   const canVerify = (item: QueueItem) => item.recordType === "finding" ? permissions.can("findings.verify")
     : item.recordType === "action" ? permissions.can("actions.manage")
       : item.recordType === "inspection" ? permissions.can("inspections.manage")
         : item.recordType === "portal_share" ? permissions.can("portal.share")
           : permissions.can("records.edit");
   const needle = search.trim().toLowerCase();
-  const filter = (items: QueueItem[]) => items.filter((item) => !needle || `${item.code} ${item.title} ${buildingName(item.buildingId)} ${partyName(item.partyId)}`.toLowerCase().includes(needle));
+  const filter = (items: QueueItem[]) => items.filter((item) => !needle || `${item.code} ${item.title} ${placeOf(item)} ${buildingName(item.buildingId)} ${partyName(item.partyId)}`.toLowerCase().includes(needle));
   const history = (historyQuery.data?.verifications ?? []).filter((row) => !needle || `${row.record_code ?? ""} ${row.comment ?? ""}`.toLowerCase().includes(needle));
   const today = new Date().toISOString().slice(0, 10);
 
@@ -164,7 +168,7 @@ export function VerificationWorkspace({
             <span className="portal-row-main">
               <span className="ui-list-row__code">{item.code} · {({ work: text("Work", "Werk"), ncr: "NCR / issue", action: text("Action", "Actie"), inspection: text("Inspection", "Inspectie"), evidence: text("Contractor evidence", "Bewijs aannemer") } as Record<string, string>)[item.kind]}</span>
               <span className="ui-list-row__title">{item.title}</span>
-              <span className="ui-list-row__meta">{[statusText(item.status, text), buildingName(item.buildingId), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
+              <span className="ui-list-row__meta">{[statusText(item.status, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="portal-row-side">
               {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}>{text("Open record", "Record openen")}</button> : null}
@@ -248,7 +252,7 @@ export function VerificationWorkspace({
       </header>
       <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
       <div className="portal-section">{body}</div>
-      {openItem ? <VerifyDialog client={client} projectId={projectId} item={openItem} buildingName={buildingName(openItem.buildingId)} defaultBuildingId={openItem.buildingId ?? buildings[0]?.id ?? ""} parties={parties} close={() => setOpenKey(null)} /> : null}
+      {openItem ? <VerifyDialog client={client} projectId={projectId} item={openItem} buildingName={placeOf(openItem)} defaultBuildingId={openItem.buildingId ?? buildings[0]?.id ?? ""} parties={parties} close={() => setOpenKey(null)} /> : null}
     </section>
   );
 }

@@ -119,3 +119,17 @@ test("F02: Works Completed leaves the verification queue once spec.inspection_st
   });
   assert.deepEqual(queue.work.map((item) => item.code), ["WC-1"]);
 });
+
+test("Rapid Verify carries the exact location of the source record, searchable apart from the title", () => {
+  const queue = buildVerificationQueue({
+    registerEntries: [
+      { id: "w1", register_type: "works_completed", entry_number: "WC-1", title: "Slab L2", status: "submitted", location_node_id: "n1", details: { spec: { exact_location: "  Grid   B-3 " } } },
+      { id: "w2", register_type: "works_completed", entry_number: "WC-2", title: "Slab L1", status: "submitted", details: {} },
+    ],
+    findings: [{ id: "f1", finding_number: "NCR-1", title: "Cover", status: "ready_for_verification", issue_management: { spec: { exact_location: "Grid C/4" } } }],
+  });
+  assert.equal(queue.work[0].exactLocation, "Grid B-3");
+  assert.equal(queue.work[0].locationNodeId, "n1");
+  assert.equal(queue.work[1].exactLocation, "", "no location on the record: the screen falls back to room or building");
+  assert.equal(queue.ncr[0].exactLocation, "Grid C/4");
+});

@@ -1,6 +1,6 @@
 # Handleiding reviewproject: Rapid Verify
 
-Deze handleiding hoort bij het synthetische reviewproject **CODECO Reviewproject (synthetisch)**. Alle gegevens zijn fictief. Inloggegevens staan niet in deze map; u krijgt ze via het afgesproken veilige kanaal. Log in als **Review Supervisor** (rol: hoofdtoezichthouder, mag verifiëren en ondertekenen).
+Deze handleiding hoort bij het synthetische reviewproject **CODECO Reviewproject (synthetisch)**. Alle gegevens zijn fictief. Inloggegevens staan niet in deze map; u krijgt ze via het afgesproken veilige kanaal. Welke account bij welke rol hoort, staat in `ACCOUNTS-NL.md`. Voor de Rapid Verify-route logt u in als **Review Supervisor** (rol: hoofdtoezichthouder, mag verifiëren en ondertekenen).
 
 Open daarna in de zijbalk **Rapid Verify**. Op een telefoon of tablet staat die onder de onderste balk, via **Meer**.
 
@@ -17,14 +17,14 @@ U ziet twee ingangen:
 
 Onder de ingangen staat **Zoeken in projectdocumenten**: een vraag stellen aan de projectbronnen of een tekst toetsen aan de bronpagina's.
 
-**Verwacht:** het project toont "1 wacht" bij Te verifiëren werk (*Funderingsbalk as B-3 gestort en afgewerkt*).
+**Verwacht:** het project toont "2 wachten" bij Te verifiëren werk: *Funderingsbalk gestort en afgewerkt* (locatie *Grid B-3*) en *Dekvloer begane grond afgewerkt (zonder locatie)*.
 
 ## 2. Te verifiëren werk
 
 ![Werklijst](screenshots/02-te-verifieren-werk.png)
 
-1. Kies **Te verifiëren werk**. Elk item toont het recordnummer, de locatie, de status en de knop **Verifiëren**. **Record openen** brengt u naar het bronrecord.
-2. Kies **Verifiëren**. Bekijk het bewijs (*RV-WERKBEWIJS*), kies een resultaat (Akkoord, Gedeeltelijk gereed, Verdere actie nodig of Afgekeurd) en voeg zo nodig een foto of opmerking toe. Bij een ander resultaat dan Akkoord is een opmerking verplicht en kunt u een gekoppelde vervolgactie aanmaken.
+1. Kies **Te verifiëren werk**. Elk item toont het recordnummer, de exacte locatie van het bronrecord (bijvoorbeeld *Grid B-3*; heeft het record die niet, dan de ruimte of het gebouw, en staat ook dat er niet, dan niets), de status en de knop **Verifiëren**. Zoek op **B-3**: het werkitem verschijnt ook al staat die tekst niet in de titel. **Record openen** brengt u naar het bronrecord.
+2. Kies **Verifiëren**. De locatie op de bouwplaats staat al ingevuld. Bekijk het bewijs (*RV-WERKBEWIJS*), kies een resultaat (Akkoord, Gedeeltelijk gereed, Verdere actie nodig of Afgekeurd) en voeg zo nodig een foto of opmerking toe. Bij een ander resultaat dan Akkoord is een opmerking verplicht en kunt u een gekoppelde vervolgactie aanmaken.
 3. Kies **Verificatie vastleggen**.
 
 **Verwacht:** het item verdwijnt uit de werklijst. Onder **Verificatiehistorie** staat de verificatie met resultaat, verificateur en locatie. Heeft u een vervolgactie aangemaakt, dan staat die onder **Acties** en meldt de historie "Vervolgactie aangemaakt".
@@ -38,7 +38,8 @@ U kiest zelf welke stappen u doorloopt; bij elke stap staat wat nog ontbreekt ("
 ![Stap 1](screenshots/03-stap-1-inzending-en-bron.png)
 
 - **Wat wordt gecontroleerd**: *Materiaallevering*, kies **Betonlevering A (certificaat C25/30)** en bij **Bijlage van de registratie** het certificaat *RV-CERT-A*.
-- **Soort bron**: *Bestek of tekening (document)*, kies *RV-BESTEK-01*. Wilt u tegen een BOQ-regel controleren, kies dan **BOQ-item**.
+- **Soort bron**: *Bestek of tekening (document)*, kies *RV-BESTEK-01* of de tekening *RV-TEKENING-01*. Wilt u tegen een BOQ-regel controleren, kies dan **BOQ-item** (*Constructiebeton funderingsbalken C30/37*).
+- Elk document toont zijn revisie (bijvoorbeeld *rev A*). Krijgt een bron een nieuwe, goedgekeurde revisie terwijl uw controle openstaat, dan staat er achter het document *(vervangen)* en verschijnt een melding boven de documenten; de bewaarde controle behoudt de revisie die u werkelijk gebruikte en meldt **Gebaseerd op vervangen revisie**.
 - **Artikel / paragraaf**: bijvoorbeeld *Bestek artikel 4.3 Beton*. Is er eerder een artikel gebruikt voor dezelfde materiaalgroep, dan stelt het scherm dat voor.
 
 ### Stap 2. Vergelijk per eis

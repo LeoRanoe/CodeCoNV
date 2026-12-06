@@ -94,6 +94,7 @@ test("the review project gets its documents, two deliveries, one work item and o
   await registerDocument("RV-BESTEK-01", "Bestek betonwerk (voorbeeld)", "specification", ["Artikel 4.3 Beton", "Sterkteklasse beton minimaal C30/37", "Dekking wapening minimaal 40 mm"]);
   await registerDocument("RV-CERT-A", "Certificaat betonlevering A (voorbeeld)", "submittal", ["Certificaat betonlevering A", "Sterkteklasse C25/30", "Dekking wapening 45 mm"]);
   await registerDocument("RV-CERT-B", "Certificaat betonlevering B (voorbeeld)", "submittal", ["Certificaat betonlevering B", "Sterkteklasse C30/37", "Dekking wapening 45 mm"]);
+  await registerDocument("RV-TEKENING-01", "Tekening funderingsbalken (voorbeeld)", "drawing", ["Tekening funderingsbalk as B-3", "Sterkteklasse beton C30/37", "Dekking wapening 40 mm"]);
   await registerDocument("RV-WERKBEWIJS", "Werkbewijs funderingsbalk as B-3 (voorbeeld)", "submittal", ["Werkbewijs funderingsbalk as B-3", "Gestort en afgewerkt, bekisting verwijderd"]);
 
   const fileId = async (number: string) => { const id = await known(number); if (!id) throw new Error(`${number} was not registered`); return id; };
@@ -107,7 +108,8 @@ test("the review project gets its documents, two deliveries, one work item and o
   const group = "Concrete & Precast";
   await entry("delivery", "Betonlevering A (certificaat C25/30)", { spec: { material_group: group }, attachment_files: [{ file_id: await fileId("RV-CERT-A"), name: "RV-CERT-A.pdf", kind: "certificate" }] }, "review-delivery-a");
   await entry("delivery", "Betonlevering B (certificaat C30/37)", { spec: { material_group: group }, attachment_files: [{ file_id: await fileId("RV-CERT-B"), name: "RV-CERT-B.pdf", kind: "certificate" }] }, "review-delivery-b");
-  await entry("works_completed", "Funderingsbalk as B-3 gestort en afgewerkt", { attachment_files: [{ file_id: await fileId("RV-WERKBEWIJS"), name: "RV-WERKBEWIJS.pdf", kind: "evidence" }] }, "review-work-1");
+  await entry("works_completed", "Funderingsbalk gestort en afgewerkt", { spec: { exact_location: "Grid B-3" }, attachment_files: [{ file_id: await fileId("RV-WERKBEWIJS"), name: "RV-WERKBEWIJS.pdf", kind: "evidence" }] }, "review-work-1");
+  await entry("works_completed", "Dekvloer begane grond afgewerkt (zonder locatie)", {}, "review-work-2");
   await page.reload();
 
   // One signed example check (delivery B complies) so the history shows a finished check.

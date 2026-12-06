@@ -33,6 +33,15 @@ const accounts = {
   supervisor: { email: "review-supervisor@codeco.test", name: "Review Supervisor", role: "supervisor", code: "lead_supervisor", password: password() },
   client: { email: "review-client@codeco.test", name: "Review Opdrachtgever", role: "client", password: password() },
   contractor: { email: "review-contractor@codeco.test", name: "Review Aannemer", role: "contractor", password: password() },
+  // Further official roles of the app, each on REVIEW-001 (code = the role code in public.roles).
+  inspector: { email: "review-inspecteur@codeco.test", name: "Review Inspecteur", role: "inspector", code: "supervisor", password: password() },
+  projectManager: { email: "review-pm@codeco.test", name: "Review Projectleider", role: "projectManager", code: "project_manager", password: password() },
+  hse: { email: "review-hse@codeco.test", name: "Review HSE", role: "hse", code: "quality_hse_manager", password: password() },
+  clientApprover: { email: "review-client-goedkeurder@codeco.test", name: "Review Opdrachtgever Goedkeurder", role: "clientApprover", code: "client_approver", password: password() },
+  contractorRep: { email: "review-aannemer-vertegenwoordiger@codeco.test", name: "Review Aannemer Vertegenwoordiger", role: "contractorRep", code: "contractor_representative", password: password() },
+  admin: { email: "review-beheer@codeco.test", name: "Review Projectbeheerder", role: "admin", code: "organization_admin", password: password() },
+  // No membership on REVIEW-001: it is a lead supervisor of REVIEW-002 only, to prove the project boundary.
+  outsider: { email: "review-buitenstaander@codeco.test", name: "Review Buitenstaander", role: "outsider", code: "lead_supervisor", password: password() },
 };
 const project = { code: "REVIEW-001", name: "CODECO Reviewproject (synthetisch)" };
 
@@ -89,9 +98,24 @@ const parties = (await supervisor.from("parties").select("id, party_type").eq("p
 const contractorParty = parties.find((party) => party.party_type === "contractor") ?? parties[0];
 const clientParty = parties.find((party) => party.party_type === "client");
 
-for (const [role, code] of [["client", "client"], ["contractor", "contractor"]]) {
+for (const [role, code] of [["client", "client"], ["contractor", "contractor"], ["inspector", "supervisor"], ["projectManager", "project_manager"], ["hse", "quality_hse_manager"], ["clientApprover", "client_approver"], ["contractorRep", "contractor_representative"]]) {
   check(`provision ${role}`, (await creator.rpc("provision_internal_user", { p_organization_id: org.id, p_user_id: ids[role], p_display_name: accounts[role].name, p_role_code: code, p_project_id: projectRow.id })).error);
 }
+check("provision admin", (await creator.rpc("provision_internal_user", { p_organization_id: org.id, p_user_id: ids.admin, p_display_name: accounts.admin.name, p_role_code: "organization_admin", p_project_id: null })).error);
+// A second project for the account that must not see REVIEW-001.
+let otherRow = (await creator.from("projects").select("id").eq("organization_id", org.id).eq("code", "REVIEW-002").maybeSingle()).data;
+if (!otherRow) {
+  check("create project 2", (await creator.rpc("create_project_workspace", {
+    p_organization_id: org.id, p_code: "REVIEW-002", p_name: "CODECO Reviewproject 2 (synthetisch, afscherming)", p_location: "Paramaribo (fictief)", p_client_name: "Opdrachtgever Review 2",
+    p_building_code: "HOOFD", p_building_name: "Hoofdgebouw", p_contractor_name: "Aannemer Review 2",
+  })).error);
+  otherRow = (await creator.from("projects").select("id").eq("organization_id", org.id).eq("code", "REVIEW-002").single()).data;
+}
+check("provision outsider", (await creator.rpc("provision_internal_user", { p_organization_id: org.id, p_user_id: ids.outsider, p_display_name: accounts.outsider.name, p_role_code: "lead_supervisor", p_project_id: otherRow.id })).error);
+if (contractorParty) {
+  for (const role of ["contractorRep"]) check(`link ${role}`, (await creator.rpc("set_project_member_portal_party", { p_project_id: projectRow.id, p_user_id: ids[role], p_party_id: contractorParty.id })).error);
+}
+if (clientParty) await creator.rpc("set_project_member_portal_party", { p_project_id: projectRow.id, p_user_id: ids.clientApprover, p_party_id: clientParty.id });
 if (contractorParty) check("link contractor", (await creator.rpc("set_project_member_portal_party", { p_project_id: projectRow.id, p_user_id: ids.contractor, p_party_id: contractorParty.id })).error);
 if (clientParty) await creator.rpc("set_project_member_portal_party", { p_project_id: projectRow.id, p_user_id: ids.client, p_party_id: clientParty.id });
 
