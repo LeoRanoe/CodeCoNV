@@ -1,6 +1,6 @@
 # Accounts van het reviewproject
 
-Alle accounts zijn synthetisch en alleen aangemaakt in de testomgeving. **Wachtwoorden staan niet in de repository.** Ze worden per opbouw gegenereerd en staan in `credentials.json` op de beheermachine (map `C:\Users\lrano\codeco-review-secrets\`, buiten de repository). Deel ze uitsluitend via het afgesproken veilige kanaal, per reviewer alleen het eigen account.
+Alle accounts zijn synthetisch en alleen aangemaakt in de testomgeving. **Wachtwoorden staan niet in de repository.** Ze worden per opbouw gegenereerd en staan in `credentials-staging.json` (reviewomgeving https://codeco-review.vercel.app) en `credentials.json` (alleen lokaal) op de beheermachine (map `C:\Users\lrano\codeco-review-secrets\`, buiten de repository). Deel ze uitsluitend via het afgesproken veilige kanaal, per reviewer alleen het eigen account.
 
 Project: **CODECO Reviewproject (synthetisch)** (REVIEW-001). Het account `review-buitenstaander` hoort alleen bij het tweede project (REVIEW-002) en bewijst de projectafscherming.
 

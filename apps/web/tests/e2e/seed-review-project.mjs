@@ -18,7 +18,8 @@ const url = process.env.CODECO_E2E_SUPABASE_URL ?? "http://127.0.0.1:54321";
 const publishableKey = process.env.CODECO_E2E_PUBLISHABLE_KEY;
 const secretKey = process.env.CODECO_E2E_SECRET_KEY;
 const host = new URL(url).hostname;
-if (!["127.0.0.1", "localhost", "[::1]"].includes(host) && !host.endsWith(".localhost")) {
+// The one non-local exception: an explicitly named non-production review project (CODECO_REVIEW_STAGING_HOST, never a production host).
+if (!["127.0.0.1", "localhost", "[::1]"].includes(host) && !host.endsWith(".localhost") && host !== process.env.CODECO_REVIEW_STAGING_HOST) {
   console.error(`Refusing to seed review data into a non-local Supabase project (${host}).`);
   process.exit(2);
 }
@@ -60,6 +61,16 @@ for (const account of Object.values(accounts)) {
   }
 }
 
+// CODECO_REVIEW_CREATE_OWNER=1 (empty environments): a separate owner creates the organisation, so the review supervisor stays project-scoped like in a live setup.
+const ownerMode = process.env.CODECO_REVIEW_CREATE_OWNER === "1";
+const owner = { email: "review-eigenaar@codeco.test", password: password() };
+if (ownerMode) {
+  const existingOwner = listed.data.users.find((user) => user.email === owner.email);
+  if (existingOwner) check("reset owner", (await admin.auth.admin.updateUserById(existingOwner.id, { password: owner.password })).error);
+  else check("create owner", (await admin.auth.admin.createUser({ email: owner.email, password: owner.password, email_confirm: true, user_metadata: { display_name: "Review Eigenaar" } })).error);
+  process.env.CODECO_REVIEW_ADMIN_EMAIL = owner.email;
+  process.env.CODECO_REVIEW_ADMIN_PASSWORD = owner.password;
+}
 const supervisor = createClient(url, publishableKey, options);
 check("sign in", (await supervisor.auth.signInWithPassword({ email: accounts.supervisor.email, password: accounts.supervisor.password })).error);
 let org = (await supervisor.from("organizations").select("id").eq("slug", "codeco-review").maybeSingle()).data;
@@ -71,7 +82,7 @@ if (org && adminEmail0 && adminPassword0 && adminEmail0 !== accounts.supervisor.
   check("admin sign in", (await creator.auth.signInWithPassword({ email: adminEmail0, password: adminPassword0 })).error);
 }
 if (!org) {
-  const first = await supervisor.rpc("bootstrap_organization", { p_name: "CODECO Review", p_slug: "codeco-review", p_display_name: accounts.supervisor.name });
+  const first = ownerMode ? { error: new Error("owner creates the organisation") } : await supervisor.rpc("bootstrap_organization", { p_name: "CODECO Review", p_slug: "codeco-review", p_display_name: accounts.supervisor.name });
   if (first.error) {
     // An environment that already has an organization: an existing administrator (CODECO_REVIEW_ADMIN_EMAIL / _PASSWORD) creates it
     // and adds the review supervisor to it.
@@ -129,5 +140,5 @@ const entry = async (type, title, details, key) => {
 await entry("boq", "Constructiebeton funderingsbalken C30/37", { description: "Constructiebeton sterkteklasse C30/37, funderingsbalken", unit: "m3", quantity: 42 }, "review-boq-1");
 
 const file = process.env.CODECO_REVIEW_CREDENTIALS ?? join(tmpdir(), "codeco-review-credentials.json");
-writeFileSync(file, JSON.stringify({ project: project.name, accounts: Object.fromEntries(Object.entries(accounts).map(([role, account]) => [role, { email: account.email, password: account.password }])) }, null, 2));
+writeFileSync(file, JSON.stringify({ project: project.name, accounts: Object.fromEntries(Object.entries(accounts).map(([role, account]) => [role, { email: account.email, password: account.password }])), ...(ownerMode ? { owner } : {}) }, null, 2));
 console.log(`Review project ${projectRow.id} ready. Credentials written to ${file} (outside the repository).`);

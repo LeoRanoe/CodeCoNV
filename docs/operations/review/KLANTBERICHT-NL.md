@@ -6,7 +6,7 @@ Beste [naam],
 
 U kunt de nieuwe Rapid Verify nu zelf proberen in het reviewproject "CODECO Reviewproject (synthetisch)". Alles daarin is fictief.
 
-Review-URL: [nog in te vullen: er is op dit moment geen geautoriseerde reviewomgeving, zie het opleveroverzicht].
+Review-URL: https://codeco-review.vercel.app (aparte reviewomgeving met alleen fictieve data; los van productie).
 
 Eerste klik: log in met uw eigen account uit `ACCOUNTS-NL.md` (wachtwoord via [afgesproken veilige kanaal]) en open in de zijbalk **Rapid Verify** (op een telefoon: **Meer**). Voor de rollen aannemer, opdrachtgever, Project Manager, HSE en beheerder zijn aparte accounts aangemaakt; de checklist zegt per scenario welk account u gebruikt.
 
