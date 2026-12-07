@@ -4,13 +4,12 @@ Status: **niet "gereed voor klantreview"**. De verplichte eisen zijn lokaal aang
 
 ## Versie
 - Branch `v5/oplevering`, worktree `D:/CodeCoNV-oplevering`.
-- Eindcommit: zie het opleverregister (`docs/operations/client-spec-audit/V5-OPLEVERREGISTER.md`, laatste sectie). Kandidaat voor de gate: `50e2602`. Alles is lokaal gecommit; niets is gepusht, samengevoegd of uitgerold.
+- Eindcommit: zie het opleverregister (`docs/operations/client-spec-audit/V5-OPLEVERREGISTER.md`, laatste sectie). Gate groen op `50e2602` (logs in `v5/gate-50e2602`); daarna alleen documentatie gewijzigd. Alles is lokaal gecommit; niets is gepusht, samengevoegd of uitgerold.
 
 ## Review-URL of toegangsblokkade
-- Er is geen geautoriseerde externe reviewomgeving bevestigd. Een uitrol, een tunnel of het delen van inloggegevens met de klant vraagt eerst uw toestemming; die is niet gegeven en niet aangenomen.
-- Lokaal draait de review op `http://127.0.0.1:3290` (alleen op deze machine). Dat is geldig voor een review aan deze computer (scherm delen of zelf klikken), niet voor externe toegang.
-- Het klantbericht (`KLANTBERICHT-NL.md`) heeft daarom nog een open plek voor de review-URL.
-- Beslissing nodig van u: reviewomgeving uitrollen (preview-uitrol met een aparte, niet-productie Supabase-database en Blob-opslag) of de review aan deze machine houden.
+- Er is nog geen externe review-URL. Wel voorbereid: het niet-productie Supabase-project `codeco-staging` is hersteld (actief, nog leeg) en de Vercel CLI is ingelogd.
+- Concrete blokkade: de uitrol heeft de service-sleutel van `codeco-staging` nodig (voor de app en het laden van de synthetische reviewdata). Die is bewust niet uit het dashboard gelezen. Zodra die sleutel in `C:/Users/lrano/codeco-review-secrets/staging.env` staat, volgen: migraties naar staging, alleen REVIEW-001/002 en de testaccounts laden, privé Blob-opslag, Vercel-preview (niet productie), inlogtest per rol, URL in `KLANTBERICHT-NL.md`.
+- Lokaal draait de review op `http://127.0.0.1:3290` (alleen op deze machine; geldig voor review aan deze computer, niet voor externe toegang).
 
 ## Accounts per rol
 Zie `ACCOUNTS-NL.md` (rol, testgebruikersnaam, project, eerste klik). Wachtwoorden staan in `C:\Users\lrano\codeco-review-secrets\credentials.json`, buiten de repository, en gaan alleen via het afgesproken veilige kanaal naar de reviewer.
