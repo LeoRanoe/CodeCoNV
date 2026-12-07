@@ -1,0 +1,171 @@
+
+Running 138 tests using 1 worker
+
+  ok   1 [mobile-field] › tests\e2e\camera-capture.spec.ts:70:1 › the issue form takes a camera JPEG whatever label the browser gives it (10.0s)
+  ok   2 [mobile-field] › tests\e2e\camera-capture.spec.ts:86:1 › a HEIC photo from the camera button is named instead of dropped (13.5s)
+  ok   3 [mobile-field] › tests\e2e\camera-capture.spec.ts:95:1 › the photo library saves approved formats and keeps the exact originals (49.7s)
+  ok   4 [mobile-field] › tests\e2e\camera-capture.spec.ts:145:1 › a photo stack is saved centrally and leaves nothing waiting on the device (8.8s)
+  ok   5 [mobile-field] › tests\e2e\camera-capture.spec.ts:163:1 › photos taken one after another are reviewed together and saved as separate photos (7.4s)
+  -    6 [mobile-field] › tests\e2e\compliance-viewer.spec.ts:53:1 › the bestek and the submittal open side by side and the assistant proposes rows
+  ok   7 [mobile-field] › tests\e2e\contractor-submission.spec.ts:37:1 › a contractor responds in its portal but cannot create a form (3.9s)
+  ok   8 [mobile-field] › tests\e2e\form-autosave.spec.ts:34:1 › an issue that is half filled in comes back after a reload and can be started over (10.6s)
+  ok   9 [mobile-field] › tests\e2e\period-report.spec.ts:50:1 › the period report PDF is Dutch, has a project head and a signature block (11.0s)
+  ok  10 [mobile-field] › tests\e2e\period-report.spec.ts:81:1 › Word 11.1 options: photos, signatures, sign-off log and records still open from before the period (9.0s)
+  ok  11 [mobile-field] › tests\e2e\period-report.spec.ts:115:1 › a stored photo is printed in the report as a thumbnail or large, and not at all when the option is none (16.3s)
+  ok  12 [mobile-field] › tests\e2e\period-report.spec.ts:154:1 › Word 11.1 structure: group by contractor, summary versus full and contractor responses, in PDF, Word and Excel (14.1s)
+1/7 jpg saved
+2/7 png saved
+3/7 webp saved
+4/7 gif saved
+5/7 heic saved
+6/7 heif saved
+7/7 avif saved
+  ok  13 [mobile-field] › tests\e2e\photo-formats.spec.ts:41:1 › each approved photo format is previewed, marked, saved, kept as the exact original and downloadable (41.3s)
+  -   14 [mobile-field] › tests\e2e\portal-submenus.spec.ts:56:1 › the Client Portal has its ten submenus and each one opens
+  -   15 [mobile-field] › tests\e2e\portal-submenus.spec.ts:64:1 › the Contractor Portal has its six submenus and each one opens
+  ok  16 [mobile-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:51:3 › the first screen of Rapid Verify has two clear entries (en) (3.3s)
+  ok  17 [mobile-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:51:3 › the first screen of Rapid Verify has two clear entries (nl) (3.2s)
+  -   18 [mobile-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:69:1 › a BOQ item is a source of a check and is stored with source, status and clause per row
+  ok  19 [mobile-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:130:1 › an account that may not verify is not offered Rapid Verify and the server refuses its check (2.6s)
+  ok  20 [mobile-field] › tests\e2e\rapid-verify-location-and-revision.spec.ts:60:1 › the worklist shows the exact location of the source record and finds it by that text (4.9s)
+  ok  21 [mobile-field] › tests\e2e\rapid-verify-location-and-revision.spec.ts:105:1 › a drawing and a BOQ item are sources of a check, and a new revision during the check shows the old source as superseded (17.1s)
+  -   22 [mobile-field] › tests\e2e\ui-stability-audit.spec.ts:190:1 › every screen holds still and nothing sits on top of anything else
+  ok  23 [mobile-field] › tests\e2e\v5-change-order-approval.spec.ts:43:1 › a supervisor submits a Change Order and another Project Manager approves it (3.4s)
+  ok  24 [mobile-field] › tests\e2e\v5-delivery-po.spec.ts:58:1 › a delivery takes supplier, material and the remaining quantity from a register purchase order (6.5s)
+  ok  25 [mobile-field] › tests\e2e\v5-link-first.spec.ts:75:1 › an NCR linked to an inspection takes its discipline, read-only (3.1s)
+  ok  26 [mobile-field] › tests\e2e\v5-link-first.spec.ts:90:1 › a discipline chosen before linking gives way to the inspection's (3.7s)
+  ok  27 [mobile-field] › tests\e2e\v5-location-area.spec.ts:86:1 › G02/G03 an area on a drawing with a grid fills the exact location and comes back; a drawing without a grid says so (21.4s)
+  ok  28 [mobile-field] › tests\e2e\v5-location-block.spec.ts:89:1 › an Issue takes building and level from the drawing and keeps its pin (16.3s)
+  -   29 [mobile-field] › tests\e2e\v5-mockup-captures.spec.ts:94:1 › every form opened from Workspace, captured empty and filled at the delivery widths, English and Dutch
+  ok  30 [mobile-field] › tests\e2e\v5-photo-record.spec.ts:53:1 › the Photos tile opens the Photos form; a saved photo is a PH record (10.0s)
+  ok  31 [mobile-field] › tests\e2e\v5-rapid-verify.spec.ts:98:1 › Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up (25.9s)
+  ok  32 [mobile-field] › tests\e2e\v5-report-builder.spec.ts:53:1 › the report builder filters by building and previews the records the files hold (9.1s)
+  ok  33 [mobile-field] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing (6.8s)
+  ok  34 [mobile-field] › tests\e2e\v5-report-single-record.spec.ts:41:1 › G08 Photos and Workforce records as Single record, in Reports and from the record (18.2s)
+  ok  35 [mobile-field] › tests\e2e\v5-scheduled-report.spec.ts:26:1 › a due schedule delivers its report once, built for the recipient (2.0s)
+  ok  36 [mobile-field] › tests\e2e\v5-signoff-location.spec.ts:97:1 › O1: the Location card ends in the exact location text on the seven forms, without a GPS map (8.3s)
+  ok  37 [mobile-field] › tests\e2e\v5-signoff-location.spec.ts:125:1 › O2: Materials Delivery, Lessons Learned and Agreements Made do not ask for a building (4.2s)
+  ok  38 [mobile-field] › tests\e2e\v5-signoff-location.spec.ts:143:3 › O3 and Send to app › O3: the agreement ends with three cards; the contractor is asked to sign in the portal (10.6s)
+  ok  39 [mobile-field] › tests\e2e\v5-signoff-location.spec.ts:186:3 › O3 and Send to app › Send to app: the contractor signs the agreement in the portal; the sign-off log keeps it (5.0s)
+  ok  40 [mobile-field] › tests\e2e\v5-state-proofs.spec.ts:84:1 › WC-VIS09: Works Completed asks what each inspection status needs and is signed by Supervision only (7.8s)
+  ok  41 [mobile-field] › tests\e2e\v5-state-proofs.spec.ts:117:1 › LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log and in a report filtered to it (17.2s)
+  ok  42 [mobile-field] › tests\e2e\v5-state-proofs.spec.ts:154:1 › INC-VIS09: injury data is seen by HSE management only, also when reopened, in the Form Log and its export (21.8s)
+  ok  43 [mobile-field] › tests\e2e\v5-state-proofs.spec.ts:237:1 › EIND-03: every form's Form Log opens, lists the saved records of its form and exports them (7.5s)
+  ok  44 [mobile-field] › tests\e2e\v5-technical-prompts.spec.ts:42:1 › Works ongoing asks the activity's technical fields, calculates the Result and stores it (16.6s)
+  ok  45 [mobile-field] › tests\e2e\v5-workforce-incident.spec.ts:53:1 › Workforce: discipline, contractor and number rows, a total, and the WF Record ID after submitting (7.3s)
+  ok  46 [mobile-field] › tests\e2e\v5-workforce-incident.spec.ts:82:1 › HSE Incident: Level 1-5 suggested from the injury and kept when corrected; numbered INC (15.5s)
+  ok  47 [tablet-field] › tests\e2e\camera-capture.spec.ts:70:1 › the issue form takes a camera JPEG whatever label the browser gives it (3.9s)
+  ok  48 [tablet-field] › tests\e2e\camera-capture.spec.ts:86:1 › a HEIC photo from the camera button is named instead of dropped (3.7s)
+  ok  49 [tablet-field] › tests\e2e\camera-capture.spec.ts:95:1 › the photo library saves approved formats and keeps the exact originals (14.7s)
+  ok  50 [tablet-field] › tests\e2e\camera-capture.spec.ts:145:1 › a photo stack is saved centrally and leaves nothing waiting on the device (7.7s)
+  ok  51 [tablet-field] › tests\e2e\camera-capture.spec.ts:163:1 › photos taken one after another are reviewed together and saved as separate photos (7.1s)
+  -   52 [tablet-field] › tests\e2e\compliance-viewer.spec.ts:53:1 › the bestek and the submittal open side by side and the assistant proposes rows
+  ok  53 [tablet-field] › tests\e2e\contractor-submission.spec.ts:37:1 › a contractor responds in its portal but cannot create a form (3.9s)
+  ok  54 [tablet-field] › tests\e2e\form-autosave.spec.ts:34:1 › an issue that is half filled in comes back after a reload and can be started over (6.8s)
+  ok  55 [tablet-field] › tests\e2e\period-report.spec.ts:50:1 › the period report PDF is Dutch, has a project head and a signature block (9.9s)
+  ok  56 [tablet-field] › tests\e2e\period-report.spec.ts:81:1 › Word 11.1 options: photos, signatures, sign-off log and records still open from before the period (8.7s)
+  ok  57 [tablet-field] › tests\e2e\period-report.spec.ts:115:1 › a stored photo is printed in the report as a thumbnail or large, and not at all when the option is none (14.7s)
+  ok  58 [tablet-field] › tests\e2e\period-report.spec.ts:154:1 › Word 11.1 structure: group by contractor, summary versus full and contractor responses, in PDF, Word and Excel (13.3s)
+1/7 jpg saved
+2/7 png saved
+3/7 webp saved
+4/7 gif saved
+5/7 heic saved
+6/7 heif saved
+7/7 avif saved
+  ok  59 [tablet-field] › tests\e2e\photo-formats.spec.ts:41:1 › each approved photo format is previewed, marked, saved, kept as the exact original and downloadable (41.5s)
+  -   60 [tablet-field] › tests\e2e\portal-submenus.spec.ts:56:1 › the Client Portal has its ten submenus and each one opens
+  -   61 [tablet-field] › tests\e2e\portal-submenus.spec.ts:64:1 › the Contractor Portal has its six submenus and each one opens
+  ok  62 [tablet-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:51:3 › the first screen of Rapid Verify has two clear entries (en) (3.5s)
+  ok  63 [tablet-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:51:3 › the first screen of Rapid Verify has two clear entries (nl) (3.9s)
+  -   64 [tablet-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:69:1 › a BOQ item is a source of a check and is stored with source, status and clause per row
+  ok  65 [tablet-field] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:130:1 › an account that may not verify is not offered Rapid Verify and the server refuses its check (2.9s)
+  ok  66 [tablet-field] › tests\e2e\rapid-verify-location-and-revision.spec.ts:60:1 › the worklist shows the exact location of the source record and finds it by that text (5.4s)
+  ok  67 [tablet-field] › tests\e2e\rapid-verify-location-and-revision.spec.ts:105:1 › a drawing and a BOQ item are sources of a check, and a new revision during the check shows the old source as superseded (17.7s)
+  -   68 [tablet-field] › tests\e2e\ui-stability-audit.spec.ts:190:1 › every screen holds still and nothing sits on top of anything else
+  ok  69 [tablet-field] › tests\e2e\v5-change-order-approval.spec.ts:43:1 › a supervisor submits a Change Order and another Project Manager approves it (3.9s)
+  ok  70 [tablet-field] › tests\e2e\v5-delivery-po.spec.ts:58:1 › a delivery takes supplier, material and the remaining quantity from a register purchase order (6.6s)
+  ok  71 [tablet-field] › tests\e2e\v5-link-first.spec.ts:75:1 › an NCR linked to an inspection takes its discipline, read-only (3.7s)
+  ok  72 [tablet-field] › tests\e2e\v5-link-first.spec.ts:90:1 › a discipline chosen before linking gives way to the inspection's (3.9s)
+  ok  73 [tablet-field] › tests\e2e\v5-location-area.spec.ts:86:1 › G02/G03 an area on a drawing with a grid fills the exact location and comes back; a drawing without a grid says so (22.3s)
+  ok  74 [tablet-field] › tests\e2e\v5-location-block.spec.ts:89:1 › an Issue takes building and level from the drawing and keeps its pin (16.9s)
+  -   75 [tablet-field] › tests\e2e\v5-mockup-captures.spec.ts:94:1 › every form opened from Workspace, captured empty and filled at the delivery widths, English and Dutch
+  ok  76 [tablet-field] › tests\e2e\v5-photo-record.spec.ts:53:1 › the Photos tile opens the Photos form; a saved photo is a PH record (10.6s)
+  ok  77 [tablet-field] › tests\e2e\v5-rapid-verify.spec.ts:98:1 › Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up (24.1s)
+  ok  78 [tablet-field] › tests\e2e\v5-report-builder.spec.ts:53:1 › the report builder filters by building and previews the records the files hold (14.1s)
+  ok  79 [tablet-field] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing (6.7s)
+  ok  80 [tablet-field] › tests\e2e\v5-report-single-record.spec.ts:41:1 › G08 Photos and Workforce records as Single record, in Reports and from the record (20.1s)
+  ok  81 [tablet-field] › tests\e2e\v5-scheduled-report.spec.ts:26:1 › a due schedule delivers its report once, built for the recipient (1.5s)
+  ok  82 [tablet-field] › tests\e2e\v5-signoff-location.spec.ts:97:1 › O1: the Location card ends in the exact location text on the seven forms, without a GPS map (8.4s)
+  ok  83 [tablet-field] › tests\e2e\v5-signoff-location.spec.ts:125:1 › O2: Materials Delivery, Lessons Learned and Agreements Made do not ask for a building (4.3s)
+  ok  84 [tablet-field] › tests\e2e\v5-signoff-location.spec.ts:143:3 › O3 and Send to app › O3: the agreement ends with three cards; the contractor is asked to sign in the portal (9.9s)
+  ok  85 [tablet-field] › tests\e2e\v5-signoff-location.spec.ts:186:3 › O3 and Send to app › Send to app: the contractor signs the agreement in the portal; the sign-off log keeps it (5.7s)
+  ok  86 [tablet-field] › tests\e2e\v5-state-proofs.spec.ts:84:1 › WC-VIS09: Works Completed asks what each inspection status needs and is signed by Supervision only (8.1s)
+  ok  87 [tablet-field] › tests\e2e\v5-state-proofs.spec.ts:117:1 › LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log and in a report filtered to it (18.2s)
+  ok  88 [tablet-field] › tests\e2e\v5-state-proofs.spec.ts:154:1 › INC-VIS09: injury data is seen by HSE management only, also when reopened, in the Form Log and its export (26.0s)
+  ok  89 [tablet-field] › tests\e2e\v5-state-proofs.spec.ts:237:1 › EIND-03: every form's Form Log opens, lists the saved records of its form and exports them (9.8s)
+  ok  90 [tablet-field] › tests\e2e\v5-technical-prompts.spec.ts:42:1 › Works ongoing asks the activity's technical fields, calculates the Result and stores it (17.3s)
+  ok  91 [tablet-field] › tests\e2e\v5-workforce-incident.spec.ts:53:1 › Workforce: discipline, contractor and number rows, a total, and the WF Record ID after submitting (6.4s)
+  ok  92 [tablet-field] › tests\e2e\v5-workforce-incident.spec.ts:82:1 › HSE Incident: Level 1-5 suggested from the injury and kept when corrected; numbered INC (16.9s)
+  ok  93 [desktop-office] › tests\e2e\camera-capture.spec.ts:70:1 › the issue form takes a camera JPEG whatever label the browser gives it (4.1s)
+  ok  94 [desktop-office] › tests\e2e\camera-capture.spec.ts:86:1 › a HEIC photo from the camera button is named instead of dropped (3.6s)
+  ok  95 [desktop-office] › tests\e2e\camera-capture.spec.ts:95:1 › the photo library saves approved formats and keeps the exact originals (19.6s)
+  ok  96 [desktop-office] › tests\e2e\camera-capture.spec.ts:145:1 › a photo stack is saved centrally and leaves nothing waiting on the device (8.1s)
+  ok  97 [desktop-office] › tests\e2e\camera-capture.spec.ts:163:1 › photos taken one after another are reviewed together and saved as separate photos (9.7s)
+COMPLIANCE-VIEWER rows proposed: 3
+  ok  98 [desktop-office] › tests\e2e\compliance-viewer.spec.ts:53:1 › the bestek and the submittal open side by side and the assistant proposes rows (13.9s)
+  ok  99 [desktop-office] › tests\e2e\contractor-submission.spec.ts:37:1 › a contractor responds in its portal but cannot create a form (4.6s)
+  ok 100 [desktop-office] › tests\e2e\form-autosave.spec.ts:34:1 › an issue that is half filled in comes back after a reload and can be started over (7.5s)
+  ok 101 [desktop-office] › tests\e2e\period-report.spec.ts:50:1 › the period report PDF is Dutch, has a project head and a signature block (11.1s)
+  ok 102 [desktop-office] › tests\e2e\period-report.spec.ts:81:1 › Word 11.1 options: photos, signatures, sign-off log and records still open from before the period (8.9s)
+  ok 103 [desktop-office] › tests\e2e\period-report.spec.ts:115:1 › a stored photo is printed in the report as a thumbnail or large, and not at all when the option is none (22.4s)
+  ok 104 [desktop-office] › tests\e2e\period-report.spec.ts:154:1 › Word 11.1 structure: group by contractor, summary versus full and contractor responses, in PDF, Word and Excel (18.6s)
+1/7 jpg saved
+2/7 png saved
+3/7 webp saved
+4/7 gif saved
+5/7 heic saved
+6/7 heif saved
+7/7 avif saved
+  ok 105 [desktop-office] › tests\e2e\photo-formats.spec.ts:41:1 › each approved photo format is previewed, marked, saved, kept as the exact original and downloadable (1.2m)
+  ok 106 [desktop-office] › tests\e2e\portal-submenus.spec.ts:56:1 › the Client Portal has its ten submenus and each one opens (7.3s)
+  ok 107 [desktop-office] › tests\e2e\portal-submenus.spec.ts:64:1 › the Contractor Portal has its six submenus and each one opens (4.1s)
+  ok 108 [desktop-office] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:51:3 › the first screen of Rapid Verify has two clear entries (en) (4.7s)
+  ok 109 [desktop-office] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:51:3 › the first screen of Rapid Verify has two clear entries (nl) (5.3s)
+  ok 110 [desktop-office] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:69:1 › a BOQ item is a source of a check and is stored with source, status and clause per row (11.7s)
+  ok 111 [desktop-office] › tests\e2e\rapid-verify-boq-and-roles.spec.ts:130:1 › an account that may not verify is not offered Rapid Verify and the server refuses its check (4.2s)
+  ok 112 [desktop-office] › tests\e2e\rapid-verify-location-and-revision.spec.ts:60:1 › the worklist shows the exact location of the source record and finds it by that text (10.2s)
+  ok 113 [desktop-office] › tests\e2e\rapid-verify-location-and-revision.spec.ts:105:1 › a drawing and a BOQ item are sources of a check, and a new revision during the check shows the old source as superseded (25.3s)
+UI stability audit: 189 screens, 0 findings, worst layout shift 0.019
+  ok 114 [desktop-office] › tests\e2e\ui-stability-audit.spec.ts:190:1 › every screen holds still and nothing sits on top of anything else (14.6m)
+  ok 115 [desktop-office] › tests\e2e\v5-change-order-approval.spec.ts:43:1 › a supervisor submits a Change Order and another Project Manager approves it (6.0s)
+  ok 116 [desktop-office] › tests\e2e\v5-delivery-po.spec.ts:58:1 › a delivery takes supplier, material and the remaining quantity from a register purchase order (8.1s)
+  ok 117 [desktop-office] › tests\e2e\v5-link-first.spec.ts:75:1 › an NCR linked to an inspection takes its discipline, read-only (5.9s)
+  ok 118 [desktop-office] › tests\e2e\v5-link-first.spec.ts:90:1 › a discipline chosen before linking gives way to the inspection's (5.0s)
+  ok 119 [desktop-office] › tests\e2e\v5-location-area.spec.ts:86:1 › G02/G03 an area on a drawing with a grid fills the exact location and comes back; a drawing without a grid says so (31.1s)
+  ok 120 [desktop-office] › tests\e2e\v5-location-block.spec.ts:89:1 › an Issue takes building and level from the drawing and keeps its pin (20.9s)
+MOCKUP-CAPTURES problems: 0
+  ok 121 [desktop-office] › tests\e2e\v5-mockup-captures.spec.ts:94:1 › every form opened from Workspace, captured empty and filled at the delivery widths, English and Dutch (4.5m)
+  ok 122 [desktop-office] › tests\e2e\v5-photo-record.spec.ts:53:1 › the Photos tile opens the Photos form; a saved photo is a PH record (12.5s)
+  ok 123 [desktop-office] › tests\e2e\v5-rapid-verify.spec.ts:98:1 › Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up (24.0s)
+  ok 124 [desktop-office] › tests\e2e\v5-report-builder.spec.ts:53:1 › the report builder filters by building and previews the records the files hold (16.6s)
+  ok 125 [desktop-office] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing (8.2s)
+  ok 126 [desktop-office] › tests\e2e\v5-report-single-record.spec.ts:41:1 › G08 Photos and Workforce records as Single record, in Reports and from the record (26.8s)
+  ok 127 [desktop-office] › tests\e2e\v5-scheduled-report.spec.ts:26:1 › a due schedule delivers its report once, built for the recipient (1.7s)
+  ok 128 [desktop-office] › tests\e2e\v5-signoff-location.spec.ts:97:1 › O1: the Location card ends in the exact location text on the seven forms, without a GPS map (9.5s)
+  ok 129 [desktop-office] › tests\e2e\v5-signoff-location.spec.ts:125:1 › O2: Materials Delivery, Lessons Learned and Agreements Made do not ask for a building (5.4s)
+  ok 130 [desktop-office] › tests\e2e\v5-signoff-location.spec.ts:143:3 › O3 and Send to app › O3: the agreement ends with three cards; the contractor is asked to sign in the portal (11.2s)
+  ok 131 [desktop-office] › tests\e2e\v5-signoff-location.spec.ts:186:3 › O3 and Send to app › Send to app: the contractor signs the agreement in the portal; the sign-off log keeps it (5.5s)
+  ok 132 [desktop-office] › tests\e2e\v5-state-proofs.spec.ts:84:1 › WC-VIS09: Works Completed asks what each inspection status needs and is signed by Supervision only (8.2s)
+  ok 133 [desktop-office] › tests\e2e\v5-state-proofs.spec.ts:117:1 › LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log and in a report filtered to it (16.6s)
+  ok 134 [desktop-office] › tests\e2e\v5-state-proofs.spec.ts:154:1 › INC-VIS09: injury data is seen by HSE management only, also when reopened, in the Form Log and its export (25.7s)
+  ok 135 [desktop-office] › tests\e2e\v5-state-proofs.spec.ts:237:1 › EIND-03: every form's Form Log opens, lists the saved records of its form and exports them (9.1s)
+  ok 136 [desktop-office] › tests\e2e\v5-technical-prompts.spec.ts:42:1 › Works ongoing asks the activity's technical fields, calculates the Result and stores it (19.6s)
+  ok 137 [desktop-office] › tests\e2e\v5-workforce-incident.spec.ts:53:1 › Workforce: discipline, contractor and number rows, a total, and the WF Record ID after submitting (6.3s)
+  ok 138 [desktop-office] › tests\e2e\v5-workforce-incident.spec.ts:82:1 › HSE Incident: Level 1-5 suggested from the injury and kept when corrected; numbered INC (20.3s)
+
+  Slow test file: [desktop-office] › tests\e2e\ui-stability-audit.spec.ts (14.6m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  12 skipped
+  126 passed (44.4m)
+exit=0

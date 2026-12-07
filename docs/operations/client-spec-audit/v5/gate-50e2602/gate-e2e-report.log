@@ -1,0 +1,21 @@
+
+Running 15 tests using 1 worker
+
+  ok  1 [mobile-field] › tests\e2e\report-templates-v12.spec.ts:66:1 › Rapportsjablonen v1.2 in the Reports tab, without any external text service (30.3s)
+  ok  2 [mobile-field] › tests\e2e\report-templates-v12.spec.ts:195:1 › A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence (11.4s)
+  ok  3 [mobile-field] › tests\e2e\report-templates-v12.spec.ts:227:1 › O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment (11.4s)
+  ok  4 [mobile-field] › tests\e2e\report-templates-v12.spec.ts:257:1 › the PDF preview shows the report's own pages on desktop and tablet (6.6s)
+  ok  5 [mobile-field] › tests\e2e\v5-report-offline.spec.ts:42:1 › G06 an offline report request survives a failure and a reload and is made once (8.5s)
+  ok  6 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:66:1 › Rapportsjablonen v1.2 in the Reports tab, without any external text service (29.4s)
+  ok  7 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:195:1 › A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence (8.2s)
+  ok  8 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:227:1 › O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment (13.0s)
+  ok  9 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:257:1 › the PDF preview shows the report's own pages on desktop and tablet (6.0s)
+  ok 10 [tablet-field] › tests\e2e\v5-report-offline.spec.ts:42:1 › G06 an offline report request survives a failure and a reload and is made once (8.2s)
+  ok 11 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:66:1 › Rapportsjablonen v1.2 in the Reports tab, without any external text service (28.2s)
+  ok 12 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:195:1 › A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence (7.2s)
+  ok 13 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:227:1 › O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment (13.0s)
+  ok 14 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:257:1 › the PDF preview shows the report's own pages on desktop and tablet (6.2s)
+  ok 15 [desktop-office] › tests\e2e\v5-report-offline.spec.ts:42:1 › G06 an offline report request survives a failure and a reload and is made once (8.3s)
+
+  15 passed (3.3m)
+exit=0
