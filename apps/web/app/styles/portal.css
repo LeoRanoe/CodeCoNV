@@ -129,6 +129,8 @@
 .portal-files { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .portal-files li { align-items: center; border-block-end: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; padding-block: var(--space-2); }
 .portal-files li > span { align-items: center; display: flex; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.portal-files li:has(> .verify-evidence-image) { align-items: flex-start; flex-direction: column; }
+.verify-evidence-image { border: 1px solid var(--line); border-radius: var(--radius-sm); display: block; max-height: 220px; max-width: 100%; object-fit: contain; width: auto; }
 .portal-steps { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .portal-response-form { border: 1px solid var(--line); border-radius: var(--radius-sm); display: grid; gap: var(--space-3); padding: var(--space-3); }
 .portal-response-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
@@ -141,6 +143,7 @@
 .portal-timeline li { display: grid; gap: 2px; }
 .portal-timeline small { color: var(--muted); font-size: var(--text-xs); }
 .portal-timeline p { margin: var(--space-1) 0 0; white-space: pre-wrap; }
+.portal-timeline .portal-timeline-files { align-items: center; display: inline-flex; gap: var(--space-1); }
 .portal-payload { display: grid; gap: var(--space-1); margin: var(--space-1) 0 0; }
 .portal-payload div { display: grid; gap: var(--space-2); grid-template-columns: minmax(120px, auto) 1fr; }
 .portal-payload dt { color: var(--muted); font-size: var(--text-xs); text-transform: none; }

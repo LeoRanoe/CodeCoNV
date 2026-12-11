@@ -53,7 +53,8 @@ const overallLabels = {
   does_not_comply: { en: "Does not comply", nl: "Voldoet niet" },
 } as const;
 
-const emptyRow = (): ComplianceRow => ({ parameter: "", required: "", submitted: "", result: "complies", comment: "", page: "" });
+// A new row is "Not stated" until the supervisor judges it: an empty row must never read as "Complies".
+const emptyRow = (): ComplianceRow => ({ parameter: "", required: "", submitted: "", result: "not_stated", comment: "", page: "" });
 
 /**
  * Word 10.1 "Spec compliance check": a submittal (revision) is compared with a bestek clause, one row per

@@ -7,8 +7,9 @@ import { quantitiesIn } from "../rapid-verify/compare-values.mjs";
  * signed by the supervisor, and the check records that the assistant was used.
  */
 const maxRows = 30;
-const minimumWords = /(?:at least|not less than|min(?:imum)?\.?|≥|>=|ten minste|minimaal|minimum)/i;
-const maximumWords = /(?:at most|not more than|not exceeding|max(?:imum)?\.?|≤|<=|hoogstens|maximaal|niet meer dan)/i;
+// Whole words only, longest first: "min" must not eat the start of "minimaal" (it left "imaal" as the parameter).
+const minimumWords = /(?:at least|not less than|ten minste|minimaal|minimum|min\.?(?![a-z])|≥|>=)/i;
+const maximumWords = /(?:at most|not more than|not exceeding|niet meer dan|hoogstens|maximaal|maximum|max\.?(?![a-z])|≤|<=)/i;
 const noise = new Set(["the", "of", "a", "an", "is", "are", "shall", "be", "to", "for", "and", "or", "with", "de", "het", "een", "van", "voor", "en", "of", "moet", "zijn", "is"]);
 
 /** Units are compared in lower case; the supervisor reads them as written (MPa, not mpa). */

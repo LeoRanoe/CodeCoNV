@@ -870,6 +870,9 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
     }
   };
 
+  // The step CODECO asked for is the one primary button until another step is chosen.
+  const expectedStep = share.requested_action === "implement" && steps.includes("mark_complete") ? "mark_complete" : "";
+
   const stepLabel = (id: string) => ({
     acknowledge: text("Acknowledge receipt", "Ontvangst bevestigen"),
     sign: text("Sign", "Ondertekenen"),
@@ -953,7 +956,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
             <h3>{text("Your step", "Jouw stap")}</h3>
             <div className="portal-steps" role="group" aria-label={text("Your step", "Jouw stap")}>
               {steps.map((id) => (
-                <button key={id} type="button" className={`ui-button ui-button--md ${step === id ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); }}>
+                <button key={id} type="button" className={`ui-button ui-button--md ${(step ? step === id : expectedStep === id) ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); }}>
                   {id === "acknowledge" ? <CheckCircle2 size={15} /> : id === "mark_complete" ? <ClipboardCheck size={15} /> : id === "comment" || id === "request_clarification" ? <MessageSquare size={15} /> : id === "submit_evidence" ? <Paperclip size={15} /> : <Send size={15} />}
                   {stepLabel(id)}
                 </button>
@@ -1030,7 +1033,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                         ))}
                       </dl>
                     ) : null}
-                    {event.file_ids?.length ? <small><Paperclip size={12} /> {event.file_ids.length} {text("file(s)", "bestand(en)")}</small> : null}
+                    {event.file_ids?.length ? <small className="portal-timeline-files"><Paperclip size={12} /> {event.file_ids.length} {text("file(s)", "bestand(en)")}</small> : null}
                   </li>
                 ))}
               </ol>
