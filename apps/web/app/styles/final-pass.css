@@ -1150,7 +1150,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* OPUS-F13. Project Documents: the register's search, filters and list sit at the top of their column (the column was
    stretched to the height of the folder list and spread its rows over it), and the category picker is a full row. */
 .document-register-main { align-content: start; }
-.project-document-tabs.section-nav--menu { width: 100%; }
+.project-document-tabs.section-nav--menu { display: block; width: 100%; }
 .project-document-tabs .section-nav__trigger { width: 100%; }
 /* OPUS-F14. The same placement for a row without actions (Workforce days): icon, title and facts, state. */
 .record-row.ui-list-row:not(:has(> .record-row-actions, > .record-row-open)) { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -1548,4 +1548,13 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .compliance-pane-switch { display: flex; }
   .compliance-viewer[data-shown="submittal"] .compliance-pane--bestek,
   .compliance-viewer[data-shown="bestek"] .compliance-pane--submittal { display: none; }
+}
+
+/* UAT 11-12. Records & photos on a phone: the folder tiles sat in a card inside the page, which left each name 64 px and
+   broke words into syllables. Without the card the tiles are as wide as on the Workspace. */
+@media (max-width: 640px) {
+  .records-folders.ui-panel { background: none; border: 0; box-shadow: none; padding: 0; }
+  /* The picker's margin, the column gap and the section's own margin added up to 52 px of nothing; the gap alone is enough. */
+  .records-archive > .section-nav { margin-bottom: 0; }
+  .records-archive > .portal-section { margin-top: 0; }
 }
