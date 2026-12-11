@@ -73,7 +73,7 @@ function UnderlineNav({ label, items, className }: { label: string; items: Secti
     <div className={`section-nav section-nav--bar ${className}`.trim()} role="tablist" aria-label={label}>
       {items.map((item) => (
         <button type="button" role="tab" aria-selected={item.selected} className={item.selected ? "active" : ""} onClick={item.onSelect} key={item.id}>
-          {item.icon}
+          {/* No icon in the one-line bar: six labels must still fit on one line. The menu and segmented views show it. */}
           <span className="section-nav__label">{item.label}</span>
           <Count value={item.count} />
         </button>

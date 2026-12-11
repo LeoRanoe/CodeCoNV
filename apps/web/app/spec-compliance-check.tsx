@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
@@ -291,12 +291,12 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     if (check.overall_result === "does_not_comply" && !check.follow_up_kind && !check.follow_up_finding_id) {
       return (
         <span className="spec-compliance-follow-up">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "ncr")}>{text("Create NCR", "NCR aanmaken")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "issue")}>{text("Create Issue", "Issue aanmaken")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "ncr")}><AlertTriangle size={15} /> {text("Create NCR", "NCR aanmaken")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "issue")}><CircleAlert size={15} /> {text("Create Issue", "Issue aanmaken")}</button>
           {(check.subject_kind ?? "document") === "document" ? (
             <>
               <input aria-label={text(`Reason for returning ${check.check_number}`, `Reden van terugsturen ${check.check_number}`)} placeholder={text("Reason for the contractor", "Reden voor de aannemer")} value={notes[check.id] ?? ""} maxLength={500} onChange={(event) => setNotes({ ...notes, [check.id]: event.target.value })} />
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void returnSubmittal(check)}>{text("Return to contractor", "Terugsturen naar aannemer")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void returnSubmittal(check)}><Undo2 size={15} /> {text("Return to contractor", "Terugsturen naar aannemer")}</button>
             </>
           ) : null}
         </span>
@@ -306,7 +306,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       return (
         <span className="spec-compliance-follow-up">
           <input aria-label={text(`How the comments of ${check.check_number} were resolved`, `Hoe de opmerkingen van ${check.check_number} zijn opgelost`)} placeholder={text("How were the comments resolved?", "Hoe zijn de opmerkingen opgelost?")} value={notes[check.id] ?? ""} maxLength={1000} onChange={(event) => setNotes({ ...notes, [check.id]: event.target.value })} />
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || (notes[check.id] ?? "").trim().length < 3} onClick={() => void resolveCheck(check)}>{text("Mark resolved", "Markeren als opgelost")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || (notes[check.id] ?? "").trim().length < 3} onClick={() => void resolveCheck(check)}><CheckCircle2 size={15} /> {text("Mark resolved", "Markeren als opgelost")}</button>
         </span>
       );
     }

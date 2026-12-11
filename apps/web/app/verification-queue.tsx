@@ -1,6 +1,8 @@
 "use client";
 
-import { Camera, CheckCircle2, ClipboardCheck, History, Loader2, MapPin, Search, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, CircleDashed, ClipboardCheck, FileText, History, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
+
+const resultIcons = { pass: <CheckCircle2 size={15} />, partial: <CircleDashed size={15} />, further_action: <AlertTriangle size={15} />, fail: <XCircle size={15} /> };
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -171,7 +173,7 @@ export function VerificationWorkspace({
               <span className="ui-list-row__meta">{[statusText(item.status, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="portal-row-side">
-              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}>{text("Open record", "Record openen")}</button> : null}
+              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Record openen")}</button> : null}
               {canVerify(item) ? <button className="ui-button ui-button--primary ui-button--sm" type="button" onClick={() => setOpenKey(item.key)}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
             </span>
           </div>
@@ -228,7 +230,7 @@ export function VerificationWorkspace({
             <small>{text("3 steps: source, compare, sign", "3 stappen: bron, vergelijken, ondertekenen")}</small>
           </button>
         </div>
-        <p className="portal-note"><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setSection("specs")}>{text("Search project documents", "Zoeken in projectdocumenten")}</button></p>
+        <p className="portal-note"><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setSection("specs")}><Search size={14} /> {text("Search project documents", "Zoeken in projectdocumenten")}</button></p>
         <div className="portal-stats" role="list">
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.all.length}</span><span className="ui-stat__label">{text("Waiting for verification", "Wacht op verificatie")}</span></div>
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></div>
@@ -388,7 +390,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
           <div className="portal-steps" role="radiogroup" aria-label={text("Result", "Resultaat")}>
             {(["pass", "partial", "further_action", "fail"] as const).map((id) => (
               <button key={id} type="button" role="radio" aria-checked={result === id} className={`ui-button ui-button--md ${result === id ? "ui-button--primary" : "ui-button--secondary"}`} onClick={() => setResult(id)}>
-                {id === "pass" ? <CheckCircle2 size={15} /> : null}{verificationResultLabels[id][language]}
+                {resultIcons[id]}{verificationResultLabels[id][language]}
               </button>
             ))}
           </div>

@@ -196,7 +196,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
               </span>
               <span className="member-access-controls">
                 {account.locked ? <span className="task-status"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ${account.status === "active" ? "green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}>{text("New PIN", "Nieuwe pincode")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}><KeyRound size={15} /> {text("New PIN", "Nieuwe pincode")}</button>
               </span>
             </article>
             {pinEdit?.userId === account.userId ? (
