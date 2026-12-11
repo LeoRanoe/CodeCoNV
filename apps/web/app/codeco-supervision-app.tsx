@@ -1234,9 +1234,8 @@ export function CodecoSupervisionApp() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address bar can only be restored once the projects have loaded
     setUrlScreenPending(false);
     if (!fromUrl.project) {
-      // An account on one project that cannot create projects (a contractor or client signing in
-      // with name and PIN, a single-project employee) opens that project instead of a list of one.
-      if (projects.length === 1 && !workspaceQuery.data?.manageableOrganizationIds.length) applyScreen(screenFromSearch(`?project=${projects[0].id}`));
+      // A contractor or client signing in with name and PIN opens their one project instead of a list of one.
+      if (projects.length === 1 && isPinAccountEmail(session?.user.email ?? "")) applyScreen(screenFromSearch(`?project=${projects[0].id}`));
       return;
     }
     const project = projects.find((candidate) => candidate.id === fromUrl.project);
@@ -1247,7 +1246,7 @@ export function CodecoSupervisionApp() {
       return;
     }
     applyScreen(fromUrl);
-  }, [applyScreen, initialSearch, text, workspaceQuery.data?.projects, workspaceQuery.data?.manageableOrganizationIds]);
+  }, [applyScreen, initialSearch, text, workspaceQuery.data?.projects, session?.user.email]);
 
   const openNotificationRecord = (notification: Pick<ProjectNotification, "source_id" | "source_type">) => {
     if (!selectedProject || !notification.source_id) return;

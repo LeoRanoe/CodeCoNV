@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- Rapid Verify (section 10), action categories (section 9) and reminders (section 14).
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000032a1', 'authenticated', 'authenticated', 'admin32@example.test', now(), now()),
@@ -95,6 +95,10 @@ select is((select status from public.actions where action_number = 'ACT-32-1'), 
 reset role;
 select throws_ok($$update public.verifications set comment = 'x'$$, '55000', null, 'verifications are append-only');
 
+select is((select count(*) from public.portal_shares share join public.actions action on action.id = share.record_id
+    where share.record_type = 'action' and share.audience = 'contractor' and action.action_number <> 'ACT-32-2'), 1::bigint,
+  'the follow-up for the contractor party is in the contractor portal at once');
+
 -- A contractor portal item: verify on site sends it back when it fails.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000032b1","role":"authenticated"}';
 set local role authenticated;
@@ -103,17 +107,17 @@ select public.share_to_portal((select project_id from ids), 'contractor', (selec
 reset role;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000032c1","role":"authenticated"}';
 set local role authenticated;
-select public.respond_in_portal((select id from public.portal_shares), 'mark_complete', 'Done', null, null);
+select public.respond_in_portal((select id from public.portal_shares where record_code = 'ACT-32-2'), 'mark_complete', 'Done', null, null);
 reset role;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000032b1","role":"authenticated"}';
 set local role authenticated;
-select public.record_verification((select project_id from ids), 'portal_share', (select id from public.portal_shares), 'fail', 'Crack still visible at the corner', null, null, null, null, null);
-select is((select status from public.portal_shares), 'returned', 'a failed portal verification returns the item to the contractor');
+select public.record_verification((select project_id from ids), 'portal_share', (select id from public.portal_shares where record_code = 'ACT-32-2'), 'fail', 'Crack still visible at the corner', null, null, null, null, null);
+select is((select status from public.portal_shares where record_code = 'ACT-32-2'), 'returned', 'a failed portal verification returns the item to the contractor');
 select is((select action from public.portal_events order by sequence desc limit 1), 'return', 'the contractor sees the verification in its portal history');
 reset role;
 
 -- 3. Reminders
-update public.portal_shares set due_at = now() - interval '1 hour', status = 'assigned';
+update public.portal_shares set due_at = now() - interval '1 hour', status = 'assigned' where record_code = 'ACT-32-2';
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000032b1","role":"authenticated"}';
 set local role authenticated;
 select ok(public.refresh_project_notifications((select project_id from ids)) >= 2, 'the notification refresh includes portal reminders');
