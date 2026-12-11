@@ -1,0 +1,211 @@
+"use client";
+
+import { Check, KeyRound, Loader2, Lock, UserPlus } from "lucide-react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useQuery } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { useLanguage } from "@/lib/i18n";
+import { validAccessToken } from "@/lib/supabase/access-token";
+
+type PinAccount = {
+  userId: string;
+  loginName: string;
+  projectId: string;
+  projectName: string;
+  partyName: string | null;
+  roleCode: string | null;
+  roleName: string | null;
+  status: string;
+  locked: boolean;
+  lastLoginAt: string | null;
+};
+
+type Kind = "contractor" | "client";
+const roleFor: Record<Kind, Array<{ code: string; en: string; nl: string }>> = {
+  contractor: [
+    { code: "contractor_representative", en: "Responds to assigned tasks and submits evidence", nl: "Reageert op toegewezen taken en levert bewijs aan" },
+    { code: "contractor_readonly", en: "Only reads assigned tasks", nl: "Leest alleen toegewezen taken" },
+  ],
+  client: [
+    { code: "client_viewer", en: "Sees project status, reports, photos and documents", nl: "Ziet projectstatus, rapporten, foto's en documenten" },
+    { code: "client_reviewer", en: "Also comments and asks for clarification", nl: "Kan ook opmerkingen plaatsen en verduidelijking vragen" },
+    { code: "client_approver", en: "Also approves or rejects items routed to the client", nl: "Kan ook goedkeuren of afwijzen wat naar de opdrachtgever gaat" },
+  ],
+};
+
+async function call(client: SupabaseClient, method: "POST" | "PATCH", body: unknown) {
+  const response = await fetch("/api/admin/pin-accounts", {
+    method,
+    headers: { authorization: `Bearer ${await validAccessToken(client)}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => null) as { error?: string } | null;
+  if (!response.ok) throw new Error(data?.error ?? "Opslaan is niet gelukt.");
+}
+
+/**
+ * Portal access without email (client request 11-12-2026): CODECO creates a contractor or client
+ * account with a name and a PIN and hands both over in person.
+ */
+export function PinAccountPanel({ client, defaultProjectId, organizationId, projects, changed }: {
+  client: SupabaseClient;
+  defaultProjectId: string;
+  organizationId: string;
+  projects: Array<{ id: string; code: string; name: string }>;
+  changed: () => void;
+}) {
+  const { text, locale } = useLanguage();
+  const [kind, setKind] = useState<Kind>("contractor");
+  const [projectId, setProjectId] = useState(projects.some((project) => project.id === defaultProjectId) ? defaultProjectId : projects[0]?.id ?? "");
+  const [partyId, setPartyId] = useState("");
+  const [roleCode, setRoleCode] = useState(roleFor.contractor[0].code);
+  const [loginName, setLoginName] = useState("");
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<{ name: string; pin: string } | null>(null);
+  const [pinEdit, setPinEdit] = useState<{ userId: string; pin: string } | null>(null);
+
+  const accountsQuery = useQuery({
+    queryKey: ["pin-accounts", organizationId],
+    queryFn: async () => {
+      const result = await client.rpc("list_pin_accounts", { p_organization_id: organizationId });
+      if (result.error) throw result.error;
+      return (result.data ?? []) as PinAccount[];
+    },
+  });
+  const partiesQuery = useQuery({
+    queryKey: ["pin-parties", projectId],
+    enabled: Boolean(projectId),
+    queryFn: async () => {
+      const result = await client.from("parties").select("id,name,party_type").eq("project_id", projectId).eq("active", true).order("name");
+      if (result.error) throw result.error;
+      return (result.data ?? []) as Array<{ id: string; name: string; party_type: string }>;
+    },
+  });
+  const parties = (partiesQuery.data ?? []).filter((party) => kind === "client"
+    ? party.party_type === "client"
+    : ["contractor", "subcontractor", "supplier", "consultant", "other"].includes(party.party_type));
+
+  const chooseKind = (next: Kind) => {
+    setKind(next);
+    setRoleCode(roleFor[next][0].code);
+    setPartyId("");
+  };
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (loginName.trim().length < 2) return setError(text("Enter a name of at least 2 characters.", "Vul een naam van minimaal 2 tekens in."));
+    if (!partyId) return setError(kind === "client" ? text("Choose the client.", "Kies de opdrachtgever.") : text("Choose the contractor.", "Kies de aannemer."));
+    if (!/^[0-9]{4,8}$/.test(pin)) return setError(text("The PIN has 4 to 8 digits.", "De pincode heeft 4 tot 8 cijfers."));
+    setBusy(true);
+    try {
+      await call(client, "POST", { organizationId, projectId, partyId, roleCode, loginName: loginName.trim(), pin });
+      setDone({ name: loginName.trim(), pin });
+      setLoginName("");
+      setPin("");
+      await accountsQuery.refetch();
+      changed();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : text("Saving did not work.", "Opslaan is niet gelukt."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const savePin = async () => {
+    if (!pinEdit) return;
+    if (!/^[0-9]{4,8}$/.test(pinEdit.pin)) return setError(text("The PIN has 4 to 8 digits.", "De pincode heeft 4 tot 8 cijfers."));
+    setBusy(true);
+    setError("");
+    try {
+      await call(client, "PATCH", pinEdit);
+      setPinEdit(null);
+      await accountsQuery.refetch();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : text("Saving did not work.", "Opslaan is niet gelukt."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const accounts = accountsQuery.data ?? [];
+  return (
+    <section className="invite-panel pin-account-panel" aria-labelledby="pin-heading">
+      <div className="section-heading"><KeyRound size={18} /><span><h3 id="pin-heading">{text("Portal account with name and PIN", "Portaalaccount met naam en pincode")}</h3><p>{text("For contractors and the client. No email is needed: give the person the name and PIN.", "Voor aannemers en de opdrachtgever. Er is geen e-mail nodig: geef de persoon de naam en pincode.")}</p></span></div>
+      {done ? (
+        <div className="invite-success" role="status"><span><Check size={24} /></span><div>
+          <h3>{text("Account created", "Account aangemaakt")}</h3>
+          <p>{text("Give this person:", "Geef deze persoon:")} <strong>{done.name}</strong> · {text("PIN", "pincode")} <strong>{done.pin}</strong>. {text("They sign in under “Name and PIN”.", "Aanmelden gaat via “Naam en pincode”.")}</p>
+          <div className="button-row"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setDone(null)}><UserPlus size={15} /> {text("Create another", "Nog een account")}</button></div>
+        </div></div>
+      ) : (
+        <form className="form-grid pin-account-form" onSubmit={(event) => void create(event)} noValidate>
+          <div className="form-field full"><span id="pin-kind-label">{text("Who is it for? *", "Voor wie? *")}</span>
+            <div className="portal-steps" role="radiogroup" aria-labelledby="pin-kind-label">
+              {(["contractor", "client"] as const).map((id) => (
+                <button key={id} type="button" role="radio" aria-checked={kind === id} className={`ui-button ui-button--md ${kind === id ? "ui-button--primary" : "ui-button--secondary"}`} onClick={() => chooseKind(id)}>
+                  {id === "contractor" ? text("Contractor", "Aannemer") : text("Client", "Opdrachtgever")}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="form-field"><span>Project *</span>
+            <select value={projectId} onChange={(event) => { setProjectId(event.target.value); setPartyId(""); }}>
+              {projects.map((project) => <option value={project.id} key={project.id}>{project.code} · {project.name}</option>)}
+            </select>
+          </label>
+          <label className="form-field"><span>{kind === "client" ? text("Client organisation *", "Opdrachtgever *") : text("Contractor *", "Aannemer *")}</span>
+            <select value={partyId} onChange={(event) => setPartyId(event.target.value)} disabled={partiesQuery.isLoading}>
+              <option value="">{text("Choose", "Kies")}</option>
+              {parties.map((party) => <option value={party.id} key={party.id}>{party.name}</option>)}
+            </select>
+            {!partiesQuery.isLoading && parties.length === 0 ? <small className="form-helper">{text("Add the organisation to the project's company register first.", "Voeg de organisatie eerst toe aan het bedrijvenregister van het project.")}</small> : null}
+          </label>
+          <label className="form-field"><span>{text("Rights *", "Rechten *")}</span>
+            <select value={roleCode} onChange={(event) => setRoleCode(event.target.value)}>
+              {roleFor[kind].map((role) => <option value={role.code} key={role.code}>{text(role.en, role.nl)}</option>)}
+            </select>
+          </label>
+          <label className="form-field"><span>{text("Name (used to sign in) *", "Naam (om mee aan te melden) *")}</span>
+            <input autoComplete="off" maxLength={60} value={loginName} onChange={(event) => setLoginName(event.target.value)} placeholder={text("e.g. Leonardo", "bijv. Leonardo")} />
+          </label>
+          <label className="form-field"><span>{text("PIN (4 to 8 digits) *", "Pincode (4 tot 8 cijfers) *")}</span>
+            <input autoComplete="off" inputMode="numeric" maxLength={8} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} />
+          </label>
+          {error ? <p className="access-message error full" role="alert">{error}</p> : null}
+          <div className="invite-actions full"><span /><button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || !projects.length}>{busy ? <Loader2 className="spin" size={15} /> : <UserPlus size={15} />}{text("Create account", "Account aanmaken")}</button></div>
+        </form>
+      )}
+
+      <div className="member-list-heading"><span><h3>{text("PIN accounts", "Pincode-accounts")}</h3><p>{accounts.length} {text("account(s)", "account(s)")}</p></span></div>
+      {accountsQuery.isLoading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
+      {accountsQuery.error ? <p className="access-message error" role="alert">{text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")}</p> : null}
+      <div className="member-list">
+        {accounts.map((account) => (
+          <div className="member-access-card" key={account.userId}>
+            <article className="member-row">
+              <span className="avatar">{account.loginName.slice(0, 2).toUpperCase()}</span>
+              <span className="member-copy">
+                <strong>{account.loginName}</strong>
+                <span>{[account.partyName, account.projectName].filter(Boolean).join(" · ")}</span>
+                <small>{account.roleName ?? ""}{account.lastLoginAt ? ` · ${text("last sign-in", "laatst aangemeld")} ${new Date(account.lastLoginAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Paramaribo" })}` : ` · ${text("not signed in yet", "nog niet aangemeld")}`}</small>
+              </span>
+              <span className="member-access-controls">
+                {account.locked ? <span className="task-status"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ${account.status === "active" ? "green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}>{text("New PIN", "Nieuwe pincode")}</button>
+              </span>
+            </article>
+            {pinEdit?.userId === account.userId ? (
+              <div className="member-status-form">
+                <label className="form-field"><span>{text("New PIN (4 to 8 digits)", "Nieuwe pincode (4 tot 8 cijfers)")}</span><input autoComplete="off" inputMode="numeric" maxLength={8} value={pinEdit.pin} onChange={(event) => setPinEdit({ ...pinEdit, pin: event.target.value.replace(/\D/g, "") })} /></label>
+                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}>{text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin()}>{busy ? <Loader2 className="spin" size={14} /> : <KeyRound size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

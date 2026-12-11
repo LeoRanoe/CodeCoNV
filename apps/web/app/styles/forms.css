@@ -152,3 +152,8 @@
 /* The save bar is opaque so nothing reads through it, and it has a firm top edge. */
 .record-form-footer,
 .checklist-sticky-actions { background: var(--paper); border-top: 2px solid var(--border); }
+
+/* Sign-in method: staff with email, contractors and the client with name and PIN. */
+.auth-method-tabs { margin-block-end: var(--space-4); }
+.auth-method-tabs > button { flex: 1 1 0; min-height: var(--control-h-md); }
+.pin-input { letter-spacing: 0.3em; }

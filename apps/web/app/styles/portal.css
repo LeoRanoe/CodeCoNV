@@ -265,3 +265,18 @@
   main .project-overview .overview-hero-copy p { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   main .project-overview .overview-hero-copy p > .overview-day-state { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* Greeting on the portal dashboard: who is signed in and what waits for them. */
+.portal-welcome { display: grid; gap: var(--space-1); margin-block-end: var(--space-4); }
+.portal-welcome h1 { color: var(--text); font-size: var(--text-2xl); font-weight: var(--weight-bold); margin: 0; }
+.portal-welcome p { color: var(--muted); font-size: var(--text-md); margin: 0; }
+.portal-welcome-late { color: var(--red); }
+.portal-task-list { list-style: none; margin: 0; padding: 0; }
+.portal-task-list .portal-row { cursor: default; }
+.portal-task-list .portal-row:hover { background: transparent; }
+.portal-more { justify-self: start; margin-block-start: var(--space-2); }
+/* On a phone the sign-out button is its icon, so the top bar keeps its actions on one row. */
+@media (max-width: 640px) {
+  .portal-signout > span { display: none; }
+  .portal-signout { min-width: var(--control-h-md); justify-content: center; }
+}

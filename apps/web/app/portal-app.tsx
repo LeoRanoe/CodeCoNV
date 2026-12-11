@@ -5,6 +5,7 @@ import {
   Bell,
   Camera,
   CheckCircle2,
+  ClipboardCheck,
   Download,
   FileText,
   History,
@@ -127,6 +128,8 @@ export function PortalApp({
   const queryClient = useQueryClient();
   const [section, setSection] = useState("dashboard");
   const [openShareId, setOpenShareId] = useState<string | null>(null);
+  // Hour in Paramaribo when the portal opened, for the greeting.
+  const [hour] = useState(() => Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "America/Paramaribo" })));
 
   /** Supervision looking at a portal is read-only and is not the organisation viewing it. */
   const readOnly = preview || Boolean(viewAs);
@@ -142,6 +145,8 @@ export function PortalApp({
     queryFn: () => loadPortalSnapshot(client, projectId),
     refetchInterval: 60_000,
   });
+  // Loaded with the snapshot, so the client dashboard appears in one piece instead of shifting down.
+  const statusQuery = useQuery({ ...projectStatusQuery(client, projectId), enabled: mode === "client" });
   const notificationsQuery = useQuery({
     queryKey: ["portal-notifications", projectId],
     enabled: !readOnly,
@@ -168,6 +173,8 @@ export function PortalApp({
 
   const contractor = useMemo(() => contractorSections(shares) as Record<"assigned" | "pendingActions" | "sharedDocuments" | "history" | "awaiting" | "overdue" | "returned" | "upcoming", PortalShare[]>, [shares]);
   const clientView = useMemo(() => clientSections(shares) as Record<"publications" | "currentPublications" | "progress" | "photos" | "documents" | "review" | "openReview" | "overdueReview" | "issues" | "correspondence", PortalShare[]>, [shares]);
+  // Decided items (approved, accepted, verified) are no longer open, whatever their share state.
+  const openIssues = clientView.issues.filter((share) => !isClosedShare(share) && !["approved", "rejected", "accepted", "verified"].includes(share.status));
   const openShare = shares.find((share) => share.id === (openShareId ?? focusShareId)) ?? null;
   const unread = readOnly ? 0 : (notificationsQuery.data ?? []).filter((item) => !item.read_at).length;
   /** Inside the supervisor workspace the page already has its own main landmark. */
@@ -184,6 +191,7 @@ export function PortalApp({
     ]
     : [
       { id: "dashboard", label: text("Client dashboard", "Dashboard"), count: clientView.openReview.length },
+      { id: "status", label: text("Status of the work", "Status van het werk") },
       { id: "progress", label: text("Project progress", "Projectvoortgang"), count: clientView.progress.length },
       { id: "reports", label: text("Reports & publications", "Rapporten & publicaties"), count: clientView.currentPublications.length },
       { id: "photos", label: text("Photos & site updates", "Foto's & updates"), count: clientView.photos.length },
@@ -204,7 +212,7 @@ export function PortalApp({
     : <p className="record-list-empty">{empty}</p>;
 
   let body: ReactNode = null;
-  if (snapshotQuery.isLoading) {
+  if (snapshotQuery.isLoading || statusQuery.isLoading) {
     body = <p className="portal-loading"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p>;
   } else if (snapshotQuery.isError) {
     body = <p className="field-warning" role="alert">{text("The portal could not be loaded. Try again.", "Het portaal kon niet worden geladen. Probeer opnieuw.")} <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={refresh}><RefreshCw size={14} /> {text("Retry", "Opnieuw")}</button></p>;
@@ -242,21 +250,24 @@ export function PortalApp({
       const latest = clientView.currentPublications[0];
       body = (
         <>
+          <ProjectStatus client={client} projectId={projectId} compact openAll={() => setSection("status")} />
           <div className="portal-stats" role="list">
             <PortalStat value={clientView.openReview.length} label={text("Open client decisions", "Open besluiten")} />
             <PortalStat value={clientView.overdueReview.length} label={text("Overdue reviews", "Beoordelingen over tijd")} tone={clientView.overdueReview.length ? "red" : undefined} />
-            <PortalStat value={clientView.issues.filter((share) => !isClosedShare(share)).length} label={text("Open key issues", "Open issues")} />
+            <PortalStat value={clientView.photos.length} label={text("Shared photos", "Gedeelde foto's")} />
             <PortalStat value={clientView.currentPublications.length} label={text("Published reports", "Gepubliceerde rapporten")} />
           </div>
           <PortalPanel title={text("Latest published report", "Laatst gepubliceerd rapport")}>
             {latest ? list([latest], "") : <p className="record-list-empty">{text("No report has been published yet.", "Er is nog geen rapport gepubliceerd.")}</p>}
           </PortalPanel>
           <PortalPanel title={text("Waiting for your decision", "Wacht op jouw besluit")}>{list(clientView.openReview, text("Nothing is waiting for a decision.", "Er wacht niets op een besluit."))}</PortalPanel>
-          {clientView.issues.length ? <PortalPanel title={text("Key issues & risks", "Belangrijke issues & risico's")}>{list(clientView.issues.filter((share) => !isClosedShare(share)).slice(0, 5), "")}</PortalPanel> : null}
+          {openIssues.length ? <PortalPanel title={text("Open issues & risks", "Open issues & risico's")}>{list(openIssues.slice(0, 5), "")}</PortalPanel> : null}
           {clientView.photos.length ? <PortalPanel title={text("Latest site photos", "Laatste foto's")}><PhotoGrid client={client} shares={clientView.photos.slice(0, 6)} snapshot={snapshot!} open={setOpenShareId} /></PortalPanel> : null}
           {clientView.documents.length ? <PortalPanel title={text("Recently shared documents", "Recent gedeelde documenten")}>{list(clientView.documents.slice(0, 5), "")}</PortalPanel> : null}
         </>
       );
+    } else if (section === "status") {
+      body = <ProjectStatus client={client} projectId={projectId} />;
     } else if (section === "progress") {
       body = <PortalPanel title={text("Approved progress updates", "Goedgekeurde voortgangsupdates")}>{list(clientView.progress, text("No progress update has been published.", "Er is nog geen voortgangsupdate gepubliceerd."))}</PortalPanel>;
     } else if (section === "reports") {
@@ -303,7 +314,7 @@ export function PortalApp({
           <LanguageSwitcher compact />
           {viewAs
             ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={viewAs.onClose}><X size={15} /> {text("Close preview", "Voorbeeld sluiten")}</button>
-            : <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={onSignOut}><LogOut size={15} /> {text("Sign out", "Afmelden")}</button>}
+            : <button className="ui-button ui-button--quiet ui-button--sm portal-signout" type="button" onClick={onSignOut} aria-label={text("Sign out", "Afmelden")}><LogOut size={15} /> <span>{text("Sign out", "Afmelden")}</span></button>}
         </div>
       </header>}
       <Main id={preview ? undefined : "main-content"} tabIndex={preview ? undefined : -1} className="portal-main">
@@ -334,6 +345,21 @@ export function PortalApp({
         {!viewAs && !preview && !contextQuery.isLoading && !context ? (
           <p className="field-warning" role="alert">{text("Your account is not linked to a contractor or client organisation on this project yet. Ask CODECO to link it.", "Je account is in dit project nog niet aan een aannemer of opdrachtgever gekoppeld. Vraag CODECO dit te doen.")}</p>
         ) : null}
+        {!readOnly && section === "dashboard" && snapshot ? (
+          <section className="portal-welcome" aria-labelledby="portal-welcome-title">
+            <h1 id="portal-welcome-title">{hour < 12 ? text("Good morning", "Goedemorgen") : hour < 18 ? text("Good afternoon", "Goedemiddag") : text("Good evening", "Goedenavond")}, {userName}</h1>
+            <p>
+              {mode === "contractor"
+                ? contractor.awaiting.length
+                  ? text(`${contractor.awaiting.length} ${contractor.awaiting.length === 1 ? "task is" : "tasks are"} waiting for you on ${projectName}.`, `${contractor.awaiting.length} ${contractor.awaiting.length === 1 ? "taak wacht" : "taken wachten"} op jou in ${projectName}.`)
+                  : text(`Nothing is waiting for you on ${projectName}.`, `Er wacht niets op jou in ${projectName}.`)
+                : clientView.openReview.length
+                  ? text(`${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item waits" : "items wait"} for your decision on ${projectName}.`, `${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item wacht" : "items wachten"} op jouw besluit in ${projectName}.`)
+                  : text(`Here is the status of ${projectName}.`, `Hier zie je de status van ${projectName}.`)}
+              {mode === "contractor" && contractor.overdue.length ? <strong className="portal-welcome-late"> {text(`${contractor.overdue.length} overdue.`, `${contractor.overdue.length} over tijd.`)}</strong> : null}
+            </p>
+          </section>
+        ) : null}
         <SectionNav
           label={mode === "contractor" ? text("Contractor portal", "Aannemersportaal") : text("Client portal", "Opdrachtgeversportaal")}
           items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))}
@@ -354,6 +380,85 @@ export function PortalApp({
         />
       ) : null}
     </div>
+  );
+}
+
+type ProjectStatusData = {
+  actions: { open: number; inProgress: number; ready: number; done: number; overdue: number };
+  findings: { open: number; ready: number; closed: number; overdue: number };
+  inspections: { planned: number; passed: number; failed: number };
+  contractorTasks: Array<{ id: string; code: string | null; title: string; party: string; recordType: string; requestedAction: string; status: string; dueAt: string | null }>;
+};
+
+const finishedTaskStatuses = new Set(["closed", "accepted", "verified", "approved", "superseded"]);
+
+/**
+ * The status of all work on the project for the client (client request 11-12-2026): counts per
+ * status and every task assigned to a contractor. Statuses only: the records stay with CODECO.
+ */
+function projectStatusQuery(client: SupabaseClient, projectId: string) {
+  return {
+    queryKey: ["portal-project-status", projectId],
+    queryFn: async () => {
+      const result = await client.rpc("portal_project_status", { p_project_id: projectId });
+      if (result.error) throw result.error;
+      return result.data as ProjectStatusData;
+    },
+    refetchInterval: 60_000,
+  };
+}
+
+function ProjectStatus({ client, projectId, compact = false, openAll }: { client: SupabaseClient; projectId: string; compact?: boolean; openAll?: () => void }) {
+  const { language, locale, text } = useLanguage();
+  const query = useQuery(projectStatusQuery(client, projectId));
+  if (query.isLoading) return <PortalPanel title={text("Status of the work", "Status van het werk")}><p className="portal-loading"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p></PortalPanel>;
+  if (query.isError || !query.data) return <PortalPanel title={text("Status of the work", "Status van het werk")}><p className="field-warning" role="alert">{text("The status could not be loaded.", "De status kon niet worden geladen.")} <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void query.refetch()}><RefreshCw size={14} /> {text("Retry", "Opnieuw")}</button></p></PortalPanel>;
+  const { actions, findings, inspections, contractorTasks } = query.data;
+  const openTasks = contractorTasks.filter((task) => !finishedTaskStatuses.has(task.status));
+  const doneTasks = contractorTasks.length - openTasks.length;
+  const overdue = actions.overdue + findings.overdue;
+  const tasks = compact ? openTasks.slice(0, 5) : contractorTasks;
+  return (
+    <>
+      <div className="portal-stats" role="list" aria-label={text("Status of the work", "Status van het werk")}>
+        <PortalStat value={openTasks.length} label={text(`Contractor tasks open · ${doneTasks} done`, `Taken aannemers open · ${doneTasks} gereed`)} />
+        <PortalStat value={actions.open + actions.inProgress} label={text(`Open actions · ${actions.done} done`, `Open acties · ${actions.done} afgerond`)} />
+        <PortalStat value={findings.open + findings.ready} label={text(`Open issues / NCRs · ${findings.closed} closed`, `Open issues / NCR's · ${findings.closed} gesloten`)} />
+        <PortalStat value={overdue} label={text("Overdue", "Over tijd")} tone={overdue ? "red" : undefined} />
+      </div>
+      {compact ? null : (
+        <div className="portal-stats" role="list" aria-label={text("Inspections", "Inspecties")}>
+          <PortalStat value={inspections.planned} label={text("Inspections planned", "Inspecties gepland")} />
+          <PortalStat value={inspections.passed} label={text("Inspections passed", "Inspecties goedgekeurd")} />
+          <PortalStat value={inspections.failed} label={text("Inspections failed", "Inspecties afgekeurd")} tone={inspections.failed ? "amber" : undefined} />
+          <PortalStat value={actions.ready + findings.ready} label={text("Ready for CODECO check", "Klaar voor controle door CODECO")} />
+        </div>
+      )}
+      <PortalPanel title={compact ? text("Open contractor tasks", "Open taken van aannemers") : text("Contractor tasks", "Taken van aannemers")}>
+        {tasks.length ? (
+          <ul className="portal-list portal-task-list">
+            {tasks.map((task) => {
+              // The same rule as the contractor's own portal: late only while the contractor has to act.
+              const late = isOverdueShare({ status: task.status, due_at: task.dueAt });
+              return (
+                <li className="ui-list-row portal-row" key={task.id}>
+                  <span className="portal-row-main">
+                    <span className="ui-list-row__code">{task.code ?? label(recordTypeLabels, task.recordType, language)} · {task.party}</span>
+                    <span className="ui-list-row__title">{task.title}</span>
+                    <span className="ui-list-row__meta">{label(requestedActionLabels, task.requestedAction, language)}{task.dueAt ? ` · ${text("due", "uiterlijk")} ${formatDate(task.dueAt, locale)}` : ""}</span>
+                  </span>
+                  <span className="portal-row-side">
+                    {late ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Over tijd")}</span> : null}
+                    <ShareStatusBadge status={task.status} language={language} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="record-list-empty">{compact ? text("No contractor task is open.", "Er staat geen taak van een aannemer open.") : text("No task has been assigned to a contractor yet.", "Er is nog geen taak aan een aannemer toegewezen.")}</p>}
+        {compact && openAll ? <button className="ui-button ui-button--quiet ui-button--sm portal-more" type="button" onClick={openAll}>{text("All tasks and statuses", "Alle taken en statussen")}</button> : null}
+      </PortalPanel>
+    </>
   );
 }
 
@@ -849,7 +954,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
             <div className="portal-steps" role="group" aria-label={text("Your step", "Jouw stap")}>
               {steps.map((id) => (
                 <button key={id} type="button" className={`ui-button ui-button--md ${step === id ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); }}>
-                  {id === "acknowledge" ? <CheckCircle2 size={15} /> : id === "comment" || id === "request_clarification" ? <MessageSquare size={15} /> : id === "submit_evidence" ? <Paperclip size={15} /> : <Send size={15} />}
+                  {id === "acknowledge" ? <CheckCircle2 size={15} /> : id === "mark_complete" ? <ClipboardCheck size={15} /> : id === "comment" || id === "request_clarification" ? <MessageSquare size={15} /> : id === "submit_evidence" ? <Paperclip size={15} /> : <Send size={15} />}
                   {stepLabel(id)}
                 </button>
               ))}
