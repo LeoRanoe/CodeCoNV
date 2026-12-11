@@ -41,7 +41,7 @@ export function reportPresetRange(preset, today) {
 }
 
 /** The forms (option ids of the builder) every report type includes by default. */
-const allForms = ["photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse", "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr", "deadlines", "hse_incident", "agreements_made"];
+const allForms = ["photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse", "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr", "deadlines", "hse_incident", "agreements_made", "lessons_learned"];
 
 export const reportTypes = [
   { id: "daily", en: "Daily Supervision Report", nl: "Dagrapport supervisie", forms: allForms, preset: "day" },

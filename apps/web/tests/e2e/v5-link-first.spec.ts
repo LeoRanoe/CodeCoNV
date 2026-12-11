@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * Developer package v5, "link first, then fill" (Excel START HERE, Word 3): choosing the record a form is about copies
@@ -28,7 +29,7 @@ async function api() {
 }
 
 test.beforeAll(async ({ }, testInfo) => {
-  if (testInfo.project.name !== "desktop-office") return;
+  if ((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS)) return;
   const admin = await api();
   const project = await admin.from("projects").select("id").eq("name", projectName).single();
   if (project.error) throw project.error;
@@ -64,20 +65,15 @@ async function signIn(page: Page) {
 }
 
 async function openNcr(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='ncr']").click();
   await expect(page.locator("[data-sheet-form='ncr']")).toBeVisible();
 }
 
-const linkInspection = async (page: Page) => {
-  const picker = page.locator("[data-sheet-form='ncr'] [data-spec-field='related_inspection']");
-  await picker.locator("select").selectOption({ index: 1 });
-  await expect(picker.locator(".spec-record-chip")).toBeVisible();
-  return picker;
-};
-
-test("an NCR linked to an inspection takes its discipline, and the person can still change it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+// Excel v5.0 NCR row 10: "AUTO from the Related inspection (12) ... Editable dropdown only when neither gives a
+// discipline." The linked inspection's discipline is shown read-only, and it replaces one chosen before linking.
+test("an NCR linked to an inspection takes its discipline, read-only", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openNcr(page);
   const form = page.locator("[data-sheet-form='ncr']");
@@ -85,21 +81,23 @@ test("an NCR linked to an inspection takes its discipline, and the person can st
   await picker.locator(".spec-record-search input").fill(inspection!.inspection_number);
   await picker.locator("select").selectOption({ index: 1 });
   await expect(picker.locator(".spec-record-chip")).toContainText(inspection!.inspection_number);
-  await expect(form.locator("[data-spec-field='discipline'] select")).toHaveValue(discipline);
-  // The copied value is a starting point: the person can pick another discipline.
-  const other = await form.locator("[data-spec-field='discipline'] select option").evaluateAll((options, current) => options.map((option) => (option as HTMLOptionElement).value).find((value) => value && value !== current), discipline);
-  await form.locator("[data-spec-field='discipline'] select").selectOption(other!);
-  await expect(form.locator("[data-spec-field='discipline'] select")).toHaveValue(other!);
+  const locked = form.locator("[data-spec-readonly='discipline']");
+  await expect(locked).toContainText(discipline);
+  await expect(locked).toContainText("From the linked record");
+  await expect(form.locator("[data-spec-field='discipline'] select")).toHaveCount(0);
 });
 
-test("a discipline chosen before linking is kept", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+test("a discipline chosen before linking gives way to the inspection's", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openNcr(page);
   const form = page.locator("[data-sheet-form='ncr']");
   const select = form.locator("[data-spec-field='discipline'] select");
   const own = await select.locator("option").evaluateAll((options, wanted) => options.map((option) => (option as HTMLOptionElement).value).find((value) => value && value !== wanted), discipline);
   await select.selectOption(own!);
-  await linkInspection(page);
-  await expect(select).toHaveValue(own!);
+  const picker = form.locator("[data-spec-field='related_inspection']");
+  await picker.locator(".spec-record-search input").fill(inspection!.inspection_number);
+  await picker.locator("select").selectOption({ index: 1 });
+  await expect(picker.locator(".spec-record-chip")).toContainText(inspection!.inspection_number);
+  await expect(form.locator("[data-spec-readonly='discipline']")).toContainText(discipline);
 });

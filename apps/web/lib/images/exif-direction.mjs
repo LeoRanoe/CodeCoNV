@@ -140,3 +140,88 @@ export async function readPhotoDirection(file) {
     return null;
   }
 }
+
+const EXIF_IFD_POINTER = 0x8769;
+const DATE_TIME_ORIGINAL = 0x9003;
+const OFFSET_TIME_ORIGINAL = 0x9011;
+
+/**
+ * An ASCII tag (type 2) as text: inside the entry when it fits in four bytes, else at its offset.
+ * @param {DataView} view
+ * @param {number} tiffStart
+ * @param {number} directoryOffset
+ * @param {boolean} littleEndian
+ * @param {number} tag
+ */
+function readAscii(view, tiffStart, directoryOffset, littleEndian, tag) {
+  if (directoryOffset + 2 > view.byteLength) return null;
+  const count = view.getUint16(directoryOffset, littleEndian);
+  for (let index = 0; index < count; index += 1) {
+    const entryOffset = directoryOffset + 2 + (index * 12);
+    if (entryOffset + 12 > view.byteLength) return null;
+    if (view.getUint16(entryOffset, littleEndian) !== tag) continue;
+    if (view.getUint16(entryOffset + 2, littleEndian) !== 2) return null;
+    const length = view.getUint32(entryOffset + 4, littleEndian);
+    const start = length <= 4 ? entryOffset + 8 : tiffStart + view.getUint32(entryOffset + 8, littleEndian);
+    if (start + length > view.byteLength) return null;
+    let text = "";
+    for (let position = 0; position < length; position += 1) {
+      const code = view.getUint8(start + position);
+      if (!code) break;
+      text += String.fromCharCode(code);
+    }
+    return text;
+  }
+  return null;
+}
+
+/**
+ * V5-01 · Excel `Photos` row 10 (field 7): "Default = capture time from the photo (EXIF), else now". The EXIF
+ * DateTimeOriginal as an ISO instant. EXIF stores the camera's wall clock; with OffsetTimeOriginal that offset is used,
+ * otherwise the site's own time (America/Paramaribo, UTC-3, no daylight saving). A missing, unreadable or implausible
+ * value (before 2000, or more than a day ahead of `now`) gives null, so the caller uses now.
+ *
+ * @param {ArrayBuffer | ArrayBufferView} data
+ * @param {Date} [now]
+ * @returns {string | null}
+ */
+export function exifCaptureTime(data, now = new Date()) {
+  try {
+    const buffer = ArrayBuffer.isView(data) ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data;
+    const view = new DataView(buffer);
+    const tiffStart = exifSegmentOffset(view);
+    if (tiffStart === null || tiffStart + 8 > view.byteLength) return null;
+    const byteOrder = view.getUint16(tiffStart);
+    if (byteOrder !== TIFF_LITTLE_ENDIAN && byteOrder !== TIFF_BIG_ENDIAN) return null;
+    const littleEndian = byteOrder === TIFF_LITTLE_ENDIAN;
+    if (view.getUint16(tiffStart + 2, littleEndian) !== 0x002a) return null;
+    const ifdZero = tiffStart + view.getUint32(tiffStart + 4, littleEndian);
+    const exifPointer = readTag(view, tiffStart, ifdZero, littleEndian, EXIF_IFD_POINTER);
+    if (exifPointer === null) return null;
+    const exifIfd = tiffStart + exifPointer;
+    const stamp = readAscii(view, tiffStart, exifIfd, littleEndian, DATE_TIME_ORIGINAL);
+    const match = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(stamp ?? "");
+    if (!match) return null;
+    const offsetText = readAscii(view, tiffStart, exifIfd, littleEndian, OFFSET_TIME_ORIGINAL);
+    const offset = /^[+-]\d{2}:\d{2}$/.test(offsetText ?? "") ? offsetText : "-03:00";
+    const instant = new Date(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}${offset}`);
+    if (Number.isNaN(instant.getTime()) || instant.getUTCFullYear() < 2000 || instant.getTime() > now.getTime() + 86_400_000) return null;
+    return instant.toISOString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The EXIF capture time of a file (only its head is read), or null.
+ * @param {Blob} file
+ * @param {Date} [now]
+ */
+export async function readPhotoCaptureTime(file, now = new Date()) {
+  if (!file || typeof file.slice !== "function") return null;
+  try {
+    return exifCaptureTime(await file.slice(0, 256 * 1024).arrayBuffer(), now);
+  } catch {
+    return null;
+  }
+}

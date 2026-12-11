@@ -81,6 +81,8 @@ for r in list(wb["Activity Detail Guide"].iter_rows(values_only=True))[1:]:
         "description": clean(r[2] or ""),
         "completionOptions": flat(r[3] or ""),
         "prompts": flat(r[4] or ""),
+        # Column H (v5.0): the Works Ongoing options "What exactly is being worked on?" (Works Ongoing row 16).
+        "ongoingOptions": flat(r[7] or ""),
     })
 catalogue["activities"] = guide
 
@@ -112,6 +114,8 @@ catalogue["hseCategories"] = grouped(cell("HSE", 5))
 catalogue["potentialConsequences"] = flat(cell("HSE", 10))
 catalogue["riskLikelihoods"] = flat(cell("HSE", 11))
 catalogue["riskSeverities"] = flat(cell("HSE", 12))
+# HSE Incident row 21 (v5.0): its own Level 1-5 scale, from the "Risk & Severity Scales" sheet.
+catalogue["incidentSeverities"] = [clean(str(r[1])) for r in wb["Risk & Severity Scales"].iter_rows(values_only=True) if r[0] == "Incident severity" and r[1]]
 
 catalogue["materialGroups"] = flat(cell("Materials Delivery", 7))
 catalogue["materialCategories"] = grouped(cell("Materials Delivery", 8))
@@ -137,6 +141,8 @@ catalogue["instructionReasons"] = slash(cell("Technical Instructions", 10))
 catalogue["changeTypes"] = flat(cell("Change Order", 4))
 catalogue["changeCategories"] = grouped(cell("Change Order", 5))
 catalogue["changeApprovalStatuses"] = flat(cell("Change Order", 16))
+# Change Order row 14 (v5.0): its own time units, Calendar Days / Working Days only.
+catalogue["changeTimeUnits"] = flat(cell("Change Order", 14))
 catalogue["instructionToProceed"] = flat(cell("Change Order", 18))
 
 catalogue["ncrTypes"] = flat(cell("NCR", 4))
@@ -184,7 +190,7 @@ lines = [
     "// workbook (v5.0). Do not edit by hand: change the workbook and run the script again.",
     "",
     "export type SpecOption = { value: string; description: string };",
-    "export type SpecActivity = SpecOption & { completionOptions: string[]; prompts: string[] };",
+    "export type SpecActivity = SpecOption & { completionOptions: string[]; prompts: string[]; ongoingOptions: string[] };",
     "",
 ]
 for key, value in catalogue.items():

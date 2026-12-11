@@ -6,6 +6,7 @@ import { expect, type Browser, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
 import { fillSpecFields } from "./spec-fill";
 import { finishSigning } from "./sign-popup";
+import { openModule } from "./section-nav";
 
 /**
  * Word section 17, the three journeys end to end on the local fixture stack, plus the F05 photo
@@ -60,7 +61,7 @@ async function openSection(page: Page, scope: string, name: RegExp) {
 }
 
 async function nav(page: Page, name: string) {
-  await page.locator(".sidebar").getByRole("button", { name, exact: true }).click();
+  await openModule(page, name);
 }
 
 /** The database API signed in as one of the fixture accounts (row-level security applies). */
@@ -89,7 +90,7 @@ async function contractorPortal(browser: Browser) {
 }
 
 test("17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One journey; the screens are covered per viewport elsewhere.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One journey; the screens are covered per viewport elsewhere.");
   test.setTimeout(300_000);
   const lead = await api(supervisor);
   const { projectId, buildingId, partyId } = await projectContext(lead);
@@ -166,7 +167,7 @@ test("17.1 an NCR is assigned, corrected in the contractor portal, verified and 
 });
 
 test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads, "Needs the fake Blob stack for document uploads.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads, "Needs the fake Blob stack for document uploads.");
   test.setTimeout(420_000);
   const page = await (await browser.newContext()).newPage();
   await signIn(page, supervisor);
@@ -192,7 +193,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
 
   await detail.getByRole("button", { name: "Close" }).click();
   // The Technical Instruction refers to exactly revision A, chosen from the register.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='technical-instructions']").click();
   const form = page.locator("[data-sheet-form='technical_instruction']");
   await expect(form).toBeVisible();
@@ -264,6 +265,11 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await archive.locator(".portal-list").getByText(instruction.entry_number, { exact: false }).first().click();
   // F17: the saved record is headed by its own form, and its viewer shows the reference.
   await expect(page.locator(".workspace-current-module h1")).toHaveText("Technical instructions");
+  // G09: a register record opened from the archive (or a report link) opens its detail first.
+  const opened = page.getByRole("dialog").filter({ hasText: instruction.entry_number });
+  await expect(opened).toBeVisible();
+  await opened.getByRole("button", { name: "Close" }).first().click();
+  await expect(opened).toHaveCount(0);
   await page.locator("article").filter({ hasText: instruction.entry_number }).getByRole("button", { name: "Open record & history" }).click();
   await expect(page.locator(".spec-link-chip [data-revision-stale='true']")).toContainText("Rev B is approved", { timeout: 60_000 });
 
@@ -289,7 +295,8 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await expect(item.getByText("Response submitted").first()).toBeVisible();
   await portal.context().close();
 
-  const share = (await lead.from("portal_shares").select("id").eq("record_id", instruction.id).single()).data!;
+  // The contractor's own item (the instruction may also be assigned to the company it was issued to on submission).
+  const share = (await lead.from("portal_shares").select("id").eq("record_id", instruction.id).eq("party_id", partyId).single()).data!;
   expect((await lead.rpc("review_portal_share", { p_share_id: share.id, p_action: "accept", p_comment: "Method accepted.", p_file_ids: [] })).error).toBeNull();
   const rounds = (await lead.from("portal_events").select("action,actor_side").eq("share_id", share.id).not("action", "in", "(view,download)").order("sequence")).data!;
   expect(rounds.map((event) => `${event.actor_side}:${event.action}`)).toEqual(["codeco:assign", "contractor:acknowledge", "contractor:respond", "codeco:accept"]);
@@ -301,7 +308,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
 });
 
 test("F05 photos keep each capture time and original bytes online, offline and after markup", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office" || !uploads || photos.length < 2, "Needs the fake Blob stack and two fixture photos.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !uploads || photos.length < 2, "Needs the fake Blob stack and two fixture photos.");
   test.setTimeout(240_000);
   // Two photos taken on different days (file times as the camera wrote them).
   const dir = testInfo.outputPath("batch");
@@ -381,6 +388,9 @@ codeco-e2e-${suffix}-${index}`), Buffer.alloc(950_000)]));
   await markup.getByRole("button", { name: "Save markings on the photo" }).click();
   await expect(markup).toHaveCount(0);
   await expect(page.locator(".media-capture-review")).toContainText("1 marked");
+  // The details sheet stays open under the marking pad (back closes the pad first); it is closed before saving.
+  await photoDetail.getByRole("button", { name: "Close" }).click();
+  await expect(photoDetail).toHaveCount(0);
   await save.click();
   await expect.poll(async () => (await lead.from("visual_captures").select("id").eq("project_id", project).eq("spec->_original->>sha256", markedHash)).data?.length ?? 0, { timeout: 90_000 }).toBe(1);
   const marked = (await lead.from("visual_captures").select("file_id,spec,captured_at,description").eq("project_id", project).eq("spec->_original->>sha256", markedHash).single()).data!;

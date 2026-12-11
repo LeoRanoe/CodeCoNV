@@ -8,6 +8,10 @@ import type { Locator } from "@playwright/test";
  */
 export async function fillSpecFields(scope: Locator) {
   await fillVisibleSpecFields(scope);
+  // G03 / D-59: the Location card's exact location sits outside the spec fields and is required on submit.
+  // It may sit in the Location block beside the shell, so the open form's page is searched.
+  const exact = scope.page().getByRole("textbox", { name: /^Exact location \/ grid \/ level/ }).filter({ visible: true });
+  if (await exact.count() && !(await exact.first().inputValue())) await exact.first().fill("Level 1, grid B / 2");
   // Developer package v5, Materials Delivery: traceable material (cement, steel, precast, piles) needs its
   // certificate. The upload sits beside the form fields, so it is attached here when the form shows it.
   const certificate = scope.locator("[data-sheet-slot='certificate'] input[type='file']");
@@ -38,6 +42,15 @@ async function fillVisibleSpecFields(scope: Locator) {
           }
           changed = true;
         }
+        continue;
+      }
+      // A register picker that also takes a typed reference (Materials Delivery purchase order): the typed reference,
+      // so the fields it would fill stay editable for the rest of the form (v5-delivery-po.spec.ts links a register PO).
+      const typedOption = field.locator(".spec-record-search select option[value='__typed']");
+      if (await typedOption.count()) {
+        await field.locator(".spec-record-search select").selectOption("__typed");
+        await field.locator("input:not([type='search'])").first().fill("E2E-PO-1");
+        changed = true;
         continue;
       }
       // A document revision picker: choose the first revision, or type a reference when the register is empty.

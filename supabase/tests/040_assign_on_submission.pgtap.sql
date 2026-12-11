@@ -123,8 +123,8 @@ select organization_id, project_id, building_id, 'technical_instruction', 'TI-40
 reset role;
 select is((select party_id::text || ' ' || contact_user_id::text || ' ' || requested_action from public.portal_shares
     where record_type = 'register_entry' and record_id = (select id from public.project_register_entries where entry_number = 'TI-40-1')),
-  (select party_a::text from ids) || ' 00000000-0000-0000-0000-0000000040c1 acknowledge',
-  'a TI is assigned to the issued-to organisation with the named portal user as contact, asking for acknowledgement');
+  (select party_a::text from ids) || ' 00000000-0000-0000-0000-0000000040c1 implement',
+  'a TI is assigned to the issued-to organisation with the named portal user as contact, asking to implement (receipt is acknowledged first)');
 
 -- Without portal.share the record is saved and nothing is assigned. (Supervisors hold it since
 -- 202611240011, image 15; a custom role may not.)

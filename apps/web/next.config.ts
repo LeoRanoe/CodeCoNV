@@ -50,6 +50,9 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Rapportsjablonen v1.2: the report route reads PDF bookmarks with pdf.js and resizes photos with sharp on the
+  // server; both load their own files (worker, native binary) at run time and must not be bundled.
+  serverExternalPackages: ["pdfjs-dist", "sharp"],
   images: {
     // These are the intentional quality values used by the public portfolio images.
     // Declaring them avoids Next.js falling back to an unconfigured quality warning.

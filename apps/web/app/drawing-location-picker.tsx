@@ -1,11 +1,12 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { useLanguage } from "@/lib/i18n";
 import { normalizedImagePoint } from "@/lib/images/field-image.mjs";
+import { areaCentre } from "@/lib/forms/drawing-grid.mjs";
 import { loadProjectFilePreviewObjectUrl } from "@/lib/storage/gateway";
 import type { FileRecord } from "@/lib/supabase/operations";
 import { ModalLayer } from "@/app/forms/modal-layer";
@@ -22,7 +23,15 @@ export type DrawingLocation = {
   pageNumber: number;
   xRatio: number;
   yRatio: number;
+  /** V5-03: the Project Documents entry and the revision the pin was placed on (Form Steps & Location L3). */
+  documentId?: string;
+  revisionId?: string;
+  revision?: string;
+  /** G02 · L3 "places a pin or draws an area": the area's corners relative to the page (0-1); x/y is its centre. */
+  area?: Array<[number, number]>;
 };
+
+type AreaPoints = Array<[number, number]>;
 
 const supportedDrawingMimeTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
@@ -57,6 +66,8 @@ export function DrawingLocationPicker({
   initial,
   subject = "photo",
   inline = false,
+  labelFor,
+  onDrawingChange,
   close,
   save,
 }: {
@@ -69,6 +80,10 @@ export function DrawingLocationPicker({
   subject?: "photo" | "record";
   /** Shown inside the form (the mockups' Location card) instead of over it: a tap on the drawing saves the spot at once. */
   inline?: boolean;
+  /** V5-03: how a drawing reads in the list (document number, title and revision of the Project Documents register). */
+  labelFor?: (drawing: FileRecord) => string;
+  /** V5-03: a drawing was chosen (before the pin): the form takes its building and level. */
+  onDrawingChange?: (fileId: string) => void;
   close: () => void;
   save: (location: DrawingLocation) => void;
 }) {
@@ -81,6 +96,21 @@ export function DrawingLocationPicker({
   const [point, setPoint] = useState<{ xRatio: number; yRatio: number } | null>(
     initial && initial.fileId === activeId ? { xRatio: initial.xRatio, yRatio: initial.yRatio } : null,
   );
+  // G02: a pin or an area (Form Steps & Location L3). An area is built from taps on its corners.
+  const [mode, setMode] = useState<"pin" | "area">(initial?.area?.length ? "area" : "pin");
+  const [area, setArea] = useState<AreaPoints>(initial && initial.fileId === activeId && initial.area?.length ? initial.area : []);
+  const resetSpot = () => { setPoint(null); setArea([]); };
+  // G02: a record opened again receives its stored pin or area after the picker is on screen. While no drawing is chosen
+  // yet, the stored location is taken over once (drawing, page, spot, area), so the shape is shown on the drawing again.
+  const [adoptedFileId, setAdoptedFileId] = useState(initial?.fileId ?? "");
+  if (initial?.fileId && !activeId && adoptedFileId !== initial.fileId) {
+    setAdoptedFileId(initial.fileId);
+    setActiveId(initial.fileId);
+    setPageNumber(initial.pageNumber || 1);
+    setPoint({ xRatio: initial.xRatio, yRatio: initial.yRatio });
+    setMode(initial.area?.length ? "area" : "pin");
+    setArea(initial.area?.length ? initial.area : []);
+  }
 
   const buildingName = (drawing: FileRecord) => buildings.find((building) => building.id === drawing.building_id)?.name
     ?? text("Whole project", "Hele project");
@@ -89,11 +119,41 @@ export function DrawingLocationPicker({
     ? drawings.filter((drawing) => `${drawing.original_name} ${drawing.document_code ?? ""} ${buildingName(drawing)}`.toLowerCase().includes(term))
     : drawings;
 
+  const located = (spot: { xRatio: number; yRatio: number }, corners: AreaPoints | null): DrawingLocation | null => activeDrawing ? ({
+    fileId: activeDrawing.id, fileName: activeDrawing.original_name, pageNumber, xRatio: spot.xRatio, yRatio: spot.yRatio, ...(corners ? { area: corners } : {}),
+  }) : null;
+  const applyArea = (next: AreaPoints) => {
+    setArea(next);
+    if (next.length < 3) { setPoint(null); return; }
+    const centre = areaCentre(next);
+    setPoint(centre);
+    const location = located(centre, next);
+    if (inline && location) save(location);
+  };
   const choose = (clientX: number, clientY: number, target: HTMLElement) => {
     const normalized = normalizedImagePoint(clientX, clientY, target.getBoundingClientRect());
+    if (mode === "area") { applyArea([...area, [Math.round(normalized.x * 1e6) / 1e6, Math.round(normalized.y * 1e6) / 1e6]]); return; }
     setPoint({ xRatio: normalized.x, yRatio: normalized.y });
-    if (inline && activeDrawing) save({ fileId: activeDrawing.id, fileName: activeDrawing.original_name, pageNumber, xRatio: normalized.x, yRatio: normalized.y });
+    const location = located({ xRatio: normalized.x, yRatio: normalized.y }, null);
+    if (inline && location) save(location);
   };
+  const switchMode = (next: "pin" | "area") => { if (next !== mode) { setMode(next); resetSpot(); } };
+  const ready = mode === "area" ? area.length >= 3 && Boolean(point) : Boolean(point);
+  const modeBar = activeDrawing ? (
+    <div className="drawing-location-mode" role="group" aria-label={text("Pin or area", "Pin of gebied")}>
+      <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "pin"} onClick={() => switchMode("pin")}><MapPin size={14} /> {text("Pin", "Pin")}</button>
+      <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "area"} onClick={() => switchMode("area")}>{text("Area", "Gebied")}</button>
+      {mode === "area" ? (
+        <>
+          <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea(area.slice(0, -1))}><Undo2 size={14} /> {text("Undo point", "Punt terug")}</button>
+          <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea([])}><X size={14} /> {text("Clear area", "Gebied wissen")}</button>
+          <small role="status">{area.length >= 3
+            ? text(`Area of ${area.length} points`, `Gebied van ${area.length} punten`)
+            : text(`Tap the corners of the area (${area.length} of at least 3)`, `Tik de hoeken van het gebied aan (${area.length} van minstens 3)`)}</small>
+        </>
+      ) : null}
+    </div>
+  ) : null;
 
   const frame = (children: React.ReactNode) => inline ? (
     <section className="drawing-location-inline" aria-label={text("Drawing and spot", "Tekening en plek")}>{children}</section>
@@ -128,11 +188,11 @@ export function DrawingLocationPicker({
             <>
               <label className="form-field drawing-inline-select">
                 <span>{text("Drawing", "Tekening")}</span>
-                <select value={activeId} onChange={(event) => { setActiveId(event.target.value); setPageNumber(1); setPoint(null); }}>
+                <select value={activeId} onChange={(event) => { setActiveId(event.target.value); setPageNumber(1); resetSpot(); onDrawingChange?.(event.target.value); }}>
                   <option value="">{drawings.length ? text("Choose the drawing first", "Kies eerst de tekening") : text("No drawings yet", "Nog geen tekeningen")}</option>
                   {drawings.map((drawing) => (
                     <option value={drawing.id} key={drawing.id}>
-                      {drawing.mime_type === "application/pdf" ? "PDF · " : ""}{drawing.original_name.replace(/\.[^.]+$/, "")}{drawing.document_code ? ` · ${drawing.document_code}` : ""} · {buildingName(drawing)}
+                      {drawing.mime_type === "application/pdf" ? "PDF · " : ""}{labelFor ? labelFor(drawing) : `${drawing.original_name.replace(/\.[^.]+$/, "")}${drawing.document_code ? ` · ${drawing.document_code}` : ""}`} · {buildingName(drawing)}
                     </option>
                   ))}
                 </select>
@@ -140,13 +200,16 @@ export function DrawingLocationPicker({
                   ? text("Project Documents · tap the spot on the drawing", "Projectdocumenten · tik de plek aan op de tekening")
                   : text("Upload drawings under Project Documents, then pick the spot here.", "Upload tekeningen onder Projectdocumenten en kies de plek dan hier.")}</small>
               </label>
+              {modeBar}
               {activeDrawing ? (
                 <DrawingPointCanvas
+                  subject={subject}
                   key={`${activeDrawing.id}-${pageNumber}`}
                   file={activeDrawing}
                   pageNumber={pageNumber}
                   client={client}
                   point={point}
+                  area={area}
                   onPageCount={setPageCount}
                   onPoint={choose}
                 />
@@ -157,9 +220,9 @@ export function DrawingLocationPicker({
               )}
               {activeDrawing && pageCount > 1 ? (
                 <div className="drawing-location-pages">
-                  <button type="button" disabled={pageNumber <= 1} onClick={() => { setPageNumber(pageNumber - 1); setPoint(null); }} aria-label={text("Previous page", "Vorige pagina")}><ChevronLeft size={17} /></button>
+                  <button type="button" disabled={pageNumber <= 1} onClick={() => { setPageNumber(pageNumber - 1); resetSpot(); }} aria-label={text("Previous page", "Vorige pagina")}><ChevronLeft size={17} /></button>
                   <span>{text(`Page ${pageNumber} of ${pageCount}`, `Pagina ${pageNumber} van ${pageCount}`)}</span>
-                  <button type="button" disabled={pageNumber >= pageCount} onClick={() => { setPageNumber(pageNumber + 1); setPoint(null); }} aria-label={text("Next page", "Volgende pagina")}><ChevronRight size={17} /></button>
+                  <button type="button" disabled={pageNumber >= pageCount} onClick={() => { setPageNumber(pageNumber + 1); resetSpot(); }} aria-label={text("Next page", "Volgende pagina")}><ChevronRight size={17} /></button>
                 </div>
               ) : null}
             </>
@@ -175,7 +238,7 @@ export function DrawingLocationPicker({
               {shown.map((drawing) => (
                 <button
                   type="button"
-                  onClick={() => { setActiveId(drawing.id); setPageNumber(1); setPoint(null); }}
+                  onClick={() => { setActiveId(drawing.id); setPageNumber(1); resetSpot(); }}
                   key={drawing.id}
                 >
                   <span className="drawing-choice-icon"><FileText size={18} /></span>
@@ -193,27 +256,30 @@ export function DrawingLocationPicker({
               <div className="drawing-location-chosen">
                 <span><strong>{activeDrawing.original_name.replace(/\.[^.]+$/, "")}</strong><small>{buildingName(activeDrawing)}{activeDrawing.document_code ? ` · ${activeDrawing.document_code}` : ""}</small></span>
                 {drawings.length > 1 ? (
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setActiveId(""); setPoint(null); setPageNumber(1); }}>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setActiveId(""); resetSpot(); setPageNumber(1); }}>
                     <ChevronLeft size={15} /> {text("Choose another drawing", "Andere tekening kiezen")}
                   </button>
                 ) : null}
               </div>
 
+              {modeBar}
               <DrawingPointCanvas
+                subject={subject}
                 key={`${activeDrawing.id}-${pageNumber}`}
                 file={activeDrawing}
                 pageNumber={pageNumber}
                 client={client}
                 point={point}
+                area={area}
                 onPageCount={setPageCount}
                 onPoint={choose}
               />
 
               {pageCount > 1 ? (
                 <div className="drawing-location-pages">
-                  <button type="button" disabled={pageNumber <= 1} onClick={() => { setPageNumber(pageNumber - 1); setPoint(null); }} aria-label={text("Previous page", "Vorige pagina")}><ChevronLeft size={17} /></button>
+                  <button type="button" disabled={pageNumber <= 1} onClick={() => { setPageNumber(pageNumber - 1); resetSpot(); }} aria-label={text("Previous page", "Vorige pagina")}><ChevronLeft size={17} /></button>
                   <span>{text(`Page ${pageNumber} of ${pageCount}`, `Pagina ${pageNumber} van ${pageCount}`)}</span>
-                  <button type="button" disabled={pageNumber >= pageCount} onClick={() => { setPageNumber(pageNumber + 1); setPoint(null); }} aria-label={text("Next page", "Volgende pagina")}><ChevronRight size={17} /></button>
+                  <button type="button" disabled={pageNumber >= pageCount} onClick={() => { setPageNumber(pageNumber + 1); resetSpot(); }} aria-label={text("Next page", "Volgende pagina")}><ChevronRight size={17} /></button>
                 </div>
               ) : null}
             </>
@@ -225,27 +291,23 @@ export function DrawingLocationPicker({
           {activeDrawing ? <button
             className="ui-button ui-button--primary ui-button--md"
             type="button"
-            disabled={!point}
-            onClick={() => point && save({
-              fileId: activeDrawing.id,
-              fileName: activeDrawing.original_name,
-              pageNumber,
-              xRatio: point.xRatio,
-              yRatio: point.yRatio,
-            })}
-          ><Check size={15} /> {text("Use this spot", "Gebruik deze plek")}</button> : null}
+            disabled={!ready}
+            onClick={() => { const location = point && ready ? located(point, mode === "area" ? area : null) : null; if (location) save(location); }}
+          ><Check size={15} /> {mode === "area" ? text("Use this area", "Gebruik dit gebied") : text("Use this spot", "Gebruik deze plek")}</button> : null}
         </footer>
     </>,
   );
 }
 
-function DrawingPointCanvas({ file, pageNumber, client, point, onPageCount, onPoint }: {
+function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPageCount, onPoint, subject = "photo" }: {
   file: FileRecord;
   pageNumber: number;
   client: SupabaseClient;
   point: { xRatio: number; yRatio: number } | null;
+  area?: AreaPoints;
   onPageCount: (count: number) => void;
   onPoint: (clientX: number, clientY: number, target: HTMLElement) => void;
+  subject?: "photo" | "record";
 }) {
   const { text } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -342,7 +404,7 @@ function DrawingPointCanvas({ file, pageNumber, client, point, onPageCount, onPo
         style={{ aspectRatio }}
         role="button"
         tabIndex={0}
-        aria-label={text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.")}
+        aria-label={subject === "photo" ? text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.") : text("Drawing. Tap the spot of this record.", "Tekening. Tik de plek van dit record aan.")}
         onPointerDown={(event) => {
           if (loading || !event.isPrimary || event.button !== 0) return;
           pointerStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -372,6 +434,12 @@ function DrawingPointCanvas({ file, pageNumber, client, point, onPageCount, onPo
             onLoad={(event) => { setAspectRatio(`${event.currentTarget.naturalWidth} / ${event.currentTarget.naturalHeight}`); setLoading(false); onPageCount(1); }}
             onError={() => { setLoading(false); setError(text("Drawing image could not be displayed.", "De tekeningafbeelding kon niet worden weergegeven.")); }}
           />
+        ) : null}
+        {area.length ? (
+          <svg className="drawing-area-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" data-drawing-area={area.length}>
+            {area.length >= 3 ? <polygon points={area.map(([x, y]) => `${x},${y}`).join(" ")} /> : <polyline points={area.map(([x, y]) => `${x},${y}`).join(" ")} />}
+            {area.map(([x, y], index) => <circle key={index} cx={x} cy={y} r={0.006} />)}
+          </svg>
         ) : null}
         {point ? <span className="drawing-pin pending" style={{ left: `${point.xRatio * 100}%`, top: `${point.yRatio * 100}%` }}><MapPin size={13} /></span> : null}
         {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Rendering secured drawing…", "Beveiligde tekening wordt weergegeven…")}</div> : null}

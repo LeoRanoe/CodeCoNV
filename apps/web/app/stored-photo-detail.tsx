@@ -1,12 +1,14 @@
 "use client";
 
 import { PortalSharePanel } from "@/app/portal-share-panel";
+import { RecordReportExport } from "@/app/record-report-export";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SpecFields } from "@/app/forms/spec-fields";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 import { readableFileLabel } from "@/lib/media/photo-library.mjs";
 import { downloadProjectFile, loadProjectFileObjectUrl, openProjectFile } from "@/lib/storage/gateway";
 import { createFileOriginResolver } from "@/lib/supabase/file-origins";
@@ -128,6 +130,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
   const capture = data.visualCaptures.find((item) => item.file_id === file.id) ?? null;
   // Photo purpose, discipline and related record (the specification's Photos form).
   const [photoSpec, setPhotoSpec] = useState<SpecValues>(() => (capture?.spec ?? {}) as SpecValues);
+  const [originalError, setOriginalError] = useState("");
   const photoSpecMissing = specMissing("photo", photoSpec, language);
   const photoSpecChanged = JSON.stringify(cleanSpecValues("photo", photoSpec)) !== JSON.stringify(cleanSpecValues("photo", (capture?.spec ?? {}) as SpecValues));
   const savePhotoClassification = () => {
@@ -222,9 +225,10 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
               return (
                 <div data-photo-original={original.stored}><dt>{text("Original", "Origineel")}</dt>
                   <dd>{original.file_id
-                    ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={() => void run(() => downloadProjectFile(client, original.file_id!, original.name ?? file.original_name), text("Original downloaded.", "Origineel gedownload."))}><Download size={15} /> {text("Download original", "Origineel downloaden")}</button>
+                    ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={() => { setOriginalError(""); void downloadProjectFile(client, original.file_id!, original.name ?? file.original_name).catch((caught) => setOriginalError(userFacingError(caught, text))); }}><Download size={15} /> {text("Download original", "Origineel downloaden")}</button>
                     : original.stored === "reduced_copy" ? text(`Reduced copy stored; original ${humanSize(Number(original.size ?? 0))}`, `Verkleinde kopie bewaard; origineel ${humanSize(Number(original.size ?? 0))}`) : text("Stored unchanged", "Ongewijzigd bewaard")}
-                    <small className="media-detail-hash" title={original.sha256}> · SHA-256 {original.sha256.slice(0, 12)}…</small></dd></div>
+                    <small className="media-detail-hash" title={original.sha256}> · SHA-256 {original.sha256.slice(0, 12)}…</small>
+                    {originalError ? <small className="field-error" role="alert">{originalError}</small> : null}</dd></div>
               );
             })()}
             {file.document_code ? <div><dt>{text("Document code", "Documentcode")}</dt><dd>{file.document_code}</dd></div> : null}
@@ -256,6 +260,8 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
           </div>
           {/* Release this photo to the client portal (21.1 Photos & Site Updates). */}
           <PortalSharePanel client={client} projectId={projectId} recordType="file" recordId={file.id} recordTitle={file.original_name.replace(/\.[^.]+$/, "")} defaultAudience="client" />
+          {/* G08 · Rapportsjablonen §7.4 / §12.2: a photo record has Export and Export data like every other record. */}
+          {capture?.capture_number ? <RecordReportExport client={client} projectId={projectId} recordId={capture.id} form="photo" /> : null}
         </div>
 
         <footer className="modal-actions media-detail-actions">

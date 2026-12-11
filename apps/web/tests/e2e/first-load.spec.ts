@@ -16,7 +16,7 @@ if (process.env.CODECO_E2E_REQUIRED === "1" && !(email && password)) {
 test.skip(!email || !password, "A fixture account is required (tests/e2e/seed-local-fixtures.mjs).");
 
 test("a direct workspace link opens quickly, without a refused request or a console error", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "One width is enough; the loading does not depend on it.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One width is enough; the loading does not depend on it.");
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/supervisie");

@@ -1,4 +1,4 @@
-import { openSavedRecords } from "./section-nav";
+import { openSavedRecords, openModule } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 import { fillSpecFields } from "./spec-fill";
 import { finishSigning } from "./sign-popup";
@@ -37,9 +37,9 @@ async function signIn(page: Page) {
 }
 
 test("two taps on 'Create controlled document' create one document", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The timing does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The timing does not depend on the viewport.");
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("main").getByRole("button", { name: /Technical instructions$/ }).click();
 
   // The TI sheet has no title row: the record is read back by its subject and description.

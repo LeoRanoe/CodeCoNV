@@ -1,0 +1,17 @@
+
+Running 1 test using 1 worker
+
+[1/1] [mobile-field] › tests\e2e\zz-probe-resolve.spec.ts:4:1 › probe
+[mobile-field] › tests\e2e\zz-probe-resolve.spec.ts:4:1 › probe
+before {"x":217,"y":2052.609375,"width":114.078125,"height":48} after {"x":217,"y":2052.609375,"width":114.078125,"height":48} hit none viewport {"width":390,"height":844}
+
+disabled false value Probe note
+
+PAGE CLICK <button class="ui-button ui-button--secondary ui-button--md" type="button">Mark resolved</button>
+
+REQ POST http://127.0.0.1:56321/rest/v1/rpc/resolve_spec_compliance_check
+
+rpc sent
+
+  1 passed (6.1s)
+exit=0

@@ -10,6 +10,13 @@ export const verificationResultLabels = Object.freeze({
   fail: { en: "Fail", nl: "Afgekeurd" },
 });
 
+/** The exact location a record carries ("Grid B-3"): its own spec text, else empty so the screen falls back to room or building. */
+export function exactLocationOf(record) {
+  const spec = record?.details?.spec ?? record?.spec ?? record?.issue_management?.spec ?? {};
+  const value = spec.exact_location ?? spec.location_detail ?? "";
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
 const closedSpecStatuses = new Set(["Closed", "Cancelled"]);
 
 /**
@@ -26,24 +33,28 @@ export function buildVerificationQueue({ findings = [], inspections = [], regist
     .map((entry) => ({
       key: `register_entry:${entry.id}`, kind: "work", recordType: "register_entry", recordId: entry.id, code: entry.entry_number,
       title: entry.title, status: entry.status, buildingId: entry.building_id ?? null, partyId: entry.responsible_party_id ?? null, since: entry.occurred_at ?? entry.created_at ?? null,
+      locationNodeId: entry.location_node_id ?? null, exactLocation: exactLocationOf(entry),
     }));
   const ncr = findings
     .filter((finding) => finding.status === "ready_for_verification")
     .map((finding) => ({
       key: `finding:${finding.id}`, kind: "ncr", recordType: "finding", recordId: finding.id, code: finding.finding_number,
       title: finding.title, status: finding.status, buildingId: finding.building_id ?? null, partyId: finding.responsible_party_id ?? null, since: finding.updated_at ?? finding.created_at ?? null,
+      locationNodeId: finding.location_node_id ?? null, exactLocation: exactLocationOf(finding),
     }));
   const action = actions
     .filter((item) => item.status === "ready_for_verification")
     .map((item) => ({
       key: `action:${item.id}`, kind: "action", recordType: "action", recordId: item.id, code: item.action_number,
       title: item.title, status: item.status, buildingId: item.building_id ?? null, partyId: item.owner_party_id ?? null, since: item.updated_at ?? item.due_at ?? null,
+      locationNodeId: item.location_node_id ?? null, exactLocation: exactLocationOf(item),
     }));
   const inspection = inspections
     .filter((item) => ["failed", "ready_for_reinspection"].includes(item.status))
     .map((item) => ({
       key: `inspection:${item.id}`, kind: "inspection", recordType: "inspection", recordId: item.id, code: item.inspection_number,
       title: item.title, status: item.status, buildingId: item.building_id ?? null, partyId: null, since: item.completed_at ?? item.updated_at ?? null,
+      locationNodeId: item.location_node_id ?? null, exactLocation: exactLocationOf(item),
     }));
   // Contractor evidence for an item that is not itself in the queue above (an NCR or action
   // reported complete in the portal already stands there as that record).

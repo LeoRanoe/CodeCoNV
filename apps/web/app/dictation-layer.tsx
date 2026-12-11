@@ -22,9 +22,17 @@ const hasOwnMicrophone = (field: FreeTextField) => Boolean(field.parentElement?.
 
 /** The text does not run under the microphone while it is shown; the field's own padding returns after. */
 function makeRoomForMicrophone(element: FreeTextField) {
-  const previous = element.style.paddingRight;
+  const { paddingRight, width, boxSizing } = element.style;
+  // The field keeps its outer width, so nothing beside it moves when the focus comes or goes (a tap on the next button would miss).
+  const outer = element.getBoundingClientRect().width;
+  element.style.setProperty("box-sizing", "border-box");
+  element.style.setProperty("width", `${outer}px`);
   element.style.setProperty("padding-right", "52px");
-  return () => element.style.setProperty("padding-right", previous);
+  return () => {
+    element.style.setProperty("padding-right", paddingRight);
+    element.style.setProperty("width", width);
+    element.style.setProperty("box-sizing", boxSizing);
+  };
 }
 
 /**

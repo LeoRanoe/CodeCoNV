@@ -194,6 +194,8 @@ export function RecordSignatureField({
       <SignatureField
         label={role ?? text("Sign", "Onderteken")}
         party={{ label: text("Supervision", "Supervisie"), tone: "supervision" }}
+        // Mockups 01-15: "I confirm the information in this record is correct and complete."
+        confirmation={text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
         lockName={lockName}
         locked={locked}
         declaration={declaration}

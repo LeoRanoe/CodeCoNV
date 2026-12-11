@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openSection } from "./section-nav";
+import { openSection, openModule } from "./section-nav";
 
 /**
  * Developer package v5, the screens that were added late, end to end on the local fixture stack:
@@ -46,12 +46,13 @@ async function signIn(page: Page) {
   await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
-const sidebar = (page: Page, name: string) => page.locator(".sidebar").getByRole("button", { name, exact: true });
+// The sidebar on a desktop, the bottom bar on a phone or tablet.
+const sidebar = (page: Page, name: string) => page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first().getByRole("button", { name, exact: true });
 
 test("the company register keeps a contact per company and refuses an invalid e-mail address", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await sidebar(page, "Management").click();
+  await openModule(page, "Management");
   await openSection(page, /^Project information$/);
   const register = page.locator(".company-register");
   await expect(register).toBeVisible();
@@ -65,7 +66,7 @@ test("the company register keeps a contact per company and refuses an invalid e-
   await first.getByRole("button", { name: "Add contact" }).click();
   await expect(first.getByText(contact)).toBeVisible();
   await page.reload();
-  await sidebar(page, "Management").click();
+  await openModule(page, "Management");
   await openSection(page, /^Project information$/);
   const again = page.locator(".company-register li li").filter({ hasText: contact });
   await expect(again).toBeVisible();
@@ -74,9 +75,9 @@ test("the company register keeps a contact per company and refuses an invalid e-
 });
 
 test("a report template and a schedule can be saved, used and removed, and the new report types pre-select their forms", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await sidebar(page, "Reports").click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
 
   // The three report types of Word 11.2 that read across several forms.
@@ -109,7 +110,7 @@ test("a report template and a schedule can be saved, used and removed, and the n
 });
 
 test("Actions shows its follow-up count and lists an unresolved compliance check until a later check complies", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   const client = await api();
   const project = await client.from("projects").select("id").eq("name", projectName).single();
   if (project.error) throw project.error;
@@ -129,7 +130,7 @@ test("Actions shows its follow-up count and lists an unresolved compliance check
   await expect(actions.locator(".nav-badge")).toBeVisible();
   await expect(actions).toHaveAccessibleDescription(/^\d+ open follow-ups?$/);
   await actions.click();
-  await page.getByRole("tab", { name: /Follow-up per form/ }).or(page.getByRole("menuitem", { name: /Follow-up per form/ })).first().click();
+  await openSection(page, /Follow-up per form/);
   const list = page.locator("[data-auto-actions]");
   await expect(list.getByRole("tab", { name: /Spec compliance check/ })).toBeVisible();
   const row = list.locator("tbody tr").filter({ hasText: subject });
@@ -143,16 +144,16 @@ test("Actions shows its follow-up count and lists an unresolved compliance check
   const passed = await check("complies", "pass");
   if (passed.error) throw passed.error;
   await page.reload();
-  await sidebar(page, "Actions").click();
-  await page.getByRole("tab", { name: /Follow-up per form/ }).or(page.getByRole("menuitem", { name: /Follow-up per form/ })).first().click();
+  await openModule(page, "Actions");
+  await openSection(page, /Follow-up per form/);
   await expect(page.locator("[data-auto-actions]")).toBeVisible();
   await expect(page.locator("[data-auto-actions] tbody tr").filter({ hasText: subject })).toHaveCount(0);
 });
 
 test("Open log in the Workspace opens the Form Log of the open form", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await sidebar(page, "Workspace").click();
+  await openModule(page, "Workspace");
   await page.getByRole("button", { name: /^\d*\s*Issues$/ }).first().click();
   await page.locator(".workspace-open-log").click();
   await expect(page.getByRole("heading", { name: "Records & Photos" })).toBeVisible();

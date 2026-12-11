@@ -1,0 +1,333 @@
+  -    1 [mobile-field] › tests\e2e\controlled-document.spec.ts:43:1 › an RFI is recorded, answered by a named respondent and keeps its response
+  -    2 [mobile-field] › tests\e2e\controlled-document.spec.ts:106:1 › historical feedback: technical instruction prioritizes content over repeated metadata
+  -    3 [mobile-field] › tests\e2e\day-report-lifecycle.spec.ts:69:1 › a two-building day is started, closed, submitted, approved, frozen, signed and exported
+  ok   4 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › notifications: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.4s)
+  ok   5 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › field guide: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok   6 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › offline manager: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.8s)
+  ok   7 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › switch project: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.5s)
+  ok   8 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › manage buildings: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.8s)
+  ok   9 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › report check: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.4s)
+  ok  10 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › new action: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.9s)
+  ok  11 [mobile-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › team and access: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok  12 [mobile-field] › tests\e2e\dialogs.spec.ts:132:3 › every dialog › the phone module menu is a dialog too (3.2s)
+  ok  13 [mobile-field] › tests\e2e\dialogs.spec.ts:147:3 › every dialog › a dialog opened from a page form closes without leaving the page (3.1s)
+  -   14 [mobile-field] › tests\e2e\dictation.spec.ts:46:1 › a free-text field without its own microphone can be dictated
+  ok  15 [mobile-field] › tests\e2e\field-readiness.spec.ts:60:1 › responsive workspace keeps readable register rows without horizontal overflow (2.1s)
+  ok  16 [mobile-field] › tests\e2e\field-readiness.spec.ts:82:1 › mobile navigation exposes reports, management and uncluttered report steps (4.0s)
+  ok  17 [mobile-field] › tests\e2e\field-readiness.spec.ts:138:1 › mobile workspace keeps daily work within two taps and action uses the correct form (3.0s)
+  -   18 [mobile-field] › tests\e2e\field-readiness.spec.ts:162:1 › desktop workspace exposes every client module through a working destination
+  -   19 [mobile-field] › tests\e2e\field-readiness.spec.ts:222:1 › desktop reports show one calm task area at a time and secondary actions are visible
+  -   20 [mobile-field] › tests\e2e\form-field-stacking.spec.ts:77:1 › fields share a row only in a two-column group, at most two, on every form
+  -   21 [mobile-field] › tests\e2e\inspection-notification.spec.ts:93:1 › planning an inspection in the app notifies the executor once, and not the planner
+  -   22 [mobile-field] › tests\e2e\inspection-notification.spec.ts:126:1 › moving it notifies the executor again; an unchanged save and the actor's own changes send nothing
+  -   23 [mobile-field] › tests\e2e\inspection-notification.spec.ts:171:1 › the executor opens the exact inspection from the notification list
+  -   24 [mobile-field] › tests\e2e\inspection-notification.spec.ts:188:1 › a delivery link survives sign-in and opens only the recipient's inspection
+  -   25 [mobile-field] › tests\e2e\inspection-notification.spec.ts:221:1 › with two inspections, each notification opens its own record: in the app, from a delivery link after sign-in, after a reload, and never for another account
+  -   26 [mobile-field] › tests\e2e\inspection-notification.spec.ts:298:1 › a role that cannot manage inspections cannot plan one
+  -   27 [mobile-field] › tests\e2e\inspection-workflow.spec.ts:43:1 › inspection: failed point, approve section, NCR detour, resume, sign and complete
+  -   28 [mobile-field] › tests\e2e\launch-units.spec.ts:44:1 › the three forms that ask for a unit offer the 16 values of the workbook, in the workbook's order
+  -   29 [mobile-field] › tests\e2e\launch-units.spec.ts:56:3 › Materials Delivery saves a delivery in bags
+  -   30 [mobile-field] › tests\e2e\launch-units.spec.ts:56:3 › Materials Delivery saves a delivery in litre (L)
+  ok  31 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › drawing-file-list keeps a long unchosen name inside its own column (1.5s)
+  ok  32 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › drawing-unplaced-list keeps a long unchosen name inside its own column (1.4s)
+  ok  33 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-evidence-grid keeps a long unchosen name inside its own column (1.3s)
+  ok  34 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-work-list keeps a long unchosen name inside its own column (1.3s)
+  ok  35 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › project-switcher-list keeps a long unchosen name inside its own column (1.3s)
+  ok  36 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-search-list keeps a long unchosen name inside its own column (1.3s)
+  ok  37 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › rapid-source-list keeps a long unchosen name inside its own column (1.3s)
+  ok  38 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › unified-action-list keeps a long unchosen name inside its own column (1.4s)
+  ok  39 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:98:1 › a strip with an odd number of tiles ends on a straight edge (1.5s)
+  ok  40 [mobile-field] › tests\e2e\layout-hygiene.spec.ts:132:1 › a wrapped set of filter chips ends flush on both sides (1.4s)
+  ok  41 [mobile-field] › tests\e2e\mobile-forms.spec.ts:148:5 › record form stays usable with a thumb on a small phone (320px) (1.3s)
+  ok  42 [mobile-field] › tests\e2e\mobile-forms.spec.ts:148:5 › checklist run stays usable with a thumb on a small phone (320px) (1.3s)
+  ok  43 [mobile-field] › tests\e2e\mobile-forms.spec.ts:148:5 › record form stays usable with a thumb on a phone (390px) (1.2s)
+  ok  44 [mobile-field] › tests\e2e\mobile-forms.spec.ts:148:5 › checklist run stays usable with a thumb on a phone (390px) (1.2s)
+  -   45 [mobile-field] › tests\e2e\notification-destinations.spec.ts:22:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+  -   46 [mobile-field] › tests\e2e\notification-destinations.spec.ts:22:3 › contractor: every kind of notification they hold opens its record from a delivery link
+  -   47 [mobile-field] › tests\e2e\notification-destinations.spec.ts:22:3 › client portal: every kind of notification they hold opens its record from a delivery link
+  -   48 [mobile-field] › tests\e2e\notification-destinations.spec.ts:22:3 › client: every kind of notification they hold opens its record from a delivery link
+  -   49 [mobile-field] › tests\e2e\offline-account-isolation.spec.ts:78:1 › a second account on the same device cannot read the first account's offline data
+  ok  50 [mobile-field] › tests\e2e\offline-app.spec.ts:11:3 › offline field app › boots, hydrates and reacts with the network switched off (2.1s)
+  ok  51 [mobile-field] › tests\e2e\offline-app.spec.ts:54:3 › offline field app › keeps the landing page reachable offline as well (3.2s)
+  -   52 [mobile-field] › tests\e2e\offline-create-and-sync.spec.ts:80:1 › an action is saved online, and one written offline is sent when the connection returns
+  ok  53 [mobile-field] › tests\e2e\offline-records.spec.ts:60:3 › field records written without a connection › are kept on the device and survive reopening the app offline (4.2s)
+  -   54 [mobile-field] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 390x844
+  -   55 [mobile-field] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 844x390
+  -   56 [mobile-field] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 1280x720
+  -   57 [mobile-field] › tests\e2e\popup-stacking.spec.ts:67:1 › the More actions menu of an Issue card opens over the cards under it
+  -   58 [mobile-field] › tests\e2e\portal-preview.spec.ts:37:3 › supervision previews the Contractor Portal, read-only
+  -   59 [mobile-field] › tests\e2e\portal-preview.spec.ts:37:3 › supervision previews the Client Portal, read-only
+  -   60 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:132:1 › Project information persists after a reload and rejects an impossible date range
+  -   61 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:171:1 › a role without project.configure cannot change the project information
+  -   62 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:198:1 › Management keeps the project's disciplines: the workbook's 18 stay, the project adds its own, for this project only
+  -   63 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:229:1 › Project Documents uses the project's list on create and edit, keeps older values, filters and exports the saved discipline
+  -   64 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:311:1 › another project's register does not offer this project's discipline
+  ok  65 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:349:1 › the new Management, Documents and Inspections screens fit every viewport and pass axe (9.0s)
+  -   66 [mobile-field] › tests\e2e\project-information-disciplines.spec.ts:371:1 › the new screens read in Dutch
+  -   67 [mobile-field] › tests\e2e\rapid-verify-delayed.spec.ts:44:3 › Rapid Verify on a tablet with 0 ms of delay on its queries
+  -   68 [mobile-field] › tests\e2e\rapid-verify-delayed.spec.ts:44:3 › Rapid Verify on a tablet with 3000 ms of delay on its queries
+  -   69 [mobile-field] › tests\e2e\rapid-verify-values.spec.ts:29:1 › a submitted 13 mm is flagged against a prescribed 12 mm
+  -   70 [mobile-field] › tests\e2e\records-folders.spec.ts:30:1 › Records & Photos folders carry the Workspace names and open their records
+  ok  71 [mobile-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at small phone (320px) (1.4s)
+  ok  72 [mobile-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at phone (390px) (1.2s)
+  ok  73 [mobile-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at tablet (820px) (1.3s)
+  ok  74 [mobile-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at desktop (1280px) (1.3s)
+  ok  75 [mobile-field] › tests\e2e\responsive-workspace.spec.ts:9:1 › workspace register rows stay readable at phone, tablet and desktop widths (1.4s)
+  ok  76 [mobile-field] › tests\e2e\role-views.spec.ts:100:1 › a client reads and signs; nothing offers to write (4.1s)
+  ok  77 [mobile-field] › tests\e2e\role-views.spec.ts:126:1 › a contractor works in the contractor portal, never in the supervisor workspace (3.1s)
+  ok  78 [mobile-field] › tests\e2e\role-views.spec.ts:136:1 › a supervisor keeps every control a supervisor needs (4.1s)
+  -   79 [mobile-field] › tests\e2e\role-views.spec.ts:153:1 › a contractor who types the Reports address lands back on the overview, with the reason
+  -   80 [mobile-field] › tests\e2e\role-views.spec.ts:162:1 › Management offers a contractor and a client only what their role may do
+  -   81 [mobile-field] › tests\e2e\role-views.spec.ts:186:1 › a link to a project the account cannot open says so
+  -   82 [mobile-field] › tests\e2e\role-views.spec.ts:193:1 › a client is not told to assign a record nobody owns
+  -   83 [mobile-field] › tests\e2e\role-views.spec.ts:208:1 › a supervisor is still told to assign a record nobody owns
+  -   84 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › issue: the Workspace form is its sheet, row by row, and saves
+  -   85 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › ncr: the Workspace form is its sheet, row by row, and saves
+  -   86 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › hse: the Workspace form is its sheet, row by row, and saves
+  -   87 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › hse_incident: the Workspace form is its sheet, row by row, and saves
+  -   88 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › delivery: the Workspace form is its sheet, row by row, and saves
+  -   89 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › technical_instruction: the Workspace form is its sheet, row by row, and saves
+  -   90 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › change_order: the Workspace form is its sheet, row by row, and saves
+  -   91 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › delay_report: the Workspace form is its sheet, row by row, and saves
+  -   92 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › lessons_learned: the Workspace form is its sheet, row by row, and saves
+  -   93 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › agreement: the Workspace form is its sheet, row by row, and saves
+  -   94 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › works_ongoing: the Workspace form is its sheet, row by row, and saves
+  -   95 [mobile-field] › tests\e2e\sheet-forms.spec.ts:70:3 › works_completed: the Workspace form is its sheet, row by row, and saves
+  -   96 [mobile-field] › tests\e2e\spec-registers.spec.ts:38:1 › an incident's people and corrective actions come from the registers, with no HSE reviewer
+  -   97 [mobile-field] › tests\e2e\spec-registers.spec.ts:61:1 › the risk rating is calculated once likelihood and severity are chosen
+  -   98 [mobile-field] › tests\e2e\spec-registers.spec.ts:76:1 › Management keeps the project's lists and workflow settings
+  -   99 [mobile-field] › tests\e2e\two-party-signature.spec.ts:52:1 › technical instruction: the issuer signs as themself, the recipient signs the response
+  -  100 [mobile-field] › tests\e2e\two-party-signature.spec.ts:131:1 › change order: title and description once, the originator signs, the PM approves after notification
+  -  101 [mobile-field] › tests\e2e\viewport-walk.spec.ts:83:1 › no module scrolls sideways at any supported width or zoom
+  ok 102 [mobile-field] › tests\e2e\visual-walkthrough.spec.ts:50:1 › supervisor: first-use tour, keyboard, close and reopen, English (5.2s)
+  ok 103 [mobile-field] › tests\e2e\visual-walkthrough.spec.ts:80:1 › supervisor: skip, 15 forms open the real form without writing (8.4s)
+  ok 104 [mobile-field] › tests\e2e\visual-walkthrough.spec.ts:102:1 › supervisor: every tour opens its screen; Management only for administrators (4.4s)
+  ok 105 [mobile-field] › tests\e2e\visual-walkthrough.spec.ts:118:1 › supervisor: Dutch labels (1.9s)
+  ok 106 [mobile-field] › tests\e2e\visual-walkthrough.spec.ts:128:3 › contractor: first-use tour, Help, navigation to the real section, Dutch (5.1s)
+  ok 107 [mobile-field] › tests\e2e\visual-walkthrough.spec.ts:128:3 › client: first-use tour, Help, navigation to the real section, Dutch (4.7s)
+  -  108 [mobile-field] › tests\e2e\word-17-journeys.spec.ts:91:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round
+  -  109 [mobile-field] › tests\e2e\word-17-journeys.spec.ts:168:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision
+  -  110 [mobile-field] › tests\e2e\word-17-journeys.spec.ts:309:1 › F05 photos keep each capture time and original bytes online, offline and after markup
+  -  111 [mobile-field] › tests\e2e\works-completed-focus.spec.ts:32:1 › Works completed asks what was finished, nothing else
+  -  112 [tablet-field] › tests\e2e\controlled-document.spec.ts:43:1 › an RFI is recorded, answered by a named respondent and keeps its response
+  -  113 [tablet-field] › tests\e2e\controlled-document.spec.ts:106:1 › historical feedback: technical instruction prioritizes content over repeated metadata
+  -  114 [tablet-field] › tests\e2e\day-report-lifecycle.spec.ts:69:1 › a two-building day is started, closed, submitted, approved, frozen, signed and exported
+  ok 115 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › notifications: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok 116 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › field guide: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok 117 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › offline manager: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.9s)
+  ok 118 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › switch project: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.1s)
+  ok 119 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › manage buildings: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.7s)
+  ok 120 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › report check: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.1s)
+  ok 121 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › new action: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok 122 [tablet-field] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › team and access: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.4s)
+  -  123 [tablet-field] › tests\e2e\dialogs.spec.ts:132:3 › every dialog › the phone module menu is a dialog too
+  ok 124 [tablet-field] › tests\e2e\dialogs.spec.ts:147:3 › every dialog › a dialog opened from a page form closes without leaving the page (3.0s)
+  -  125 [tablet-field] › tests\e2e\dictation.spec.ts:46:1 › a free-text field without its own microphone can be dictated
+  ok 126 [tablet-field] › tests\e2e\field-readiness.spec.ts:60:1 › responsive workspace keeps readable register rows without horizontal overflow (2.3s)
+  -  127 [tablet-field] › tests\e2e\field-readiness.spec.ts:82:1 › mobile navigation exposes reports, management and uncluttered report steps
+  -  128 [tablet-field] › tests\e2e\field-readiness.spec.ts:138:1 › mobile workspace keeps daily work within two taps and action uses the correct form
+  -  129 [tablet-field] › tests\e2e\field-readiness.spec.ts:162:1 › desktop workspace exposes every client module through a working destination
+  -  130 [tablet-field] › tests\e2e\field-readiness.spec.ts:222:1 › desktop reports show one calm task area at a time and secondary actions are visible
+  -  131 [tablet-field] › tests\e2e\form-field-stacking.spec.ts:77:1 › fields share a row only in a two-column group, at most two, on every form
+  -  132 [tablet-field] › tests\e2e\inspection-notification.spec.ts:93:1 › planning an inspection in the app notifies the executor once, and not the planner
+  -  133 [tablet-field] › tests\e2e\inspection-notification.spec.ts:126:1 › moving it notifies the executor again; an unchanged save and the actor's own changes send nothing
+  -  134 [tablet-field] › tests\e2e\inspection-notification.spec.ts:171:1 › the executor opens the exact inspection from the notification list
+  -  135 [tablet-field] › tests\e2e\inspection-notification.spec.ts:188:1 › a delivery link survives sign-in and opens only the recipient's inspection
+  -  136 [tablet-field] › tests\e2e\inspection-notification.spec.ts:221:1 › with two inspections, each notification opens its own record: in the app, from a delivery link after sign-in, after a reload, and never for another account
+  -  137 [tablet-field] › tests\e2e\inspection-notification.spec.ts:298:1 › a role that cannot manage inspections cannot plan one
+  -  138 [tablet-field] › tests\e2e\inspection-workflow.spec.ts:43:1 › inspection: failed point, approve section, NCR detour, resume, sign and complete
+  -  139 [tablet-field] › tests\e2e\launch-units.spec.ts:44:1 › the three forms that ask for a unit offer the 16 values of the workbook, in the workbook's order
+  -  140 [tablet-field] › tests\e2e\launch-units.spec.ts:56:3 › Materials Delivery saves a delivery in bags
+  -  141 [tablet-field] › tests\e2e\launch-units.spec.ts:56:3 › Materials Delivery saves a delivery in litre (L)
+  -  142 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › drawing-file-list keeps a long unchosen name inside its own column
+  -  143 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › drawing-unplaced-list keeps a long unchosen name inside its own column
+  -  144 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-evidence-grid keeps a long unchosen name inside its own column
+  -  145 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-work-list keeps a long unchosen name inside its own column
+  -  146 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › project-switcher-list keeps a long unchosen name inside its own column
+  -  147 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-search-list keeps a long unchosen name inside its own column
+  -  148 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › rapid-source-list keeps a long unchosen name inside its own column
+  -  149 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:86:3 › unified-action-list keeps a long unchosen name inside its own column
+  -  150 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:98:1 › a strip with an odd number of tiles ends on a straight edge
+  -  151 [tablet-field] › tests\e2e\layout-hygiene.spec.ts:132:1 › a wrapped set of filter chips ends flush on both sides
+  ok 152 [tablet-field] › tests\e2e\mobile-forms.spec.ts:148:5 › record form stays usable with a thumb on a small phone (320px) (1.4s)
+  ok 153 [tablet-field] › tests\e2e\mobile-forms.spec.ts:148:5 › checklist run stays usable with a thumb on a small phone (320px) (1.5s)
+  ok 154 [tablet-field] › tests\e2e\mobile-forms.spec.ts:148:5 › record form stays usable with a thumb on a phone (390px) (1.4s)
+  ok 155 [tablet-field] › tests\e2e\mobile-forms.spec.ts:148:5 › checklist run stays usable with a thumb on a phone (390px) (1.3s)
+  -  156 [tablet-field] › tests\e2e\notification-destinations.spec.ts:22:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+  -  157 [tablet-field] › tests\e2e\notification-destinations.spec.ts:22:3 › contractor: every kind of notification they hold opens its record from a delivery link
+  -  158 [tablet-field] › tests\e2e\notification-destinations.spec.ts:22:3 › client portal: every kind of notification they hold opens its record from a delivery link
+  -  159 [tablet-field] › tests\e2e\notification-destinations.spec.ts:22:3 › client: every kind of notification they hold opens its record from a delivery link
+  -  160 [tablet-field] › tests\e2e\offline-account-isolation.spec.ts:78:1 › a second account on the same device cannot read the first account's offline data
+  ok 161 [tablet-field] › tests\e2e\offline-app.spec.ts:11:3 › offline field app › boots, hydrates and reacts with the network switched off (1.9s)
+  ok 162 [tablet-field] › tests\e2e\offline-app.spec.ts:54:3 › offline field app › keeps the landing page reachable offline as well (3.5s)
+  -  163 [tablet-field] › tests\e2e\offline-create-and-sync.spec.ts:80:1 › an action is saved online, and one written offline is sent when the connection returns
+  ok 164 [tablet-field] › tests\e2e\offline-records.spec.ts:60:3 › field records written without a connection › are kept on the device and survive reopening the app offline (4.4s)
+  -  165 [tablet-field] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 390x844
+  -  166 [tablet-field] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 844x390
+  -  167 [tablet-field] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 1280x720
+  -  168 [tablet-field] › tests\e2e\popup-stacking.spec.ts:67:1 › the More actions menu of an Issue card opens over the cards under it
+  -  169 [tablet-field] › tests\e2e\portal-preview.spec.ts:37:3 › supervision previews the Contractor Portal, read-only
+  -  170 [tablet-field] › tests\e2e\portal-preview.spec.ts:37:3 › supervision previews the Client Portal, read-only
+  -  171 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:132:1 › Project information persists after a reload and rejects an impossible date range
+  -  172 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:171:1 › a role without project.configure cannot change the project information
+  -  173 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:198:1 › Management keeps the project's disciplines: the workbook's 18 stay, the project adds its own, for this project only
+  -  174 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:229:1 › Project Documents uses the project's list on create and edit, keeps older values, filters and exports the saved discipline
+  -  175 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:311:1 › another project's register does not offer this project's discipline
+  ok 176 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:349:1 › the new Management, Documents and Inspections screens fit every viewport and pass axe (8.9s)
+  -  177 [tablet-field] › tests\e2e\project-information-disciplines.spec.ts:371:1 › the new screens read in Dutch
+  -  178 [tablet-field] › tests\e2e\rapid-verify-delayed.spec.ts:44:3 › Rapid Verify on a tablet with 0 ms of delay on its queries
+  -  179 [tablet-field] › tests\e2e\rapid-verify-delayed.spec.ts:44:3 › Rapid Verify on a tablet with 3000 ms of delay on its queries
+  -  180 [tablet-field] › tests\e2e\rapid-verify-values.spec.ts:29:1 › a submitted 13 mm is flagged against a prescribed 12 mm
+  -  181 [tablet-field] › tests\e2e\records-folders.spec.ts:30:1 › Records & Photos folders carry the Workspace names and open their records
+  ok 182 [tablet-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at small phone (320px) (1.3s)
+  ok 183 [tablet-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at phone (390px) (1.3s)
+  ok 184 [tablet-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at tablet (820px) (1.3s)
+  ok 185 [tablet-field] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at desktop (1280px) (1.2s)
+  ok 186 [tablet-field] › tests\e2e\responsive-workspace.spec.ts:9:1 › workspace register rows stay readable at phone, tablet and desktop widths (1.2s)
+  ok 187 [tablet-field] › tests\e2e\role-views.spec.ts:100:1 › a client reads and signs; nothing offers to write (4.8s)
+  ok 188 [tablet-field] › tests\e2e\role-views.spec.ts:126:1 › a contractor works in the contractor portal, never in the supervisor workspace (3.2s)
+  ok 189 [tablet-field] › tests\e2e\role-views.spec.ts:136:1 › a supervisor keeps every control a supervisor needs (4.3s)
+  -  190 [tablet-field] › tests\e2e\role-views.spec.ts:153:1 › a contractor who types the Reports address lands back on the overview, with the reason
+  -  191 [tablet-field] › tests\e2e\role-views.spec.ts:162:1 › Management offers a contractor and a client only what their role may do
+  -  192 [tablet-field] › tests\e2e\role-views.spec.ts:186:1 › a link to a project the account cannot open says so
+  -  193 [tablet-field] › tests\e2e\role-views.spec.ts:193:1 › a client is not told to assign a record nobody owns
+  -  194 [tablet-field] › tests\e2e\role-views.spec.ts:208:1 › a supervisor is still told to assign a record nobody owns
+  -  195 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › issue: the Workspace form is its sheet, row by row, and saves
+  -  196 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › ncr: the Workspace form is its sheet, row by row, and saves
+  -  197 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › hse: the Workspace form is its sheet, row by row, and saves
+  -  198 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › hse_incident: the Workspace form is its sheet, row by row, and saves
+  -  199 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › delivery: the Workspace form is its sheet, row by row, and saves
+  -  200 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › technical_instruction: the Workspace form is its sheet, row by row, and saves
+  -  201 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › change_order: the Workspace form is its sheet, row by row, and saves
+  -  202 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › delay_report: the Workspace form is its sheet, row by row, and saves
+  -  203 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › lessons_learned: the Workspace form is its sheet, row by row, and saves
+  -  204 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › agreement: the Workspace form is its sheet, row by row, and saves
+  -  205 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › works_ongoing: the Workspace form is its sheet, row by row, and saves
+  -  206 [tablet-field] › tests\e2e\sheet-forms.spec.ts:70:3 › works_completed: the Workspace form is its sheet, row by row, and saves
+  -  207 [tablet-field] › tests\e2e\spec-registers.spec.ts:38:1 › an incident's people and corrective actions come from the registers, with no HSE reviewer
+  -  208 [tablet-field] › tests\e2e\spec-registers.spec.ts:61:1 › the risk rating is calculated once likelihood and severity are chosen
+  -  209 [tablet-field] › tests\e2e\spec-registers.spec.ts:76:1 › Management keeps the project's lists and workflow settings
+  -  210 [tablet-field] › tests\e2e\two-party-signature.spec.ts:52:1 › technical instruction: the issuer signs as themself, the recipient signs the response
+  -  211 [tablet-field] › tests\e2e\two-party-signature.spec.ts:131:1 › change order: title and description once, the originator signs, the PM approves after notification
+  -  212 [tablet-field] › tests\e2e\viewport-walk.spec.ts:83:1 › no module scrolls sideways at any supported width or zoom
+  ok 213 [tablet-field] › tests\e2e\visual-walkthrough.spec.ts:50:1 › supervisor: first-use tour, keyboard, close and reopen, English (4.8s)
+  ok 214 [tablet-field] › tests\e2e\visual-walkthrough.spec.ts:80:1 › supervisor: skip, 15 forms open the real form without writing (8.8s)
+  ok 215 [tablet-field] › tests\e2e\visual-walkthrough.spec.ts:102:1 › supervisor: every tour opens its screen; Management only for administrators (5.4s)
+  ok 216 [tablet-field] › tests\e2e\visual-walkthrough.spec.ts:118:1 › supervisor: Dutch labels (1.8s)
+  ok 217 [tablet-field] › tests\e2e\visual-walkthrough.spec.ts:128:3 › contractor: first-use tour, Help, navigation to the real section, Dutch (5.0s)
+  ok 218 [tablet-field] › tests\e2e\visual-walkthrough.spec.ts:128:3 › client: first-use tour, Help, navigation to the real section, Dutch (6.1s)
+  -  219 [tablet-field] › tests\e2e\word-17-journeys.spec.ts:91:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round
+  -  220 [tablet-field] › tests\e2e\word-17-journeys.spec.ts:168:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision
+  -  221 [tablet-field] › tests\e2e\word-17-journeys.spec.ts:309:1 › F05 photos keep each capture time and original bytes online, offline and after markup
+  -  222 [tablet-field] › tests\e2e\works-completed-focus.spec.ts:32:1 › Works completed asks what was finished, nothing else
+  ok 223 [desktop-office] › tests\e2e\controlled-document.spec.ts:43:1 › an RFI is recorded, answered by a named respondent and keeps its response (6.6s)
+  ok 224 [desktop-office] › tests\e2e\controlled-document.spec.ts:106:1 › historical feedback: technical instruction prioritizes content over repeated metadata (3.0s)
+  ok 225 [desktop-office] › tests\e2e\day-report-lifecycle.spec.ts:69:1 › a two-building day is started, closed, submitted, approved, frozen, signed and exported (12.5s)
+  ok 226 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › notifications: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok 227 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › field guide: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.8s)
+  ok 228 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › offline manager: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.4s)
+  ok 229 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › switch project: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.7s)
+  ok 230 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › manage buildings: named modal, focus trap, inert background, Escape, focus return, fits the screen (2.6s)
+  ok 231 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › report check: named modal, focus trap, inert background, Escape, focus return, fits the screen (3.3s)
+  ok 232 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › new action: named modal, focus trap, inert background, Escape, focus return, fits the screen (4.3s)
+  ok 233 [desktop-office] › tests\e2e\dialogs.spec.ts:90:5 › every dialog › team and access: named modal, focus trap, inert background, Escape, focus return, fits the screen (4.3s)
+  -  234 [desktop-office] › tests\e2e\dialogs.spec.ts:132:3 › every dialog › the phone module menu is a dialog too
+  ok 235 [desktop-office] › tests\e2e\dialogs.spec.ts:147:3 › every dialog › a dialog opened from a page form closes without leaving the page (3.4s)
+  ok 236 [desktop-office] › tests\e2e\dictation.spec.ts:46:1 › a free-text field without its own microphone can be dictated (2.7s)
+  ok 237 [desktop-office] › tests\e2e\field-readiness.spec.ts:60:1 › responsive workspace keeps readable register rows without horizontal overflow (2.6s)
+  -  238 [desktop-office] › tests\e2e\field-readiness.spec.ts:82:1 › mobile navigation exposes reports, management and uncluttered report steps
+  -  239 [desktop-office] › tests\e2e\field-readiness.spec.ts:138:1 › mobile workspace keeps daily work within two taps and action uses the correct form
+  ok 240 [desktop-office] › tests\e2e\field-readiness.spec.ts:162:1 › desktop workspace exposes every client module through a working destination (7.0s)
+  ok 241 [desktop-office] › tests\e2e\field-readiness.spec.ts:222:1 › desktop reports show one calm task area at a time and secondary actions are visible (5.6s)
+  ok 242 [desktop-office] › tests\e2e\form-field-stacking.spec.ts:77:1 › fields share a row only in a two-column group, at most two, on every form (1.0m)
+  ok 243 [desktop-office] › tests\e2e\inspection-notification.spec.ts:93:1 › planning an inspection in the app notifies the executor once, and not the planner (6.2s)
+  ok 244 [desktop-office] › tests\e2e\inspection-notification.spec.ts:126:1 › moving it notifies the executor again; an unchanged save and the actor's own changes send nothing (5.7s)
+  ok 245 [desktop-office] › tests\e2e\inspection-notification.spec.ts:171:1 › the executor opens the exact inspection from the notification list (3.0s)
+  ok 246 [desktop-office] › tests\e2e\inspection-notification.spec.ts:188:1 › a delivery link survives sign-in and opens only the recipient's inspection (5.6s)
+  ok 247 [desktop-office] › tests\e2e\inspection-notification.spec.ts:221:1 › with two inspections, each notification opens its own record: in the app, from a delivery link after sign-in, after a reload, and never for another account (15.7s)
+  ok 248 [desktop-office] › tests\e2e\inspection-notification.spec.ts:298:1 › a role that cannot manage inspections cannot plan one (529ms)
+  ok 249 [desktop-office] › tests\e2e\inspection-workflow.spec.ts:43:1 › inspection: failed point, approve section, NCR detour, resume, sign and complete (14.9s)
+  ok 250 [desktop-office] › tests\e2e\launch-units.spec.ts:44:1 › the three forms that ask for a unit offer the 16 values of the workbook, in the workbook's order (3.1s)
+  ok 251 [desktop-office] › tests\e2e\launch-units.spec.ts:56:3 › Materials Delivery saves a delivery in bags (9.5s)
+  ok 252 [desktop-office] › tests\e2e\launch-units.spec.ts:56:3 › Materials Delivery saves a delivery in litre (L) (8.5s)
+  -  253 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › drawing-file-list keeps a long unchosen name inside its own column
+  -  254 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › drawing-unplaced-list keeps a long unchosen name inside its own column
+  -  255 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-evidence-grid keeps a long unchosen name inside its own column
+  -  256 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-work-list keeps a long unchosen name inside its own column
+  -  257 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › project-switcher-list keeps a long unchosen name inside its own column
+  -  258 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › overview-search-list keeps a long unchosen name inside its own column
+  -  259 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › rapid-source-list keeps a long unchosen name inside its own column
+  -  260 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:86:3 › unified-action-list keeps a long unchosen name inside its own column
+  -  261 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:98:1 › a strip with an odd number of tiles ends on a straight edge
+  -  262 [desktop-office] › tests\e2e\layout-hygiene.spec.ts:132:1 › a wrapped set of filter chips ends flush on both sides
+  ok 263 [desktop-office] › tests\e2e\mobile-forms.spec.ts:148:5 › record form stays usable with a thumb on a small phone (320px) (1.4s)
+  ok 264 [desktop-office] › tests\e2e\mobile-forms.spec.ts:148:5 › checklist run stays usable with a thumb on a small phone (320px) (1.2s)
+  ok 265 [desktop-office] › tests\e2e\mobile-forms.spec.ts:148:5 › record form stays usable with a thumb on a phone (390px) (1.2s)
+  ok 266 [desktop-office] › tests\e2e\mobile-forms.spec.ts:148:5 › checklist run stays usable with a thumb on a phone (390px) (1.2s)
+  ok 267 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › supervisor: every kind of notification they hold opens its record from a delivery link (2.6s)
+  -  268 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › contractor: every kind of notification they hold opens its record from a delivery link
+  -  269 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › client portal: every kind of notification they hold opens its record from a delivery link
+  -  270 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › client: every kind of notification they hold opens its record from a delivery link
+  ok 271 [desktop-office] › tests\e2e\offline-account-isolation.spec.ts:78:1 › a second account on the same device cannot read the first account's offline data (10.5s)
+  ok 272 [desktop-office] › tests\e2e\offline-app.spec.ts:11:3 › offline field app › boots, hydrates and reacts with the network switched off (2.0s)
+  ok 273 [desktop-office] › tests\e2e\offline-app.spec.ts:54:3 › offline field app › keeps the landing page reachable offline as well (3.2s)
+  ok 274 [desktop-office] › tests\e2e\offline-create-and-sync.spec.ts:80:1 › an action is saved online, and one written offline is sent when the connection returns (7.2s)
+  ok 275 [desktop-office] › tests\e2e\offline-records.spec.ts:60:3 › field records written without a connection › are kept on the device and survive reopening the app offline (4.4s)
+  ok 276 [desktop-office] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 390x844 (12.1s)
+  ok 277 [desktop-office] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 844x390 (10.3s)
+  ok 278 [desktop-office] › tests\e2e\popup-stacking.spec.ts:50:3 › the signing popup and its button are on top at 1280x720 (9.8s)
+  -  279 [desktop-office] › tests\e2e\popup-stacking.spec.ts:67:1 › the More actions menu of an Issue card opens over the cards under it
+  ok 280 [desktop-office] › tests\e2e\portal-preview.spec.ts:37:3 › supervision previews the Contractor Portal, read-only (3.0s)
+  ok 281 [desktop-office] › tests\e2e\portal-preview.spec.ts:37:3 › supervision previews the Client Portal, read-only (3.0s)
+  ok 282 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:132:1 › Project information persists after a reload and rejects an impossible date range (6.9s)
+  ok 283 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:171:1 › a role without project.configure cannot change the project information (4.9s)
+  ok 284 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:198:1 › Management keeps the project's disciplines: the workbook's 18 stay, the project adds its own, for this project only (5.9s)
+  ok 285 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:229:1 › Project Documents uses the project's list on create and edit, keeps older values, filters and exports the saved discipline (8.4s)
+  ok 286 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:311:1 › another project's register does not offer this project's discipline (3.2s)
+  ok 287 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:349:1 › the new Management, Documents and Inspections screens fit every viewport and pass axe (8.1s)
+  ok 288 [desktop-office] › tests\e2e\project-information-disciplines.spec.ts:371:1 › the new screens read in Dutch (5.6s)
+  ok 289 [desktop-office] › tests\e2e\rapid-verify-delayed.spec.ts:44:3 › Rapid Verify on a tablet with 0 ms of delay on its queries (4.7s)
+  ok 290 [desktop-office] › tests\e2e\rapid-verify-delayed.spec.ts:44:3 › Rapid Verify on a tablet with 3000 ms of delay on its queries (7.6s)
+  ok 291 [desktop-office] › tests\e2e\rapid-verify-values.spec.ts:29:1 › a submitted 13 mm is flagged against a prescribed 12 mm (2.5s)
+  ok 292 [desktop-office] › tests\e2e\records-folders.spec.ts:30:1 › Records & Photos folders carry the Workspace names and open their records (4.2s)
+  ok 293 [desktop-office] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at small phone (320px) (1.3s)
+  ok 294 [desktop-office] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at phone (390px) (1.3s)
+  ok 295 [desktop-office] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at tablet (820px) (1.3s)
+  ok 296 [desktop-office] › tests\e2e\responsive-audit.spec.ts:143:3 › layout holds at desktop (1280px) (1.4s)
+  ok 297 [desktop-office] › tests\e2e\responsive-workspace.spec.ts:9:1 › workspace register rows stay readable at phone, tablet and desktop widths (1.4s)
+  ok 298 [desktop-office] › tests\e2e\role-views.spec.ts:100:1 › a client reads and signs; nothing offers to write (4.4s)
+  ok 299 [desktop-office] › tests\e2e\role-views.spec.ts:126:1 › a contractor works in the contractor portal, never in the supervisor workspace (3.2s)
+  ok 300 [desktop-office] › tests\e2e\role-views.spec.ts:136:1 › a supervisor keeps every control a supervisor needs (4.0s)
+  ok 301 [desktop-office] › tests\e2e\role-views.spec.ts:153:1 › a contractor who types the Reports address lands back on the overview, with the reason (3.9s)
+  ok 302 [desktop-office] › tests\e2e\role-views.spec.ts:162:1 › Management offers a contractor and a client only what their role may do (8.0s)
+  ok 303 [desktop-office] › tests\e2e\role-views.spec.ts:186:1 › a link to a project the account cannot open says so (3.9s)
+  ok 304 [desktop-office] › tests\e2e\role-views.spec.ts:193:1 › a client is not told to assign a record nobody owns (5.1s)
+  ok 305 [desktop-office] › tests\e2e\role-views.spec.ts:208:1 › a supervisor is still told to assign a record nobody owns (5.5s)
+  ok 306 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › issue: the Workspace form is its sheet, row by row, and saves (9.4s)
+  ok 307 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › ncr: the Workspace form is its sheet, row by row, and saves (11.8s)
+  ok 308 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › hse: the Workspace form is its sheet, row by row, and saves (11.3s)
+  ok 309 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › hse_incident: the Workspace form is its sheet, row by row, and saves (10.9s)
+  ok 310 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › delivery: the Workspace form is its sheet, row by row, and saves (11.1s)
+  ok 311 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › technical_instruction: the Workspace form is its sheet, row by row, and saves (8.7s)
+  ok 312 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › change_order: the Workspace form is its sheet, row by row, and saves (10.7s)
+  ok 313 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › delay_report: the Workspace form is its sheet, row by row, and saves (10.4s)
+  ok 314 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › lessons_learned: the Workspace form is its sheet, row by row, and saves (7.6s)
+  ok 315 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › agreement: the Workspace form is its sheet, row by row, and saves (7.2s)
+  ok 316 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › works_ongoing: the Workspace form is its sheet, row by row, and saves (12.6s)
+  ok 317 [desktop-office] › tests\e2e\sheet-forms.spec.ts:70:3 › works_completed: the Workspace form is its sheet, row by row, and saves (8.5s)
+  ok 318 [desktop-office] › tests\e2e\spec-registers.spec.ts:38:1 › an incident's people and corrective actions come from the registers, with no HSE reviewer (3.5s)
+  ok 319 [desktop-office] › tests\e2e\spec-registers.spec.ts:61:1 › the risk rating is calculated once likelihood and severity are chosen (5.9s)
+  ok 320 [desktop-office] › tests\e2e\spec-registers.spec.ts:76:1 › Management keeps the project's lists and workflow settings (3.6s)
+  ok 321 [desktop-office] › tests\e2e\two-party-signature.spec.ts:52:1 › technical instruction: the issuer signs as themself, the recipient signs the response (15.3s)
+  ok 322 [desktop-office] › tests\e2e\two-party-signature.spec.ts:131:1 › change order: title and description once, the originator signs, the PM approves after notification (8.5s)
+  ok 323 [desktop-office] › tests\e2e\viewport-walk.spec.ts:83:1 › no module scrolls sideways at any supported width or zoom (1.1m)
+  ok 324 [desktop-office] › tests\e2e\visual-walkthrough.spec.ts:50:1 › supervisor: first-use tour, keyboard, close and reopen, English (5.4s)
+  ok 325 [desktop-office] › tests\e2e\visual-walkthrough.spec.ts:80:1 › supervisor: skip, 15 forms open the real form without writing (9.0s)
+  ok 326 [desktop-office] › tests\e2e\visual-walkthrough.spec.ts:102:1 › supervisor: every tour opens its screen; Management only for administrators (4.9s)
+  ok 327 [desktop-office] › tests\e2e\visual-walkthrough.spec.ts:118:1 › supervisor: Dutch labels (2.5s)
+  ok 328 [desktop-office] › tests\e2e\visual-walkthrough.spec.ts:128:3 › contractor: first-use tour, Help, navigation to the real section, Dutch (6.2s)
+  ok 329 [desktop-office] › tests\e2e\visual-walkthrough.spec.ts:128:3 › client: first-use tour, Help, navigation to the real section, Dutch (4.9s)
+  ok 330 [desktop-office] › tests\e2e\word-17-journeys.spec.ts:91:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round (8.9s)
+  ok 331 [desktop-office] › tests\e2e\word-17-journeys.spec.ts:168:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision (23.1s)
+  ok 332 [desktop-office] › tests\e2e\word-17-journeys.spec.ts:309:1 › F05 photos keep each capture time and original bytes online, offline and after markup (14.2s)
+  ok 333 [desktop-office] › tests\e2e\works-completed-focus.spec.ts:32:1 › Works completed asks what was finished, nothing else (3.6s)

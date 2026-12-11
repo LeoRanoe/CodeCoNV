@@ -1,9 +1,12 @@
 "use client";
 
+import { LocationDetailContext, LocationDrawingSinkContext, LocationGridSinkContext } from "@/app/forms/location-block";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Lock, Plus, X } from "lucide-react";
 import {
   activityGuide,
+  activityTechnicalPrompts,
+  promptSource,
   autoBarDateKey,
   canChooseDecision,
   fieldOptions,
@@ -12,6 +15,7 @@ import {
   isRequired,
   isVisible,
   matrixRating,
+  riskScore,
   needsOtherExplanation,
   isSheetRow,
   isSheetSlot,
@@ -42,6 +46,8 @@ import {
 import { ChoiceIcon } from "@/lib/forms/choice-icons";
 import { candidatesNotYetCompleted, linkFirstFields, linkPrefillPatch } from "@/lib/forms/link-prefill.mjs";
 import { validationLimits } from "@/lib/forms/record-defaults.mjs";
+import { withCalculatedAnswers } from "@/lib/forms/technical-calc.mjs";
+import type { TechnicalPrompt } from "@/lib/forms/technical-prompts";
 import { recordMatchesKinds, useSpecDirectory, type SpecDirectoryValue } from "@/app/forms/spec-directory";
 import { revisionRefId, revisionReferenceText, revisionStanding, statusMeta } from "@/lib/documents/document-register.mjs";
 
@@ -99,10 +105,10 @@ export function SpecFields({
   const idBase = useId();
   const directory = useSpecDirectory();
   const values = withInitial(form, rawValues);
-  const fields = specForms[form].filter((field) => (!only || only.includes(field.key)) && !skip?.includes(field.key) && isVisible(field, values)
+  const fields = specForms[form].filter((field) => !field.autoBarOnly && (!only || only.includes(field.key)) && !skip?.includes(field.key) && isVisible(field, values)
     && (!field.sensitive || directory.canSeeSensitive || !values.__stored));
   const currentUser = directory.currentUser;
-  const autoUserKey = fields.find((field) => field.defaultsToCurrentUser && !values[field.key])?.key;
+  const autoUserKey = specForms[form].find((field) => field.defaultsToCurrentUser && !values[field.key] && !skip?.includes(field.key))?.key;
   useEffect(() => {
     if (!autoUserKey || !currentUser || disabled) return;
     onChange({ ...setSpecValue(form, values, autoUserKey, currentUser.name), [refKey(autoUserKey)]: `user:${currentUser.id}` });
@@ -168,6 +174,11 @@ export function SpecFields({
       return sheetSpan(form, name, field && !longKinds.includes(field.kind) && field.kind !== "select" && field.kind !== "dependent" ? 6 : field ? 6 : 12);
     };
     type Cell = { key: string; span: number; node: ReactNode };
+    // A form whose Location card is one block (no separate drawing slot): its exact location stands inside that block.
+    const layoutNames = layout.map(sheetItemName);
+    const detailField = layoutNames.includes("location") && !layoutNames.includes("drawing_location")
+      ? fields.find((field) => field.key === "exact_location") : undefined;
+    const locationDetail = detailField ? render(detailField) : null;
     const blocks: Array<{ index: number; section: SheetSection | null; cells: Cell[] }> = [];
     let titleCell: ReactNode = null;
     layout.forEach((item) => {
@@ -195,7 +206,7 @@ export function SpecFields({
         if (!parts.length) return null;
         return (
           <div className="form-field sheet-row" data-sheet-row={item.row} key={`row-${item.row}`}>
-            {rowLabel ? <span className="sheet-slot-label">{rowLabel[language]} {item.required || (first && fields.includes(first) && isRequired(first, values)) ? <em className="record-section-required">*</em> : null}</span> : null}
+            {rowLabel ? <span className="sheet-slot-label">{rowLabel[language]} {item.required || (first && fields.includes(first) && isRequired(first, values)) ? <em className="record-section-required">*</em> : null}{first?.defaultTag ? <> <span className="form-auto-tag">{text("Default", "Standaard")}</span></> : null}</span> : null}
             {parts}
           </div>
         );
@@ -205,7 +216,10 @@ export function SpecFields({
         if (node === undefined || node === null || node === false) return null;
         return (
           <div className="form-field sheet-slot" data-sheet-slot={item.slot} key={`slot-${item.slot}`}>
-            <span className="sheet-slot-label">{item.label[language]} {item.required ? <em className="record-section-required">*</em> : null}</span>
+            {/* Mockups: a slot that opens a card of the same name (Location) is not labelled twice. */}
+            {(section && section.title[language] === item.label[language]) || (item.slot === "location" && detailField) ? null : (
+              <span className="sheet-slot-label">{item.label[language]} {item.required ? <em className="record-section-required">*</em> : null}</span>
+            )}
             {item.hint ? <p className="form-helper">{item.hint[language]}</p> : null}
             {node}
           </div>
@@ -213,6 +227,7 @@ export function SpecFields({
       }
       const field = fields.find((candidate) => candidate.key === item);
       if (field && dateInAutoBar && autoBarDateKey[form] === field.key) return null;
+      if (field && field === detailField) return null;
       return field ? render(field) : null;
       })();
       if (section || !blocks.length) blocks.push({ index: sectionIndex, section, cells: [] });
@@ -220,7 +235,18 @@ export function SpecFields({
       if (sheetItemName(item) === "title") { titleCell = body; return; }
       blocks[blocks.length - 1].cells.push({ key: sheetItemName(item), span: spanOf(item), node: body });
     });
+    const drawingSink = fields.some((field) => field.key === "drawing_reference")
+      ? (reference: string, revisionRef: string) => { if (!String(values.drawing_reference ?? "").trim()) setMany({ drawing_reference: reference, drawing_reference_ref: revisionRef }); }
+      : null;
+    // G03: a pin on a drawing with a grid fills the exact location while it is empty or still the previous suggestion.
+    const gridKey = fields.some((field) => field.key === "exact_location") ? "exact_location" : fields.some((field) => field.key === "location_detail") ? "location_detail" : "";
+    const gridSink = gridKey
+      ? (fill: string, previous: string) => { const current = String(values[gridKey] ?? "").trim(); if (!current || current === previous) setMany({ [gridKey]: fill.slice(0, 120) }); }
+      : null;
     return (
+      <LocationGridSinkContext.Provider value={gridSink}>
+      <LocationDrawingSinkContext.Provider value={drawingSink}>
+      <LocationDetailContext.Provider value={locationDetail}>
       <section className="record-section spec-section sheet-form" aria-label={heading ?? text("Form", "Formulier")} data-spec-form={form} data-sheet-form={form}>
         {heading ? <h3>{heading}</h3> : null}
         {titleCell ? <div className="sheet-title-row" data-sheet-title>{titleCell}</div> : null}
@@ -253,6 +279,9 @@ export function SpecFields({
           );
         })}
       </section>
+      </LocationDetailContext.Provider>
+      </LocationDrawingSinkContext.Provider>
+      </LocationGridSinkContext.Provider>
     );
   }
   return (
@@ -296,8 +325,29 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   const caption = (
     <span>
       {label} {required ? <em className="record-section-required">*</em> : null}
+      {field.defaultTag ? <> <span className="form-auto-tag">{text("Default", "Standaard")}</span></> : null}
     </span>
   );
+
+  // Materials Delivery row 5 (mockup 08): what a linked purchase order filled follows the order, read-only.
+  // Issue row 11: a discipline the category fixes is shown the same way.
+  const lockedByLink = Boolean(field.lockedBy && String(values[field.lockedBy] ?? ""));
+  const followed = field.followsLink
+    ? directory.records.find((record) => `${record.kind}:${record.id}` === String(values[refKey(field.followsLink!)] ?? ""))?.linkSpec?.[field.key]
+    : undefined;
+  if (lockedByLink || followed || field.lockedWhen?.test(values)) {
+    const lockedValue = many.map((item) => show(item)).join(", ");
+    const source = lockedByLink ? text("From the purchase order", "Uit de inkooporder")
+      : followed ? text("From the linked record", "Uit het gekoppelde record")
+      : text(field.lockedWhen!.source.en, field.lockedWhen!.source.nl);
+    return (
+      <div className="form-field spec-field spec-readonly spec-locked" data-spec-readonly={field.key} data-spec-field={field.key}>
+        <span>{label} {required ? <em className="record-section-required">*</em> : null} <span className="form-auto-tag">{text("Auto", "Auto")}</span></span>
+        <strong>{lockedValue || "—"} <Lock size={14} aria-label={lockedByLink ? text("Follows the purchase order", "Volgt de inkooporder") : source} /></strong>
+        <p className="form-helper">{source}</p>
+      </div>
+    );
+  }
 
   // The workbook Status and the decisions the database records are shown, never typed.
   if (field.derived || field.auto) {
@@ -385,7 +435,22 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         onChange={(number, reference) => {
           // Link first, then fill: the record that is linked gives its discipline, activity and location.
           const source = number && linkFirstFields.includes(field.key) ? directory.records.find((record) => `${record.kind}:${record.id}` === reference) : undefined;
-          setMany({ [field.key]: number, [refKey(field)]: reference, ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values) : {}) });
+          const follow = specForms[form].filter((item) => item.followsLink === field.key).map((item) => item.key);
+          // Issue row 13 (v5.0): the responsible company of the related record is the default.
+          const company = form === "issue" && source?.partyId && !String(values.responsible_party ?? "") ? directory.parties.find((party) => party.id === source.partyId) : undefined;
+          // NCR rows 10-11 (mockup 12): the related inspection gives the requirement reference and "Detected during".
+          const fromInspection = form === "ncr" && field.key === "related_inspection" && source?.linkSpec ? {
+            ...(source.linkSpec.drawing_reference && !String(values.requirement_reference ?? "").trim()
+              ? { requirement_reference: source.linkSpec.drawing_reference, requirement_reference_ref: source.linkSpec.drawing_reference_ref ?? "" } : {}),
+            ...(source.linkSpec.inspection_type && !String(values.detected_during ?? "").trim() && fieldOptions(specForms.ncr.find((item) => item.key === "detected_during")!, values, directory.config).some((option) => option.value === source.linkSpec!.inspection_type)
+              ? { detected_during: source.linkSpec.inspection_type } : {}),
+          } : {};
+          setMany({
+            [field.key]: number, [refKey(field)]: reference,
+            ...(source ? linkPrefillPatch(source, specForms[form].map((item) => item.key), values, follow) : {}),
+            ...fromInspection,
+            ...(company ? { responsible_party: company.name, responsible_party_ref: `party:${company.id}` } : {}),
+          });
         }} text={text} disabled={disabled} directory={directory} />
     );
   }
@@ -404,7 +469,8 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         <legend>{caption}</legend>
         {hint ? <p className="form-helper">{hint}</p> : null}
         <div className={`choice-tiles ${!asChips && (options.length <= 5 || segmentedFields.includes(field.key)) ? "choice-tiles--segmented" : "choice-tiles--chips"}`} role="radiogroup" aria-label={label} aria-required={required || undefined}>
-          {options.map((option) => {
+          {/* A value stored before the list changed (Change Order "Hours") stays shown and chosen. */}
+          {(single && !options.some((option) => option.value === single) ? [...options, { value: single, description: "" }] : options).map((option) => {
             const allowed = canChooseDecision(field, option.value, canDecide) || option.value === single;
             return (
               <label key={option.value} className={`choice-tile${option.value === single ? " is-chosen" : ""}`} title={allowed ? undefined : text("Reviewer only", "Alleen beoordelaar")}>
@@ -430,10 +496,10 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
     const computed = matrixRating(values, directory.config);
     if (computed) {
       return (
-        <div className="form-field spec-field spec-readonly" data-spec-readonly={field.key}>
-          <span>{label}</span>
-          <strong>{show(computed)}</strong>
-          <p className="form-helper">{text("From the project's approved risk matrix.", "Uit de goedgekeurde risicomatrix van het project.")}</p>
+        <div className="form-field spec-field spec-readonly spec-locked spec-rating" data-spec-readonly={field.key} data-spec-field={field.key}>
+          <span>{label} <span className="form-auto-tag">{text("Auto", "Auto")}</span></span>
+          <strong><span className={`spec-rating-value spec-rating-value--${computed.toLowerCase()}`}>{show(computed)}{riskScore(values) && !directory.config?.risk_matrix?.enabled ? ` · ${riskScore(values)}` : ""}</span></strong>
+          <p className="form-helper">{text("Likelihood × severity matrix", "Matrix kans × ernst")}</p>
         </div>
       );
     }
@@ -454,9 +520,10 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
       </select>
     );
   } else if (field.kind === "select" || field.kind === "dependent" || field.kind === "activity") {
+    const parentField = field.parent && !String(values[field.parent] ?? "") ? specForms[form].find((item) => item.key === field.parent) : undefined;
     control = (
-      <select id={id} value={single} required={required} disabled={disabled} onChange={(event) => set(field.key, event.target.value)}>
-        <option value="">{text("Choose…", "Kies…")}</option>
+      <select id={id} value={single} required={required} disabled={disabled || Boolean(parentField && !options.length)} onChange={(event) => set(field.key, event.target.value)}>
+        <option value="">{parentField && !options.length ? text(`Filtered by ${parentField.label.en.toLowerCase()}`, `Gefilterd op ${parentField.label.nl.toLowerCase()}`) : text("Choose…", "Kies…")}</option>
         {options.map((option) => {
           const allowed = canChooseDecision(field, option.value, canDecide) || option.value === single;
           return <option key={option.value} value={option.value} disabled={!allowed}>{show(option.value)}{allowed ? "" : text(" · reviewer only", " · alleen beoordelaar")}</option>;
@@ -487,13 +554,13 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
         value={single}
         required={required}
         disabled={disabled}
-        maxLength={field.kind === "text" ? validationLimits.shortText : undefined}
+        maxLength={field.kind === "text" ? field.maxLength ?? validationLimits.shortText : undefined}
         onChange={(event) => set(field.key, event.target.value)}
       />
     );
+    if (field.unit) control = <span className="spec-unit-input">{control}<span className="spec-unit">{text(field.unit.en, field.unit.nl)}</span></span>;
   }
 
-  const prompts = field.key === "activity_details" ? activityGuide(String(values.discipline ?? ""), String(values.activity ?? ""))?.prompts ?? [] : [];
   const decisionNote = field.decision && !canDecide
     ? text("Only a reviewer can choose the decision values; the database records who and when.", "Alleen een beoordelaar kiest de besluitwaarden; de database legt vast wie en wanneer.")
     : "";
@@ -502,12 +569,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
       <label htmlFor={id}>{caption}</label>
       {control}
       {chosen?.description ? <p className="form-helper">{chosen.description}</p> : null}
-      {guide?.description ? <p className="form-helper">{guide.description}</p> : null}
-      {prompts.length ? (
-        <ul className="spec-prompts" aria-label={text("What to record for this activity", "Wat vast te leggen bij deze activiteit")}>
-          {prompts.map((prompt) => <li key={prompt}>{prompt}</li>)}
-        </ul>
-      ) : null}
+      {guide?.description && guide.description !== chosen?.description ? <p className="form-helper">{guide.description}</p> : null}
       {hint && !chosen?.description ? <p className="form-helper">{hint}</p> : null}
       {decisionNote ? <p className="form-helper">{decisionNote}</p> : null}
       {isOtherOption(single) ? other : null}
@@ -515,7 +577,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   );
 }
 
-type PersonChoice = { value: string; name: string; group: "people" | "companies" | "list" };
+type PersonChoice = { value: string; name: string; group: "people" | "companies" | "list" | "fixed" };
 
 function personChoices(field: SpecField | SpecColumn, directory: SpecDirectoryValue): PersonChoice[] {
   const scope = "people" in field && field.people ? field.people : { users: true, partyTypes: undefined as string[] | undefined, listKey: undefined };
@@ -527,6 +589,7 @@ function personChoices(field: SpecField | SpecColumn, directory: SpecDirectoryVa
     if (scope.partyTypes && !scope.partyTypes.includes(party.type)) continue;
     choices.push({ value: `party:${party.id}`, name: party.name, group: "companies" });
   }
+  if ("people" in field) for (const item of field.people?.extra ?? []) choices.push({ value: `fixed:${item}`, name: item, group: "fixed" });
   if ("people" in field && field.people?.listKey) {
     for (const item of directory.config?.lists?.[field.people.listKey]?.added ?? []) {
       if (!(directory.config?.lists?.[field.people.listKey]?.retired ?? []).includes(item)) choices.push({ value: `list:${item}`, name: item, group: "list" });
@@ -556,7 +619,8 @@ function PersonSelect({ id, field, name, reference, required, disabled, onChange
   const [typing, setTyping] = useState(false);
   const isOther = typing || reference === "other" || Boolean(name && !known);
   const selectValue = known ? known.value : isOther ? "other" : "";
-  const groups: Array<[PersonChoice["group"], string]> = [["people", text("People on this project", "Mensen op dit project")], ["companies", text("Companies", "Bedrijven")], ["list", text("Project list", "Projectlijst")]];
+  const groups: Array<[PersonChoice["group"], string]> = [["people", text("People on this project", "Mensen op dit project")], ["companies", text("Companies", "Bedrijven")], ["list", text("Project list", "Projectlijst")], ["fixed", text("No single company", "Geen enkel bedrijf")]];
+  const closed = "people" in field && Boolean(field.people?.closed);
   return (
     <div className={`spec-person${compact ? " spec-person--compact" : ""}`}>
       <select id={id} value={selectValue} required={required && !isOther} disabled={disabled} onChange={(event) => {
@@ -571,9 +635,11 @@ function PersonSelect({ id, field, name, reference, required, disabled, onChange
           const items = choices.filter((choice) => choice.group === group);
           return items.length ? <optgroup key={group} label={caption}>{items.map((choice) => <option key={choice.value} value={choice.value}>{choice.name}</option>)}</optgroup> : null;
         })}
-        <option value="other">{text("Other / not in the list", "Anders / niet in de lijst")}</option>
+        {closed ? null : <option value="other">{text("Other / not in the list", "Anders / niet in de lijst")}</option>}
       </select>
-      {isOther ? (
+      {isOther && closed ? (
+        <p className="form-helper">{text(`Recorded earlier: ${name}. Choose the company from the register.`, `Eerder vastgelegd: ${name}. Kies het bedrijf uit het register.`)}</p>
+      ) : isOther ? (
         <input aria-label={text("Name", "Naam")} value={name} maxLength={120} required={required} disabled={disabled} placeholder={text("Name", "Naam")} className="spec-other-name" onChange={(event) => onChange(event.target.value, "other")} />
       ) : null}
     </div>
@@ -644,6 +710,8 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
   directory: SpecDirectoryValue;
 }) {
   const [query, setQuery] = useState("");
+  // A typed reference (field.freeText): a number without a register link, or the user chose to type one.
+  const [typing, setTyping] = useState(false);
   const candidates = useMemo(() => {
     const bare = query.toUpperCase().replace(/[^A-Z0-9]/g, "");
     const words = query.trim().toLowerCase();
@@ -654,6 +722,17 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
       .slice(0, 60);
   }, [directory.records, field.key, field.recordKinds, query, activity, reference]);
   const linked = directory.records.find((record) => `${record.kind}:${record.id}` === reference);
+  const typed = Boolean(field.freeText) && (typing || (Boolean(number) && !reference));
+  if (typed) {
+    return (
+      <div className="form-field spec-field spec-record" data-spec-field={field.key}>
+        <label htmlFor={id}>{label}</label>
+        <input id={id} value={number} maxLength={120} disabled={disabled} placeholder={text("Reference not in the register", "Referentie die niet in het register staat")} onChange={(event) => onChange(event.target.value, "")} />
+        <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={disabled} onClick={() => { setTyping(false); onChange("", ""); }}>{text("Choose from the register", "Kies uit het register")}</button>
+        {hint ? <p className="form-helper">{hint}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="form-field spec-field spec-record" data-spec-field={field.key}>
       <label htmlFor={id}>{label}</label>
@@ -668,11 +747,13 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
         <div className="spec-record-search">
           <input type="search" value={query} disabled={disabled} aria-label={text("Search by number or title", "Zoek op nummer of titel")} placeholder={text("Search by number or title", "Zoek op nummer of titel")} onChange={(event) => setQuery(event.target.value)} />
           <select id={id} value="" disabled={disabled} onChange={(event) => {
+            if (event.target.value === "__typed") { setTyping(true); return; }
             const record = candidates.find((item) => `${item.kind}:${item.id}` === event.target.value);
             if (record) { onChange(record.code, `${record.kind}:${record.id}`); setQuery(""); }
           }}>
             <option value="">{candidates.length ? text(`Choose (${candidates.length})…`, `Kies (${candidates.length})…`) : text("No matching records", "Geen passende registraties")}</option>
             {candidates.map((record) => <option key={`${record.kind}:${record.id}`} value={`${record.kind}:${record.id}`}>{record.code} · {record.title}</option>)}
+            {field.freeText ? <option value="__typed">{text("Not in the register · type the reference", "Niet in het register · typ de referentie")}</option> : null}
           </select>
         </div>
       )}
@@ -763,6 +844,101 @@ function newRowId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `row-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** One Technical Prompts row: Number with its unit, Dropdown, Multi-select, Short text, Date, Linked record or a calculated value. */
+function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, disabled }: {
+  id: string;
+  prompt?: TechnicalPrompt;
+  step: string;
+  value: string;
+  onChange: (answer: string) => void;
+  text: Text;
+  directory: SpecDirectoryValue;
+  disabled?: boolean;
+}) {
+  const required = prompt?.required === "yes";
+  const isCalculated = prompt?.control === "calculated";
+  const caption = <span>{directory.translate(step)} {required && !isCalculated ? <em className="record-section-required">*</em> : null}{isCalculated ? <> <span className="form-auto-tag">{text("Auto", "Auto")}</span></> : null}</span>;
+  const note = prompt?.notes ? <p className="form-helper">{directory.translate(prompt.notes)}</p> : null;
+  const field = "activity_answers." + step;
+  const wrap = (control: ReactNode) => (
+    <div className="form-field spec-technical-answer" data-spec-field={field}>
+      <label htmlFor={id}>{caption}</label>
+      {control}
+      {note}
+    </div>
+  );
+  if (!prompt) {
+    // An answer to a point the sheet no longer lists is kept and stays editable.
+    return wrap(<input id={id} value={value} maxLength={400} disabled={disabled} onChange={(event) => onChange(event.target.value)} />);
+  }
+  const subject = prompt.source + " " + (prompt.hint ?? "");
+  switch (prompt.control) {
+    case "calculated":
+      return (
+        <div className="form-field spec-field spec-readonly spec-technical-answer" data-spec-field={field}>
+          <span>{caption}</span>
+          <strong id={id}>{value ? directory.translate(value) + (prompt.unit ? " " + prompt.unit : "") : "—"}</strong>
+          <p className="form-helper">{prompt.notes ? directory.translate(prompt.notes) : text("Calculated from the answers above", "Berekend uit de antwoorden hierboven")}</p>
+        </div>
+      );
+    case "number":
+    case "whole":
+      return wrap(
+        <span className="spec-unit-input">
+          <input id={id} type="number" inputMode={prompt.control === "whole" ? "numeric" : "decimal"} step={prompt.control === "whole" ? 1 : "any"} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+          {prompt.unit ? <span className="spec-unit">{prompt.unit}</span> : null}
+        </span>,
+      );
+    case "select":
+      return wrap(
+        <select id={id} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <option value="">{text("Choose…", "Kies…")}</option>
+          {(prompt.options ?? []).map((option) => <option key={option} value={option}>{directory.translate(option)}</option>)}
+        </select>,
+      );
+    case "multi": {
+      const options = prompt.options ?? [];
+      const chosen = value ? value.split("; ") : [];
+      return (
+        <fieldset className="form-field spec-choices spec-technical-answer" disabled={disabled} data-spec-field={field}>
+          <legend>{caption}</legend>
+          <div className="choice-tiles choice-tiles--chips" role="group" aria-label={step}>
+            {options.map((option) => (
+              <label key={option} className={"choice-tile choice-tile-multi" + (chosen.includes(option) ? " is-chosen" : "")}>
+                <input type="checkbox" checked={chosen.includes(option)} onChange={(event) => onChange(options.filter((item) => (item === option ? event.target.checked : chosen.includes(item))).join("; "))} />
+                <span className="choice-tile-label">{option}</span>
+              </label>
+            ))}
+          </div>
+          {note}
+        </fieldset>
+      );
+    }
+    case "date":
+      return wrap(<input id={id} type="date" value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)} />);
+    case "record": {
+      const kinds = /inspection/i.test(subject) ? ["inspection"] : /materials delivery/i.test(subject) ? ["register:delivery"] : undefined;
+      const options = directory.records.filter((record) => recordMatchesKinds(record, kinds));
+      return wrap(
+        <select id={id} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <option value="">{prompt.hint ? text("Link: " + prompt.hint, "Koppel: " + directory.translate(prompt.hint)) : text("Link a record", "Koppel een record")}</option>
+          {value && !options.some((record) => record.code === value) ? <option value={value}>{value}</option> : null}
+          {options.map((record) => <option key={record.kind + ":" + record.id} value={record.code}>{record.code} · {record.title}</option>)}
+        </select>,
+      );
+    }
+    case "file":
+      return wrap(
+        <>
+          <input id={id} value={value} maxLength={200} required={required} disabled={disabled} placeholder={text("Name of the attached file", "Naam van het bijgevoegde bestand")} onChange={(event) => onChange(event.target.value)} />
+          <p className="form-helper">{text("Attach it under the photos / evidence of this record (" + (prompt.hint ?? "file") + ").", "Voeg het toe bij de foto's / het bewijs van dit record (" + (prompt.hint ? directory.translate(prompt.hint) : "bestand") + ").")}</p>
+        </>,
+      );
+    default:
+      return wrap(<input id={id} value={value} maxLength={400} required={required} disabled={disabled} placeholder={prompt.hint ? directory.translate(prompt.hint) : ""} onChange={(event) => onChange(event.target.value)} />);
+  }
+}
+
 function SpecRows({ id, field, values, set, text, language, disabled, directory }: {
   id: string;
   field: SpecField;
@@ -776,8 +952,27 @@ function SpecRows({ id, field, values, set, text, language, disabled, directory 
   const rows = rowsFor(field, values);
   const shown: SpecRow[] = rows.length || field.rowsFrom ? rows : [{}];
   const required = isRequired(field, values);
-  const write = (next: SpecRow[]) => set(field.key, next);
+  // Works Ongoing 16 / Works Completed 8.1: the Technical Prompts of the activity, each with its own control.
+  const technical = field.rowsFrom === promptSource ? activityTechnicalPrompts(values) : null;
+  const calculated = (technical ?? []).filter((prompt) => prompt.control === "calculated").map((prompt) => prompt.label);
+  const write = (next: SpecRow[]) => set(field.key, calculated.length ? withCalculatedAnswers(next, calculated, { readings: directory.markerReadings ?? [] }) : next);
   const update = (index: number, patch: SpecRow) => write(shown.map((row, item) => (item === index ? { ...row, ...patch } : row)));
+  if (technical) {
+    if (!shown.length) return null;
+    const activity = String(values.activity ?? "");
+    return (
+      <fieldset className="form-field spec-rows spec-technical" disabled={disabled} data-spec-rows={field.key}>
+        <legend className="sr-only">{field.label[language]}</legend>
+        <p className="form-helper">{text("Shown because Activity = " + activity, "Getoond omdat Activiteit = " + directory.translate(activity))}</p>
+        <div className="spec-technical-grid">
+          {shown.map((row, index) => (
+            <TechnicalAnswer key={row.step} id={id + "-" + index} prompt={technical.find((prompt) => prompt.label === row.step)} step={row.step ?? ""} value={row.answer ?? ""}
+              onChange={(answer) => update(index, { answer })} text={text} directory={directory} disabled={disabled} />
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="form-field spec-rows" disabled={disabled} data-spec-rows={field.key}>
       <legend>{field.label[language]} {required ? <em className="record-section-required">*</em> : null}</legend>

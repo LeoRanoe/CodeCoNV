@@ -110,7 +110,11 @@ export function useBackToClose(open: boolean, close: () => void) {
     closeRef.current = close;
   }, [close]);
 
-  const handlePop = useCallback(() => {
+  const handlePop = useCallback((event: PopStateEvent) => {
+    // Back landed on this overlay's own entry: an overlay opened on top of it (a signing dialog over a portal item)
+    // was closed. This one stays open.
+    const state = event.state as { codecoOverlay?: number } | null;
+    if (marker.current && state?.codecoOverlay === marker.current) return;
     marker.current = 0;
     closeRef.current();
   }, []);

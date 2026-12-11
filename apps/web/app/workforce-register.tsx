@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Copy, Loader2, Plus, Save, Users, X } from "lucide-react";
+import { Copy, Loader2, Plus, Save, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { type HandwrittenSignature } from "@/app/signature-pad";
@@ -15,7 +15,6 @@ import { useLanguage } from "@/lib/i18n";
 import { FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
 import {
-  workforceDeviations,
   workforceHeadcount,
 } from "@/lib/forms/workforce.mjs";
 
@@ -106,9 +105,12 @@ export function WorkforceRegister({
   const { text } = useLanguage();
   // Mockup 04 and Excel "Workforce": one row per discipline (worker discipline, contractor, number) and "+ Add row".
   // A trade the client added later is still offered when an older row carries it.
-  const add = () => setRows([...rows, { partyId: "", party: "", discipline: "", count: 0, shiftStart: defaultShiftStart, shiftEnd: defaultShiftEnd }]);
-  const change = (index: number, patch: Partial<WorkforceRow>) => setRows(rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
-  const remove = (index: number) => setRows(rows.filter((_, rowIndex) => rowIndex !== index));
+  // Excel Workforce row 7: "The form opens with ONE empty row"; an empty row is not counted or saved.
+  const blank: WorkforceRow = { partyId: "", party: "", discipline: "", count: 0, shiftStart: defaultShiftStart, shiftEnd: defaultShiftEnd };
+  const list = rows.length ? rows : [blank];
+  const add = () => setRows([...list, { ...blank }]);
+  const change = (index: number, patch: Partial<WorkforceRow>) => setRows(list.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
+  const remove = (index: number) => setRows(list.filter((_, rowIndex) => rowIndex !== index));
 
   if (!parties.length || !disciplines.length) {
     return (
@@ -128,7 +130,7 @@ export function WorkforceRegister({
         <span>{text("Number", "Aantal")}</span>
         <span />
       </div>
-      {rows.map((row, index) => {
+      {list.map((row, index) => {
         const line = index + 1;
         const options = disciplines.includes(row.discipline) || !row.discipline ? disciplines : [...disciplines, row.discipline];
         return (
@@ -205,10 +207,10 @@ export function WorkforceForm({
   disciplines,
   defaultShiftStart,
   defaultShiftEnd,
-  expectedWorkers,
   initialNote,
   initialVisitors,
   currentUserName,
+  recordNumber,
   busy,
   draftKey,
   close,
@@ -230,6 +232,8 @@ export function WorkforceForm({
   initialVisitors: VisitorRow[];
   /** Filled into the signature by default, exactly as every other record form does it. */
   currentUserName?: string;
+  /** V5-02: the day's Workforce Record ID, issued by the database with the first count of the day. */
+  recordNumber?: string;
   busy: boolean;
   /** Where today's unsaved count is kept on the device. */
   draftKey: string;
@@ -268,7 +272,6 @@ export function WorkforceForm({
   const [copyNote, setCopyNote] = useState("");
   /** undefined while the last workday is still being looked up, null when there is none. */
   const [previousDay, setPreviousDay] = useState<{ reportDate: string; rows: WorkforceRow[] } | null | undefined>(undefined);
-  const [previousTotal, setPreviousTotal] = useState<number | null>(null);
   const [note, setNote] = useState(initialNote);
   const [visitorDraft, setVisitorDraft] = useState(() => ({ partyId: parties[0]?.id ?? "", visitorName: "" }));
 
@@ -323,13 +326,13 @@ export function WorkforceForm({
   // The deviation is judged on the day as a whole: a crew moved from one building to the
   // other is not a shortage, and comparing per building would call it one twice.
   const total = buildingTotals.reduce((sum, entry) => sum + entry.count, 0);
-  const deviations = workforceDeviations({ total, expected: expectedWorkers, previous: previousTotal });
 
   // Every other form in the app numbers its sections, and a number that jumps from 1 to 3
   // because a block did not apply today reads as a step that was skipped. The blocks that
   // are actually on screen are numbered 1, 2, 3.
-  const showVisitors = parties.length > 0;
-  const showDeviations = deviations.length > 0;
+  // Visitors are in none of the client's documents (Excel v5.0 Workforce, Word v2.0, mockup 04): only a building that
+  // already holds visitor rows from an earlier release still shows them.
+  const showVisitors = parties.length > 0 && visitors.length > 0;
 
   const addVisitor = () => {
     const party = parties.find((item) => item.id === visitorDraft.partyId);
@@ -370,15 +373,6 @@ export function WorkforceForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildingId]);
 
-  useEffect(() => {
-    let active = true;
-    void copyPreviousWorkday()
-      .then((previous) => { if (active) setPreviousTotal(previous ? workforceHeadcount(previous.rows) : null); })
-      .catch(() => { if (active) setPreviousTotal(null); });
-    return () => { active = false; };
-    // The project stays fixed while this form is mounted.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey]);
 
   const copyPrevious = () => {
     setCopyNote("");
@@ -396,9 +390,9 @@ export function WorkforceForm({
       && existing.discipline === row.discipline
       && (existing.crew ?? "") === (row.crew ?? ""))
       ? current
-      : [...current, { ...row, spec: undefined }], rows);
+      : [...current, { ...row, count: 0, spec: undefined }], rows);
     setRows(merged);
-    setCopyNote(text(`Crew of ${previousDay.reportDate} taken over.`, `Bezetting van ${previousDay.reportDate} overgenomen.`));
+    setCopyNote(text(`Disciplines and contractors of ${previousDay.reportDate} taken over; enter today's numbers.`, `Disciplines en aannemers van ${previousDay.reportDate} overgenomen; vul de aantallen van vandaag in.`));
   };
 
   const confirm = async () => {
@@ -459,7 +453,7 @@ export function WorkforceForm({
           {/* Every form opens with the same system-filled head (Excel v5.0, START HERE "Record header"; mockup 04). */}
           <FormAutoBar items={autoBarItems({
             idLabel: text("Record ID", "Registratienummer"),
-            idValue: text("On submit", "Bij indienen"),
+            idValue: recordNumber || text("On submit", "Bij indienen"),
             dateLabel: text("Report date", "Rapportdatum"),
             dateValue: today,
             byLabel: text("Submitted by", "Ingediend door"),
@@ -497,7 +491,7 @@ export function WorkforceForm({
               <div className="workforce-label-row">
                 <span className="sheet-slot-label">{text("Workers on site", "Werknemers op de bouwplaats")} <em className="record-section-required">*</em> <small>{text("(add a row per discipline)", "(een rij per discipline)")}</small></span>
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={previousDay === undefined} onClick={copyPrevious}>
-                  {previousDay === undefined ? <Loader2 className="spin" size={13} /> : <Copy size={13} />} {text("Copy previous workday", "Vorige werkdag overnemen")}
+                  {previousDay === undefined ? <Loader2 className="spin" size={13} /> : <Copy size={13} />} {text("Copy yesterday", "Gisteren overnemen")}
                 </button>
               </div>
               {copyNote ? <small className="form-helper" aria-live="polite">{copyNote}</small> : null}
@@ -509,27 +503,12 @@ export function WorkforceForm({
                 <strong>{total}</strong>
                 <span className="form-auto-tag">{text("Auto", "Auto")}</span>
               </div>
-              {/* §4.3: a large deviation is signalled; the explanation goes in Remarks. */}
-              {showDeviations ? (
-                <ul className="workforce-deviation-list" role="status">
-                  {deviations.map((deviation) => (
-                    <li key={deviation.id}>
-                      <AlertTriangle size={14} aria-hidden="true" />
-                      <strong>{deviation.kind === "planned" ? text("Against the plan", "Tegenover de planning") : text("Against the last workday", "Tegenover de vorige werkdag")}</strong>
-                      <span>{text(
-                        `${deviation.total} on site against ${deviation.reference} — ${Math.round(deviation.share * 100)}% ${deviation.direction === "above" ? "more" : "fewer"}.`,
-                        `${deviation.total} aanwezig tegenover ${deviation.reference} — ${Math.round(deviation.share * 100)}% ${deviation.direction === "above" ? "meer" : "minder"}.`,
-                      )}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
               <label className="form-field workforce-remarks">
                 <span>{text("Remarks", "Opmerkingen")}</span>
-                <textarea rows={1} value={note} onChange={(event) => setNote(event.target.value)} placeholder={showDeviations ? text("Why is the crew different today?", "Waarom wijkt de bezetting vandaag af?") : text("Optional", "Optioneel")} />
+                <textarea rows={1} value={note} onChange={(event) => setNote(event.target.value)} placeholder={text("Optional", "Optioneel")} />
                 <DictateButton onText={(transcript) => setNote((current) => appendDictation(current, transcript))} />
               </label>
-              {/* §4.3: visitors are on site but never part of the headcount. Not on the Excel sheet, so folded away. */}
+              {/* Older records only: visitors are on site but never part of the headcount. */}
               {showVisitors ? (
                 <details className="workforce-visitors" open={visitors.length > 0 || undefined}>
                   <summary>{text("Visitors (not counted)", "Bezoekers (niet meegeteld)")} · {visitors.length}</summary>

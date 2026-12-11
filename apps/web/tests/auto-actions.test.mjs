@@ -98,3 +98,13 @@ test("an unresolved spec compliance check is listed in Actions until a follow-up
   assert.equal(autoActionFormLabel("compliance_check", "nl"), "Bestekcontrole");
   assert.ok(autoActionRows({ specComplianceChecks: checks }).some((row) => row.form === "compliance_check"));
 });
+
+test("V5-10: a check that complies with comments leaves Actions once it is resolved", async () => {
+  const { complianceActionRows } = await import("../lib/actions/auto-list.mjs");
+  const open = { id: "c1", check_number: "CHK-1", overall_result: "complies_with_comments", subject_file_id: "f1", requirement_label: "Bestek", signed_at: "2026-11-27T10:00:00Z" };
+  assert.equal(complianceActionRows([open]).length, 1);
+  assert.equal(complianceActionRows([{ ...open, resolved_at: "2026-11-27T12:00:00Z" }]).length, 0);
+  // A returned submittal waits for the contractor: it stays until a later check complies.
+  const failed = { ...open, id: "c2", overall_result: "does_not_comply", follow_up_kind: "returned" };
+  assert.equal(complianceActionRows([failed]).length, 1);
+});

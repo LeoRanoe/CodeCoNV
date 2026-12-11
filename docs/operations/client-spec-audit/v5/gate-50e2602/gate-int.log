@@ -1,0 +1,21 @@
+✔ A4/A5 the DB report of the supervisor equals the hand count; other project and drafts stay out (601.0855ms)
+✔ A5 a user of the other project gets no report of this project (140.6714ms)
+✔ A5 restricted incident details leave the report for a reader without hse.manage (187.7181ms)
+ERROR:  An issued report version is frozen; issue a new version instead
+CONTEXT:  PL/pgSQL function app_private.report_issue_frozen() line 5 at RAISE
+ERROR:  Report file contents are frozen
+CONTEXT:  PL/pgSQL function app_private.report_file_contents_frozen() line 3 at RAISE
+✔ A10 an issued v1 stays byte-identical after a record changes; re-issue is v2 with its own hashes (7031.4404ms)
+✔ A11 Project Admin changes logo and a sentence; the next report uses them; issued versions keep theirs (2695.9434ms)
+✔ A15 the data package validates against the schema and its figures equal the report (497.333ms)
+✔ O-10 / O-2 photos and the drawing in Blob storage reach the Word and PDF report through the API's reader (5307.4564ms)
+✔ O-3 the Document Register reads the project's documents and their current revision (1039.2055ms)
+✔ O-12 / O-5 / B3: a published incident report is anonymised for the client, the client user reads its files, others do not; an edited Word attaches with provenance (1460.5816ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20621.2452

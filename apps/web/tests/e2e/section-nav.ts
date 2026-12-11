@@ -7,6 +7,8 @@ import type { Locator, Page } from "@playwright/test";
  */
 export async function openSection(page: Page, name: string | RegExp) {
   const visibleTab = page.getByRole("tab", { name }).filter({ visible: true });
+  // A screen that is still loading has neither yet: wait for the tab in view or the menu bar that holds it.
+  await visibleTab.or(page.locator(".section-nav--menu .section-nav__trigger").filter({ visible: true })).first().waitFor();
   if (await visibleTab.count()) {
     await visibleTab.first().click();
     return;
@@ -24,7 +26,38 @@ export async function openSavedRecords(page: Page) {
   const fold = page.locator("details.saved-records-fold").first();
   // The module may still be loading; give the bar a moment to appear before deciding.
   await fold.waitFor({ state: "attached", timeout: 15_000 }).catch(() => undefined);
-  if (!(await fold.count())) return;
-  if (await fold.evaluate((element) => (element as HTMLDetailsElement).open)) return;
-  await fold.locator("summary").click();
+  // The form, and the fold with it, can close just after it was counted (a save that comes back): look again then.
+  for (let attempt = 0; ; attempt += 1) {
+    if (!(await fold.count())) return;
+    if (await fold.evaluate((element) => (element as HTMLDetailsElement).open).catch(() => false)) return;
+    try {
+      await fold.locator("summary").click({ timeout: 10_000 });
+      return;
+    } catch (error) {
+      if (attempt >= 2) throw error;
+    }
+  }
+}
+
+/**
+ * Opens a main module whichever navigation the viewport has: the desktop sidebar, the phone and tablet bottom bar, or
+ * the bottom bar's "More" sheet.
+ */
+export async function openModule(page: Page, module: string) {
+  const sidebar = page.locator(".sidebar").getByRole("button", { name: module, exact: true });
+  // Above 1024px (system.css) the sidebar is the navigation; right after a reload it may not be drawn yet, so wait for it.
+  if ((page.viewportSize()?.width ?? 1280) > 1024) return sidebar.click();
+  const nav = page.locator(".mobile-bottom-nav");
+  // A form open on a phone or tablet hides the bottom bar; its back button names the module it returns to.
+  if (!(await nav.isVisible().catch(() => false))) {
+    const back = page.locator("main").getByRole("button", { name: module, exact: true }).first();
+    if (await back.isVisible().catch(() => false)) return back.click();
+    const leave = page.getByRole("button", { name: "Leave this screen" }).first();
+    if (await leave.isVisible().catch(() => false)) await leave.click();
+    await nav.waitFor({ state: "visible" });
+  }
+  const bottom = nav.getByRole("button", { name: module, exact: true });
+  if (await bottom.count()) return bottom.click();
+  await nav.getByRole("button", { name: /^(More|Meer)$/ }).click();
+  await page.locator(".mobile-module-sheet").getByRole("button", { name: new RegExp(module) }).first().click();
 }

@@ -1,0 +1,32 @@
+
+Running 27 tests using 1 worker
+
+[1/27] [mobile-field] › tests\e2e\role-views.spec.ts:101:1 › a client reads and signs; nothing offers to write
+[2/27] [mobile-field] › tests\e2e\role-views.spec.ts:127:1 › a contractor works in the contractor portal, never in the supervisor workspace
+[3/27] [mobile-field] › tests\e2e\role-views.spec.ts:137:1 › a supervisor keeps every control a supervisor needs
+[4/27] [mobile-field] › tests\e2e\role-views.spec.ts:154:1 › a contractor who types the Reports address lands back on the overview, with the reason
+[5/27] [mobile-field] › tests\e2e\role-views.spec.ts:163:1 › Management offers a contractor and a client only what their role may do
+[6/27] [mobile-field] › tests\e2e\role-views.spec.ts:187:1 › a link to a project the account cannot open says so
+[7/27] [mobile-field] › tests\e2e\role-views.spec.ts:194:1 › a client is not told to assign a record nobody owns
+[8/27] [mobile-field] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns
+[9/27] [mobile-field] › tests\e2e\v5-rapid-verify.spec.ts:98:1 › Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up
+[10/27] [tablet-field] › tests\e2e\role-views.spec.ts:101:1 › a client reads and signs; nothing offers to write
+[11/27] [tablet-field] › tests\e2e\role-views.spec.ts:127:1 › a contractor works in the contractor portal, never in the supervisor workspace
+[12/27] [tablet-field] › tests\e2e\role-views.spec.ts:137:1 › a supervisor keeps every control a supervisor needs
+[13/27] [tablet-field] › tests\e2e\role-views.spec.ts:154:1 › a contractor who types the Reports address lands back on the overview, with the reason
+[14/27] [tablet-field] › tests\e2e\role-views.spec.ts:163:1 › Management offers a contractor and a client only what their role may do
+[15/27] [tablet-field] › tests\e2e\role-views.spec.ts:187:1 › a link to a project the account cannot open says so
+[16/27] [tablet-field] › tests\e2e\role-views.spec.ts:194:1 › a client is not told to assign a record nobody owns
+[17/27] [tablet-field] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns
+[18/27] [tablet-field] › tests\e2e\v5-rapid-verify.spec.ts:98:1 › Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up
+[19/27] [desktop-office] › tests\e2e\role-views.spec.ts:101:1 › a client reads and signs; nothing offers to write
+[20/27] [desktop-office] › tests\e2e\role-views.spec.ts:127:1 › a contractor works in the contractor portal, never in the supervisor workspace
+[21/27] [desktop-office] › tests\e2e\role-views.spec.ts:137:1 › a supervisor keeps every control a supervisor needs
+[22/27] [desktop-office] › tests\e2e\role-views.spec.ts:154:1 › a contractor who types the Reports address lands back on the overview, with the reason
+[23/27] [desktop-office] › tests\e2e\role-views.spec.ts:163:1 › Management offers a contractor and a client only what their role may do
+[24/27] [desktop-office] › tests\e2e\role-views.spec.ts:187:1 › a link to a project the account cannot open says so
+[25/27] [desktop-office] › tests\e2e\role-views.spec.ts:194:1 › a client is not told to assign a record nobody owns
+[26/27] [desktop-office] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns
+[27/27] [desktop-office] › tests\e2e\v5-rapid-verify.spec.ts:98:1 › Rapid Verify checks a delivery's certificate, keeps requirement lists and follows up
+  27 passed (4.0m)
+exit=0

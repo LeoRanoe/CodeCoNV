@@ -1,0 +1,14 @@
+{
+ "word_own_summary_in_control": true,
+ "word_own_bold": true,
+ "word_own_bullets": true,
+ "word_own_narrative_in_control": true,
+ "pdf_own_summary": true,
+ "pdf_default_replaced": true,
+ "pdf_own_narrative": true,
+ "tables_and_figures_kept": true,
+ "word_default_summary": true,
+ "pdf_default_summary": true,
+ "narrative_empty_not_shown": true,
+ "no_author_shown_B7": true
+}

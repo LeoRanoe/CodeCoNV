@@ -43,6 +43,7 @@ export function autoBarItems({
   byValue,
   statusValue,
   statusNote,
+  statusLabel,
   text,
 }: {
   idLabel: string;
@@ -54,6 +55,8 @@ export function autoBarItems({
   byLabel: string;
   byValue: ReactNode;
   statusValue: ReactNode;
+  /** Change Order row 16 names it "Approval status". */
+  statusLabel?: string;
   statusNote?: string;
   text: (en: string, nl: string) => string;
 }): AutoBarItem[] {
@@ -61,7 +64,7 @@ export function autoBarItems({
     { key: "record-id", label: idLabel, value: idValue, note: idNote },
     { key: "event-at", label: dateLabel, value: dateValue },
     { key: "by", label: byLabel, value: byValue },
-    { key: "status", label: text("Status", "Status"), value: statusValue, note: statusNote ?? text("by workflow", "door workflow") },
+    { key: "status", label: statusLabel ?? text("Status", "Status"), value: statusValue, note: statusNote ?? text("by workflow", "door workflow") },
   ];
 }
 

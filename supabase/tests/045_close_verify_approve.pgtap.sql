@@ -53,14 +53,14 @@ join public.roles role on role.organization_id = membership.organization_id and 
 where membership.project_id = (select project_id from ids);
 
 insert into public.findings (organization_id, project_id, building_id, finding_number, finding_type, title, description, severity, priority, status, created_by, idempotency_key, issue_management)
-select organization_id, project_id, building_id, 'ISS-45-1', 'deficiency', 'Sleeve out of line', 'Out of line', 'medium', 'normal', 'open', '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-iss-1', '{"spec":{"workflow_status":"Open","responsible_party":"Supervision"}}'::jsonb from ids
+select organization_id, project_id, building_id, 'ISS-45-1', 'deficiency', 'Sleeve out of line', 'Out of line', 'medium', 'normal', 'open', '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-iss-1', '{"spec":{"exact_location":"Level 1, grid B-C / 2-3","workflow_status":"Open","responsible_party":"Supervision"}}'::jsonb from ids
 union all
-select organization_id, project_id, building_id, 'NCR-45-1', 'ncr', 'Honeycombing column C4', 'Poor vibration', 'high', 'high', 'open', '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-ncr-1', '{"spec":{"workflow_status":"Open"}}'::jsonb from ids;
+select organization_id, project_id, building_id, 'NCR-45-1', 'ncr', 'Honeycombing column C4', 'Poor vibration', 'high', 'high', 'open', '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-ncr-1', '{"spec":{"exact_location":"Level 1, grid B-C / 2-3","workflow_status":"Open"}}'::jsonb from ids;
 insert into public.project_register_entries (organization_id, project_id, building_id, register_type, entry_number, title, status, details, created_by, idempotency_key)
-select organization_id, project_id, building_id, 'agreement', 'AG-45-1', 'Curing agreed', 'open', '{"spec":{"workflow_status":"Open"}}'::jsonb, '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-ag-1' from ids
+select organization_id, project_id, building_id, 'agreement', 'AG-45-1', 'Curing agreed', 'open', '{"spec":{"exact_location":"Level 1, grid B-C / 2-3","workflow_status":"Open"}}'::jsonb, '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-ag-1' from ids
 union all
 select organization_id, project_id, building_id, 'change_order', 'CO-45-1', 'Bigger footing', 'open',
-  '{"spec":{"request_date":"2026-11-25","change_type":"Scope Change","change_category":"Addition of Work","change_reason":"Client Request","originator":"Sam Supervisor","cost_currency":"SRD","cost_impact":"800","time_impact":"2","time_impact_unit":"Calendar Days","approval_status":"Draft","instruction_to_proceed":"Not Issued"}}'::jsonb, '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-co-1' from ids;
+  '{"spec":{"exact_location":"Level 1, grid B-C / 2-3","request_date":"2026-11-25","change_type":"Scope Change","change_category":"Addition of Work","change_reason":"Client Request","originator":"Sam Supervisor","cost_currency":"SRD","cost_impact":"800","time_impact":"2","time_impact_unit":"Calendar Days","approval_status":"Draft","instruction_to_proceed":"Not Issued"}}'::jsonb, '00000000-0000-0000-0000-0000000045b1'::uuid, 'dg45-co-1' from ids;
 
 -- A contractor representative (no account of their own) acknowledges the Issue, the NCR and the Agreement; Supervision submits the Change Order.
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000045b1","role":"authenticated"}';
@@ -163,7 +163,7 @@ select is((select details #>> '{spec,closure_note}' from public.project_register
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000045b1","role":"authenticated"}';
 insert into public.project_register_entries (organization_id, project_id, building_id, register_type, entry_number, title, status, occurred_at, details, created_by, idempotency_key)
 select organization_id, project_id, building_id, 'lessons_learned', 'LL-45-1', 'Order sleeves early', 'open', now(),
-  jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'recorded_on', '2026-11-25', 'project_phase', 'Planning & Design',
+  jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'recorded_on', '2026-11-25', 'project_phase', 'Planning & Design',
     'lesson_category', 'Scope Definition & Work Breakdown', 'situation', 'Slab pour', 'what_happened', 'Sleeves forgotten',
     'impact_types', jsonb_build_array('Cost'), 'impact_detail', 'Core drilling', 'lesson_learned', 'Order sleeves early',
     'recommendation', 'Check the sleeve list', 'applicability', 'Future Projects', 'review_status', 'Draft')),

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fillSpecFields } from "./spec-fill";
 import { finishSigning } from "./sign-popup";
+import { openModule } from "./section-nav";
 
 /**
  * Developer package v5 (25-11-2026): the Units list of the Shared Dropdown Lists and of Materials Delivery row 12
@@ -32,7 +33,7 @@ async function signIn(page: Page) {
 }
 
 async function openTile(page: Page, id: string) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
@@ -42,7 +43,7 @@ const unitOptions = (page: Page, form: string) =>
     options.map((option) => (option as HTMLOptionElement).value).filter(Boolean));
 
 test("the three forms that ask for a unit offer the 16 values of the workbook, in the workbook's order", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The lists are the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The lists are the same on every viewport.");
   test.setTimeout(150_000);
   await signIn(page);
   for (const [tile, form] of [["works-ongoing", "works_ongoing"], ["works-completed", "works_completed"], ["materials-delivery", "delivery"]] as const) {
@@ -54,7 +55,7 @@ test("the three forms that ask for a unit offer the 16 values of the workbook, i
 
 for (const unit of ["bags", "litre (L)"]) {
   test(`Materials Delivery saves a delivery in ${unit}`, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-office", "One route is enough.");
+    test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One route is enough.");
     test.setTimeout(150_000);
     await signIn(page);
     await openTile(page, "materials-delivery");
@@ -68,8 +69,8 @@ for (const unit of ["bags", "litre (L)"]) {
     await fillSpecFields(page.locator("main"));
     await fillSpecFields(page.locator("main"));
     await form.locator('[data-spec-field="material_group"] select').selectOption("Insulation");
-    // Five or fewer categories are shown as pictured tiles.
-    await form.locator('[data-spec-field="material_category"] .choice-tile', { hasText: "Thermal insulation" }).click();
+    // Excel v5.0 row 8 "Dependent dropdown" (mockup 08).
+    await form.locator('[data-spec-field="material_category"] select').selectOption("Thermal insulation");
     await form.locator('[data-spec-field="unit"] select').selectOption(unit);
     const stored = form.locator('[data-spec-field="stored_on_site"] input');
     if (await stored.isVisible()) await stored.uncheck();

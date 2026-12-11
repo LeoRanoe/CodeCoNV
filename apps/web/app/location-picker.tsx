@@ -55,12 +55,13 @@ export function LocationPicker({
 
   return (
     <label className="form-field" htmlFor={id}>
-      <span>{text("Exact project location", "Exacte projectlocatie")}{depthRequired ? " *" : ""}</span>
+      {/* Mockups 01-15: "Level / floor" next to Building / area; the project's location tree also offers zones and rooms. */}
+      <span>{text("Level / floor", "Niveau / verdieping")}{depthRequired ? " *" : ""}</span>
       <select id={id} value={value} required={depthRequired} onChange={(event) => onChange(event.target.value)}>
         <option value="">
           {depthRequired
             ? text(`Select at least a ${depthLabel}`, `Kies minimaal een ${depthLabel}`)
-            : text("No deeper location · building level", "Geen diepere locatie · gebouwniveau")}
+            : text("Whole building", "Hele gebouw")}
         </option>
         {available.map((node) => (
           <option value={node.id} key={node.id} disabled={!selectableLocation(nodes, node.id, buildingId, requiredDepth)}>

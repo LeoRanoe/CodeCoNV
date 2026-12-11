@@ -1,0 +1,10 @@
+  -   1 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:66:1 › Rapportsjablonen v1.2 in the Reports tab, without any external text service
+  -   2 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:195:1 › A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence
+  -   3 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:227:1 › O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment
+  ok  4 [tablet-field] › tests\e2e\report-templates-v12.spec.ts:257:1 › the PDF preview shows the report's own pages on desktop and tablet (6.4s)
+  ok  5 [tablet-field] › tests\e2e\v5-report-offline.spec.ts:42:1 › G06 an offline report request survives a failure and a reload and is made once (8.5s)
+  ok  6 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:66:1 › Rapportsjablonen v1.2 in the Reports tab, without any external text service (26.7s)
+  ok  7 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:195:1 › A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence (7.0s)
+  ok  8 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:227:1 › O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions and an edited Word attachment (10.0s)
+  ok  9 [desktop-office] › tests\e2e\report-templates-v12.spec.ts:257:1 › the PDF preview shows the report's own pages on desktop and tablet (5.9s)
+  ok 10 [desktop-office] › tests\e2e\v5-report-offline.spec.ts:42:1 › G06 an offline report request survives a failure and a reload and is made once (7.9s)

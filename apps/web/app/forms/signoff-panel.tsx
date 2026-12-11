@@ -43,6 +43,7 @@ export function SignoffPanel({
   language,
   canReview,
   partyNames = [],
+  outcomeDefaults = {},
   onChanged,
 }: {
   client: SupabaseClient;
@@ -55,6 +56,8 @@ export function SignoffPanel({
   /** Whether this user may approve, accept, reject, verify, close or reopen. */
   canReview: boolean;
   partyNames?: string[];
+  /** Values a dialog field starts with, e.g. the approved amount and days at the requested impact (Change Order row 20). */
+  outcomeDefaults?: Record<string, string>;
   onChanged?: (events: SignoffEvent[]) => void;
 }) {
   const directory = useSpecDirectory();
@@ -213,7 +216,13 @@ export function SignoffPanel({
           <div className="form-grid form-grid-2">
             <label className="form-field">
               <span>{text("Action", "Actie")}</span>
-              <select value={action} onChange={(event) => { setAction(event.target.value as SignoffAction | ""); setOutcome({}); }}>
+              <select value={action} onChange={(event) => {
+                const next = event.target.value as SignoffAction | "";
+                setAction(next);
+                // Fields of the chosen action start at the record's own values where the sheet says so; they stay editable.
+                const fields = next ? outcomeFields(profileCode, next) : [];
+                setOutcome(Object.fromEntries(fields.filter((field) => outcomeDefaults[field.key]).map((field) => [field.key, outcomeDefaults[field.key]])));
+              }}>
                 <option value="">{text("Choose an action…", "Kies een actie…")}</option>
                 {offered.map((item) => <option key={item.action} value={item.action}>{word(signoffActionLabels[item.action])}</option>)}
               </select>

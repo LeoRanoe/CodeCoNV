@@ -1,5 +1,5 @@
 import { mkdir, readFile, stat } from "node:fs/promises";
-import { openSection } from "./section-nav";
+import { openSection, openModule } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 import { choosePhotoPurpose } from "./photo-purpose";
 
@@ -48,10 +48,10 @@ async function pdfText(path: string) {
 }
 
 test("the period report PDF is Dutch, has a project head and a signature block", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document is the same on every viewport.");
   test.setTimeout(120_000);
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   await expect(page.locator(".period-report-card")).toBeVisible();
   // A window that contains the demo data.
@@ -79,10 +79,10 @@ test("the period report PDF is Dutch, has a project head and a signature block",
 });
 
 test("Word 11.1 options: photos, signatures, sign-off log and records still open from before the period", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document is the same on every viewport.");
   test.setTimeout(150_000);
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const card = page.locator(".period-report-card");
   const options = card.locator("[data-report-options]");
@@ -114,7 +114,7 @@ test("Word 11.1 options: photos, signatures, sign-off log and records still open
 
 test("a stored photo is printed in the report as a thumbnail or large, and not at all when the option is none", async ({ page }, testInfo) => {
   const photo = process.env.CODECO_E2E_PHOTO_1;
-  test.skip(testInfo.project.name !== "desktop-office" || !photo || process.env.CODECO_E2E_FAKE_BLOB !== "1", "Needs the fake Blob stack and a fixture photo.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS) || !photo || process.env.CODECO_E2E_FAKE_BLOB !== "1", "Needs the fake Blob stack and a fixture photo.");
   test.setTimeout(240_000);
   await signIn(page);
   const project = new URL(page.url()).searchParams.get("project");
@@ -129,7 +129,7 @@ test("a stored photo is printed in the report as a thumbnail or large, and not a
   // Developer package v5: the stored photo carries its Record ID, <PROJECT>-PH-<YYYY>-<NNNN>.
   await expect(page.getByText(/[A-Z0-9]+-PH-\d{4}-\d{4}/).first()).toBeVisible({ timeout: 30_000 });
 
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const card = page.locator(".period-report-card");
   await card.locator("input[type='date']").first().fill("2026-01-01");
@@ -152,10 +152,10 @@ test("a stored photo is printed in the report as a thumbnail or large, and not a
 });
 
 test("Word 11.1 structure: group by contractor, summary versus full and contractor responses, in PDF, Word and Excel", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document is the same on every viewport.");
   test.setTimeout(240_000);
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
   const card = page.locator(".period-report-card");
   const options = card.locator("[data-report-options]");

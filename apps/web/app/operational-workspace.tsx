@@ -3,7 +3,6 @@
 import { isOnSiteWorkforce } from "@/lib/forms/workforce.mjs";
 
 import { SectionNav } from "@/app/section-nav";
-import { locateCoordinates } from "@/lib/browser/geolocation";
 
 import {
   AlertTriangle,
@@ -33,7 +32,6 @@ import {
   MessageCircle,
   MoreHorizontal,
   PackageCheck,
-  Paperclip,
   PersonStanding,
   Plus,
   RotateCcw,
@@ -46,7 +44,6 @@ import {
   Siren,
   Mail,
   Smartphone,
-  UserCheck,
   Users,
   Upload,
   WifiOff,
@@ -64,7 +61,8 @@ import { appendDictation, DictateButton, inputWithMicStyle, micInputStyle } from
 import { RecordBuildingsField, RecordFormSection, RecordFormShell, RecordSignatureField } from "@/app/forms/record-form-shell";
 import { MoreActions } from "@/app/forms/more-actions";
 import { RecordList, SavedRecordsFold } from "@/app/forms/record-list";
-import { ContractorSignatureField, RecordSignatures, contractorSignatureDetails, contractorSignatureFrom, emptyContractorSignature, type ContractorSignatureValue } from "@/app/forms/contractor-signature";
+import { ContractorSignatureField, RecordSignatures, clientSignatureDetails, clientSignatureFrom, contractorSignatureDetails, contractorSignatureFrom, emptyContractorSignature, type ContractorSignatureValue } from "@/app/forms/contractor-signature";
+import { shareToPortal } from "@/lib/portal/portal-data";
 import { SpecFields, SpecLinkChips } from "@/app/forms/spec-fields";
 import { SheetCard } from "@/app/forms/sheet-card";
 import { AutoBarDate, FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
@@ -74,22 +72,25 @@ import { WorkspaceSpecDirectory } from "@/app/forms/workspace-spec-directory";
 import { SpecConfigurationPanel } from "@/app/forms/spec-configuration-panel";
 import { ProjectInformationPanel } from "@/app/project-information";
 import { CompanyRegister } from "@/app/company-register";
+import { LocationBlock, LocationDetailContext, LocationDrawingSinkContext, PlaceFromDrawing } from "@/app/forms/location-block";
+import { PurchaseOrderRegister } from "@/app/purchase-order-register";
+import { PhotoRecordForm } from "@/app/photo-record-form";
+import { reportPreviewCounts, scopeReportSnapshot } from "@/lib/reports/report-scope.mjs";
 import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner";
 import { SharedLessons } from "@/app/forms/shared-lessons";
 import { InspectionSpecEditor } from "@/app/forms/inspection-spec-editor";
 import { SignoffPanel } from "@/app/forms/signoff-panel";
-import { loadSignoffHistory, signoffHistoryEntries, type SignoffEvent } from "@/lib/forms/signoff";
+import { loadSignoffHistory, recordSignoffAction, signoffHistoryEntries, type SignoffEvent } from "@/lib/forms/signoff";
 import { decideIssue, type IssueDecision } from "@/lib/forms/issue-decision";
 import { contractorResponses, groupReportLines, reportGroupingLabels, reportGroupings, reportRecordLines, snapshotLookup } from "@/lib/reports/report-structure.mjs";
 import { IssueDecisionDialog } from "@/app/forms/issue-decision-dialog";
-import { cleanSpecValues, isOtherOption, sensitiveKeys, sheetLayouts, specFacts, specForms, specLinks, specMissing, traceableMaterial, workflowProfiles, type SpecFormKey, type SpecRow, type SpecValue, type SpecValues } from "@/lib/forms/spec-forms";
+import { cleanSpecValues, isOtherOption, sensitiveKeys, sheetItemName, sheetLayouts, specFacts, specForms, specLinks, specMissing, traceableMaterial, workflowProfiles, type SpecFormKey, type SpecRow, type SpecValue, type SpecValues } from "@/lib/forms/spec-forms";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { facetFilterActive, filterPeriodSnapshot, matchesSpecFacets, recordSpec, specFacets, type SpecFacetFilter } from "@/lib/forms/spec-facets";
 import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
 import { lessonPhases as specLessonPhases } from "@/lib/forms/spec-catalogue";
 import { formIcons, registerIcon } from "@/app/forms/form-icons";
 import { NamedPhotoSlot, photoTitle, photoUploadDescription, PhotoEvidenceList, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
-import { RecordLocationMap } from "@/app/record-location-map";
 import { StoredPhotoDetail } from "@/app/stored-photo-detail";
 import { LocationPicker, locationBreadcrumb } from "@/app/location-picker";
 import { ReportDownloadButtons } from "@/app/report-download-buttons";
@@ -116,7 +117,7 @@ import { RapidVerifyHome } from "@/app/rapid-verify-workspace";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { ReportPresets, ReportSchedules, ReportTemplates, type ReportBuilderSettings } from "@/app/report-builder-tools";
 import { addOpenFromBefore, reportPresetRange, reportTypeForms, reportTypes, reportTypeSections } from "@/lib/reports/report-builder.mjs";
-import { DrawingLocationPicker, drawingLocationLabel, pickableDrawings, type DrawingLocation } from "@/app/drawing-location-picker";
+import { type DrawingLocation } from "@/app/drawing-location-picker";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { detailsForEdit } from "@/lib/forms/edit-details.mjs";
 import { controlledDocumentSignatures, documentSignatureState } from "@/lib/reports/controlled-document-signatures.mjs";
@@ -168,7 +169,6 @@ import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { TimeField } from "@/app/time-field";
 import { useLanguage } from "@/lib/i18n";
 import { cacheProjectSnapshot, getCachedProjectSnapshot } from "@/lib/offline/project-cache";
-import { useLiveProjectWeather } from "@/lib/weather-client";
 import { prepareEvidencePhoto, forceSyncOfflineUploads, queueOfflineUpload, removeOfflineUpload } from "@/lib/offline/upload-queue";
 import { photoAccept, photoRefusalMessage, prepareCameraPhotos } from "@/lib/images/normalize-image";
 import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
@@ -180,7 +180,12 @@ import { isStorageGatewayConfigured, openProjectFile, uploadProjectFile } from "
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { createFileOriginResolver, filesForRecord, type FileOriginKind, type FileOriginResolver } from "@/lib/supabase/file-origins";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
+import { ReportTemplatesPanel, type ReportRecordOption } from "@/app/report-templates-panel";
+import { ReportSettingsAdmin } from "@/app/report-settings-admin";
+import { RecordReportExport } from "@/app/record-report-export";
 import {
+  saveRecordDrawingPin,
+  recordPinLocation,
   buildPeriodReportSnapshot,
   createChecklist,
   createFinding,
@@ -243,6 +248,9 @@ type WorkspaceTilePreset = { registerType?: string; hseEventType?: string; daily
 function RenderSlot<Input>({ render, input }: { render: (input: Input) => React.ReactNode; input: Input }) {
   return <>{render(input)}</>;
 }
+
+/** Sheets of Excel v5.0 without a location row whose Project is hidden: a new record is filed under the whole project. */
+const projectLevelRegisterTypes = ["delivery", "lessons_learned", "agreement"];
 
 export type DailyFormRenderers = {
   renderDayLog: (input: { focus?: DayLogFocus; today: DayLogToday; close: () => void; openModule: (module: "inspections" | "findings" | "ncr" | "hse") => void; openWorkforce: () => void }) => React.ReactNode;
@@ -405,12 +413,13 @@ const responsibleRoleFor = (party: string): ResponsibleRole =>
     : party === "Consultant" ? "supervision"
       : ["Main Contractor", "Subcontractor", "Supplier"].includes(party) ? "contractor"
         : "";
+/** Issue row 13 (v5.0): the responsible company of the register; its kind decides who answers the issue. */
+const responsibleRoleForPartyType = (type: string): ResponsibleRole =>
+  type === "client" ? "client"
+    : type === "supervisor" || type === "consultant" ? "supervision"
+      : ["contractor", "subcontractor", "supplier"].includes(type) ? "contractor"
+        : "";
 
-const responsibleRoles = [
-  { id: "client", en: "Client", nl: "Opdrachtgever" },
-  { id: "contractor", en: "Contractor", nl: "Aannemer" },
-  { id: "supervision", en: "Supervision", nl: "Supervisie" },
-] as const;
 
 /**
  * The client's issue screen and their own non-conformance report fill the same record.
@@ -869,7 +878,6 @@ function isAutomaticWeatherItem(item: ChecklistItem) {
 const inspectionClassificationGrid = [["inspection_type", 6], ["inspection_category", 6], ["discipline", 6], ["related_record", 6], ["drawing_reference", 6]] as const;
 const inspectionResultGrid = [["inspection_result", 12]] as const;
 const inspectionFindingsGrid = [["finding_types", 12], ["findings", 6], ["corrective_action", 6], ["responsible_contractor", 4], ["reinspection_date", 4], ["ncr_reference", 4]] as const;
-const inspectionWitnessGrid = [["contractor_witness", 6]] as const;
 
 export function OperationalWorkspace({
   mode,
@@ -1159,7 +1167,7 @@ export function OperationalWorkspace({
           buildings={buildings}
           parties={parties}
           specSearch={<RapidVerifyHome only="sources" key={projectId} projectName={projectName} projectFiles={snapshot.files} client={client} projectId={projectId} buildingId={buildingId} currentUserName={currentUserName} />}
-          specCompliance={<RapidVerifyHome only="compliance" key={`compliance-${projectId}`} projectName={projectName} projectFiles={snapshot.files} client={client} projectId={projectId} buildingId={buildingId} currentUserName={currentUserName} />}
+          specCompliance={<RapidVerifyHome only="compliance" key={`compliance-${projectId}`} projectName={projectName} projectFiles={snapshot.files} records={complianceRecords(snapshot)} client={client} projectId={projectId} buildingId={buildingId} currentUserName={currentUserName} />}
           openRecord={(recordType, recordId) => {
             if (recordType === "action") { openProjectAction?.(recordId); return; }
             openProjectArea(recordType === "inspection" ? "inspections" : recordType === "register_entry" ? "registers" : "findings", recordId);
@@ -1231,6 +1239,40 @@ export function OperationalWorkspace({
   );
 }
 
+/**
+ * V5-10 · Word §10.1: "a Materials Delivery / Inspection record with its attachments" as the subject of a compliance check:
+ * the deliveries and inspections of the project with the files attached to them (certificates, delivery documents).
+ */
+function complianceRecords(snapshot: OperationSnapshot) {
+  const linked = (recordType: string, recordId: string) => (snapshot.fileLinks ?? []).filter((link) => link.record_type === recordType && link.record_id === recordId).map((link) => link.file_id);
+  const attached = (details: unknown) => {
+    const files = (details as { attachment_files?: Array<{ file_id?: string }> } | null)?.attachment_files;
+    return Array.isArray(files) ? files.map((file) => String(file.file_id ?? "")).filter(Boolean) : [];
+  };
+  return [
+    ...snapshot.registerEntries.filter((entry) => entry.register_type === "delivery").map((entry) => ({
+      kind: "delivery" as const,
+      id: entry.id,
+      label: `${entry.entry_number} · ${entry.title}`,
+      materialGroup: String(((entry.details as { spec?: Record<string, unknown> } | null)?.spec?.material_group) ?? "") || undefined,
+      fileIds: Array.from(new Set([...attached(entry.details), ...linked("register_entry", entry.id)])),
+    })),
+    ...snapshot.registerEntries.filter((entry) => entry.register_type === "boq").map((entry) => ({
+      kind: "boq" as const,
+      id: entry.id,
+      label: `${entry.entry_number} · ${entry.title}`,
+      fileIds: [],
+      text: Object.entries(entry.details ?? {}).filter(([, value]) => typeof value === "string" || typeof value === "number").map(([key, value]) => `${key.replace(/_/g, " ")}: ${value}`).join(" · "),
+    })),
+    ...snapshot.inspections.map((inspection) => ({
+      kind: "inspection" as const,
+      id: inspection.id,
+      label: `${inspection.inspection_number} · ${inspection.title}`,
+      fileIds: linked("inspection", inspection.id),
+    })),
+  ];
+}
+
 function ProjectOperations({
   data,
   organizationId,
@@ -1238,7 +1280,6 @@ function ProjectOperations({
   projectId,
   projectName,
   projectCode,
-  projectLocation,
   buildingId,
   buildingName,
   buildings,
@@ -1308,10 +1349,19 @@ function ProjectOperations({
   focusRecordId?: string;
   clearFocusedRecord?: () => void;
 }) {
+  // V5-03: a record is saved first; its pin on the chosen drawing revision follows. A pin that fails is said in the
+  // success message: the record itself is saved, so a retry would not duplicate it.
+  const pinWarning = useRef("");
+  const pinRecord = async (recordType: "observation" | "inspection" | "register_entry" | "hse_event", recordId: string, location: DrawingLocation | null) => {
+    pinWarning.current = "";
+    if (!recordId) return;
+    try {
+      await saveRecordDrawingPin(client, { recordType, recordId, location, pins: data.drawingPins ?? [] });
+    } catch (caught) {
+      pinWarning.current = ` ${text("The pin could not be placed on the drawing", "De pin kon niet op de tekening worden geplaatst")}: ${caught instanceof Error ? caught.message : String(caught)}`;
+    }
+  };
   const { language, locale, text } = useLanguage();
-  // The weather at the moment the issue is written: the head of the client's HSE screen
-  // carries it, and site work is weather driven.
-  const { weather: liveWeather } = useLiveProjectWeather(projectLocation);
   const allRegisterNames = language === "en" ? registerLabelsEnglish : registerLabels;
   // WCR, RFI, RFA and WIR are contractor submissions. They are filled in by the external
   // party and decided by the company or owner under Management, so the supervision
@@ -1342,7 +1392,7 @@ function ProjectOperations({
   const [visual360Intent, setVisual360Intent] = useState(false);
   const [drawingFindingId, setDrawingFindingId] = useState("");
   /** The checklist that was sent to the drawings screen to have its location pinned. */
-  const [drawingInspectionId, setDrawingInspectionId] = useState("");
+  const [drawingInspectionId] = useState("");
   const [dailyWorkView, setDailyWorkView] = useState<DailyWorkView>("works_ongoing");
   /** The block of the day log the tile asked for; none when the whole day was asked for. */
   const [dayLogFocus, setDayLogFocus] = useState<DayLogFocus | undefined>(undefined);
@@ -1353,6 +1403,8 @@ function ProjectOperations({
   const permissions = useProjectPermissions();
   // A module opens with its form ready, except when a link points at one record: that record is the page.
   const [wantsForm, setShowForm] = useState(initialTab !== "home" && !focusRecordId);
+  // V5-01: the Photos tab shows the Photos form when it is opened from its Workspace tile.
+  const [photoFormOpen, setPhotoFormOpen] = useState(false);
   // What a user may write depends on the module. A reader (the client) gets the list and the
   // records, not a form that could only be refused when it is sent.
   const mayCreateHere = tab === "inspections" ? permissions.can("inspections.manage")
@@ -1399,21 +1451,6 @@ function ProjectOperations({
   const [hseSignature, setHseSignature] = useState<HandwrittenSignature | null>(null);
   // One short text per evidence photo, in the same order as the photos themselves.
   const [hsePhotoError, setHsePhotoError] = useState("");
-  /** Set while the phone is asked for the spot the issue was seen at. */
-  const [issueLocating, setIssueLocating] = useState(false);
-  const [issueLocationError, setIssueLocationError] = useState("");
-  /** The coordinates are typed by hand when the phone cannot see the sky. */
-  const [issueManualPosition, setIssueManualPosition] = useState(false);
-  /** Set while the phone is asked for the spot the HSE event was seen at. */
-  const [hseLocating, setHseLocating] = useState(false);
-  const [hseLocationError, setHseLocationError] = useState("");
-  /** The coordinates are typed by hand when the phone cannot see the sky. */
-  const [hseManualPosition, setHseManualPosition] = useState(false);
-  const gpsRequests = useRef<{ issue: AbortController | null; hse: AbortController | null }>({ issue: null, hse: null });
-  useEffect(() => () => {
-    gpsRequests.current.issue?.abort();
-    gpsRequests.current.hse?.abort();
-  }, [showForm, tab, projectId]);
   /**
    * Everything that is staged in the shared register form — the form itself, the photos,
    * the attachments, the delivery lines, the signature — belongs to one register type. It is
@@ -1436,7 +1473,10 @@ function ProjectOperations({
     setRegisterCertificates([]);
     setRegisterSignature(null);
     setRegisterDrawingLocation(null);
+    setRegisterPlaceFromDrawing(null);
     setRegisterContractorSignature({ ...emptyContractorSignature });
+    setRegisterClientSignature({ ...emptyContractorSignature });
+    setRegisterSendToApp({ contractor: false, client: false });
     setRegisterOutcome("");
     setRegisterLines([{ quantity: "", unit: "", description: "" }]);
     setRegisterPhotos([]);
@@ -1475,9 +1515,20 @@ function ProjectOperations({
   const [registerSignature, setRegisterSignature] = useState<HandwrittenSignature | null>(null);
   /** Excel v5.0 "Drawing location (PDF + pin)": the drawing, page and point the work is at. */
   const [registerDrawingLocation, setRegisterDrawingLocation] = useState<DrawingLocation | null>(null);
-  const [pickingRegisterDrawing, setPickingRegisterDrawing] = useState(false);
   /** The contractor's representative signs a register item at its end (19-11-2026). */
   const [registerContractorSignature, setRegisterContractorSignature] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
+  // Agreements Made (mockup 15): the client representative acknowledges next to the contractor.
+  const [registerClientSignature, setRegisterClientSignature] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
+  // "Not on site? Send to … app" (Word v2.0 §7.3, §14): the party is asked to sign in its portal once the record is saved.
+  const [registerSendToApp, setRegisterSendToApp] = useState({ contractor: false, client: false });
+  const [findingSendToApp, setFindingSendToApp] = useState(false);
+  // Mockup 09: the contractor witness signs on the tablet (logged as a "witness" event) or is asked in the portal.
+  const [inspectionWitness, setInspectionWitness] = useState<ContractorSignatureValue>({ ...emptyContractorSignature });
+  const [inspectionSendToApp, setInspectionSendToApp] = useState(false);
+  // Mockup 09, the checklist toolbar: which points are shown and whether the groups are folded.
+  const [checklistView, setChecklistView] = useState<"all" | "open" | "fails">("all");
+  const [checklistCollapsed, setChecklistCollapsed] = useState(false);
+  const [hseSendToApp, setHseSendToApp] = useState(false);
   const [registerFiles, setRegisterFiles] = useState<File[]>([]);
   /** Materials Delivery 9.2: the certificate of a traced material (cement, steel, precast, piles). */
   const [registerCertificates, setRegisterCertificates] = useState<File[]>([]);
@@ -1485,9 +1536,17 @@ function ProjectOperations({
   const [boqItems, setBoqItems] = useState<BoqImportItem[]>([]);
   const [boqError, setBoqError] = useState("");
   const [inspectionLocationNodeId, setInspectionLocationNodeId] = useState("");
+  // V5-03: the inspection pin on the chosen drawing revision (Inspections row 6, mockup 09).
+  const [inspectionDrawing, setInspectionDrawing] = useState<DrawingLocation | null>(null);
   const [findingLocationNodeId, setFindingLocationNodeId] = useState("");
+  // V5-03: the Issue / NCR pin on the chosen drawing revision.
+  const [findingDrawing, setFindingDrawing] = useState<DrawingLocation | null>(null);
   const [hseLocationNodeId, setHseLocationNodeId] = useState("");
+  // V5-03: the HSE observation / incident pin on the chosen drawing revision.
+  const [hseDrawing, setHseDrawing] = useState<DrawingLocation | null>(null);
   const [registerLocationNodeId, setRegisterLocationNodeId] = useState("");
+  /** The building and level the chosen drawing gives a Works form (null: picked by hand). */
+  const [registerPlaceFromDrawing, setRegisterPlaceFromDrawing] = useState<{ buildingId: string; levelNodeId: string } | null>(null);
   const [inspectionBuildingId, setInspectionBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   const [findingBuildingId, setFindingBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   /**
@@ -1580,8 +1639,11 @@ function ProjectOperations({
       setFindingLocationNodeId(draft.findingLocationNodeId ?? "");
     },
   });
+  // The HSE Incident Registration tile and the HSE observation tile are two forms (Excel sheets 07 and 14): each keeps its
+  // own draft, so opening one never puts back the other's.
+  const hseDraftIsIncident = hseForm.issueType === "incident" || hseForm.issueType === "near_miss";
   const hseAutosave = useFormAutosave({
-    id: `form:hse:${projectId}`,
+    id: hseDraftIsIncident ? `form:hse-incident:${projectId}` : `form:hse:${projectId}`,
     enabled: openForNew && tab === "hse" && !editingHseId,
     value: { hseForm, hsePhotos, hseSignature, hseBuildingId, hseBuildingIds, hseLocationNodeId },
     restore: (draft) => {
@@ -1736,7 +1798,8 @@ function ProjectOperations({
   ] : [];
   const selectedInspectionTemplate = inspectionTemplates.find((template) => template.id === (inspectionTemplateId || inspectionTemplates[0]?.id));
   const inspectionStartNeeded = [
-    ...specMissing("inspection", inspectionStartSpec, language, ["inspection_result"]),
+    // The exact location (row 8) is required when the checklist is completed; a planned inspection may start without it.
+    ...specMissing("inspection", inspectionStartSpec, language, ["inspection_result", "exact_location"]),
     ...(exactLocationRequired && !inspectionLocationNodeId ? [text("Exact location", "Exacte locatie")] : []),
   ];
   // Excel Inspections 5: "<Type / Category> – <Location> – <date>", until the inspector writes a title of their own.
@@ -1792,34 +1855,20 @@ function ProjectOperations({
     const tile = hseIssueTypes.find((option) => option.eventType === eventType && option.id === eventType)
       ?? hseIssueTypes.find((option) => option.eventType === eventType)
       ?? hseIssueTypes[0];
-    setHseForm((current) => ({ ...current, type: tile.eventType, issueType: tile.id, category: tile.category }));
+    // Moving between the HSE observation form and the HSE Incident Registration form starts that form afresh: an
+    // observation's draft is never carried into an incident (each has its own autosaved draft).
+    const incident = (id: string) => id === "incident" || id === "near_miss";
+    setHseForm((current) => {
+      // The HSE tile opens the observation form: an observation already on screen keeps its own type.
+      if (!incident(tile.id) && !incident(current.issueType)) return current;
+      return { ...(incident(current.issueType) === incident(tile.id) ? current : emptyHseIssueForm), type: tile.eventType, issueType: tile.id, category: tile.category };
+    });
   };
   /** Section 7 as one sentence, so every report that already reads the measure keeps working. */
   const hseImmediateMeasure = (form: HseIssueForm) => {
     const taken = immediateActionsTaken.filter((action) => form.immediateActions.includes(action.id)).map((action) => text(action.en, action.nl));
     if (form.immediateActionOther.trim()) taken.push(form.immediateActionOther.trim());
     return taken.join(" · ");
-  };
-  /** Section 5: the spot itself, as the phone reads it. */
-  const captureHsePosition = () => {
-    if (gpsRequests.current.hse) return;
-    const request = new AbortController();
-    gpsRequests.current.hse = request;
-    const original = { latitude: hseForm.latitude, longitude: hseForm.longitude };
-    setHseLocating(true);
-    void locateCoordinates(request.signal).then((coordinates) => {
-      if (request.signal.aborted) return;
-      setHseForm((current) => current.latitude !== original.latitude || current.longitude !== original.longitude ? current : {
-        ...current, latitude: coordinates.latitude.toFixed(6), longitude: coordinates.longitude.toFixed(6),
-      });
-      setHseLocationError("");
-    }).catch(() => {
-      if (request.signal.aborted) return;
-      setHseLocationError(text("Location could not be read. Enter the coordinates.", "Locatie niet gelezen. Voer de coördinaten in."));
-      setHseManualPosition(true);
-    }).finally(() => {
-      if (gpsRequests.current.hse === request) { gpsRequests.current.hse = null; setHseLocating(false); }
-    });
   };
   /**
    * The client's issue screen is the same shape as the HSE one: numbered sections, one
@@ -1830,7 +1879,7 @@ function ProjectOperations({
   const recordYear = issueDate.slice(0, 4);
   // Record IDs of developer package v5: <PROJECT>-<FORM CODE>-<YYYY>-<NNNN>; the database assigns the same number on submit.
   const nextIssueNumber = nextRecordId(data.findings.map((finding) => finding.finding_number), projectCode, "issue", recordYear);
-  const nextHseNumber = nextRecordId(data.hseEvents.map((event) => event.event_number), projectCode, hseForm.type === "incident" ? "hse_incident" : "hse", recordYear);
+  const nextHseNumber = nextRecordId(data.hseEvents.map((event) => event.event_number), projectCode, hseForm.type === "incident" || hseForm.type === "near_miss" ? "hse_incident" : "hse", recordYear);
   /**
    * The chip in the head of the record screens is not only a light: it is the way to push
    * what is still on the device. "Data will sync" has to be something you can also ask for.
@@ -1843,9 +1892,6 @@ function ProjectOperations({
     text("Sent to the project.", "Naar het project verzonden."),
   );
   /** The line the client's own screens carry: what the app already filled in by itself. */
-  // Before the phone has been asked anything, the map already knows roughly where the
-  // project stands: the same place the live weather was resolved for.
-  const projectCenter = liveWeather ? { latitude: liveWeather.latitude, longitude: liveWeather.longitude } : null;
   const syncChip = online ? { label: text("Online", "Online"), detail: "" } : { label: text("Offline", "Offline"), detail: "" };
   const issueTile = issueTypeTiles.find((tile) => tile.id === findingForm.issueType) ?? issueTypeTiles[0];
   const issueTileLabel = (tile: { en: string; nl: string }) => text(tile.en, tile.nl);
@@ -1858,47 +1904,26 @@ function ProjectOperations({
     ? text("Assigned", "Toegewezen")
     : text("Open", "Open");
   /** Section 9 shows the deadline the severity implies until somebody sets another one. */
-  /** Section 5 of the issue screen: the spot itself, as the phone reads it. */
-  const captureIssuePosition = () => {
-    if (gpsRequests.current.issue) return;
-    const request = new AbortController();
-    gpsRequests.current.issue = request;
-    const original = { latitude: findingForm.latitude, longitude: findingForm.longitude };
-    setIssueLocating(true);
-    void locateCoordinates(request.signal).then((coordinates) => {
-      if (request.signal.aborted) return;
-      setFindingForm((current) => current.latitude !== original.latitude || current.longitude !== original.longitude ? current : {
-        ...current, latitude: coordinates.latitude.toFixed(6), longitude: coordinates.longitude.toFixed(6),
-      });
-      setIssueLocationError("");
-    }).catch(() => {
-      if (request.signal.aborted) return;
-      setIssueLocationError(text("Location could not be read. Enter the coordinates.", "Locatie niet gelezen. Voer de coördinaten in."));
-      setIssueManualPosition(true);
-    }).finally(() => {
-      if (gpsRequests.current.issue === request) { gpsRequests.current.issue = null; setIssueLocating(false); }
-    });
-  };
   const resetFindingForm = () => {
+    setFindingSendToApp(false);
     setFindingForm({ ...emptyFindingForm, type: findingScope === "ncr" ? "ncr" : "deficiency" });
     setFindingPhotos([]);
     setFindingPhotoError("");
     setFindingLocationNodeId("");
+    setFindingDrawing(null);
     setFindingSpec({});
-    setIssueLocationError("");
-    setIssueManualPosition(false);
     const defaultId = resolveDefaultBuildingId(buildings, buildingId);
     setFindingBuildingId(defaultId);
     setFindingBuildingIds(defaultId ? [defaultId] : []);
     setEditingFindingId("");
   };
   const resetHseForm = () => {
+    setHseSendToApp(false);
     setHseForm({ ...emptyHseIssueForm });
     setHsePhotos([]);
     setHsePhotoError("");
-    setHseLocationError("");
-    setHseManualPosition(false);
     setHseLocationNodeId("");
+    setHseDrawing(null);
     setHseSignature(null);
     setHseSpec({});
     const defaultId = resolveDefaultBuildingId(buildings, buildingId);
@@ -1942,6 +1967,10 @@ function ProjectOperations({
     meta: `${recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids)} · ${formatDate(inspection.completed_at ?? inspection.started_at ?? inspection.planned_at, locale)}`,
   });
   const viewInspection = (inspection: Inspection) => setViewedRecord(inspectionRecord(inspection));
+  const placeFindingFromDrawing = ({ buildingId: drawingBuilding, levelNodeId }: { buildingId: string; levelNodeId: string }) => {
+    if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) chooseFindingBuildings([drawingBuilding]);
+    setFindingLocationNodeId(levelNodeId);
+  };
   const editFinding = (finding: Finding) => {
     const issue = finding.issue_management ?? {};
     setFindingForm({
@@ -1983,6 +2012,7 @@ function ProjectOperations({
     setFindingBuildingId(finding.building_id);
     setFindingBuildingIds(finding.building_ids?.length ? finding.building_ids : [finding.building_id]);
     setFindingLocationNodeId(finding.location_node_id ?? "");
+    setFindingDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "observation", finding.id));
     setFindingPhotos([]);
     setFindingSpec({ ...(((issue as Record<string, unknown>).spec ?? {}) as SpecValues), __stored: "yes" });
     setEditingFindingId(finding.id);
@@ -2022,6 +2052,7 @@ function ProjectOperations({
     setHseBuildingId(event.building_id);
     setHseBuildingIds(event.building_ids?.length ? event.building_ids : [event.building_id]);
     setHseLocationNodeId(event.location_node_id ?? "");
+    setHseDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "hse_event", event.id));
     setHseSignature(signatureFromDetails(event.signed_by, event.signed_at, event.signature_image));
     setHsePhotos([]);
     setHseSpec({ ...((event.spec ?? {}) as SpecValues), __stored: "yes" });
@@ -2036,13 +2067,25 @@ function ProjectOperations({
     meta: `${recordContextLabel(event.building_id, event.location_node_id, event.building_ids)} · ${formatDate(event.occurred_at, locale)}`,
   });
   const viewHse = (event: HseEvent) => setViewedRecord(hseRecord(event));
+  const registerRecord = (entry: RegisterEntry): ViewedWorkspaceRecord => ({
+    kind: "register_entry", id: entry.id, code: entry.entry_number, title: entry.title,
+    status: statusText(entry.status, text),
+    description: [
+      String(entry.details?.description ?? ""),
+      ...deliveryLinesFromDetails(entry.details).map((line) => [deliveryLineLabel(line), line.description].filter(Boolean).join(" · ")),
+    ].filter(Boolean).join("\n"),
+    meta: `${recordContextLabel(entry.building_id, entry.location_node_id, entry.building_ids)} · ${formatDate(entry.occurred_at, locale)}`,
+  });
   const linkedInspection = tab === "inspections" && data.inspections.find((item) => item.id === focusRecordId);
   const linkedFinding = (tab === "findings" || tab === "ncr") && data.findings.find((item) => item.id === focusRecordId);
   const linkedHse = tab === "hse" && data.hseEvents.find((item) => item.id === focusRecordId);
+  // G09: a link to a register entry (change order, technical instruction, delivery …) opens that entry as well.
+  const linkedRegister = tab === "registers" && data.registerEntries.find((item) => item.id === focusRecordId);
   const viewedRecord = manualRecord ?? (dismissedRecordId === focusRecordId ? null
     : linkedInspection ? inspectionRecord(linkedInspection)
     : linkedFinding ? findingRecord(linkedFinding)
-    : linkedHse ? hseRecord(linkedHse) : null);
+    : linkedHse ? hseRecord(linkedHse)
+    : linkedRegister ? registerRecord(linkedRegister) : null);
   const closeViewedRecord = () => {
     setViewedRecord(null);
     if (viewedRecord?.id === focusRecordId) {
@@ -2100,6 +2143,8 @@ function ProjectOperations({
     setRegisterLocationNodeId(entry.location_node_id ?? "");
     setRegisterSignature(signatureFromDetails(entry.signed_by, entry.signed_at, entry.signature_image));
     setRegisterContractorSignature(entry.register_type === "change_order" ? { ...emptyContractorSignature } : contractorSignatureFrom(details));
+    setRegisterClientSignature(clientSignatureFrom(details));
+    setRegisterSendToApp({ contractor: false, client: false });
     // Staged evidence belongs to the form it was added in, never to the record being edited.
     setRegisterFiles([]);
     setRegisterCertificates([]);
@@ -2116,15 +2161,7 @@ function ProjectOperations({
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const viewRegister = (entry: RegisterEntry) => setViewedRecord({
-    kind: "register_entry", id: entry.id, code: entry.entry_number, title: entry.title,
-    status: statusText(entry.status, text),
-    description: [
-      String(entry.details?.description ?? ""),
-      ...deliveryLinesFromDetails(entry.details).map((line) => [deliveryLineLabel(line), line.description].filter(Boolean).join(" · ")),
-    ].filter(Boolean).join("\n"),
-    meta: `${recordContextLabel(entry.building_id, entry.location_node_id, entry.building_ids)} · ${formatDate(entry.occurred_at, locale)}`,
-  });
+  const viewRegister = (entry: RegisterEntry) => setViewedRecord(registerRecord(entry));
   const withdrawRecord = (record: ViewedWorkspaceRecord) => {
     // A day closeout is corrected in the day log, never withdrawn: the day report stands on it.
     const kind = record.kind;
@@ -2222,8 +2259,13 @@ function ProjectOperations({
       corrective_action: findingForm.actionSteps,
       target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity),
       immediate_action: findingSpec.immediate_action ?? findingForm.immediateActionOther,
-      // Row 13 is the sheet's list; an older record only knew client / contractor / supervision.
-      responsible_party: findingSpec.responsible_party ?? ({ client: "Client", contractor: "Main Contractor", supervision: "Consultant" } as Record<string, string>)[findingForm.responsibleRole] ?? "",
+      // Row 13 (v5.0) is the company of the register; an older record only knew the party it was given or its role.
+      responsible_party: findingSpec.responsible_party
+        ?? parties.find((party) => party.id === findingForm.responsiblePartyId)?.name
+        ?? ({ client: "Client", contractor: "Main Contractor", supervision: "Consultant" } as Record<string, string>)[findingForm.responsibleRole] ?? "",
+      ...(findingSpec.responsible_party === undefined && findingForm.responsiblePartyId ? { responsible_party_ref: `party:${findingForm.responsiblePartyId}` } : {}),
+      // Row 13.1: the person at that company.
+      responsible_person: findingSpec.responsible_person ?? findingForm.responsiblePerson,
     }
     : {
       ...findingSpec,
@@ -2231,8 +2273,18 @@ function ProjectOperations({
       target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity),
     };
   const findingSpecSkip: string[] = [];
-  // Weather, a shared cause or an undetermined party has no one to name (Issue row 13).
-  const issueNeedsResponsibleName = !["Weather", "Shared", "Undetermined"].includes(String(findingSpecValues.responsible_party ?? ""));
+  // Issue rows 13 / 13.1: the chosen company routes the issue (its kind and id); the person is matched to an account
+  // when the name is one of the project's people.
+  const issueResponsibleFrom = (name: string, reference: string, person: string) => {
+    const company = reference.startsWith("party:") ? parties.find((party) => party.id === reference.slice(6)) : undefined;
+    const user = responsiblePeople.find((member) => member.name.trim().toLocaleLowerCase() === person.trim().toLocaleLowerCase());
+    return {
+      responsibleRole: company ? responsibleRoleForPartyType(company.type) : responsibleRoleFor(name),
+      responsiblePartyId: company?.id ?? "",
+      responsiblePerson: person,
+      responsibleUserId: person.trim() ? user?.id ?? "" : "",
+    };
+  };
   const changeFindingSpec = (next: SpecValues) => {
     const one = (key: string) => (typeof next[key] === "string" ? String(next[key]) : "");
     setFindingSpec(next);
@@ -2251,7 +2303,7 @@ function ProjectOperations({
         // A critical issue is escalated (Shared Dropdown Lists: Priority "escalation rules").
         escalationRequired: one("priority") === "Critical",
         dateIdentified: one("identified_at").slice(0, 10) || current.dateIdentified,
-        responsibleRole: responsibleRoleFor(one("responsible_party")),
+        ...issueResponsibleFrom(one("responsible_party"), one("responsible_party_ref"), one("responsible_person")),
       }));
       return;
     }
@@ -2292,7 +2344,12 @@ function ProjectOperations({
       corrective_actions: hseSpec.corrective_actions ?? hseForm.correctiveAction,
       immediate_response: hseSpec.immediate_response ?? hseForm.immediateActionOther,
     };
-  const hseSeverityFrom = (value: string) => /catastrophic/i.test(value) ? "critical" : /major/i.test(value) ? "high" : /moderate/i.test(value) ? "medium" : /minor|insignificant/i.test(value) ? "low" : "";
+  const hseSeverityFrom = (value: string) => {
+    // HSE Incident row 21: Level 1-5 (Risk & Severity Scales rows 22-26); the observation scale uses words.
+    const level = Number(/^Level (\d)/i.exec(value)?.[1] ?? 0);
+    if (level) return level >= 5 ? "critical" : level >= 3 ? "high" : level === 2 ? "medium" : "low";
+    return /catastrophic/i.test(value) ? "critical" : /major/i.test(value) ? "high" : /moderate/i.test(value) ? "medium" : /minor|insignificant/i.test(value) ? "low" : "";
+  };
   const changeHseSpec = (next: SpecValues) => {
     const one = (key: string) => (typeof next[key] === "string" ? String(next[key]) : "");
     setHseSpec(next);
@@ -2345,6 +2402,17 @@ function ProjectOperations({
   // used and the question is not asked a second time.
   // Delivery, TI, CO, PDR, Lessons Learned and Agreements Made are their workbook sheets, row by row.
   const sheetRegister = Boolean(registerSpecForm && sheetLayouts[registerSpecForm]);
+  // V5-03: Works Ongoing / Completed show the drawing as its own sheet row (mockups 02-03); the other forms have it in Location.
+  const registerHasDrawingSlot = Boolean(registerSpecForm && sheetLayouts[registerSpecForm]?.some((item) => sheetItemName(item) === "drawing_location"));
+  const placeRegisterFromDrawing = ({ buildingId, levelNodeId }: { buildingId: string; levelNodeId: string }) => {
+    // Works Ongoing 6 / Works Completed 6 (v5.0): Building / area comes from the drawing; picked by hand only without one.
+    setRegisterPlaceFromDrawing(buildingId || levelNodeId ? { buildingId, levelNodeId } : null);
+    if (buildingId && buildings.some((building) => building.id === buildingId)) {
+      setRegisterBuildingIds([buildingId]);
+      setRegisterBuildingId(buildingId);
+    }
+    setRegisterLocationNodeId(levelNodeId);
+  };
   // Works Ongoing 4.1 (v5.0): the weather is pre-filled from the first record of the same date and stays editable.
   const dayWeather = (date: string) => {
     if (!date) return "";
@@ -2358,7 +2426,13 @@ function ProjectOperations({
   const sheetRegisterValues: SpecValues = registerForm.type === "works_ongoing"
     ? { ...registerSpec, weather: registerSpec.weather ?? (dayWeather(typeof registerSpec.report_date === "string" ? registerSpec.report_date : new Date().toISOString().slice(0, 10)) || undefined) }
     : registerForm.type === "delivery"
-    ? { ...registerSpec, delivered_quantity: registerSpec.delivered_quantity ?? registerLines[0]?.quantity ?? "", unit: registerSpec.unit ?? registerLines[0]?.unit ?? "" }
+    ? {
+      ...registerSpec,
+      delivered_quantity: registerSpec.delivered_quantity ?? registerLines[0]?.quantity ?? "",
+      unit: registerSpec.unit ?? registerLines[0]?.unit ?? "",
+      // Row 25 "Received by": the signed-in user, shown in the auto bar only (stored with the record).
+      ...(registerSpec.received_by ? {} : { received_by: currentUserName, received_by_ref: `user:${currentUserId}` }),
+    }
     : registerForm.type === "technical_instruction"
       ? { ...registerSpec, response_required_by: registerForm.dueDate, issued_to: registerSpec.issued_to ?? registerForm.requestedTo }
       : registerForm.type === "change_order"
@@ -2394,6 +2468,17 @@ function ProjectOperations({
       setDelayForm((current) => ({ ...current, description: one("detailed_cause").slice(0, 250), durationDays: days || current.durationDays, recoveryPlan: one("recovery_action") }));
     } else if (registerForm.type === "lessons_learned") {
       setLessonForm((current) => ({ ...current, projectPhase: one("project_phase"), issue: one("what_happened"), cause: one("root_cause"), solution: one("lesson_learned"), expectedResults: one("recommendation"), followUpAction: one("recommendation"), responsiblePerson: one("action_owner") }));
+    } else if (registerForm.type === "works_ongoing" && !editingRegisterId && one("activity") && one("activity") !== String(registerSpec.activity ?? "")) {
+      // Mockup 02 "Crew / contractor · DEFAULT · Last used for this activity": the newest Works Ongoing record of the same
+      // activity gives the crew while none is chosen; it stays editable.
+      const crewEmpty = !Array.isArray(next.crew) || !(next.crew as unknown[]).length;
+      const last = crewEmpty ? data.registerEntries
+        .filter((entry) => entry.register_type === "works_ongoing")
+        .map((entry) => ({ entry, spec: ((entry.details as { spec?: Record<string, unknown> } | null)?.spec ?? {}) as Record<string, unknown> }))
+        .filter(({ spec }) => spec.activity === one("activity") && Array.isArray(spec.crew) && (spec.crew as unknown[]).length)
+        // Record IDs count up per project and year: the highest is the newest.
+        .sort((left, right) => String(right.entry.entry_number ?? "").localeCompare(String(left.entry.entry_number ?? "")))[0] : undefined;
+      if (last) setRegisterSpec({ ...next, crew: last.spec.crew as SpecValues[string], ...(last.spec.crew_refs ? { crew_refs: last.spec.crew_refs as SpecValues[string] } : {}) });
     } else if (registerForm.type === "works_completed") {
       // Row 3.1 (v5.0): choosing the Works Ongoing record fills what it already says; every field stays editable.
       const reference = one("based_on_ref");
@@ -2405,6 +2490,16 @@ function ProjectOperations({
         for (const key of ["discipline", "secondary_discipline", "activity", "exact_location", "quantity_unit", "quantity_unit_other", "crew", "crew_refs"] as const) {
           const value = spec[key];
           if (typeof value === "string" ? value : Array.isArray(value) && value.length) copy[key] = value as SpecValue;
+        }
+        // The quantity completed starts as the sum of the daily Works Ongoing quantities of the same work (same activity,
+        // same exact location, same unit); the supervisor may change it.
+        if (!String(next.quantity ?? "").trim()) {
+          const sameWork = data.registerEntries
+            .filter((entry) => entry.register_type === "works_ongoing")
+            .map((entry) => ((entry.details as { spec?: Record<string, unknown> } | null)?.spec ?? {}) as Record<string, unknown>)
+            .filter((other) => other.activity === spec.activity && (other.exact_location ?? "") === (spec.exact_location ?? "") && (other.quantity_unit ?? "") === (spec.quantity_unit ?? ""));
+          const total = sameWork.reduce((sum, other) => sum + (Number(other.quantity) || 0), 0);
+          if (total > 0) copy.quantity = String(Math.round(total * 1000) / 1000);
         }
         setRegisterSpec(copy);
         const buildings = source.building_ids?.length ? source.building_ids : source.building_id ? [source.building_id] : [];
@@ -2465,7 +2560,7 @@ function ProjectOperations({
     // ("Contractor signature is not required by default", LESSON-REVIEW) and Works Ongoing / Completed:
     // "There is no contractor signature on Works Ongoing or Works Completed" (package v5 key decision 2,
     // mockups 02 and 03 show the supervisor's card only).
-    ? !lessonsLearnedRegister && !agreementRegister && registerForm.type !== "works_ongoing" && registerForm.type !== "works_completed"
+    ? !lessonsLearnedRegister && !changeOrderRegister && registerForm.type !== "works_ongoing" && registerForm.type !== "works_completed"
     : !changeOrderRegister && !delayReportRegister && !agreementRegister && !lessonsLearnedRegister && !submittedRegister;
   // Who the parties of an agreement can be: the own company, the signed-in supervisor
   // and every party of this project.
@@ -2483,7 +2578,7 @@ function ProjectOperations({
     : sheetRegister && registerForm.type === "technical_instruction"
     ? [sheetText("instruction_category") || sheetText("instruction_type"), registerForm.details.trim().split(/\r?\n/)[0]].filter(Boolean).join(" · ").slice(0, 120)
     : sheetRegister && (registerForm.type === "works_ongoing" || registerForm.type === "works_completed")
-    ? [sheetText("activity"), registerForm.type === "works_ongoing" ? sheetText("work_item") : (Array.isArray(registerSpecValues.completed_items) ? registerSpecValues.completed_items.filter((item): item is string => typeof item === "string").join(", ") : ""), sheetText("exact_location")].filter(Boolean).join(" · ").slice(0, 120)
+    ? [sheetText("activity"), registerForm.type === "works_ongoing" ? (Array.isArray(registerSpecValues.work_items) ? registerSpecValues.work_items.filter((item): item is string => typeof item === "string").join(", ") : "") || sheetText("work_item") : (Array.isArray(registerSpecValues.completed_items) ? registerSpecValues.completed_items.filter((item): item is string => typeof item === "string").join(", ") : ""), sheetText("exact_location")].filter(Boolean).join(" · ").slice(0, 120)
     : sheetRegister && delayReportRegister
     ? [sheetText("affected_activity") || sheetText("affected_activity_text"), sheetText("delay_cause_category") || sheetText("delay_cause_type")].filter(Boolean).join(" · ").slice(0, 120)
     : sheetRegister
@@ -2620,12 +2715,13 @@ function ProjectOperations({
     if (!templateId || inspectionStartNeeded.length) return;
     let created: Inspection | null = null;
     const okay = await run(async () => {
-      const started = await startInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle });
-      // Card 1 of mockup 09 is stored with the inspection, with the checklist's revision (Excel Inspections 14).
+      // Card 1 of mockup 09 is stored with the inspection in the same server call; the server checks type,
+      // category and discipline and pins the checklist's revision (Excel Inspections 7-10 and 14; V5-06).
       const spec = cleanSpecValues("inspection", { ...inspectionStartSpec, checklist_version: template ? `Rev ${template.version_number}` : "" });
-      await updateInspectionSpec(client, started.id, spec);
-      created = { ...started, spec } as Inspection;
-    }, text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in."));
+      const started = await startInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle, spec });
+      await pinRecord("inspection", started.id, inspectionDrawing);
+      created = { ...started, spec: (started as Inspection).spec && Object.keys((started as Inspection).spec ?? {}).length ? (started as Inspection).spec : spec } as Inspection;
+    }, () => text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in.") + pinWarning.current);
     if (okay && created) {
       inspectionAutosave.clear();
       setActiveInspection(created);
@@ -2677,9 +2773,12 @@ function ProjectOperations({
     setInspectionBuildingId(inspection.building_id);
     setInspectionBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
     setInspectionLocationNodeId(inspection.location_node_id ?? "");
+    setInspectionDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "inspection", inspection.id));
     setInspectionTitle(inspection.title);
     setInspectionSpec((inspection.spec ?? {}) as SpecValues);
     setInspectionSignature(signatureFromDetails(inspection.signed_by, inspection.signed_at, inspection.signature_image));
+    setInspectionWitness({ ...emptyContractorSignature, name: typeof inspection.spec?.contractor_witness === "string" ? inspection.spec.contractor_witness : "" });
+    setInspectionSendToApp(false);
     // Resuming replaces whatever was being read; the reader closes with it.
     setViewedRecord(null);
     setShowForm(false);
@@ -2765,6 +2864,17 @@ function ProjectOperations({
         await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues));
         if (!["passed", "cancelled"].includes(activeInspection.status)) {
           await finishInspection(client, inspectionToFinish, inspectionAnswers);
+        }
+        await pinRecord("inspection", activeInspection.id, inspectionDrawing);
+        // INSPECTION-WITNESS stage 2: the contractor's witness signature on this tablet, as an external representative.
+        if (inspectionWitness.image && inspectionWitness.name.trim()) {
+          await recordSignoffAction(client, {
+            projectId, recordKind: "inspection", recordId: activeInspection.id, profile: "INSPECTION-WITNESS", stage: 2, action: "witness",
+            actorRole: text("Contractor witness", "Getuige aannemer"), attestation: "external_representative", actorName: inspectionWitness.name.trim(),
+            signatureImage: inspectionWitness.image,
+          });
+        } else if (inspectionSendToApp) {
+          await requestPortalSignatures("inspection", activeInspection.id, inspectionTitle.trim() || activeInspection.title, [{ audience: "contractor", name: inspectionWitness.name }]);
         }
         if (inspectionPhotos.length) {
           const folderName = text("Inspections", "Inspecties");
@@ -3034,6 +3144,12 @@ function ProjectOperations({
         created = saved.record;
         createdRecordId = saved.id;
       }
+      // V5-03: the pin follows the saved record (an offline record is pinned when it is opened again online).
+      if (editingFindingId || (created && !queuedOffline)) await pinRecord("observation", createdRecordId, findingDrawing);
+      if (findingSendToApp && !findingForm.contractorSignature.image && (editingFindingId || (created && !queuedOffline))) {
+        await requestPortalSignatures("finding", createdRecordId, findingForm.title, [{ audience: "contractor", name: findingForm.contractorSignature.name }],
+          String(findingSpecValues.responsible_party_ref ?? findingForm.responsiblePartyId ?? ""));
+      }
       if (findingPhotos.length) {
         const folderName = text("Findings", "Bevindingen");
         const findingFolderId = existingMediaFolderId(folderName, findingPhotoBuildingId);
@@ -3111,7 +3227,7 @@ function ProjectOperations({
         }
         if (navigator.onLine) await syncQueuedEvidenceNow();
       }
-    }, success);
+    }, () => success + pinWarning.current);
     if (okay) {
       // The issue is filed, so the parked draft of it has nothing left to protect.
       clearRecordDraft("issue", projectId);
@@ -3240,7 +3356,11 @@ function ProjectOperations({
             send: () => createHseEvent(client, input),
           });
           eventId = saved.id;
+          if (!saved.queued) await pinRecord("hse_event", eventId, hseDrawing);
+          if (!saved.queued && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", eventId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }]);
         }
+        if (editingHseId) await pinRecord("hse_event", editingHseId, hseDrawing);
+        if (editingHseId && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", editingHseId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }]);
         if (hsePhotos.length && eventId) {
           const folderName = "HSE";
           const folderId = existingMediaFolderId(folderName, hsePhotoBuildingId);
@@ -3277,7 +3397,7 @@ function ProjectOperations({
       // Only a save that really waits on the device says so; online the server has it already.
       typeof navigator !== "undefined" && !navigator.onLine
         ? text("Saved on this device. Photos are sent when you're online.", "Opgeslagen op dit apparaat. Foto's worden verzonden zodra je online bent.")
-        : text("HSE saved.", "HSE opgeslagen."),
+        : () => text("HSE saved.", "HSE opgeslagen.") + pinWarning.current,
     );
     if (okay) {
       // The issue is filed, so the parked draft of it has nothing left to protect.
@@ -3289,14 +3409,53 @@ function ProjectOperations({
     }
   };
 
+  /**
+   * "Send to app" (Word v2.0 §7.3, §14): a party not on site is asked to sign the saved record in its own portal. The
+   * request goes to the named company, else the responsible company of the record, else the only eligible one.
+   */
+  const requestPortalSignatures = async (
+    recordType: "register_entry" | "finding" | "hse_event" | "inspection",
+    recordId: string,
+    title: string,
+    requests: Array<{ audience: "contractor" | "client"; name: string }>,
+    responsibleRef = "",
+  ) => {
+    for (const { audience, name } of requests) {
+      // The contractor portal also serves suppliers: a delivery asks its supplier, every other form a contractor first.
+      const preferred = recordType === "register_entry" && registerForm.type === "delivery" ? ["supplier"] : ["contractor", "subcontractor"];
+      const eligible = parties.filter((party) => audience === "client" ? party.type === "client" : !["client", "supervisor"].includes(party.type))
+        .sort((left, right) => Number(preferred.includes(right.type)) - Number(preferred.includes(left.type)));
+      const party = eligible.find((item) => name.trim() && item.name.toLowerCase() === name.trim().toLowerCase())
+        ?? eligible.find((item) => responsibleRef === `party:${item.id}` || responsibleRef === item.id)
+        ?? eligible[0];
+      if (!party) {
+        pinWarning.current += ` ${audience === "client" ? text("No client organisation on this project to send the signature request to.", "Geen opdrachtgever in dit project om het handtekeningverzoek naar te sturen.") : text("No contractor organisation on this project to send the signature request to.", "Geen aannemer in dit project om het handtekeningverzoek naar te sturen.")}`;
+        continue;
+      }
+      try {
+        await shareToPortal(client, { projectId, audience, partyId: party.id, recordType: recordType === "hse_event" ? "hse" : recordType, recordId, title: title || recordId, summary: "", requestedAction: "sign", priority: "normal", dueAt: null });
+      } catch (caught) {
+        pinWarning.current += ` ${text("The signature request was not sent", "Het handtekeningverzoek is niet verzonden")}: ${caught instanceof Error ? caught.message : String(caught)}`;
+      }
+    }
+  };
+  const sendRegisterSignatureRequests = (recordId: string, title: string) => requestPortalSignatures("register_entry", recordId, title, [
+    ...(registerSendToApp.contractor && registerContractorSignatureApplies && !registerContractorSignature.image ? [{ audience: "contractor" as const, name: registerContractorSignature.name }] : []),
+    ...(registerSendToApp.client && agreementRegister && sheetRegister && !registerClientSignature.image ? [{ audience: "client" as const, name: registerClientSignature.name }] : []),
+  ], String((registerForm.type === "delivery" ? registerSpecValues.supplier_ref : registerSpecValues.responsible_party_ref) ?? ""));
+
   const addRegisterEntry = async () => {
     if (registerTitle.length < 3) return;
-    const selectedRegisterBuildingIds = registerBuildingIds.length ? registerBuildingIds : [registerBuildingId];
+    // Excel v5.0 Materials Delivery, Lessons Learned and Agreements Made have no location row and keep Project hidden
+    // (auto, stored): a new record of these sheets is filed under the whole project, never asked for a building.
+    const projectLevelSheet = projectLevelRegisterTypes.includes(registerForm.type) && !editingRegisterId && buildings.length > 0;
+    const selectedRegisterBuildingIds = projectLevelSheet ? buildings.map((building) => building.id)
+      : registerBuildingIds.length ? registerBuildingIds : [registerBuildingId];
     const registerRecordBuildingId = selectedRegisterBuildingIds[0] ?? registerBuildingId;
     const projectWideRegister = selectedRegisterBuildingIds.length === buildings.length;
     const registerPhotoBuildingId = registerRecordBuildingId;
     const registerBuildingName = projectWideRegister
-      ? registerContextLabel
+      ? text("Whole project · all buildings", "Hele project · alle gebouwen")
       : selectedRegisterBuildingIds.map((selectedId) => buildings.find((building) => building.id === selectedId)?.name).filter(Boolean).join(" · ") || buildingName;
     const selectedDrawing = registerDrawings.find((drawing) => drawing.id === registerDrawingId);
     const editingRegister = data.registerEntries.find((entry) => entry.id === editingRegisterId);
@@ -3333,8 +3492,10 @@ function ProjectOperations({
         ...(registerContractorSignatureApplies ? contractorSignatureDetails(registerContractorSignature) : {}),
         quantity: deliveryLines.length ? Number(deliveryLines[0].quantity) : null,
         unit: deliveryLines[0]?.unit.trim() || null,
-        // An agreement carries the two parties that made it and their signatures.
+        // An agreement carries the two parties that made it and their signatures. On the v5 sheet (mockup 15) these are
+        // the contractor's and the client representative's acknowledgements next to the recording supervisor.
         ...(agreementRegister ? { ...agreementSignatureDetails(agreementForm), ...agreementRecordDetails(agreementRecord) } : {}),
+        ...(agreementRegister && sheetRegister ? clientSignatureDetails(registerClientSignature) : {}),
         // Which of the named boxes actually carry a picture. The pictures themselves live
         // in the media library; the record says which box each one was taken in.
         named_photos: namedRegisterPhotos.map(({ role, photo }) => ({
@@ -3466,6 +3627,10 @@ function ProjectOperations({
           // A queued item has no number yet; the database assigns it when the item is sent.
           entry = savedEntry.record ?? { id: savedEntry.id, entry_number: "" };
         }
+        // V5-03: the record's pin on the chosen drawing revision (kept in details.drawing_location for offline records).
+        if (editingRegisterId || entry.entry_number) await pinRecord("register_entry", entry.id, registerDrawingLocation);
+        // "Send to app": a party not on site is asked to sign in its portal (a "signature requested" notification).
+        if (entry.entry_number || editingRegisterId) await sendRegisterSignatureRequests(entry.id, registerTitle);
         // The agreement's action (rows 11 and 12) becomes an action record of its own in the database (F08).
         // Site photos belong to a register item as much as documents do. The photos the
         // form asked for by name are filed the same way and in the same folder, but keep
@@ -3558,7 +3723,7 @@ function ProjectOperations({
         }
         return entry;
       },
-      text(`${registerNames[registerForm.type] ?? "Record"} saved.`, `${registerNames[registerForm.type] ?? "Registratie"} opgeslagen.`),
+      () => text(`${registerNames[registerForm.type] ?? "Record"} saved.`, `${registerNames[registerForm.type] ?? "Registratie"} opgeslagen.`) + pinWarning.current,
     );
     if (okay) {
       registerAutosave.clear();
@@ -3575,6 +3740,8 @@ function ProjectOperations({
     setRegisterCertificates([]);
       setRegisterSignature(null);
       setRegisterContractorSignature({ ...emptyContractorSignature });
+      setRegisterClientSignature({ ...emptyContractorSignature });
+      setRegisterSendToApp({ contractor: false, client: false });
       setRegisterOutcome("");
       setRegisterLines([{ quantity: "", unit: "", description: "" }]);
       setRegisterPhotos([]);
@@ -3635,20 +3802,23 @@ function ProjectOperations({
   };
   /** The counted days of the Workforce register: one line per day and building. */
   const reportDates = new Map((data.dayReports ?? []).map((report) => [report.id, report.report_date]));
+  const workforceNumbers = new Map((data.dayReports ?? []).map((report) => [report.id, report.workforce_number ?? ""]));
   const workforceDays = Array.from((data.attendance ?? []).reduce((days, entry) => {
     const key = `${entry.day_report_id}:${entry.building_id}`;
-    const day = days.get(key) ?? { key, reportId: entry.day_report_id, buildingId: entry.building_id, headcount: 0, visitors: 0, signedBy: "" };
+    const day = days.get(key) ?? { key, reportId: entry.day_report_id, buildingId: entry.building_id, headcount: 0, visitors: 0, signedBy: "", entryIds: [] as string[] };
+    day.entryIds.push(entry.id);
     if (entry.entry_type === "visitor") day.visitors += 1;
     else if (isOnSiteWorkforce(entry.entry_type, entry.spec)) day.headcount += Number(entry.headcount) || 0;
     day.signedBy = day.signedBy || entry.signed_by || "";
     days.set(key, day);
     return days;
-  }, new Map<string, { key: string; reportId: string; buildingId: string; headcount: number; visitors: number; signedBy: string }>()).values())
+  }, new Map<string, { key: string; reportId: string; buildingId: string; headcount: number; visitors: number; signedBy: string; entryIds: string[] }>()).values())
     .map((day) => {
       const reportDate = reportDates.get(day.reportId) ?? "";
       return {
         ...day,
         reportDate,
+        recordNumber: workforceNumbers.get(day.reportId) ?? "",
         date: reportDate ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(`${reportDate}T12:00:00-03:00`)) : "",
       };
     })
@@ -3798,12 +3968,36 @@ function ProjectOperations({
       (mockups 01-15); on the other register forms they close the form. */
   const registerSignoffNode = (): ReactNode => 
               (sheetRegister && agreementRegister ? (
+                // Mockup 15 and Sign-off Workflow AGREEMENT-ACK-SUPERVISION ("Recording Supervision user + acknowledging
+                // parties"): the recording supervisor signs; the contractor and the client representative acknowledge, on this
+                // tablet or in their own app. The acknowledgements never block saving.
                 <RecordSignatures>
-                  <AgreementSignatureFields
-                    options={agreementPartyOptions}
-                    value={agreementForm}
-                    onChange={setAgreementForm}
-                    roleLabels={[text("Contractor representative", "Vertegenwoordiger aannemer"), text("Supervision (consultant)", "Supervisie (consultant)")]}
+                  <RecordSignatureField
+                    value={registerSignature}
+                    onChange={setRegisterSignature}
+                    nameSuggestion={currentUserName}
+                    role={text("Recording supervisor", "Vastleggende supervisor")}
+                    declaration={text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.")}
+                  />
+                  <ContractorSignatureField
+                    idPrefix="agreement"
+                    // Mockup 15 heads the contractor's card with the company.
+                    title={parties.find((party) => ["contractor", "subcontractor"].includes(party.type))?.name}
+                    value={registerContractorSignature}
+                    partyNames={parties.filter((party) => !["client", "supervisor"].includes(party.type)).map((party) => party.name)}
+                    locked={Boolean(editingDocument?.details?.contractor_signature_image)}
+                    declaration={text("By signing, the contractor acknowledges this agreement as it is written above.", "Met deze handtekening erkent de aannemer deze afspraak zoals die hierboven staat.")}
+                    onChange={setRegisterContractorSignature}
+                    sendToApp={{ checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
+                  />
+                  <ContractorSignatureField
+                    idPrefix="agreement"
+                    party="client"
+                    value={registerClientSignature}
+                    partyNames={parties.filter((party) => party.type === "client").map((party) => party.name)}
+                    locked={Boolean(editingDocument?.details?.client_signature_image)}
+                    onChange={setRegisterClientSignature}
+                    sendToApp={{ checked: registerSendToApp.client, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, client: checked })) }}
                   />
                 </RecordSignatures>
               ) : changeOrderRegister && !sheetRegister ? (
@@ -3897,13 +4091,31 @@ function ProjectOperations({
                   })}
                 />
                 {submittedRegister ? <p className="form-helper">{text("Drawn up and signed by the submitting party. CODECO signs in the formal response below.", "Opgesteld en ondertekend door de indienende partij. CODECO tekent bij de formele reactie hieronder.")}</p> : null}
+                  {changeOrderRegister && !submittedRegister ? (
+                    // Mockup 11: the Project Manager approves after the notification, in the approval action (V5-07).
+                    <SignatureField
+                      label={text("PM approval", "Goedkeuring PM")}
+                      party={{ label: text("Project Manager", "Projectmanager"), tone: "supervision" }}
+                      badge={text("Pending", "Wacht")}
+                      padLabel={text("Signs after notification", "Tekent na de melding")}
+                      declaration={text("The Project Manager approves or rejects this change.", "De projectmanager keurt deze wijziging goed of af.")}
+                      disabled
+                      disabledHint={text("Signs after notification · approves or rejects · status: Pending PM Approval", "Tekent na de melding · keurt goed of af · status: Wacht op goedkeuring PM")}
+                      value={null}
+                      onChange={() => undefined}
+                    />
+                  ) : null}
                   {registerContractorSignatureApplies ? (
                     <ContractorSignatureField
                       idPrefix="register"
+                      party={registerForm.type === "delivery" ? "supplier" : "contractor"}
+                      title={registerForm.type === "delay_report" ? text("Responsible party response", "Reactie verantwoordelijke partij") : registerForm.type === "technical_instruction" ? text("Contractor receipt", "Ontvangst aannemer") : undefined}
+                      note={registerForm.type === "technical_instruction" ? text("Required · receipt only, not commercial acceptance", "Verplicht · alleen ontvangst, geen commerciële acceptatie") : registerForm.type === "delivery" ? text("Optional · or attach signed delivery note", "Optioneel · of voeg de getekende pakbon toe") : registerForm.type === "delay_report" ? text("Optional · separate response", "Optioneel · aparte reactie") : undefined}
                       value={registerContractorSignature}
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
                       onChange={setRegisterContractorSignature}
+                      sendToApp={{ checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
                     />
                   ) : null}
                 </RecordSignatures>
@@ -3928,10 +4140,14 @@ function ProjectOperations({
                   {registerContractorSignatureApplies ? (
                     <ContractorSignatureField
                       idPrefix="register"
+                      party={registerForm.type === "delivery" ? "supplier" : "contractor"}
+                      title={registerForm.type === "delay_report" ? text("Responsible party response", "Reactie verantwoordelijke partij") : registerForm.type === "technical_instruction" ? text("Contractor receipt", "Ontvangst aannemer") : undefined}
+                      note={registerForm.type === "technical_instruction" ? text("Required · receipt only, not commercial acceptance", "Verplicht · alleen ontvangst, geen commerciële acceptatie") : registerForm.type === "delivery" ? text("Optional · or attach signed delivery note", "Optioneel · of voeg de getekende pakbon toe") : registerForm.type === "delay_report" ? text("Optional · separate response", "Optioneel · aparte reactie") : undefined}
                       value={registerContractorSignature}
                       partyNames={parties.map((party) => party.name)}
                       locked={Boolean(editingDocument?.details?.contractor_signature_image)}
                       onChange={setRegisterContractorSignature}
+                      sendToApp={{ checked: registerSendToApp.contractor, onChange: (checked) => setRegisterSendToApp((current) => ({ ...current, contractor: checked })) }}
                     />
                   ) : null}
                 </RecordSignatures>
@@ -3977,7 +4193,7 @@ function ProjectOperations({
                 openProjectArea(recordTab as Parameters<typeof openProjectArea>[0], recordId);
               }
             }}
-            openPhotoLibrary={() => switchTab("files")}
+            openPhotoLibrary={() => { setPhotoFormOpen(true); switchTab("files"); }}
             openTask={openTask}
             openWorkforce={() => switchTab("workforce")}
             openFinding={openFinding}
@@ -4050,6 +4266,8 @@ function ProjectOperations({
                     language={language}
                     canReview={permissions.can("findings.verify") || permissions.can("reports.review") || (signoff.kind === "hse_event" && permissions.can("hse.manage")) || (signoff.kind === "inspection" && permissions.can("inspections.manage"))}
                     partyNames={parties.map((party) => party.name)}
+                    // Change Order row 20: the approved amount and days default to the requested cost and time impact.
+                    outcomeDefaults={signoff.form === "change_order" ? { approved_amount: String(signoff.values.cost_impact ?? ""), approved_days: String(signoff.values.time_impact ?? "") } : {}}
                   />
                 ) : null}
               </>
@@ -4120,7 +4338,15 @@ function ProjectOperations({
                 <SheetCard number={1} title={text("Inspection", "Inspectie")} hint={text("What is inspected?", "Wat wordt er gekeurd?")}>
                   <SpecFields form="inspection" values={inspectionSpecValues} onChange={setInspectionSpec} text={text} language={language} grid={inspectionClassificationGrid} />
                 </SheetCard>
-                <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Where is it?", "Waar is het?")}>
+                <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Pick the drawing and tap the spot", "Kies de tekening en tik de plek aan")}>
+                  {/* Mockup 09: the shared Location block, also while the checklist is filled in; the exact location ends it. */}
+                  <LocationDrawingSinkContext.Provider value={(reference, revisionRef) => setInspectionSpec((current) => String(current.drawing_reference ?? "").trim() ? current : { ...current, drawing_reference: reference, drawing_reference_ref: revisionRef })}>
+                  <LocationDetailContext.Provider value={<SpecFields form="inspection" values={inspectionSpecValues} onChange={setInspectionSpec} text={text} language={language} only={["exact_location"]} />}>
+                  <LocationBlock id="active-inspection" client={client} files={data.files} buildings={buildings} buildingId={inspectionBuildingId}
+                    value={inspectionDrawing} onChange={setInspectionDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
+                      if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setInspectionBuildingIds([drawingBuilding]); setInspectionBuildingId(drawingBuilding); }
+                      setInspectionLocationNodeId(levelNodeId);
+                    }}>
                   <div className="sheet-card-grid">
                     <div className="sheet-cell" style={{ "--span": 6 } as CSSProperties}>
                       <RecordBuildingsField
@@ -4133,16 +4359,27 @@ function ProjectOperations({
                     <div className="sheet-cell" style={{ "--span": 6 } as CSSProperties}>
                       <LocationPicker id="active-inspection-location" nodes={data.locationNodes} buildingId={inspectionBuildingId} value={inspectionLocationNodeId} onChange={setInspectionLocationNodeId} requiredDepth={requiredLocationDepth} />
                     </div>
-                    <div className="sheet-cell" style={{ "--span": 12 } as CSSProperties}>
-                      {/* "Locatie pinnen": the checklist itself gets its spot on the drawing. */}
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setDrawingInspectionId(activeInspection.id); setDrawingFindingId(""); switchTab("drawings"); }}>
-                        <MapPin size={15} /> {text("Pin this location on the drawing", "Locatie op de tekening pinnen")}
-                      </button>
-                    </div>
                   </div>
+                  </LocationBlock>
+                  </LocationDetailContext.Provider>
+                  </LocationDrawingSinkContext.Provider>
                 </SheetCard>
                 <SheetCard number={3} title={text("Checklist", "Checklist")} hint={text("Answer every point · a comment on Fail", "Beantwoord elk punt · een opmerking bij Fail")}>
                   <p className="inspection-checklist-name"><strong>{activeTemplate.code ? `${activeTemplate.code} · ` : ""}{activeTemplate.name}</strong> <span>{text(`Rev ${activeTemplate.version_number}`, `Rev ${activeTemplate.version_number}`)}</span> <span className="form-auto-tag">{text("Auto", "Auto")}</span></p>
+                  {/* Mockup 09: one tap for every open point, and filters for long checklists. */}
+                  <div className="checklist-toolbar" role="toolbar" aria-label={text("Checklist tools", "Checklisthulpmiddelen")}>
+                    <span className="checklist-tally">
+                      {text(`${activeTemplate.items.filter((item) => ["yes", "pass"].includes(inspectionAnswers[item.id]?.result ?? "")).length} Pass`, `${activeTemplate.items.filter((item) => ["yes", "pass"].includes(inspectionAnswers[item.id]?.result ?? "")).length} akkoord`)}
+                      {" · "}{text(`${checklistFailCount} Fail`, `${checklistFailCount} niet akkoord`)}
+                      {" · "}{text(`${activeTemplate.items.filter((item) => inspectionAnswers[item.id]?.result === "na").length} N/A`, `${activeTemplate.items.filter((item) => inspectionAnswers[item.id]?.result === "na").length} n.v.t.`)}
+                    </span>
+                    <button type="button" className="ui-button ui-button--secondary ui-button--md" disabled={answeredChecklistItems === activeTemplate.items.length} onClick={() => approveChecklistSection(activeTemplate.items)}>
+                      <CheckCircle2 size={14} /> {text("Set all open to Pass", "Alle open punten akkoord")}
+                    </button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}>{text("Show open only", "Alleen open")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "fails"} onClick={() => setChecklistView(checklistView === "fails" ? "all" : "fails")}>{text("Show fails only", "Alleen niet akkoord")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}>{checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
+                  </div>
                   <div className="checklist-progress" aria-label={text("Checklist progress", "Checklistvoortgang")}>
                     <span><b>{answeredChecklistItems}</b> / {activeTemplate.items.length} {text("answered", "beantwoord")}{checklistFailCount ? <> · <em className="checklist-fail-count">{checklistFailCount} {text("Fail", "Fail")}</em></> : null}</span>
                     <span className="checklist-progress-track"><i style={{ width: `${activeTemplate.items.length ? Math.round((answeredChecklistItems / activeTemplate.items.length) * 100) : 0}%` }} /></span>
@@ -4154,7 +4391,9 @@ function ProjectOperations({
                           <span><strong>{section}</strong><small>{items.filter((item) => checklistItemAnswered(item, inspectionAnswers[item.id])).length} / {items.length}</small></span>
                           {items.every((item) => item.response_type === "yes_no_na" || item.response_type === "pass_fail_na") && items.some((item) => !checklistItemAnswered(item, inspectionAnswers[item.id])) ? <button type="button" onClick={() => approveChecklistSection(items)}><CheckCircle2 size={14} /> {text("Approve section", "Sectie akkoord")}</button> : null}
                         </header>
-                        {items.map((item) => {
+                        {checklistCollapsed ? null : items.filter((item) => checklistView === "all"
+                          || (checklistView === "open" && !checklistItemAnswered(item, inspectionAnswers[item.id]))
+                          || (checklistView === "fails" && ["no", "fail"].includes(inspectionAnswers[item.id]?.result ?? ""))).map((item) => {
                           const current = inspectionAnswers[item.id] ?? { result: "", notes: "" };
                           const automaticWeather = isAutomaticWeatherItem(item);
                           const failed = current.result === "no" || current.result === "fail";
@@ -4220,10 +4459,9 @@ function ProjectOperations({
                     <span><span className="sheet-role sheet-role--other">{text("Contractor", "Aannemer")}</span> {text("acknowledges attendance / reacts", "bevestigt aanwezigheid / reageert")}<span aria-hidden="true"> →</span></span>
                     <span><span className="sheet-role sheet-role--supervision">{text("Supervision", "Supervisie")}</span> {text("accepts · or re-inspection", "accepteert · of herkeuring")}</span>
                   </p>
-                  <SpecFields form="inspection" values={inspectionSpecValues} onChange={setInspectionSpec} text={text} language={language} grid={inspectionWitnessGrid} />
-                  {/* "Geen optie om te ondertekenen! Naam etc." — the person who walked the
-                      checklist signs it, here, before it is completed. */}
-                  {activeInspection.signature_image ? (
+                  {/* Mockup 09: the Inspector card and the Contractor witness card. The person who walked the checklist signs;
+                      the witness signs here or in the contractor app. The witness signature does not change the result. */}
+                  {(
                     <div className="sheet-signoff">
                       <RecordSignatures>
                         <RecordSignatureField
@@ -4239,15 +4477,25 @@ function ProjectOperations({
                           onChange={setInspectionSignature}
                           required
                         />
+                        <ContractorSignatureField
+                          idPrefix="inspection-witness"
+                          title={text("Contractor witness", "Getuige aannemer")}
+                          value={inspectionWitness}
+                          partyNames={parties.filter((party) => !["client", "supervisor"].includes(party.type)).map((party) => party.name)}
+                          declaration={text("By signing, the contractor confirms attending this inspection. It does not change the result.", "Met deze handtekening bevestigt de aannemer aanwezig te zijn geweest bij deze inspectie. Het verandert het resultaat niet.")}
+                          note={text("Optional · does not change the result", "Optioneel · verandert het resultaat niet")}
+                          onChange={(next) => { setInspectionWitness(next); setInspectionSpec((current) => ({ ...current, contractor_witness: next.name })); }}
+                          sendToApp={{ checked: inspectionSendToApp, onChange: setInspectionSendToApp }}
+                        />
                       </RecordSignatures>
                     </div>
-                  ) : <p className="form-helper">{text("You sign the checklist when you complete it.", "Je ondertekent de checklist bij het afronden.")}</p>}
+                  )}
                 </SheetCard>
               </section>
               <div className="record-form-actions checklist-sticky-actions">
                 {inspectionStillNeeded.length ? <small className="confirm-needs"><strong>{text(`${inspectionStillNeeded.length} required left`, `Nog ${inspectionStillNeeded.length} verplicht`)}</strong>: {inspectionStillNeeded.join(" · ")}</small> : null}
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setActiveInspection(null)}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { setActiveInspection(null); return; } void run(async () => { await saveInspectionAnswers(client, activeInspection, inspectionAnswers); await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues)); }, text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.")).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { setActiveInspection(null); return; } void run(async () => { await saveInspectionAnswers(client, activeInspection, inspectionAnswers); await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues)); await pinRecord("inspection", activeInspection.id, inspectionDrawing); }, text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.")).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || inspectionStillNeeded.length > 0} onClick={inspectionSigning.request}>{busy ? <Loader2 className="spin" size={15} /> : <FileCheck2 size={15} />} {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>
               </div>
               {inspectionSigning.dialog}
@@ -4291,7 +4539,15 @@ function ProjectOperations({
                   <SheetCard number={1} title={text("Inspection", "Inspectie")} hint={text("What is inspected?", "Wat wordt er gekeurd?")}>
                     <SpecFields form="inspection" values={inspectionStartSpec} onChange={setInspectionStartSpec} text={text} language={language} grid={inspectionClassificationGrid} />
                   </SheetCard>
-                  <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Where is it?", "Waar is het?")}>
+                  <SheetCard number={2} title={text("Location", "Locatie")} hint={text("Pick the drawing and tap the spot", "Kies de tekening en tik de plek aan")}>
+                    {/* V5-03: the shared Location block: drawing → building / level from the drawing → pin. */}
+                    <LocationDrawingSinkContext.Provider value={(reference, revisionRef) => setInspectionStartSpec((current) => String(current.drawing_reference ?? "").trim() ? current : { ...current, drawing_reference: reference, drawing_reference_ref: revisionRef })}>
+                    <LocationDetailContext.Provider value={<SpecFields form="inspection" values={inspectionStartSpec} onChange={setInspectionStartSpec} text={text} language={language} only={["exact_location"]} />}>
+                    <LocationBlock id="inspection" client={client} files={data.files} buildings={buildings} buildingId={inspectionBuildingId}
+                      value={inspectionDrawing} onChange={setInspectionDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
+                        if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setInspectionBuildingIds([drawingBuilding]); setInspectionBuildingId(drawingBuilding); }
+                        setInspectionLocationNodeId(levelNodeId);
+                      }}>
                     <div className="sheet-card-grid">
                       <div className="sheet-cell" style={{ "--span": 6 } as CSSProperties}>
                         <RecordBuildingsField id="inspection-buildings" buildings={buildings} value={inspectionBuildingIds} onChange={(next) => { setInspectionBuildingIds(next); setInspectionBuildingId(next[0] ?? inspectionBuildingId); setInspectionLocationNodeId(""); }} />
@@ -4300,6 +4556,9 @@ function ProjectOperations({
                         <LocationPicker id="inspection-location" nodes={data.locationNodes} buildingId={inspectionBuildingId} value={inspectionLocationNodeId} onChange={setInspectionLocationNodeId} requiredDepth={requiredLocationDepth} />
                       </div>
                     </div>
+                    </LocationBlock>
+                    </LocationDetailContext.Provider>
+                    </LocationDrawingSinkContext.Provider>
                   </SheetCard>
                   <SheetCard number={3} title={text("Checklist", "Checklist")} hint={text("Pick your checklist · its items appear when you start", "Kies je checklist · de punten verschijnen bij het starten")}>
                     <div className="sheet-card-grid">
@@ -4356,6 +4615,7 @@ function ProjectOperations({
             onOpen: () => viewInspection(inspection),
             onEdit: inspection.status !== "cancelled" ? () => { void resumeInspection(inspection); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined,
             editLabel: inspection.status === "in_progress" || inspection.status === "planned" ? text("Fill in checklist", "Checklist invullen") : undefined,
+            actions: inspection.status !== "planned" ? <RecordReportExport client={client} projectId={projectId} recordId={inspection.id} form="inspection" /> : undefined,
             onWithdraw: inspection.status !== "cancelled" ? () => withdrawRecord({ kind: "inspection", id: inspection.id, code: inspection.inspection_number, title: inspection.title, status: inspection.status, meta: recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids) }) : undefined,
           }))} />
         </section>
@@ -4432,6 +4692,7 @@ function ProjectOperations({
                   partyNames={parties.map((party) => party.name)}
                   locked={Boolean(editingFindingId && data.findings.find((item) => item.id === editingFindingId)?.issue_management?.contractor_signature_image)}
                   onChange={(contractorSignature) => setFindingForm((current) => ({ ...current, contractorSignature }))}
+                  sendToApp={{ checked: findingSendToApp, onChange: setFindingSendToApp }}
                 />
                 </RecordSignatures>
                 )}
@@ -4447,33 +4708,11 @@ function ProjectOperations({
                     </label>
                   ),
                   location: (
-                    <div className="sheet-location">
+                    <LocationBlock id="issue" client={client} files={data.files} buildings={buildings} buildingId={findingBuildingId}
+                      value={findingDrawing} onChange={setFindingDrawing} onPlace={placeFindingFromDrawing}>
                       <BuildingMultiPicker id="finding-buildings" buildings={buildings} value={findingBuildingIds} onChange={chooseFindingBuildings} />
                       <LocationPicker id="finding-location" nodes={data.locationNodes} buildingId={findingBuildingId} value={findingLocationNodeId} onChange={setFindingLocationNodeId} requiredDepth={requiredLocationDepth} />
-                      <RecordLocationMap
-                        client={client}
-                        value={{ latitude: findingForm.latitude, longitude: findingForm.longitude }}
-                        fallbackCenter={projectCenter}
-                        contextLabel={findingCoversEveryBuilding ? projectName : `${findingBuildingsLabel}, ${projectName}`}
-                        onChange={(coordinates) => setFindingForm((current) => ({ ...current, ...coordinates }))}
-                        onUseMyLocation={captureIssuePosition}
-                        locating={issueLocating}
-                        manualOpen={issueManualPosition}
-                        onToggleManual={() => setIssueManualPosition(!issueManualPosition)}
-                      />
-                      {issueLocationError ? <p className="field-error" role="alert">{issueLocationError}</p> : null}
-                    </div>
-                  ),
-                  responsible: (
-                    <ResponsiblePartyFields
-                      showRole={false}
-                      idPrefix="issue"
-                      role={findingForm.responsibleRole}
-                      name={findingForm.responsiblePerson}
-                      people={responsiblePeople}
-                      partyNames={parties.map((party) => party.name)}
-                      onChange={(next) => setFindingForm((current) => ({ ...current, responsibleRole: next.role, responsiblePerson: next.name, responsibleUserId: next.userId }))}
-                    />
+                    </LocationBlock>
                   ),
                   attachments: (
                     <>
@@ -4498,20 +4737,15 @@ function ProjectOperations({
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => writeRecordDraft("issue", projectId, findingForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
-                <label className="record-attachment-count">
-                  <Paperclip size={14} /> {text(`Attachments (${findingPhotos.length})`, `Bijlagen (${findingPhotos.length})`)}
-                  <input type="file" accept={photoAccept} capture="environment" onChange={(event) => { addFindingPhotos(event.target.files); event.currentTarget.value = ""; }} />
-                </label>
                 <StillNeeded items={[
                   exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !online && !findingPhotos.length ? text("a photo (you are offline)", "een foto (je bent offline)") : "",
                   !findingForm.issueCategory ? text("category", "categorie") : "",
                   findingForm.title.trim().length < 3 ? text("title", "titel") : "",
-                  issueNeedsResponsibleName && findingForm.responsiblePerson.trim().length < 2 ? text("responsible person", "verantwoordelijke") : "",
                   findingForm.description.trim().length < 3 ? text("description", "omschrijving") : "",
                   ...findingSpecProblems,
                 ]} />
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || !findingForm.issueCategory || findingForm.title.trim().length < 3 || (issueNeedsResponsibleName && findingForm.responsiblePerson.trim().length < 2) || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><Send size={15} /> {!online ? text("Add to sync queue", "In synchronisatiewachtrij") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{findingSigning.dialog}
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || !findingForm.issueCategory || findingForm.title.trim().length < 3 || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><Send size={15} /> {!online ? text("Add to sync queue", "In synchronisatiewachtrij") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{findingSigning.dialog}
               </div>
             </div>
           ) : null}
@@ -4559,14 +4793,16 @@ function ProjectOperations({
                       signatureImage: signature?.image ?? "",
                     })}
                   />
-                  <label className="form-field ncr-signature-position"><span>{text("Position", "Functie")}</span><input value={findingForm.signedPosition} onChange={(event) => setFindingForm({ ...findingForm, signedPosition: event.target.value })} placeholder={text("Quality Engineer", "Quality Engineer")} /></label>
                   </div>
                   <ContractorSignatureField
                     idPrefix="ncr"
+                    title={text("Contractor receipt", "Ontvangst aannemer")}
+                    note={text("Required · receipt only, not admission of liability", "Verplicht · alleen ontvangst, geen erkenning van aansprakelijkheid")}
                     value={findingForm.contractorSignature}
                     partyNames={parties.map((party) => party.name)}
                     locked={Boolean(editingFindingId && data.findings.find((item) => item.id === editingFindingId)?.issue_management?.contractor_signature_image)}
                     onChange={(contractorSignature) => setFindingForm((current) => ({ ...current, contractorSignature }))}
+                    sendToApp={{ checked: findingSendToApp, onChange: setFindingSendToApp }}
                   />
                 </RecordSignatures>
                 )}
@@ -4579,10 +4815,11 @@ function ProjectOperations({
                     </label>
                   ),
                   location: (
-                    <div className="sheet-location">
+                    <LocationBlock id="ncr" client={client} files={data.files} buildings={buildings} buildingId={findingBuildingId}
+                      value={findingDrawing} onChange={setFindingDrawing} onPlace={placeFindingFromDrawing}>
                       <BuildingMultiPicker id="ncr-buildings" buildings={buildings} value={findingBuildingIds} onChange={chooseFindingBuildings} />
                       <LocationPicker id="finding-location" nodes={data.locationNodes} buildingId={findingBuildingId} value={findingLocationNodeId} onChange={setFindingLocationNodeId} requiredDepth={requiredLocationDepth} />
-                    </div>
+                    </LocationBlock>
                   ),
                   attachments: (
                     <>
@@ -4602,10 +4839,6 @@ function ProjectOperations({
                   ),
                 }}
               />
-              {/* "Gaat dit in de app gebeuren?" - yes: the contractor answers in the app through
-                  the link, without an account, and CODECO verifies and closes it here. */}
-              <div className="operation-alert warning"><RotateCcw size={17} /><div><strong>{text("The contractor answers in the app", "De aannemer antwoordt in de app")}</strong><span>{text("After submitting, send the NCR link to the action owner's company (no account needed). The contractor writes the corrective action in the app; CODECO verifies and closes it here.", "Stuur na het indienen de NCR-link naar het bedrijf van de actiehouder (geen account nodig). De aannemer schrijft de corrigerende maatregel in de app; CODECO verifieert en sluit hier af.")}</span></div></div>
-              <p className="form-helper">{text(`Entered by ${currentUserName}`, `Ingevoerd door ${currentUserName}`)}</p>
               <div className="record-form-actions">
               <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
               <StillNeeded items={[
@@ -4724,7 +4957,8 @@ function ProjectOperations({
                 idLabel: hseForm.issueType === "incident" || hseForm.issueType === "near_miss" ? text("Incident ID", "Incident-ID") : text("HSE report ID", "HSE-meldingsnummer"),
                 idValue: nextHseNumber,
                 idNote: text("Provisional · fixed on submit", "Voorlopig · vast bij indienen"),
-                dateLabel: text("Date/time observed", "Datum/tijd waargenomen"),
+                // Excel v5.0: the HSE observation's own date in the auto bar; the incident shows when it is reported (row 4).
+                dateLabel: hseSpecForm === "hse_incident" ? text("Reported date/time", "Datum/tijd gemeld") : text("Date/time observed", "Datum/tijd waargenomen"),
                 dateValue: <AutoBarDate form={hseSpecForm} values={hseSpecValues} onChange={changeHseSpec} fallback={`${issueDateLabel} · ${issueTime}`} />,
                 byLabel: text("Reported by", "Gemeld door"),
                 byValue: currentUserName,
@@ -4768,6 +5002,9 @@ function ProjectOperations({
                   partyNames={parties.map((party) => party.name)}
                   locked={Boolean(data.hseEvents.find((item) => item.id === editingHseId)?.contractor_signature_image)}
                   onChange={(contractorSignature) => setHseForm((current) => ({ ...current, contractorSignature }))}
+                  sendToApp={{ checked: hseSendToApp, onChange: setHseSendToApp }}
+                  title={hseSpecForm === "hse_incident" ? text("Responsible party response", "Reactie verantwoordelijke partij") : undefined}
+                  note={hseSpecForm === "hse_incident" ? text("Optional · action response", "Optioneel · reactie op acties") : text("If required · receipt and response", "Indien nodig · ontvangst en reactie")}
                 />
                 </RecordSignatures>
                 )}
@@ -4783,22 +5020,14 @@ function ProjectOperations({
                     </label>
                   ),
                   location: (
-                    <div className="sheet-location">
+                    <LocationBlock id="hse" client={client} files={data.files} buildings={buildings} buildingId={hseBuildingId}
+                      value={hseDrawing} onChange={setHseDrawing} onPlace={({ buildingId: drawingBuilding, levelNodeId }) => {
+                        if (drawingBuilding && buildings.some((building) => building.id === drawingBuilding)) { setHseBuildingIds([drawingBuilding]); setHseBuildingId(drawingBuilding); }
+                        setHseLocationNodeId(levelNodeId);
+                      }}>
                       <RecordBuildingsField id="hse-buildings" buildings={buildings} value={hseBuildingIds} onChange={(next) => { setHseBuildingIds(next); setHseBuildingId(next[0] ?? hseBuildingId); setHseLocationNodeId(""); }} />
                       <LocationPicker id="hse-location" nodes={data.locationNodes} buildingId={hseBuildingId} value={hseLocationNodeId} onChange={setHseLocationNodeId} requiredDepth={requiredLocationDepth} />
-                      <RecordLocationMap
-                        client={client}
-                        value={{ latitude: hseForm.latitude, longitude: hseForm.longitude }}
-                        fallbackCenter={projectCenter}
-                        contextLabel={`${buildings.find((building) => building.id === hseBuildingId)?.name ?? buildingName}, ${projectName}`}
-                        onChange={(coordinates) => setHseForm((current) => ({ ...current, ...coordinates }))}
-                        onUseMyLocation={captureHsePosition}
-                        locating={hseLocating}
-                        manualOpen={hseManualPosition}
-                        onToggleManual={() => setHseManualPosition(!hseManualPosition)}
-                      />
-                      {hseLocationError ? <p className="field-error" role="alert">{hseLocationError}</p> : null}
-                    </div>
+                    </LocationBlock>
                   ),
                   photos: (
                     <>
@@ -4821,16 +5050,13 @@ function ProjectOperations({
                   ),
                 }}
               />
-              <label className="check-field"><input type="checkbox" checked={hseForm.confidential} onChange={(event) => setHseForm({ ...hseForm, confidential: event.target.checked })} /> {text("Restrict this sensitive incident to authorized HSE roles", "Beperk dit gevoelige incident tot bevoegde HSE-rollen")}</label>
+              {/* No Excel v5.0 row asks to mark an HSE record confidential (injury data is restricted by design): an older
+                  record keeps its flag; a new one does not offer it. */}
               {/* The bar of the client's screen: leave it, park it, count the evidence,
                   submit it. */}
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetHseForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => writeRecordDraft("hse", projectId, hseForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
-                <label className="record-attachment-count">
-                  <Paperclip size={14} /> {text(`Attachments (${hsePhotos.length})`, `Bijlagen (${hsePhotos.length})`)}
-                  <input type="file" accept={photoAccept} capture="environment" onChange={(event) => { addPhotosToStack(event.currentTarget.files, setHsePhotos, setHsePhotoError); event.currentTarget.value = ""; }} />
-                </label>
                 <StillNeeded items={[
                   exactLocationRequired && !hseLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !hseForm.issueCategory ? text("category", "categorie") : "",
@@ -4866,6 +5092,7 @@ function ProjectOperations({
             tone: event.severity === "critical" ? "red" : event.status === "closed" ? "green" : "",
             onOpen: () => viewHse(event),
             onEdit: event.status !== "cancelled" ? () => editHse(event) : undefined,
+            actions: <RecordReportExport client={client} projectId={projectId} recordId={event.id} form={["incident", "near_miss", "stop_work"].includes(event.event_type) ? "hse_incident" : "hse"} />,
             onWithdraw: event.status !== "cancelled" ? () => withdrawRecord({ kind: "hse", id: event.id, code: event.event_number, title: event.title, status: event.status, meta: recordContextLabel(event.building_id, event.location_node_id, event.building_ids), description: event.description }) : undefined,
           }))} />
           </SavedRecordsFold>
@@ -4917,21 +5144,15 @@ function ProjectOperations({
                     idValue: editingDocument?.entry_number || (formCodes[registerForm.type as keyof typeof formCodes] ? nextRecordId(data.registerEntries.map((entry) => entry.entry_number), projectCode, registerForm.type, recordYear) : text("On submit", "Bij indienen")),
                     dateLabel: registerForm.type === "change_order" ? text("Request date", "Aanvraagdatum") : text("Instruction date", "Instructiedatum"),
                     dateValue: <AutoBarDate form={registerSpecForm} values={registerSpecValues} onChange={changeRegisterSpec} fallback={documentIssueDateLabel} />,
-                    byLabel: registerForm.type === "change_order" ? text("Requested by", "Aangevraagd door") : text("Issued by", "Uitgegeven door"),
+                    byLabel: registerForm.type === "change_order" ? text("Prepared by", "Opgesteld door") : text("Issued by", "Uitgegeven door"),
                     byValue: registerForm.issuerName.trim() || currentUserName,
-                    statusValue: text("Draft", "Concept"),
+                    ...(registerForm.type === "change_order" ? { statusLabel: text("Approval status", "Goedkeuringsstatus") } : {}),
+                    statusValue: registerForm.type === "change_order"
+                      ? specLabel(String(registerSpecValues.approval_status || "Draft"), language)
+                      : text("Draft", "Concept"),
                     text,
                   })} />
-                  {!registerForm.signedBy ? (
-                    <details className="controlled-document-author-edit">
-                      <summary>{text("Change author", "Opsteller wijzigen")}</summary>
-                      <label className="form-field">
-                        <span>{text("Document author", "Opsteller document")}</span>
-                        <input list="controlled-document-author-options" value={registerForm.issuerName || currentUserName} onChange={(event) => setRegisterForm({ ...registerForm, issuerName: event.target.value })} />
-                        <datalist id="controlled-document-author-options">{documentIssuerOptions.map((name) => <option value={name} key={name} />)}</datalist>
-                      </label>
-                    </details>
-                  ) : null}
+                  {/* Excel v5.0 "Issued by / Prepared by": auto-filled user, auto bar, read-only: the author is not changed here. */}
                 </>
               ) : controlledRegister ? (
                 <>
@@ -4969,8 +5190,9 @@ function ProjectOperations({
                 </div>
               ) : null}
               {sheetRegister ? (
-                /* A sheet without a location row: the buildings the numbered record is filed under. */
-                !["technical_instruction", "change_order", "delay_report", "works_ongoing", "works_completed"].includes(registerForm.type) ? <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} /> : null
+                /* Delivery, Lessons Learned and Agreements have no location row (Excel v5.0, mockups 08/13/15): filed under the
+                   project. Another sheet without a location row still asks which buildings the numbered record is filed under. */
+                !["technical_instruction", "change_order", "delay_report", "works_ongoing", "works_completed", ...projectLevelRegisterTypes].includes(registerForm.type) ? <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} /> : null
               ) : <div className="form-grid-2">
                 <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
                 <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />
@@ -5012,16 +5234,10 @@ function ProjectOperations({
                   language={language}
                   signoff={registerSignoffNode()}
                   slots={{
+                    // V5-03: the shared Location block (Form Steps & Location): drawing first, building and level follow it.
                     drawing_location: (
-                      <div className="sheet-drawing-location">
-                        <DrawingLocationPicker inline key={`inline-${registerBuildingId}`} drawings={pickableDrawings(data.files, registerBuildingId)} buildings={buildings} client={client} initial={registerDrawingLocation} subject="record" close={() => undefined} save={(location) => setRegisterDrawingLocation(location)} />
-                        <div className="sheet-drawing-tools">
-                          {registerDrawingLocation ? <span className="sheet-drawing-location-summary"><MapPin size={14} aria-hidden="true" /> {drawingLocationLabel(registerDrawingLocation, text("page", "pagina"))}</span> : <small>{text("Optional: point at the spot on the drawing.", "Optioneel: wijs de plek aan op de tekening.")}</small>}
-                          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPickingRegisterDrawing(true)}><MapPin size={14} /> {registerDrawingLocation ? text("Change on drawing", "Wijzigen op tekening") : text("Choose on drawing", "Kies op tekening")}</button>
-                          {registerDrawingLocation ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRegisterDrawingLocation(null)}><X size={14} /> {text("Remove", "Verwijderen")}</button> : null}
-                        </div>
-                        {pickingRegisterDrawing ? <DrawingLocationPicker drawings={pickableDrawings(data.files, registerBuildingId)} buildings={buildings} client={client} initial={registerDrawingLocation} subject="record" close={() => setPickingRegisterDrawing(false)} save={(location) => { setRegisterDrawingLocation(location); setPickingRegisterDrawing(false); }} /> : null}
-                      </div>
+                      <LocationBlock id="register" client={client} files={data.files} buildings={buildings} buildingId={registerBuildingId}
+                        value={registerDrawingLocation} onChange={setRegisterDrawingLocation} onPlace={placeRegisterFromDrawing} />
                     ),
                     title: <input aria-label={text("Title", "Titel")} placeholder={text("Short title", "Korte titel")} value={registerTitleEditable ? registerForm.title || registerTitleDerived : registerForm.title} maxLength={registerTitleEditable ? 120 : 160} onChange={(event) => setRegisterForm({ ...registerForm, title: event.target.value })} />,
                     description: (
@@ -5030,48 +5246,62 @@ function ProjectOperations({
                         <DictateButton onText={(transcript) => setRegisterForm((current) => ({ ...current, details: appendDictation(current.details, transcript) }))} />
                       </label>
                     ),
-                    location: (
+                    location: registerHasDrawingSlot ? (
                       <div className="sheet-location">
+                        {registerPlaceFromDrawing ? (
+                          <PlaceFromDrawing
+                            building={buildings.find((building) => building.id === registerPlaceFromDrawing.buildingId)?.name ?? ""}
+                            level={data.locationNodes.find((node) => node.id === registerPlaceFromDrawing.levelNodeId)?.name ?? ""}
+                            onChange={() => setRegisterPlaceFromDrawing(null)} />
+                        ) : <>
                         <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
                         <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />
+                        </>}
                       </div>
+                    ) : (
+                      <LocationBlock id="register" client={client} files={data.files} buildings={buildings} buildingId={registerBuildingId}
+                        value={registerDrawingLocation} onChange={setRegisterDrawingLocation} onPlace={placeRegisterFromDrawing}>
+                        <RecordBuildingsField id="register-buildings" buildings={buildings} value={registerBuildingIds} onChange={(next) => { setRegisterBuildingIds(next); setRegisterBuildingId(next[0] ?? registerBuildingId); setRegisterLocationNodeId(""); }} />
+                        <LocationPicker id="register-location" nodes={data.locationNodes} buildingId={registerBuildingId} value={registerLocationNodeId} onChange={setRegisterLocationNodeId} requiredDepth={requiredLocationDepth} />
+                      </LocationBlock>
                     ),
                     photos: registerSheetPhotos,
                     certificate: registerForm.type === "delivery" ? (
                       <>
-                        <label className="ui-button ui-button--secondary ui-button--md file-button controlled-document-upload">
-                          <Upload size={15} /> {registerCertificates.length
-                            ? text(`${registerCertificates.length} certificate(s) selected`, `${registerCertificates.length} certificaat/certificaten geselecteerd`)
-                            : text("Add a certificate", "Certificaat toevoegen")}
-                          <input type="file" multiple accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp,image/heic" hidden onChange={(event) => { setRegisterCertificates(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />
-                        </label>
+                        {/* Excel row 9.2: two buttons, "Take a picture" (camera) and "Add a file". */}
+                        <AttachmentButtons cameraAccept="image/*" fileAccept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp,image/heic"
+                          onFiles={(list) => setRegisterCertificates((current) => [...current, ...Array.from(list ?? [])])} />
                         {registerCertificates.length ? <div className="boq-preview">{registerCertificates.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
                       </>
                     ) : null,
                     attachments: (
                       <>
-                        {registerSheetPhotos}
-                        <label className="ui-button ui-button--secondary ui-button--md file-button controlled-document-upload">
-                          <Upload size={15} /> {registerFiles.length
-                            ? text(`${registerFiles.length} document(s) selected`, `${registerFiles.length} document(en) geselecteerd`)
-                            : text("Upload attachment", "Bijlage uploaden")}
-                          <input
-                            type="file"
-                            multiple
-                            accept=".pdf,.docx,.xlsx,.heic,image/jpeg,image/png"
-                            hidden
-                            onChange={(event) => {
-                              const picked = Array.from(event.currentTarget.files ?? []);
-                              // START HERE "Field validation": listed file types, 20 MB each.
-                              const refused = picked.filter((file) => fileProblem(file));
-                              setRegisterPhotoError(refused.length
-                                ? text(`Not added: ${refused.map((file) => file.name).join(", ")}. Allowed: JPG, PNG, HEIC, PDF, DOCX, XLSX up to 20 MB.`, `Niet toegevoegd: ${refused.map((file) => file.name).join(", ")}. Toegestaan: JPG, PNG, HEIC, PDF, DOCX, XLSX tot 20 MB.`)
-                                : "");
-                              setRegisterFiles(picked.filter((file) => !fileProblem(file)));
-                              event.currentTarget.value = "";
-                            }}
-                          />
-                        </label>
+                        {/* Mockups 10 and 11: "Take a picture" and "Add a file"; a photo joins the photos, a document the attachments. */}
+                        <AttachmentButtons
+                          cameraAccept={photoAccept}
+                          fileAccept={`${photoAccept},.pdf,.docx,.xlsx`}
+                          hint={registerPhotos.length || registerFiles.length
+                            ? text(`${registerPhotos.length} photos · ${registerFiles.length} documents ready`, `${registerPhotos.length} foto’s · ${registerFiles.length} documenten klaar`)
+                            : photoCaptureHint}
+                          onFiles={(list) => {
+                            const picked = Array.from(list ?? []);
+                            const images = picked.filter((file) => file.type.startsWith("image/") || /\.heic$/i.test(file.name));
+                            const documents = picked.filter((file) => !images.includes(file));
+                            // START HERE "Field validation": listed file types, 20 MB each.
+                            const refused = documents.filter((file) => fileProblem(file));
+                            setRegisterPhotoError(refused.length
+                              ? text(`Not added: ${refused.map((file) => file.name).join(", ")}. Allowed: JPG, PNG, HEIC, PDF, DOCX, XLSX up to 20 MB.`, `Niet toegevoegd: ${refused.map((file) => file.name).join(", ")}. Toegestaan: JPG, PNG, HEIC, PDF, DOCX, XLSX tot 20 MB.`)
+                              : "");
+                            if (documents.length) setRegisterFiles((current) => [...current, ...documents.filter((file) => !fileProblem(file))]);
+                            if (images.length) {
+                              const transfer = new DataTransfer();
+                              images.forEach((file) => transfer.items.add(file));
+                              addPhotosToStack(transfer.files, setRegisterPhotos, setRegisterPhotoError);
+                            }
+                          }}
+                        />
+                        <PhotoEvidenceList photos={registerPhotos} setPhotos={setRegisterPhotos} markupContext={{ ...markupOptions, defaultBuildingId: registerBuildingId }} />
+                        {registerPhotoError ? <p className="field-error" role="alert">{registerPhotoError}</p> : null}
                         {registerFiles.length ? <div className="boq-preview">{registerFiles.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
                       </>
                     ),
@@ -5638,7 +5868,7 @@ function ProjectOperations({
             </div>
           ) : null}
           <SavedRecordsFold formOpen={showForm && !focusRecordId} count={data.registerEntries.filter((entry) => inRegisterList(entry) && entry.register_type !== "boq" && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type))).length} storageKey={`registers:${projectId}`}>
-          <ControlledDocumentList projectId={projectId} entries={data.registerEntries.filter((entry) => inRegisterList(entry) && isControlledDocumentType(entry.register_type) && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type)))} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={currentUserName} focusRecordId={focusRecordId} client={client} run={run} />
+          <ControlledDocumentList onOpenSignoff={viewRegister} projectId={projectId} entries={data.registerEntries.filter((entry) => inRegisterList(entry) && isControlledDocumentType(entry.register_type) && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type)))} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={currentUserName} focusRecordId={focusRecordId} client={client} run={run} />
           <RecordList empty={registerListFilter ? text("No records yet.", "Nog geen registraties.") : text("No additional project registers yet.", "Nog geen aanvullende projectregisters.")} rows={data.registerEntries.filter((entry) => inRegisterList(entry) && !isControlledDocumentType(entry.register_type) && entry.register_type !== "boq").map((entry) => {
             // The verdict and the quantity are the point of a delivery line, so the list
             // shows them instead of hiding them in the record.
@@ -5744,11 +5974,13 @@ function ProjectOperations({
       {tab === "workforce" ? (
         <section className="operation-panel">
           <RenderSlot render={dailyForms.renderWorkforce} input={{ close: () => switchTab("home") }} />
-          <RecordList empty={text("No workforce recorded yet.", "Nog geen bezetting vastgelegd.")} rows={workforceDays.map((day) => ({
+          {/* G09: a report link names one workforce row; the day it belongs to is the record that is shown. */}
+          <RecordList focusRecordId={workforceDays.find((day) => day.entryIds.includes(focusRecordId))?.key ?? ""} empty={text("No workforce recorded yet.", "Nog geen bezetting vastgelegd.")} rows={workforceDays.map((day) => ({
             id: day.key,
             icon: Users,
             title: day.headcount === 1 ? text("1 person on site", "1 persoon op de bouwplaats") : text(`${day.headcount} people on site`, `${day.headcount} personen op de bouwplaats`),
             meta: [
+              day.recordNumber,
               day.date,
               buildings.find((building) => building.id === day.buildingId)?.name ?? "",
               day.visitors ? text(`${day.visitors} visitor(s)`, `${day.visitors} bezoeker(s)`) : "",
@@ -5756,6 +5988,8 @@ function ProjectOperations({
             ].filter(Boolean).join(" · "),
             status: day.signedBy ? text("Signed", "Ondertekend") : text("Counted", "Geteld"),
             tone: day.signedBy ? "green" : "",
+            // G08: the workforce record (one day report's headcount) has Export and Export data too.
+            actions: day.recordNumber && day.headcount > 0 ? <RecordReportExport client={client} projectId={projectId} recordId={day.recordNumber} form="workforce" /> : undefined,
           }))} />
         </section>
       ) : null}
@@ -5772,7 +6006,19 @@ function ProjectOperations({
 
       {tab === "tools" ? <FieldTools data={data} projectId={projectId} buildingId={buildingId} buildings={buildings} parties={parties} reportId={reportId} currentUserName={currentUserName} client={client} busy={busy} run={run} /> : null}
 
-      {tab === "files" ? <MediaLibraryWorkspace mode="photos" organizationId={organizationId} focusRecordId={focusRecordId} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} initialFiles={initialCameraFiles} onInitialFilesConsumed={onInitialCameraFilesConsumed} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} /> : null}
+      {/* V5-01 · Word §2.1: the Workspace Photos tile opens the Photos form itself (mockup 01); the library is one tap away. */}
+      {tab === "files" && photoFormOpen ? (
+        <PhotoRecordForm client={client} projectId={projectId} organizationId={organizationId} buildings={buildings} defaultBuildingId={buildingId} reportId={reportId}
+          files={data.files} locationNodes={data.locationNodes} maxFileSizeMb={data.settings?.max_file_size_mb ?? 20} currentUserName={currentUserName} busy={busy} run={run}
+          folderId={(forBuildingId) => existingMediaFolderId(text("Daily progress", "Dagvoortgang"), forBuildingId)} syncNow={syncQueuedEvidenceNow}
+          close={() => { setPhotoFormOpen(false); switchTab("home"); }} openLibrary={() => setPhotoFormOpen(false)} />
+      ) : null}
+      {tab === "files" && !photoFormOpen ? (
+        <>
+          <div className="photo-library-new"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setPhotoFormOpen(true)}>{text("New photo record", "Nieuwe fotoregistratie")}</button></div>
+          <MediaLibraryWorkspace mode="photos" organizationId={organizationId} focusRecordId={focusRecordId} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} initialFiles={initialCameraFiles} onInitialFilesConsumed={onInitialCameraFilesConsumed} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} />
+        </>
+      ) : null}
 
       {tab === "assets" ? <MediaLibraryWorkspace mode="assets" focusRecordId={focusRecordId} organizationId={organizationId} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} openRecord={(recordTab, recordId) => openProjectArea(recordTab as Parameters<typeof openProjectArea>[0], recordId)} /> : null}
     </>
@@ -5865,40 +6111,6 @@ function BoqProgressRegister({
  * act; the name is written once beneath it. A name that matches a colleague in the app still
  * assigns the record to that colleague, so their notification keeps working.
  */
-function ResponsiblePartyFields({ idPrefix, role, name, people, partyNames, onChange, showRole = true }: {
-  idPrefix: string;
-  /** The Issue sheet asks the party in its own row; then only the name is asked here. */
-  showRole?: boolean;
-  role: ResponsibleRole;
-  name: string;
-  people: Array<{ id: string; name: string; role: string }>;
-  partyNames: string[];
-  onChange: (next: { role: ResponsibleRole; name: string; userId: string }) => void;
-}) {
-  const { text } = useLanguage();
-  const userIdFor = (typed: string) => people.find((person) => person.name.trim().toLocaleLowerCase() === typed.trim().toLocaleLowerCase())?.id ?? "";
-  const suggestions = Array.from(new Set([
-    ...(role === "client" || role === "contractor" ? partyNames : []),
-    ...(role === "" || role === "supervision" ? people.map((person) => person.name) : []),
-  ].filter(Boolean)));
-  return (
-    <div className="record-responsible-fields">
-      {showRole ? <label className="form-field record-responsible-field">
-        <UserCheck size={15} />
-        <select aria-label={text("Responsible party", "Verantwoordelijke partij")} value={role} onChange={(event) => onChange({ role: event.target.value as ResponsibleRole, name, userId: userIdFor(name) })}>
-          <option value="">{text("Client, contractor or supervision", "Opdrachtgever, aannemer of supervisie")}</option>
-          {responsibleRoles.map((option) => <option value={option.id} key={option.id}>{text(option.en, option.nl)}</option>)}
-        </select>
-      </label> : null}
-      <label className="form-field">
-        <span>{text("Name of the responsible person", "Naam van de verantwoordelijke")}</span>
-        <input list={suggestions.length ? `${idPrefix}-responsible-names` : undefined} value={name} onChange={(event) => onChange({ role, name: event.target.value, userId: userIdFor(event.target.value) })} placeholder={text("First and last name", "Voor- en achternaam")} />
-        {suggestions.length ? <datalist id={`${idPrefix}-responsible-names`}>{suggestions.map((option) => <option value={option} key={option} />)}</datalist> : null}
-      </label>
-    </div>
-  );
-}
-
 function StillNeeded({ items }: { items: string[] }) {
   const { text } = useLanguage();
   // The form's own checks and the workbook's rules can name the same field twice ("category", "Category"): list it once.
@@ -5906,7 +6118,7 @@ function StillNeeded({ items }: { items: string[] }) {
   return missing.length ? <small className="confirm-needs"><strong>{text(`${missing.length} required left`, `Nog ${missing.length} verplicht`)}</strong>: {missing.join(" · ")} · {text("auto-saved", "automatisch bewaard")}</small> : null;
 }
 
-function ControlledDocumentList({ entries, buildings, locationNodes, busy, currentUserName, focusRecordId = "", client, run, projectId }: {
+function ControlledDocumentList({ entries, buildings, locationNodes, busy, currentUserName, focusRecordId = "", client, run, projectId, onOpenSignoff }: {
   entries: OperationSnapshot["registerEntries"];
   /** For the sign-off history printed with each document. */
   projectId: string;
@@ -5918,6 +6130,8 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
   focusRecordId?: string;
   client: SupabaseClient;
   run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
+  /** V5-07: a Change Order or TI opens its sign-off (Submit, PM approval / return, acknowledge) in the record dialog. */
+  onOpenSignoff?: (entry: RegisterEntry) => void;
 }) {
   const { language, locale, text } = useLanguage();
   const [active, setActive] = useState<string | null>(null);
@@ -5989,7 +6203,11 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openSms(contractorMessage(entry))}><Smartphone size={15} /> {text("Send as SMS", "Als SMS sturen")}</button>
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openEmail(contractorMessage(entry))}><Mail size={15} /> {text("Send as email", "Als e-mail sturen")}</button>
             <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentPdf } = await import("@/lib/reports/controlled-document-pdf"); await downloadControlledDocumentPdf(entry, history); }} onDownloadWord={async () => { const history = await recordHistory(client, projectId, entry.id, language); const { downloadControlledDocumentDocx } = await import("@/lib/reports/controlled-document-docx"); await downloadControlledDocumentDocx(entry, history); }} />
+            <RecordReportExport client={client} projectId={projectId} recordId={entry.id} form={entry.register_type} />
             </MoreActions>
+            {onOpenSignoff && (entry.register_type === "change_order" || entry.register_type === "technical_instruction") ? (
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}>{entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
+            ) : null}
             {!["closed", "cancelled"].includes(entry.status) ? <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => { setActive(active === entry.id ? null : entry.id); const recipientAnswers = entry.register_type === "technical_instruction" || entry.register_type === "change_order"; setResponse({ decision: recipientAnswers ? "acknowledged" : "approved", comments: "", respondentName: recipientAnswers ? "" : currentUserName, respondentPosition: "", respondentCompany: recipientAnswers ? String(details.requested_to ?? "") : "CODECO N.V." }); setResponseSignature(null); }}><FileCheck2 size={15} /> {text("Record formal response", "Leg formeel antwoord vast")}</button> : null}</div>
             {historyActive === entry.id ? <section className="controlled-document-history">
               <div><span>{text("Created / issued", "Aangemaakt / uitgegeven")}</span><strong>{formatDate(entry.occurred_at, locale)}</strong><small>{String(details.issuer_name ?? details.issued_by ?? currentUserName)} · {String(details.issuer_company ?? "CODECO N.V.")}</small></div>
@@ -6396,6 +6614,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   <span><strong>{text("Send to external party", "Stuur naar externe partij")}</strong><small>{text("WhatsApp link · no account needed", "WhatsApp-link · geen account nodig")}</small></span>
                 </button> : null}
                 <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrPdf } = await import("@/lib/reports/ncr-pdf"); await downloadNcrPdf(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} onDownloadWord={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrDocx } = await import("@/lib/reports/ncr-docx"); await downloadNcrDocx(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} />
+                <RecordReportExport client={client} projectId={projectId} recordId={finding.id} form={finding.finding_type === "ncr" ? "ncr" : "issue"} />
                 {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}>{text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
               </MoreActions>
             </div>
@@ -6656,6 +6875,17 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
   useRecordFocus(focusRecordId, Boolean(focusRecordId && reportView === "history" && data.dayReports?.some((report) => report.id === focusRecordId)));
   const [periodPreset, setPeriodPreset] = useState<"day" | "week" | "month" | "custom">("month");
   const [periodFilter, setPeriodFilter] = useState<SpecFacetFilter>({});
+  // V5-11 · Word §11.1 filters: building / area, level, contractor / company and open / closed, beside the spec facets.
+  const [reportScope, setReportScope] = useState<{ building: string; level: string; contractor: string; state: "all" | "open" | "closed" }>({ building: "", level: "", contractor: "", state: "all" });
+  const [reportPreview, setReportPreview] = useState<{ counts: ReturnType<typeof reportPreviewCounts>; lines: Array<{ code: string; title: string; status: string }>; total: number } | null>(null);
+  const reportLevels = data.locationNodes.filter((node) => node.node_type === "floor" && node.status !== "archived" && (!reportScope.building || node.building_id === reportScope.building));
+  const reportFilterText = [
+    ...Object.entries(periodFilter ?? {}).filter(([key, chosen]) => key !== "scope" && (Array.isArray(chosen) ? chosen.length : Boolean(chosen))).map(([key, chosen]) => `${key}: ${Array.isArray(chosen) ? chosen.join(", ") : String(chosen)}`),
+    reportScope.building ? `${text("Building", "Gebouw")}: ${buildings.find((item: { id: string; name: string }) => item.id === reportScope.building)?.name ?? ""}` : "",
+    reportScope.level ? `${text("Level", "Niveau")}: ${(() => { const node = data.locationNodes.find((item) => item.id === reportScope.level); return node ? `${node.code} ${node.name}` : ""; })()}` : "",
+    reportScope.contractor ? `${text("Contractor", "Aannemer")}: ${parties.find((party) => party.id === reportScope.contractor)?.name ?? ""}` : "",
+    reportScope.state !== "all" ? `${text("Open / closed", "Open / gesloten")}: ${reportScope.state === "open" ? text("open", "open") : text("closed", "gesloten")}` : "",
+  ].filter(Boolean).join("; ");
   // Word 11.1 options beyond the period and the forms.
   const [photoMode, setPhotoMode] = useState<ReportPhotoMode>("thumbnails");
   const [withSignatures, setWithSignatures] = useState(true);
@@ -6682,10 +6912,12 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     { id: "technical_instructions", label: text("Technical instructions", "Technische instructies"), sections: ["instructions"] },
     { id: "change_order", label: text("Change order · CO", "Wijzigingsopdracht · CO"), sections: ["commercial"] },
     { id: "ncr", label: "NCR", sections: ["quality"] },
-    { id: "deadlines", label: text("Deadlines", "Deadlines"), sections: ["actions"] },
+    // Word §11.1: "a checkbox per form (15 forms + Actions + Project Documents)".
+    { id: "deadlines", label: text("Actions", "Acties"), sections: ["actions"] },
     { id: "hse_incident", label: text("HSE incident", "HSE-incident"), sections: ["hse"] },
     { id: "agreements_made", label: text("Agreements made", "Gemaakte afspraken"), sections: ["communications"] },
-    { id: "document_register", label: text("Document register", "Documentregister"), sections: ["documents"] },
+    { id: "lessons_learned", label: text("Lessons learned", "Lessons learned"), sections: ["communications"] },
+    { id: "document_register", label: text("Project Documents", "Projectdocumenten"), sections: ["documents"] },
   ];
   const [includedClientOptions, setIncludedClientOptions] = useState(() => clientReportOptions.map((option) => option.id));
   const activeSections = [...new Set(clientReportOptions
@@ -6719,7 +6951,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     setPeriodLabel(label);
     setPeriodPreset(preset === "today" || preset === "yesterday" ? "day" : preset.endsWith("week") ? "week" : preset.endsWith("month") ? "month" : "custom");
   };
-  const builderSettings: ReportBuilderSettings = { reportChoice, forms: includedClientOptions, preset: periodPreset, label: periodLabel, filter: periodFilter as Record<string, unknown>, photoMode, signatures: withSignatures, signoffLog: withSignoffLog, openFromBefore, groupBy, detail, contractorResponses: withResponses };
+  const builderSettings: ReportBuilderSettings = { reportChoice, forms: includedClientOptions, preset: periodPreset, label: periodLabel, filter: { ...(periodFilter as Record<string, unknown>), scope: reportScope }, photoMode, signatures: withSignatures, signoffLog: withSignoffLog, openFromBefore, groupBy, detail, contractorResponses: withResponses };
   /**
    * The snapshot and the options of one download: the period (plus what is still open from before), the facet filter,
    * the photos made small in the browser, and the sign-off log of the records that are printed.
@@ -6729,8 +6961,9 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     const widened = openFromBefore
       ? addOpenFromBefore(raw, { findings: data.findings, hse_events: data.hseEvents, register_entries: data.registerEntries, inspections: data.inspections } as unknown as Record<string, Array<Record<string, unknown>>>, period.start)
       : raw;
-    const snapshot = filterPeriodSnapshot(widened, periodFilter);
-    const extra: Partial<PeriodReportOptions> = { signatures: withSignatures };
+    // One scope for the preview, the PDF, the Word file, the workbook and the published version (V5-11).
+    const snapshot = scopeReportSnapshot(filterPeriodSnapshot(widened, periodFilter), reportScope);
+    const extra: Partial<PeriodReportOptions> = { signatures: withSignatures, filtersText: reportFilterText };
     if (heavy && photoMode !== "none" && activeTopics.includes("photos")) {
       const { loadReportPhotos } = await import("@/lib/reports/report-photos");
       const loaded = await loadReportPhotos(client, snapshot.visual_captures, photoMode);
@@ -6774,7 +7007,11 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     if (settings.reportChoice) setReportChoice(settings.reportChoice);
     if (Array.isArray(settings.forms)) setIncludedClientOptions(settings.forms);
     if (settings.label) setPeriodLabel(settings.label);
-    if (settings.filter) setPeriodFilter(settings.filter as SpecFacetFilter);
+    if (settings.filter) {
+      const { scope, ...facets } = settings.filter as Record<string, unknown> & { scope?: typeof reportScope };
+      setPeriodFilter(facets as SpecFacetFilter);
+      setReportScope({ building: "", level: "", contractor: "", state: "all", ...(scope ?? {}) });
+    }
     if (settings.photoMode) setPhotoMode(settings.photoMode as ReportPhotoMode);
     if (typeof settings.signatures === "boolean") setWithSignatures(settings.signatures);
     if (typeof settings.signoffLog === "boolean") setWithSignoffLog(settings.signoffLog);
@@ -6914,6 +7151,20 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
         />
       ) : null}
       {reportView === "create" ? (
+        <ReportTemplatesPanel
+          client={client}
+          projectId={projectId}
+          today={today}
+          filters={{ ...(periodFilter as Record<string, string | string[]>), ...Object.fromEntries(Object.entries(reportScope).filter(([key, value]) => value && !(key === "state" && value === "all"))) }}
+          forms={includedClientOptions}
+          records={reportRecordOptions(data)}
+          clientParties={parties.filter((party) => party.type === "client").map((party) => ({ id: party.id, name: party.name }))}
+          canIssue
+          canPublish
+        />
+      ) : null}
+      {reportView === "create" ? <ReportSettingsAdmin client={client} projectId={projectId} /> : null}
+      {reportView === "create" ? (
         <section className="period-report-card ui-panel">
           <div className="period-report-copy"><h2>{text("Choose what the client needs", "Kies wat de klant nodig heeft")}</h2></div>
           <div className="period-report-types" role="radiogroup" aria-label={text("Report type", "Rapporttype")}>{reportChoices.map((choice) => <button className={reportChoice === choice.id ? "active" : ""} type="button" role="radio" aria-checked={reportChoice === choice.id} onClick={() => chooseReportType(choice.id)} key={choice.id}><strong>{choice.title}</strong><span>{choice.sections.length} {text("automatic sections", "automatische onderdelen")}</span></button>)}</div>
@@ -6964,13 +7215,63 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={period.end} min={period.start} max={today} onChange={(event) => { setPeriod({ ...period, end: event.target.value }); setPeriodLabel(text("Period supervision report", "Supervisierapport over periode")); setPeriodPreset("custom"); }} /></label>
           {/* Reporting filters of the specification: discipline, type / category, status and priority. */}
           <SpecFacetFilterBar id="period-report-facets" facets={periodFacets} value={periodFilter} onChange={setPeriodFilter} />
+          <div className="form-grid-2 report-scope-filters" data-report-scope>
+            <label className="form-field"><span>{text("Building / area", "Gebouw / zone")}</span>
+              <select value={reportScope.building} onChange={(event) => setReportScope({ ...reportScope, building: event.target.value, level: "" })}>
+                <option value="">{text("All buildings", "Alle gebouwen")}</option>
+                {buildings.map((building) => <option key={building.id} value={building.id}>{building.name}</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Level", "Niveau")}</span>
+              <select value={reportScope.level} onChange={(event) => setReportScope({ ...reportScope, level: event.target.value })}>
+                <option value="">{reportLevels.length ? text("All levels", "Alle niveaus") : text("No levels in the Location Register", "Geen niveaus in het locatieregister")}</option>
+                {reportLevels.map((node) => <option key={node.id} value={node.id}>{node.code} {node.name}</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Contractor / company", "Aannemer / bedrijf")}</span>
+              <select value={reportScope.contractor} onChange={(event) => setReportScope({ ...reportScope, contractor: event.target.value })}>
+                <option value="">{text("All companies", "Alle bedrijven")}</option>
+                {parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Open / closed", "Open / gesloten")}</span>
+              <select value={reportScope.state} onChange={(event) => setReportScope({ ...reportScope, state: event.target.value as typeof reportScope.state })}>
+                <option value="all">{text("All", "Alle")}</option>
+                <option value="open">{text("Open", "Open")}</option>
+                <option value="closed">{text("Closed", "Gesloten")}</option>
+              </select>
+            </label>
+          </div>
+          {/* Word §11.1 "Output: preview on screen → PDF or Excel": the same pipeline as the files, without the photos. */}
+          <div className="report-preview" data-report-preview>
+            <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !activeSections.length || !period.start || !period.end || period.end < period.start}
+              onClick={() => run(async () => {
+                const { snapshot, extra } = await prepareReport(false);
+                const lines = (extra.structure?.groups ?? []).flatMap((group) => group.lines).map((line) => ({ code: line.code, title: line.title, status: line.status }));
+                setReportPreview({ counts: reportPreviewCounts(snapshot), lines: lines.slice(0, 200), total: lines.length });
+              }, text("Preview updated.", "Voorbeeld bijgewerkt."))}>{text("Preview", "Voorbeeld")}</button>
+            {reportPreview ? (
+              <div className="report-preview-body" role="region" aria-label={text("Report preview", "Voorbeeld van het rapport")}>
+                <p className="form-helper">{text(`${reportPreview.total} records · ${period.start} – ${period.end}`, `${reportPreview.total} registraties · ${period.start} – ${period.end}`)}{reportFilterText ? ` · ${reportFilterText}` : ""}</p>
+                <ul className="report-preview-counts">
+                  <li>Issues: {reportPreview.counts.issues}</li><li>NCR: {reportPreview.counts.ncr}</li><li>HSE: {reportPreview.counts.hse}</li>
+                  <li>{text("HSE incidents", "HSE-incidenten")}: {reportPreview.counts.hse_incident}</li><li>{text("Inspections", "Inspecties")}: {reportPreview.counts.inspections}</li>
+                  <li>{text("Photos", "Foto's")}: {reportPreview.counts.photos}</li><li>{text("Worker-days", "Mandagen")}: {reportPreview.counts.workforce}</li><li>{text("Open actions", "Open acties")}: {reportPreview.counts.actions}</li>
+                  {Object.entries(reportPreview.counts.registers).map(([type, count]) => <li key={type}>{type.replace(/_/g, " ")}: {count}</li>)}
+                </ul>
+                <ul className="report-preview-lines">
+                  {reportPreview.lines.map((line, index) => <li key={`${line.code}-${index}`}><strong>{line.code}</strong> {line.title}{line.status ? ` · ${line.status}` : ""}</li>)}
+                </ul>
+              </div>
+            ) : null}
+          </div>
           <ReportDownloadButtons
             variant="prominent"
             className="report-create-button"
             disabled={busy || !activeSections.length || !period.start || !period.end || period.end < period.start}
             onDownloadPdf={() => run(async () => { const { snapshot, extra } = await prepareReport(); const { downloadPeriodReportPdf } = await import("@/lib/reports/period-report-pdf"); await downloadPeriodReportPdf(snapshot, { sections: activeSections, topics: activeTopics, reportTitle: `${periodLabel} · ${selectedReport.title}`, headerText: data.settings?.report_header, footerText: data.settings?.report_footer, ...extra }); }, text(`${periodLabel} for ${projectName} downloaded.`, `${periodLabel} voor ${projectName} gedownload.`))}
             onDownloadWord={() => run(async () => { const { snapshot, extra } = await prepareReport(); const { downloadPeriodReportDocx } = await import("@/lib/reports/period-report-docx"); await downloadPeriodReportDocx(snapshot, { sections: activeSections, topics: activeTopics, reportTitle: `${periodLabel} · ${selectedReport.title}`, headerText: data.settings?.report_header, footerText: data.settings?.report_footer, ...extra }); }, text(`${periodLabel} for ${projectName} downloaded as Word.`, `${periodLabel} voor ${projectName} als Word gedownload.`))}
-            onDownloadExcel={() => run(async () => { const { snapshot, extra, excelPhotos } = await prepareReport(); const { periodReportWorkbook } = await import("@/lib/reports/period-report-xlsx.mjs"); const title = `${periodLabel} · ${selectedReport.title}`; const blob = await periodReportWorkbook(snapshot, { title, language, groupBy, detail, responses: extra.structure?.responses ?? [], signoffLog: extra.signoffLog ?? [], photos: excelPhotos, filters: Object.entries(periodFilter ?? {}).filter(([, chosen]) => Array.isArray(chosen) ? chosen.length : Boolean(chosen)).map(([key, chosen]) => `${key}: ${Array.isArray(chosen) ? chosen.join(', ') : String(chosen)}`).join('; ') }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${title.replace(/[^\p{L}\p{N} ._-]+/gu, '-')} ${period.start} ${period.end}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, text("Excel workbook downloaded.", "Excel-werkmap gedownload."))}
+            onDownloadExcel={() => run(async () => { const { snapshot, extra, excelPhotos } = await prepareReport(); const { periodReportWorkbook } = await import("@/lib/reports/period-report-xlsx.mjs"); const title = `${periodLabel} · ${selectedReport.title}`; const blob = await periodReportWorkbook(snapshot, { title, language, groupBy, detail, responses: extra.structure?.responses, signoffLog: extra.signoffLog ?? [], photos: excelPhotos, filters: reportFilterText }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${title.replace(/[^\p{L}\p{N} ._-]+/gu, '-')} ${period.start} ${period.end}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, text("Excel workbook downloaded.", "Excel-werkmap gedownload."))}
           />
           <ReportTemplates client={client} projectId={projectId} current={builderSettings} canEdit={reportPermissions.can("reports.edit")} onApply={applyTemplate} onChanged={setSavedTemplates} />
           <ReportSchedules client={client} projectId={projectId} templates={savedTemplates} people={reportPeople} canEdit={reportPermissions.can("reports.edit")} canPublish={reportPermissions.can("reports.distribute")} />
@@ -7154,7 +7455,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
           <ControlledDocumentList projectId={projectId} entries={externalSubmissions} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={text("Company / owner reviewer", "Reviewer bedrijf / eigenaar")} client={client} run={run} />
         <div className="management-context"><div><span>{text("Current report", "Huidig rapport")}</span><strong>{statusText(reportStatus, text)}</strong></div><div><span>{text("Rooms and areas", "Ruimtes en zones")}</span><strong>{data.locationNodes.length}</strong></div><div><span>{text("Published checklists", "Gepubliceerde checklists")}</span><strong>{data.templates.filter((item) => item.status === "published").length}</strong></div><div><span>{text("Controlled files", "Beheerde bestanden")}</span><strong>{data.files.length}</strong></div></div>
       </section> : null}
-      {section === "information" ? <><ProjectInformationPanel key={projectId} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><CompanyRegister key={`companies-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /></> : null}
+      {section === "information" ? <><ProjectInformationPanel key={projectId} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><CompanyRegister key={`companies-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><PurchaseOrderRegister key={`orders-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("records.create")} /></> : null}
       {section === "specification" && permissions.can("project.configure") ? (
         <SpecConfigurationPanel client={client} projectId={projectId} configuration={data.settings?.spec_configuration} busy={busy} run={run} />
       ) : null}
@@ -7412,4 +7713,20 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
 
 function HistoryColumn({ title, empty, rows }: { title: string; empty: string; rows: React.ReactNode[] }) {
   return <div className="history-column"><h3>{title}</h3>{rows.length ? <ul>{rows.map((row, index) => <li key={index}>{row}</li>)}</ul> : <p>{empty}</p>}</div>;
+}
+
+/** Rapportsjablonen v1.2: the records a per-record report can be made of, by form (§7.4-7.8). */
+function reportRecordOptions(data: OperationSnapshot): ReportRecordOption[] {
+  const incident = new Set(["incident", "near_miss", "stop_work"]);
+  return [
+    ...data.findings.map((finding) => ({ id: finding.id, code: finding.finding_number, title: finding.title, form: finding.finding_type === "ncr" ? "ncr" : "issue" })),
+    ...data.hseEvents.map((event) => ({ id: event.id, code: event.event_number, title: event.title, form: incident.has(event.event_type) ? "hse_incident" : "hse" })),
+    ...data.inspections.map((inspection) => ({ id: inspection.id, code: inspection.inspection_number, title: inspection.title, form: "inspection" })),
+    ...data.registerEntries.map((entry) => ({ id: entry.id, code: entry.entry_number, title: entry.title, form: entry.register_type === "delay_report" ? "delay_report" : entry.register_type === "delivery" ? "delivery" : entry.register_type })),
+    // G08: Photos and Workforce are Single records too. A photo by its Record ID; a workforce record is one day report's
+    // headcount rows together, under its <PROJECT>-WF-<YYYY>-<NNNN> Record ID.
+    ...data.visualCaptures.filter((capture) => capture.capture_number).map((capture) => ({ id: capture.capture_number!, code: capture.capture_number!, title: capture.title, form: "photo" })),
+    ...(data.dayReports ?? []).filter((report) => report.workforce_number && (data.attendance ?? []).some((row) => String(row.day_report_id) === report.id && String(row.entry_type ?? "workforce") === "workforce"))
+      .map((report) => ({ id: report.workforce_number!, code: report.workforce_number!, title: `Workforce ${report.report_date}`, form: "workforce" })),
+  ];
 }

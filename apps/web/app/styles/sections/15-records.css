@@ -4,6 +4,8 @@
 .action-center {
   display: grid;
   gap: var(--space-3);
+  /* One column as wide as the screen: a wide table scrolls in its own box instead of pushing the page sideways. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .action-center-hero {

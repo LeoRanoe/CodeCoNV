@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * Client feedback of 20-11-2026: every field that is typed freely can be dictated, in Dutch and
@@ -44,9 +45,9 @@ async function signIn(page: Page) {
 }
 
 test("a free-text field without its own microphone can be dictated", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='hse']").click();
   // The HSE sheet's Title row has no microphone of its own.
   const field = page.locator("[data-sheet-form='hse'] [data-sheet-slot='title'] input");

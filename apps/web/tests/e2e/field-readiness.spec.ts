@@ -220,7 +220,7 @@ test("desktop workspace exposes every client module through a working destinatio
 });
 
 test("desktop reports show one calm task area at a time and secondary actions are visible", async ({ page }) => {
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator(".mobile-bottom-nav")).toBeHidden();
   await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
 

@@ -1,0 +1,12 @@
+[16/54] [mobile-field] › tests\e2e\word-17-journeys.spec.ts:92:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round
+[17/54] [mobile-field] › tests\e2e\word-17-journeys.spec.ts:169:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision
+[18/54] [mobile-field] › tests\e2e\word-17-journeys.spec.ts:310:1 › F05 photos keep each capture time and original bytes online, offline and after markup
+[34/54] [tablet-field] › tests\e2e\word-17-journeys.spec.ts:92:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round
+[35/54] [tablet-field] › tests\e2e\word-17-journeys.spec.ts:169:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision
+[36/54] [tablet-field] › tests\e2e\word-17-journeys.spec.ts:310:1 › F05 photos keep each capture time and original bytes online, offline and after markup
+[52/54] [desktop-office] › tests\e2e\word-17-journeys.spec.ts:92:1 › 17.1 an NCR is assigned, corrected in the contractor portal, verified and archived with every round
+[53/54] [desktop-office] › tests\e2e\word-17-journeys.spec.ts:169:1 › 17.2 and 17.3 a revised drawing and a Technical Instruction issued against its exact revision
+[54/54] [desktop-office] › tests\e2e\word-17-journeys.spec.ts:310:1 › F05 photos keep each capture time and original bytes online, offline and after markup
+    [desktop-office] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns 
+  52 passed (11.6m)
+exit=1

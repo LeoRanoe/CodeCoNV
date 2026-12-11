@@ -1,3 +1,4 @@
+import { openModule, openSection } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -41,7 +42,7 @@ async function overviewMetric(page: Page, label: string) {
 }
 
 test("overview inspections, photos and open follow-up equal what the other screens list", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Counts do not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Counts do not depend on the viewport.");
   await signIn(page);
 
   const overview = {
@@ -51,7 +52,7 @@ test("overview inspections, photos and open follow-up equal what the other scree
   };
 
   // Workspace tiles.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   const tileCount = async (name: string) => {
     const tile = page.locator("button", { has: page.getByText(name, { exact: true }) }).first();
     const badge = tile.locator("span, em, strong").filter({ hasText: /^\d+$/ }).first();
@@ -62,8 +63,8 @@ test("overview inspections, photos and open follow-up equal what the other scree
   expect(await tileCount("Photos"), "photos: overview vs workspace tile").toBe(overview.photos);
 
   // Action centre, whole project.
-  await page.locator(".sidebar").getByRole("button", { name: "Actions", exact: true }).click();
-  await page.getByRole("tab", { name: /All project work/ }).click();
+  await openModule(page, "Actions");
+  await openSection(page, /All project work/);
   const stillOpen = page.locator(".action-center-summary button", { hasText: "Still open" }).locator("strong");
   await expect(stillOpen).toBeVisible();
   expect(Number(await stillOpen.innerText()), "open work: overview vs action centre").toBe(overview.followUp);

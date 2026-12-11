@@ -5,7 +5,7 @@ import { specServerRules } from "../scripts/generate-spec-server-rules.mjs";
 import { specConditionHolds, specForms, specMissing } from "../lib/forms/spec-forms.ts";
 
 test("F03: the database's form rules are the rules of lib/forms/spec-forms.ts", async () => {
-  const sql = await readFile(new URL("../../../supabase/migrations/202611250009_close_verify_approve_dialog.sql", import.meta.url), "utf8");
+  const sql = await readFile(new URL("../../../supabase/migrations/202611270011_v5_literal_labels.sql", import.meta.url), "utf8");
   const stored = JSON.parse(sql.slice(sql.indexOf("function app_private.spec_form_rules()")).match(/select '(\{.*?\})'::jsonb;\r?\n\$rules\$/s)[1].replace(/''/g, "'"));
   assert.deepEqual(stored, specServerRules());
 });
@@ -13,7 +13,8 @@ test("F03: the database's form rules are the rules of lib/forms/spec-forms.ts", 
 test("F03: the six workbook decisions are server rules", () => {
   const rules = specServerRules();
   assert.ok(rules.change_order.required.includes("change_reason"), "Change Order reason is required");
-  assert.equal(rules.issue.options.responsible_party.length, 10, "Issue has the ten responsible parties");
+  // v5.0 Issue row 13: the company comes from the project's register, so the server holds no fixed list for it.
+  assert.equal(rules.issue.options.responsible_party, undefined, "Issue's responsible party is a register company");
   assert.ok(rules.issue.required.includes("responsible_party"));
   assert.ok(rules.hse.required.includes("action_owner"), "HSE observation has a register Action owner");
   assert.ok(!rules.delay_report.required.includes("evidence") && !rules.delay_report.required.includes("photos"), "PDR evidence stays optional");
@@ -58,4 +59,20 @@ test("F03: the server condition and the form agree on each conditional field", (
       }
     }
   }
+});
+
+test("V5-07: Change Order rows 14 and 16 — two time units, approval status set by the workflow", async () => {
+  const rules = specServerRules();
+  // Excel `Change Order` row 14 column E: Calendar Days | Working Days.
+  assert.deepEqual(rules.change_order.options.time_impact_unit, ["Calendar Days", "Working Days"]);
+  assert.deepEqual(specForms.change_order.find((field) => field.key === "time_impact_unit").options, ["Calendar Days", "Working Days"]);
+  // Row 16 column I: AUTO BAR, read-only; "Not chosen in the form".
+  const approval = specForms.change_order.find((field) => field.key === "approval_status");
+  assert.equal(approval.derived, true);
+  assert.ok(!("approval_status" in rules.change_order.options) && !rules.change_order.required.includes("approval_status"));
+  assert.ok(!specMissing("change_order", {}).includes("Approval status"));
+  // Submitting sets Pending PM Approval; the Project Manager's return sets Returned.
+  const sql = await readFile(new URL("../../../supabase/migrations/202611270001_change_order_v5_status_and_units.sql", import.meta.url), "utf8");
+  assert.match(sql, /'CHANGE-APPROVAL' and p_action in \('submit', 'resubmit'\) then\s+v_decision := jsonb_build_object\('approval_status', 'Pending PM Approval'\)/);
+  assert.match(sql, /'CHANGE-APPROVAL' and p_action = 'return' then\s+v_decision := jsonb_build_object\('approval_status', 'Returned'\)/);
 });

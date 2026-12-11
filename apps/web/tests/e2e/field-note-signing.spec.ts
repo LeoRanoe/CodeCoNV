@@ -31,7 +31,7 @@ async function signIn(page: Page) {
 }
 
 test("saving a field note opens the signing popup; the note can be signed or saved without a signature", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   const card = page.locator(".note-tool-card");
   // No inline signature field any more: the signature is asked for in the popup.

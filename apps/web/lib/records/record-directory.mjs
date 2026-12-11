@@ -11,7 +11,7 @@
  */
 
 import { matchesSpecFacets, recordSpec, specFacets } from "../forms/spec-facets.ts";
-import { pickLinkSpec } from "../forms/link-prefill.mjs";
+import { pickLinkSpec, purchaseOrderLinkSpec } from "../forms/link-prefill.mjs";
 
 /** Bare characters of a code, so "q-2026-0004", "Q20260004" and "q 2026 0004" are one. */
 export function normalizeRecordCode(value) {
@@ -109,6 +109,14 @@ export function buildRecordDirectory(snapshot) {
     found.push(entry("hse", event.id, event.event_number, event.title, event.status, { buildingIds: recordBuildings(event), date: event.occurred_at ?? event.created_at, status: event.status, author: event.signed_by, spec: recordSpec(event), subtype: ["incident", "near_miss"].includes(event.event_type) ? "incident" : "observation", partyId: event.responsible_party_id, responsible: responsibleOf(recordSpec(event)) }));
   }
   for (const register of data.registerEntries ?? []) {
+    // A purchase order of the project register (Materials Delivery row 5) is found by its PO number and fills the delivery.
+    if (register.register_type === "purchase_order") {
+      const spec = recordSpec(register) ?? {};
+      const po = entry("register", register.id, spec.po_number || register.entry_number, [spec.supplier, spec.material_specification].filter(Boolean).join(" · ") || register.title, register.register_type, { date: register.occurred_at, status: register.status, subtype: register.register_type });
+      po.linkSpec = purchaseOrderLinkSpec(register, data.registerEntries);
+      found.push(po);
+      continue;
+    }
     found.push(entry("register", register.id, register.entry_number, register.title, register.register_type, { buildingIds: recordBuildings(register), date: register.occurred_at, status: register.status, author: register.signed_by ?? register.details?.issued_by, spec: recordSpec(register), subtype: register.register_type, partyId: register.responsible_party_id, responsible: responsibleOf(recordSpec(register)) }));
   }
   // F04: Workforce is filed per day report and building (Workspace page 03).
@@ -127,7 +135,7 @@ export function buildRecordDirectory(snapshot) {
   }
   for (const day of workforceDays.values()) {
     const report = reportsById.get(day.reportId);
-    found.push(entry("workforce", day.id, report?.report_number ?? "", `Workforce ${report?.report_date ?? ""}`.trim(), `${day.headcount} · ${day.crews}`, {
+    found.push(entry("workforce", day.id, report?.workforce_number || report?.report_number || "", `Workforce ${report?.report_date ?? ""}`.trim(), `${day.headcount} · ${day.crews}`, {
       buildingIds: day.buildingId ? [day.buildingId] : [], date: report?.report_date ?? day.date, status: day.signedBy ? "signed" : "recorded", author: day.signedBy,
       partyId: day.parties.size === 1 ? [...day.parties][0] : null,
     }));

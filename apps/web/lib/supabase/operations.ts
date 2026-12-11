@@ -359,7 +359,7 @@ export type ReportVersion = {
 export type ReportReview = { id: string; decision: string; comment: string; created_at: string };
 export type ReportSignature = { id: string; report_version_id: string; signer_name: string; signer_role: string; declaration: string; legal_level: string; signed_at: string; signature_image?: string | null };
 export type ReportDistribution = { id: string; recipient_name: string; recipient_address: string; channel: string; status: string; sent_at: string | null };
-export type DayReportSummary = { id: string; report_date: string; report_number: string; status: string; completeness_percent: number; created_at: string; updated_at: string };
+export type DayReportSummary = { id: string; report_date: string; report_number: string; workforce_number?: string | null; status: string; completeness_percent: number; created_at: string; updated_at: string };
 export type BackupRun = {
   id: string;
   /** Null for a whole-organization backup; set when one project was exported on its own. */
@@ -490,7 +490,7 @@ export type DrawingPin = {
   page_number: number;
   x_ratio: number;
   y_ratio: number;
-  linked_record_type: "rfi" | "submittal" | "document" | "observation" | "inspection" | "visual" | "registration";
+  linked_record_type: "rfi" | "submittal" | "document" | "observation" | "inspection" | "visual" | "registration" | "register_entry" | "hse_event";
   linked_record_id: string;
   linked_record_number: string;
   linked_record_title: string;
@@ -499,6 +499,8 @@ export type DrawingPin = {
   created_at: string;
   updated_at?: string;
   version?: number;
+  /** G02 · L3: an area drawn on the page, [[x, y], ...] (0-1); x_ratio/y_ratio is its centre. */
+  area_points?: Array<[number, number]> | null;
 };
 
 export type NormalizedPoint = { x: number; y: number };
@@ -681,6 +683,7 @@ export async function loadProjectOperations(
   organizationId: string,
   reportId?: string | null,
 ): Promise<OperationSnapshot> {
+  const dayReportPage = (columns: string) => pageAll((from, to) => client.from("day_reports").select(columns).eq("project_id", projectId).order("report_date", { ascending: false }).order("id").range(from, to), 5000);
   const [templateResult, libraryResult, inspectionResult, findingResult, findingProgressResult, hseResult, registerResult, boqProgressResult, fileResult, settingsResult, backupResult, locationResult, readinessResult, visualCaptureResult, visualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, dayReportResult, fileLinkResult, dailyWorkResult, recordBuildingResult, attendanceResult] = await Promise.all([
     client.from("checklist_templates").select("id,project_id,module,code,name,description,version_number,status").or(`project_id.is.null,project_id.eq.${projectId}`).order("name"),
     client.from("checklist_library_templates").select("code,module,category,name,description,prompts,sort_order").eq("active", true).order("sort_order"),
@@ -697,11 +700,11 @@ export async function loadProjectOperations(
     client.from("production_readiness_items").select("id,code,category,title,description,owner_hint,blocking,status,evidence,completed_at,sort_order").eq("organization_id", organizationId).order("sort_order"),
     pageAll((from, to) => client.from("visual_captures").select("id,building_id,file_id,location_node_id,day_report_id,capture_type,title,description,location_label,tour_name,tour_order,stack_id,spec,capture_number,captured_at,status,created_at").eq("project_id", projectId).order("captured_at", { ascending: false }).order("id").range(from, to), 10000),
     pageAll((from, to) => client.from("visual_annotations").select("id,capture_id,finding_id,coordinate_mode,x_ratio,y_ratio,yaw,pitch,title,description,severity,disposition,status,created_at").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
-    pageAll((from, to) => client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,linked_record_type,linked_record_id,linked_record_number,linked_record_title,note,status,created_at,updated_at,version").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,linked_record_type,linked_record_id,linked_record_number,linked_record_title,note,status,created_at,updated_at,version,area_points").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("drawing_markups").select("id,drawing_file_id,page_number,markup_type,geometry,color,stroke_width,text_content,status,created_at").eq("project_id", projectId).order("created_at").order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("media_folders").select("id,building_id,parent_id,name,folder_type,status,created_at").eq("project_id", projectId).eq("status", "active").order("name").order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("external_share_links").select("id,organization_id,project_id,building_id,source_type,source_id,source_number,title,summary,source_file_id,expires_at,revoked_at,view_count,last_viewed_at,created_by,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
-    pageAll((from, to) => client.from("day_reports").select("id,report_date,report_number,status,completeness_percent,created_at,updated_at").eq("project_id", projectId).order("report_date", { ascending: false }).order("id").range(from, to), 5000),
+    dayReportPage("id,report_date,report_number,status,completeness_percent,created_at,updated_at,workforce_number"),
     pageAll((from, to) => client.from("file_links").select("id,file_id,record_type,record_id,relationship,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 50000),
     pageAll((from, to) => client.from("day_closeouts").select("id,building_id,day_report_id,day_summary,work_ongoing,work_performed,progress_percent,delay_cause,delay_hours,delay_reason,contractor_company,contractor_signed_by,contractor_signed_at,contractor_signature_image,signed_by,signed_at,signature_image,tomorrow_plan,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("record_buildings").select("record_type,record_id,building_id").eq("project_id", projectId).order("id").range(from, to), 50000),
@@ -796,7 +799,11 @@ export async function loadProjectOperations(
   const compatibleSettingsResult = legacySettingsSchema
     ? await client.from("project_settings").select("id,project_id,report_prefix,default_language,max_file_size_mb,notification_lead_hours,email_notifications_enabled,push_notifications_enabled,retention_days,branding,modules,signing_workflow").eq("project_id", projectId).maybeSingle()
     : settingsResult;
-  [templateResult, libraryResult, compatibleInspectionResult, findingResult, findingProgressResult, compatibleHseResult, compatibleRegisterResult, compatibleBoqProgressResult, compatibleFileResult, compatibleSettingsResult, compatibleBackupResult, locationResult, readinessResult, compatibleVisualCaptureResult, compatibleVisualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, dayReportResult].forEach((result) => fail(result.error));
+  // V5-02: the Workforce Record ID arrived with migration 202611270003.
+  const compatibleDayReportResult = schemaFeatureMissing(dayReportResult.error, ["workforce_number"])
+    ? await dayReportPage("id,report_date,report_number,status,completeness_percent,created_at,updated_at")
+    : dayReportResult;
+  [templateResult, libraryResult, compatibleInspectionResult, findingResult, findingProgressResult, compatibleHseResult, compatibleRegisterResult, compatibleBoqProgressResult, compatibleFileResult, compatibleSettingsResult, compatibleBackupResult, locationResult, readinessResult, compatibleVisualCaptureResult, compatibleVisualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, compatibleDayReportResult].forEach((result) => fail(result.error));
   const templateRows = (templateResult.data ?? []) as Omit<ChecklistTemplate, "items">[];
   const itemResult = templateRows.length
     ? await client.from("checklist_items").select("id,template_id,section,prompt,response_type,required,sort_order,unit,minimum_value,maximum_value,failure_severity,guidance").in("template_id", templateRows.map((template) => template.id)).order("sort_order")
@@ -898,7 +905,7 @@ export async function loadProjectOperations(
     reportReviews: (reportFilters[1]?.data ?? []) as ReportReview[],
     reportSignatures: (signatureResult?.data ?? []) as ReportSignature[],
     reportDistributions: (reportFilters[3]?.data ?? []) as ReportDistribution[],
-    dayReports: (dayReportResult.data ?? []) as DayReportSummary[],
+    dayReports: (compatibleDayReportResult.data ?? []) as unknown as DayReportSummary[],
     locationNodes: (locationResult.data ?? []) as LocationNode[],
     productionReadiness: (readinessResult.data ?? []) as ProductionReadinessItem[],
     visualCaptures: [...storedVisualCaptureRows, ...historicalImageCaptures],
@@ -917,8 +924,15 @@ export async function loadProjectOperations(
 /** The signed spec compliance checks that can still need follow-up (Word chapter 9, last row of the table). */
 async function loadComplianceChecksForActions(client: SupabaseClient, projectId: string) {
   const result = await client.from("spec_compliance_checks")
-    .select("id,check_number,subject_kind,subject_file_id,subject_record_id,subject_label,requirement_label,clause,overall_result,signed_by,signed_at,follow_up_finding_id")
+    .select("id,check_number,subject_kind,subject_file_id,subject_record_id,subject_label,requirement_label,clause,overall_result,signed_by,signed_at,follow_up_finding_id,follow_up_kind,resolved_at")
     .eq("project_id", projectId).order("signed_at", { ascending: false }).limit(200);
+  // A database before migration 202611270009 has no follow-up columns yet.
+  if (result.error && /follow_up_kind|resolved_at/.test(result.error.message ?? "")) {
+    const older = await client.from("spec_compliance_checks")
+      .select("id,check_number,subject_kind,subject_file_id,subject_record_id,subject_label,requirement_label,clause,overall_result,signed_by,signed_at,follow_up_finding_id")
+      .eq("project_id", projectId).order("signed_at", { ascending: false }).limit(200);
+    return older.error ? [] : ((older.data ?? []) as Array<Record<string, unknown>>);
+  }
   // A role that may not read the checks simply has none in its list.
   return result.error ? [] : ((result.data ?? []) as Array<Record<string, unknown>>);
 }
@@ -1067,29 +1081,38 @@ export async function setRecordBuildings(
   return (result.data ?? []) as RecordBuilding[];
 }
 
-export async function startInspection(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; templateId: string; title: string }) {
+export async function startInspection(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; templateId: string; title: string; spec?: Record<string, unknown> }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
-  let result = await client.rpc("start_project_inspection", {
+  // One key for every attempt below, so a retry or an older signature never starts a second inspection.
+  const idempotencyKey = `inspection:${crypto.randomUUID()}`;
+  const base = {
     p_project_id: input.projectId,
     p_building_id: input.buildingId,
     p_day_report_id: reportId,
     p_template_id: input.templateId,
     p_title: input.title,
-    p_idempotency_key: `inspection:${crypto.randomUUID()}`,
-    p_location_node_id: input.locationNodeId || null,
-  });
+    p_idempotency_key: idempotencyKey,
+  };
+  // V5-06: the classification of card 1 is checked and stored by the server with the start, together with
+  // the checklist revision (migration 202611270004).
+  let storedWithStart = Boolean(input.spec);
+  let result = input.spec
+    ? await client.rpc("start_project_inspection", { ...base, p_location_node_id: input.locationNodeId || null, p_spec: input.spec })
+    : await client.rpc("start_project_inspection", { ...base, p_location_node_id: input.locationNodeId || null });
+  if (input.spec && rpcSignatureMissing(result.error, "start_project_inspection")) {
+    storedWithStart = false;
+    result = await client.rpc("start_project_inspection", { ...base, p_location_node_id: input.locationNodeId || null });
+  }
   if (rpcSignatureMissing(result.error, "start_project_inspection")) {
-    result = await client.rpc("start_project_inspection", {
-      p_project_id: input.projectId,
-      p_building_id: input.buildingId,
-      p_day_report_id: reportId,
-      p_template_id: input.templateId,
-      p_title: input.title,
-      p_idempotency_key: `inspection:${crypto.randomUUID()}`,
-    });
+    result = await client.rpc("start_project_inspection", base);
   }
   fail(result.error);
-  const created = { ...(result.data as Inspection), location_node_id: (result.data as Inspection).location_node_id ?? input.locationNodeId ?? null };
+  let created = { ...(result.data as Inspection), location_node_id: (result.data as Inspection).location_node_id ?? input.locationNodeId ?? null };
+  // An older database: the form values follow in a second write, as before.
+  if (input.spec && !storedWithStart) {
+    await updateInspectionSpec(client, created.id, input.spec);
+    created = { ...created, spec: input.spec } as Inspection;
+  }
   await setRecordBuildings(client, { projectId: input.projectId, recordType: "inspection", recordId: created.id, buildingIds: input.buildingIds ?? [input.buildingId] });
   return { ...created, building_ids: input.buildingIds ?? [input.buildingId] };
 }
@@ -2265,6 +2288,62 @@ export async function createDrawingPin(client: SupabaseClient, input: {
   });
   fail(result.error);
   return result.data as DrawingPin;
+}
+
+/**
+ * V5-03 · Form Steps & Location L3/L4: a form record keeps one active pin, on the drawing revision that was chosen.
+ * The same spot again changes nothing (a retry or a second save); a new spot on the same page moves the pin; another
+ * drawing, page or "no pin" voids the old one, so its history stays.
+ */
+export async function saveRecordDrawingPin(client: SupabaseClient, input: {
+  recordType: "observation" | "inspection" | "register_entry" | "hse_event";
+  recordId: string;
+  location: { fileId: string; pageNumber: number; xRatio: number; yRatio: number; area?: Array<[number, number]> } | null;
+  pins: DrawingPin[];
+}) {
+  const active = input.pins.filter((pin) => pin.linked_record_type === input.recordType && pin.linked_record_id === input.recordId && pin.status === "active");
+  const location = input.location;
+  const same = location ? active.find((pin) => pin.drawing_file_id === location.fileId && pin.page_number === location.pageNumber) : undefined;
+  for (const pin of active) {
+    if (pin === same) continue;
+    await voidDrawingPin(client, { pinId: pin.id, reason: location ? "The record was placed on another drawing or page" : "The pin was removed from the record" });
+  }
+  if (!location) return null;
+  const area = location.area?.length && location.area.length >= 3 ? location.area : null;
+  const sameArea = (pin: DrawingPin) => JSON.stringify(pin.area_points ?? null) === JSON.stringify(area);
+  // G02: the area is stored with the pin; its centre is the pin (set by the database from the corners).
+  const withArea = async (pin: DrawingPin) => (sameArea(pin) ? pin : setDrawingPinArea(client, { pinId: pin.id, points: area }));
+  if (same) {
+    if (Math.abs(same.x_ratio - location.xRatio) < 1e-6 && Math.abs(same.y_ratio - location.yRatio) < 1e-6 && sameArea(same)) return same;
+    if (area) return withArea(same);
+    const moved = await moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
+    return withArea(moved);
+  }
+  const created = await createDrawingPin(client, {
+    drawingFileId: location.fileId,
+    pageNumber: location.pageNumber,
+    xRatio: location.xRatio,
+    yRatio: location.yRatio,
+    linkedRecordType: input.recordType,
+    linkedRecordId: input.recordId,
+    idempotencyKey: `record-pin:${input.recordType}:${input.recordId}:${location.fileId}:${location.pageNumber}:${location.xRatio.toFixed(6)}:${location.yRatio.toFixed(6)}`.slice(0, 200),
+  });
+  return area ? withArea(created) : created;
+}
+
+/** G02: gives a pin its area (or none); the database checks the corners and puts the pin at their centre. */
+export async function setDrawingPinArea(client: SupabaseClient, input: { pinId: string; points: Array<[number, number]> | null }) {
+  const result = await client.rpc("set_drawing_pin_area", { p_pin_id: input.pinId, p_points: input.points });
+  fail(result.error);
+  return result.data as DrawingPin;
+}
+
+/** The location a record's active pin gives back to its form (Form Steps & Location L4). */
+export function recordPinLocation(pins: DrawingPin[], files: FileRecord[], recordType: DrawingPin["linked_record_type"], recordId: string) {
+  const pin = pins.find((item) => item.linked_record_type === recordType && item.linked_record_id === recordId && item.status === "active");
+  if (!pin) return null;
+  const file = files.find((item) => item.id === pin.drawing_file_id);
+  return { fileId: pin.drawing_file_id, fileName: file?.original_name ?? pin.linked_record_number, pageNumber: pin.page_number, xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio), ...(pin.area_points?.length ? { area: pin.area_points } : {}) };
 }
 
 export async function moveDrawingPin(client: SupabaseClient, input: { pinId: string; xRatio: number; yRatio: number }) {

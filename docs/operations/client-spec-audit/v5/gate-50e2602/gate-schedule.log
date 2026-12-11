@@ -1,0 +1,9 @@
+✔ §2 schedules: workday 18:00 and Monday 08:00, PDF + Word per recipient, idempotent, retry, no external service (6381.3865ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6471.2347

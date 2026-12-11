@@ -24,6 +24,18 @@ test.skip(!configured, "Two fixture accounts are required (tests/e2e/seed-local-
 type StoreDump = Record<string, Array<{ id: string; ownerUserId?: string; title?: string }>>;
 
 async function dumpOfflineStores(page: Page): Promise<StoreDump> {
+  // The service worker that takes over reloads the page once (providers.tsx); a read caught by that reload is retried.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await readOfflineStores(page);
+    } catch (error) {
+      if (attempt >= 2 || !/Execution context was destroyed/.test(String(error))) throw error;
+      await page.waitForLoadState("load");
+    }
+  }
+}
+
+async function readOfflineStores(page: Page): Promise<StoreDump> {
   return page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("codeco-field-v1");
@@ -66,6 +78,13 @@ async function openProject(page: Page, name: string) {
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
 }
 
+/** Signs out from the sidebar, or on a phone or tablet from the bottom bar's "More" sheet. */
+async function clickSignOut(page: Page) {
+  const bottom = page.locator(".mobile-bottom-nav");
+  if (await bottom.isVisible()) await bottom.getByRole("button", { name: /^(More|Meer)$/ }).click();
+  await page.getByRole("button", { name: /Sign out|afmelden/i }).filter({ visible: true }).first().click();
+}
+
 async function downloadEverything(page: Page) {
   await page.getByRole("button", { name: /Offline availability|Offline beschikbaarheid/ }).click();
   await page.getByRole("button", { name: /Make everything available offline|Alles offline beschikbaar maken|Update offline copy|Offline kopie bijwerken/ }).click();
@@ -77,7 +96,7 @@ async function downloadEverything(page: Page) {
 
 test("a second account on the same device cannot read the first account's offline data", async ({ page }, testInfo) => {
   test.setTimeout(300_000);
-  test.skip(testInfo.project.name !== "desktop-office", "Storage behaviour is identical on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Storage behaviour is identical on every viewport.");
 
   await signIn(page, emailA!, passwordA!);
   await openProject(page, projectA);
@@ -117,7 +136,7 @@ test("a second account on the same device cannot read the first account's offlin
   });
 
   // Signing out with unsent work asks first, and keeping the work is the default action.
-  await page.getByRole("button", { name: /Sign out|afmelden/i }).first().click();
+  await clickSignOut(page);
   await expect(page.getByRole("alertdialog", { name: /unsent work|niet-verstuurd werk/i })).toBeVisible();
   await page.getByRole("button", { name: /Keep work and sign out|Werk bewaren en afmelden/ }).click();
   await expect(page.locator(".access-form")).toBeVisible();
@@ -159,10 +178,10 @@ test("a second account on the same device cannot read the first account's offlin
   await page.keyboard.press("Escape");
 
   // A signs back in: the unsent work is A's again, and A may discard it explicitly.
-  await page.getByRole("button", { name: /Sign out|afmelden/i }).first().click();
+  await clickSignOut(page);
   await expect(page.locator(".access-form")).toBeVisible();
   await signIn(page, emailA!, passwordA!);
-  await page.getByRole("button", { name: /Sign out|afmelden/i }).first().click();
+  await clickSignOut(page);
   await page.getByRole("button", { name: /Discard unsent work|Niet-verstuurd werk weggooien/ }).click();
   await page.getByRole("button", { name: /Delete and sign out|Verwijderen en afmelden/ }).click();
   await expect(page.locator(".access-form")).toBeVisible();

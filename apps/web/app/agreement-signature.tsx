@@ -102,7 +102,10 @@ export function agreementSummaryLine(
     : [];
   const first = details?.signed_by_first ? String(details.signed_by_first) : "";
   const second = details?.signed_by_second ? String(details.signed_by_second) : "";
-  const signed = [first, second].filter(Boolean);
+  // Agreements Made v5 (mockup 15): the contractor's and the client representative's acknowledgements.
+  const contractor = details?.contractor_signature_image && details?.contractor_signed_by ? String(details.contractor_signed_by) : "";
+  const clientRep = details?.client_signature_image && details?.client_signed_by ? String(details.client_signed_by) : "";
+  const signed = [first, second, contractor, clientRep].filter(Boolean);
   const between = parties.length ? `${text("between", "tussen")} ${parties.join(` ${text("and", "en")} `)}` : "";
   const signature = !signed.length
     ? text("not signed", "niet ondertekend")

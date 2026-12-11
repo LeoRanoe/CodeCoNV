@@ -100,7 +100,8 @@ test("Materials Delivery uses its own groups, dependent categories, and units", 
   assert.deepEqual(fieldOptions(unit, {}).map(({ value }) => value), approvedUnits);
   assert.deepEqual(projectList("units").map(({ value }) => value), approvedUnits);
   assert.ok(specMissing("delivery", { delivery_status: "Scheduled" }).includes("Planned delivery date/time"));
-  assert.ok(specMissing("delivery", { inspection_result: "Accepted", stored_on_site: "yes" }).includes("Storage location"));
+  // Excel v5.0 row 16 "Storage location · No · If accepted and stored": optional (round 4, mockup 08).
+  assert.ok(!specMissing("delivery", { inspection_result: "Accepted", stored_on_site: "yes" }).includes("Storage location"));
 });
 
 test("stored values keep only the form's own fields and read back as labelled facts", () => {
@@ -174,15 +175,24 @@ test("works: crossing midnight, quantity N/A, secondary discipline and the locat
   assert.equal(cleanSpecValues("works_ongoing", { ...base, crosses_midnight: "yes" }).crosses_midnight, "yes");
   assert.ok(specMissing("works_completed", {}).includes("Quantity completed"));
   assert.ok(!specMissing("works_completed", { quantity_na: "yes" }).includes("Quantity completed"));
-  assert.ok(specForms.works_ongoing.some((field) => field.key === "secondary_discipline"));
+  // WO-H137 / WC-H170: no second discipline on a new record (Excel v5.0 and mockups 02 / 03); an older value stays readable.
+  for (const form of ["works_ongoing", "works_completed"]) {
+    const second = specForms[form].find((field) => field.key === "secondary_discipline");
+    assert.equal(second.visible({}), false);
+    assert.equal(second.visible({ secondary_discipline: "Finishes" }), true);
+  }
   assert.ok(specMissing("works_ongoing", {}).includes("Building / area"));
   assert.ok(specForms.works_completed.find((field) => field.key === "completed_items").hint.en.includes("Photo evidence is recommended"));
 });
 
-test("risk rating: the approved matrix calculates it, otherwise a controlled rating is chosen", () => {
+test("risk rating: calculated from likelihood × severity (Risk & Severity Scales), or the project's approved matrix", () => {
   const values = { risk_likelihood: "Likely", risk_severity: "Major" };
-  assert.ok(specMissing("hse", values).includes("Risk rating"));
-  assert.equal(matrixRating(values, null), "");
+  // 4 × 4 = 16: High (10-16); the sheet's other bands.
+  assert.equal(matrixRating(values, null), "High");
+  assert.equal(matrixRating({ risk_likelihood: "Rare", risk_severity: "Major" }, null), "Low");
+  assert.equal(matrixRating({ risk_likelihood: "Possible", risk_severity: "Moderate" }, null), "Medium");
+  assert.equal(matrixRating({ risk_likelihood: "Almost Certain", risk_severity: "Major" }, null), "Critical");
+  assert.equal(matrixRating({ risk_likelihood: "Likely" }, null), "");
   const config = { risk_matrix: { enabled: true, cells: { "Likely|Major": "High" } } };
   assert.equal(matrixRating(values, config), "High");
   assert.equal(cleanSpecValues("hse", values, config).risk_rating, "High");
@@ -301,6 +311,8 @@ test("every Workspace form is its workbook sheet, row by row", () => {
     // Works place "Building / area" with the screen's own building and location picker.
     for (const field of specForms[form]) {
       if (field.key === "building_area" && form.startsWith("works_")) continue;
+      // Change Order row 16 "Approval status" is an AUTO BAR item (mockup 11), not a row of a card.
+      if (field.key === "approval_status" && form === "change_order") continue;
       assert.ok(keys.includes(field.key), `${form}: ${field.key} stands in the sheet order`);
     }
   }
@@ -315,9 +327,36 @@ test("every Workspace form is its workbook sheet, row by row", () => {
   assert.equal(order("works_completed")[0], "based_on", "Works completed opens with its Work card");
   // Literal labels and lists of the sheets (checked 20-11-2026).
   const field = (form, key) => specForms[form].find((item) => item.key === key);
-  assert.deepEqual(field("issue", "responsible_party").options, ["Client", "Consultant", "Main Contractor", "Subcontractor", "Supplier", "Utility Provider", "Authority", "Weather", "Shared", "Undetermined"]);
+  // Issue row 13 (v5.0): the Project Company Register, no typed company names; row 13.1 the person, max 100.
+  assert.equal(field("issue", "responsible_party").kind, "person");
+  assert.deepEqual(field("issue", "responsible_party").people, { users: false, closed: true });
   assert.equal(field("issue", "responsible_party").required, true);
-  assert.equal(field("issue", "discipline").label.en, "Discipline / work package");
+  assert.equal(field("issue", "responsible_person").kind, "text");
+  assert.equal(field("issue", "responsible_person").maxLength, 100);
+  assert.equal(field("issue", "responsible_person").required, undefined);
+  // Project Delay Report row 10: the same register, with the sheet's answers for a delay nobody is to blame for yet.
+  assert.deepEqual(field("delay_report", "responsible_party").people, { users: false, closed: true, extra: ["Weather", "Shared", "Undetermined"] });
+  // Issue row 11 and Inspections row 9 (v5.0) say "Discipline"; NCR row 10 says "Discipline / work package".
+  assert.equal(field("issue", "discipline").label.en, "Discipline");
+  assert.equal(field("inspection", "discipline").label.en, "Discipline");
+  assert.equal(field("inspection", "discipline").followsLink, "related_record");
+  // Issue row 11: the category's fixed discipline is locked; a category without one leaves the field open.
+  assert.equal(field("issue", "discipline").lockedWhen.test({ issue_category: "Concrete Works" }), true);
+  assert.equal(field("issue", "discipline").lockedWhen.test({ issue_category: "Design Clash" }), false);
+  // Column I "auto-filled, read-only": NCR row 10 follows the related inspection; Works Completed rows 4, 5, 10, 13
+  // follow the Works Ongoing record while it gives them.
+  assert.equal(field("ncr", "discipline").followsLink, "related_inspection");
+  for (const key of ["discipline", "activity", "quantity_unit", "crew"]) {
+    const locked = field("works_completed", key).lockedWhen;
+    assert.equal(locked.test({ based_on: "WO-1", [key]: key === "crew" ? ["Crew A"] : "x" }), true, key);
+    assert.equal(locked.test({ [key]: "x" }), false, `${key} is chosen by hand without a Works Ongoing record`);
+    assert.equal(locked.test({ based_on: "WO-1" }), false, `${key} stays open when the record does not give it`);
+  }
+  // Works Ongoing rows 9-10: the literal labels; the unit of column C follows the input.
+  assert.equal(field("works_ongoing", "rainfall").label.en, "Rainfall");
+  assert.equal(field("works_ongoing", "rainfall").unit.en, "mm");
+  assert.equal(field("works_ongoing", "weather_hours_lost").label.en, "Working time lost due to weather");
+  assert.equal(field("works_ongoing", "weather_hours_lost").unit.en, "hours");
   assert.equal(field("ncr", "discipline").label.en, "Discipline / work package");
   assert.equal(field("technical_instruction", "discipline").label.en, "Discipline");
   assert.equal(field("lessons_learned", "discipline").label.en, "Discipline");
@@ -326,26 +365,27 @@ test("every Workspace form is its workbook sheet, row by row", () => {
   assert.equal(field("delay_report", "related_record"), undefined);
 });
 
-test("F07: each activity's guide prompts are answered, stored with the prompt, reopened and cleared on a new activity", async () => {
+test("F07: each activity's technical fields are answered, stored with the field, reopened and cleared on a new activity", async () => {
   const { activityPrompts, cleanSpecValues, rowsFor, setSpecValue, specFacts, specForms, activitiesFor } = await import("../lib/forms/spec-forms.ts");
   const { workDisciplines } = await import("../lib/forms/spec-catalogue.ts");
   const activities = workDisciplines.flatMap((name) => activitiesFor(name).map((activity) => ({ name, activity })));
   assert.equal(activities.length, 159, "all 159 guide rows");
+  // Excel v5.0 Technical Prompts: 56 activities have technical fields; the others none (tests/technical-prompts.test.mjs).
+  assert.equal(activities.filter(({ name, activity }) => activityPrompts({ discipline: name, activity: activity.value }).length).length, 56);
   for (const { name, activity } of activities) {
     const prompts = activityPrompts({ discipline: name, activity: activity.value });
-    assert.ok(prompts.length >= 4, `${activity.value} has its prompts`);
-    assert.ok(prompts.every((prompt) => !/quantity and unit/i.test(prompt)), "the quantity prompt is the Quantity field");
+    assert.ok(prompts.every((prompt) => !/quantity and unit|do not force/i.test(prompt)), "the main form's quantity and the guidance are not asked");
   }
   for (const form of ["works_ongoing", "works_completed"]) {
     const field = specForms[form].find((item) => item.key === "activity_answers");
-    let values = { discipline: "Surveying & Setting Out", activity: "Building / Grid Setting Out" };
+    let values = { discipline: "Earthworks & Ground Improvement", activity: "Bulk Excavation" };
     const [first] = rowsFor(field, values);
     assert.equal(first.step, activityPrompts(values)[0]);
-    values = { ...values, activity_answers: [{ step: first.step, answer: "Grid lines A-D" }] };
+    values = { ...values, activity_answers: [{ step: first.step, answer: "2.4" }] };
     const stored = cleanSpecValues(form, values);
-    assert.deepEqual(stored.activity_answers, [{ step: first.step, answer: "Grid lines A-D" }], `${form} stores only answered prompts`);
-    assert.ok(specFacts(form, stored).some(([label, text]) => label === "Activity details" && text.includes("Grid lines A-D")), "reopened and printed");
-    const changed = setSpecValue(form, stored, "activity", "Topographic Survey");
+    assert.deepEqual(stored.activity_answers, [{ step: first.step, answer: "2.4" }], `${form} stores only answered fields`);
+    assert.ok(specFacts(form, stored).some(([label, text]) => label === "Technical details of the activity" && text.includes("2.4")), "reopened and printed");
+    const changed = setSpecValue(form, stored, "activity", "Trench Excavation");
     assert.equal(changed.activity_answers, undefined, `${form}: a new activity clears the answers`);
   }
 });

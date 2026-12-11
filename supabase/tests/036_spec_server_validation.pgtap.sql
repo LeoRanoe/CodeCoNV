@@ -51,7 +51,7 @@ where membership.project_id = (select project_id from ids);
 
 
 create temporary table co_spec on commit drop as select jsonb_build_object(
-  '_rules', '1', 'request_date', '2026-11-23', 'change_type', 'Scope Change', 'change_category', 'Addition of Work',
+  '_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'request_date', '2026-11-23', 'change_type', 'Scope Change', 'change_category', 'Addition of Work',
   'change_reason', 'Client Request', 'originator', 'Lena Lead', 'cost_currency', 'SRD', 'cost_impact', '1000',
   'time_impact', '2', 'time_impact_unit', 'Working Days', 'approval_status', 'Draft', 'instruction_to_proceed', 'Not Issued') as spec;
 grant select on co_spec to authenticated;
@@ -78,25 +78,26 @@ select throws_ok(
   $$update public.project_register_entries set details = jsonb_set(details, '{spec,time_impact_unit}', '"Fortnights"') where entry_number = 'CO-36-1'$$,
   '22023', null, 'a value outside a fixed list is refused');
 
--- Workbook decision: the ten Issue responsible parties.
+-- v5.0 Issue row 13: a company of the project's register, not a typed name (059 covers the register check itself).
 select throws_ok(
   $$insert into public.findings (organization_id, project_id, building_id, finding_number, finding_type, title, description, severity, priority, status, created_by, idempotency_key, issue_management)
     select organization_id, project_id, building_id, 'ISS-36-1', 'deficiency', 'Loose rebar', 'Loose rebar at grid 4', 'medium', 'normal', 'open', '00000000-0000-0000-0000-0000000036b1', 'is36-finding-0001',
-      jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'identified_at', '2026-11-23T08:00', 'issue_type', 'Quality', 'issue_category', 'Workmanship',
+      jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'identified_at', '2026-11-23T08:00', 'issue_type', 'Quality', 'issue_category', 'Workmanship',
         'responsible_party', 'Supervision', 'priority', 'Medium', 'corrective_action', 'Fix rebar', 'target_date', '2026-11-30')) from ids$$,
-  '22023', null, 'Supervision is not one of the workbook''s responsible parties');
+  '22023', null, 'a typed name that is not a company of the register is refused');
 select lives_ok(
   $$insert into public.findings (organization_id, project_id, building_id, finding_number, finding_type, title, description, severity, priority, status, created_by, idempotency_key, issue_management)
     select organization_id, project_id, building_id, 'ISS-36-2', 'deficiency', 'Loose rebar', 'Loose rebar at grid 4', 'medium', 'normal', 'open', '00000000-0000-0000-0000-0000000036b1', 'is36-finding-0002',
-      jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'identified_at', '2026-11-23T08:00', 'issue_type', 'Quality', 'issue_category', 'Workmanship',
-        'responsible_party', 'Main Contractor', 'priority', 'Medium', 'corrective_action', 'Fix rebar', 'target_date', '2026-11-30')) from ids$$,
-  'Main Contractor is accepted');
+      jsonb_build_object('spec', jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'identified_at', '2026-11-23T08:00', 'issue_type', 'Quality', 'issue_category', 'Workmanship',
+        'responsible_party', 'Contractor A NV', 'responsible_party_ref', 'party:' || (select id from public.parties where code = 'CA' and project_id = ids.project_id),
+        'priority', 'Medium', 'corrective_action', 'Fix rebar', 'target_date', '2026-11-30')) from ids$$,
+  'a company of the register is accepted');
 
 -- Workbook decision: an HSE observation needs its Action owner.
 select throws_ok(
   $$insert into public.hse_events (organization_id, project_id, building_id, event_number, event_type, title, description, severity, occurred_at, idempotency_key, created_by, spec)
     select organization_id, project_id, building_id, 'HSE-36-1', 'unsafe_condition', 'Open edge', 'Open edge at level 2', 'medium', now(), 'hse36-event-0001', '00000000-0000-0000-0000-0000000036b1',
-      jsonb_build_object('_rules', '1', 'observed_at', '2026-11-23T08:00', 'hse_type', 'Safety', 'hse_category', 'Working at Heights', 'potential_consequences', jsonb_build_array('Injury'),
+      jsonb_build_object('_rules', '1', 'exact_location', 'Level 1, grid B-C / 2-3', 'observed_at', '2026-11-23T08:00', 'hse_type', 'Safety', 'hse_category', 'Working at Heights', 'potential_consequences', jsonb_build_array('Injury'),
         'risk_likelihood', 'Possible', 'risk_severity', 'Major', 'risk_rating', 'High', 'corrective_action', 'Install barrier', 'due_date', '2026-11-24') from ids$$,
   '22023', 'The form cannot be saved: Required: Action owner',
   'an HSE observation is refused without an Action owner');

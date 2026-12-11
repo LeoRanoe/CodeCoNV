@@ -109,3 +109,12 @@ test("the export carries the headers and the filtered rows", () => {
   assert.equal(report.rows.length, 1);
   assert.match(formLogCsv(report), /^"NCR no\."/);
 });
+
+test("V5-02: the Workforce log shows the day's WF Record ID, and the day report number only before it existed", () => {
+  const withId = { ...snapshot, dayReports: [{ id: "d1", report_date: "2026-11-23", report_number: "DR-1", workforce_number: "CDC01-WF-2026-0007" }] };
+  const rows = buildFormLog(withId, "workforce").rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].cells.id, "CDC01-WF-2026-0007");
+  assert.equal(rows[0].cells.total, "8");
+  assert.equal(buildFormLog(snapshot, "workforce").rows[0].cells.id, "DR-1");
+});

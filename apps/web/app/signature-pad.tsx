@@ -1,6 +1,6 @@
 "use client";
 
-import { Eraser, PenLine, Undo2, X } from "lucide-react";
+import { Check, Eraser, PenLine, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { strokeLayout, strokePoint } from "@/lib/images/stroke-layout.mjs";
 import { useLanguage } from "@/lib/i18n";
@@ -268,8 +268,17 @@ export function SignatureField({
   disabled = false,
   disabledHint = "",
   party,
+  badge,
+  padLabel,
+  confirmation,
 }: {
   label: string;
+  /** Mockups 05-15: where the party signs, at the right of the card head ("On this tablet"). */
+  badge?: string;
+  /** The text inside the empty signing box ("Signs here, on site"); "Sign now" without it. */
+  padLabel?: string;
+  /** Mockups 05-15, the supervisor's card: the statement the signature confirms, shown under the signer. */
+  confirmation?: string;
   /** Who signs, as the chip of the mockups' sign-off card ("Supervision", "Contractor"). */
   party?: { label: string; tone: "supervision" | "other" };
   declaration: string;
@@ -286,6 +295,9 @@ export function SignatureField({
 }) {
   const { locale, text } = useLanguage();
   const [signing, setSigning] = useState(false);
+  // Mockups 01-15: a Supervision card ends with the statement the signature confirms.
+  const statement = confirmation ?? (party?.tone === "supervision" && !disabled
+    ? text("I confirm the information in this record is correct and complete.", "Ik bevestig dat de gegevens in deze registratie juist en volledig zijn.") : undefined);
   const moment = (stamp: string) => stamp
     ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(stamp))
     : "";
@@ -295,7 +307,10 @@ export function SignatureField({
       <div className="signature-field-copy">
         {party ? <span className={`sheet-role sheet-role--${party.tone} signature-field-party`}>{party.label}</span> : null}
         <strong>{label}</strong>
-        <small>{disabled && disabledHint ? disabledHint : isSigned(value) ? `${value!.name} · ${moment(value!.signedAt)}` : hint ?? declaration}</small>
+        {badge ? <span className="signature-field-badge">{badge}</span> : !isSigned(value) && statement ? <span className="signature-field-badge signature-field-badge--open">{text("Sign now", "Nu ondertekenen")}</span> : null}
+        {statement && !(disabled && disabledHint) ? null : (
+          <small>{disabled && disabledHint ? disabledHint : isSigned(value) ? `${value!.name} · ${moment(value!.signedAt)}` : hint ?? declaration}</small>
+        )}
       </div>
       {isSigned(value) ? (
         <div className="signature-field-proof">
@@ -309,9 +324,18 @@ export function SignatureField({
         </div>
       ) : (
         <button className="ui-button ui-button--secondary ui-button--md signature-open-button" type="button" disabled={disabled} onClick={() => setSigning(true)}>
-          <PenLine size={15} /> {text("Sign now", "Nu ondertekenen")}
+          <PenLine size={15} /> {padLabel ?? text("Sign now", "Nu ondertekenen")}
         </button>
       )}
+      {statement ? (
+        <div className="signature-field-confirm">
+          {isSigned(value) ? <p className="signature-field-signer"><strong>{value!.name}</strong> · {moment(value!.signedAt)}</p> : null}
+          <p className={`signature-field-statement${isSigned(value) ? " is-confirmed" : ""}`}>
+            <span className="signature-field-tick" aria-hidden="true">{isSigned(value) ? <Check size={13} /> : null}</span>
+            {statement}
+          </p>
+        </div>
+      ) : null}
       {signing ? (
         <SignaturePad
           title={label}

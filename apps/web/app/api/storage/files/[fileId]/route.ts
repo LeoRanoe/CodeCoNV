@@ -19,11 +19,6 @@ export async function GET(
   { params }: { params: Promise<{ fileId: string }> },
 ) {
   try {
-    if (!isBlobServerConfigured()) {
-      // The operator's instruction goes to the log; the person who is uploading reads what happens to the file.
-      console.warn("[storage] Geen private Vercel Blob-store gekoppeld aan dit Vercel-project.");
-      return storageJson({ error: "Uploaden is nu niet beschikbaar; je foto blijft op dit apparaat." }, 503);
-    }
     const { fileId } = await params;
     if (!z.uuid().safeParse(fileId).success) return storageJson({ error: "Ongeldig bestand-ID." }, 400);
 
@@ -36,6 +31,28 @@ export async function GET(
       .maybeSingle();
     if (fileResult.error || !fileResult.data) return storageJson({ error: "Het bestand bestaat niet of is niet toegankelijk." }, 404);
     const file = fileResult.data;
+    if (file.storage_provider === "database") {
+      // Rapportsjablonen v1.2: a frozen report issue (Word or PDF). The bytes are read with the same user's rights as the
+      // file row (report_file_contents RLS follows files RLS), so portal and direct links keep the file restrictions.
+      const content = await userClient.from("report_file_contents").select("content").eq("file_id", file.id).maybeSingle();
+      if (content.error || !content.data) return storageJson({ error: "De bestandsinhoud is niet gevonden." }, 404);
+      const bytes = Buffer.from(String(content.data.content).replace(/^\\x/, ""), "hex");
+      const download = new URL(request.url).searchParams.get("download") === "1";
+      return new Response(bytes, {
+        headers: {
+          "cache-control": "private, no-cache",
+          "content-disposition": contentDisposition(file.original_name, download),
+          "content-length": String(bytes.byteLength),
+          "content-type": file.mime_type,
+          "x-content-type-options": "nosniff",
+        },
+      });
+    }
+    if (!isBlobServerConfigured()) {
+      // The operator's instruction goes to the log; the person who is uploading reads what happens to the file.
+      console.warn("[storage] Geen private Vercel Blob-store gekoppeld aan dit Vercel-project.");
+      return storageJson({ error: "Uploaden is nu niet beschikbaar; je foto blijft op dit apparaat." }, 503);
+    }
     if (file.storage_provider !== "vercel_blob" || !file.storage_object_key) {
       return storageJson({ error: "Dit bestand staat niet in de gekoppelde Vercel Blob-store." }, 409);
     }

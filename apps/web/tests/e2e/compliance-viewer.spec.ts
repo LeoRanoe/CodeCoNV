@@ -57,10 +57,10 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   mkdirSync(dir, { recursive: true });
   const stamp = Date.now().toString(36);
   await page.setViewportSize({ width: 1280, height: 900 });
-  const project = await signIn(page);
+  await signIn(page);
 
   // Register the two documents (Project Documents opens on the register).
-  await page.goto(`/supervisie?project=${project}&nav=projectdocs`);
+  await page.locator(".sidebar").getByRole("button", { name: "Project Documents", exact: true }).click();
   const register = page.locator(".document-register");
   const registerDocument = async (title: string, kind: string, lines: string[]) => {
     await register.getByRole("button", { name: "Register document" }).click();
@@ -77,15 +77,27 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   await registerDocument(`Bestek ${stamp}`, "specification", ["Clause 5.2 Concrete", "Concrete strength class minimum 30 MPa", "Reinforcement cover minimum 40 mm", "Slump 80 mm"]);
   await registerDocument(`Datasheet ${stamp}`, "submittal", ["Supplier datasheet", "Concrete strength class 35 MPa", "Reinforcement cover 45 mm", "Slump 70 mm"]);
 
-  await page.goto(`/supervisie?project=${project}&nav=verify`);
-  await page.locator(".section-nav__trigger").first().click();
-  await page.getByRole("tab", { name: /Spec compliance check/i }).first().click();
+  await page.locator(".sidebar").getByRole("button", { name: "Rapid Verify", exact: true }).click();
+  // First screen: two entries with one line of explanation each, and the document search stays reachable.
+  const entries = page.locator(".rapid-entries");
+  await expect(entries.getByRole("button", { name: /Work to verify/ })).toBeVisible();
+  await expect(entries.getByRole("button", { name: /Start spec compliance check/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search project documents" }).first()).toBeVisible();
+  await entries.getByRole("button", { name: /Work to verify/ }).click();
+  await expect(page.getByRole("heading", { name: "Pending verification" })).toBeVisible();
+  const complianceTab = page.getByRole("tab", { name: /Start spec compliance check/i }).first();
+  if (!(await complianceTab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
+  await complianceTab.click();
   const check = page.locator(".spec-compliance");
   await expect(check).toBeVisible();
   const subject = check.getByLabel(/Submittal \/ datasheet to check/);
-  await subject.selectOption(await subject.locator("option", { hasText: `Datasheet ${stamp}` }).first().getAttribute("value") ?? "");
-  const requirement = check.getByLabel(/Bestek \/ specification/);
-  await requirement.selectOption(await requirement.locator("option", { hasText: `Bestek ${stamp}` }).first().getAttribute("value") ?? "");
+  const subjectOption = subject.locator("option", { hasText: `Datasheet ${stamp}` });
+  await expect(subjectOption).toHaveCount(1);
+  await subject.selectOption(await subjectOption.getAttribute("value") ?? "");
+  const requirement = check.getByLabel(/Source: bestek, drawing or BOQ/);
+  const requirementOption = requirement.locator("option", { hasText: `Bestek ${stamp}` });
+  await expect(requirementOption).toHaveCount(1);
+  await requirement.selectOption(await requirementOption.getAttribute("value") ?? "");
   await check.getByLabel(/Section \/ clause/).fill("5.2");
 
   const viewer = page.locator(".compliance-viewer");
@@ -95,6 +107,22 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   const assistant = check.getByRole("button", { name: /assistant|Propose|Suggest/i }).first();
   await assistant.click();
   await expect(check.locator(".spec-compliance-row").first()).toBeVisible({ timeout: 60_000 });
+
+  // Wide screens: the submittal on the left, the bestek on the right (Word 10.1).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const left = await viewer.locator(".compliance-pane--submittal").boundingBox();
+  const right = await viewer.locator(".compliance-pane--bestek").boundingBox();
+  expect(left!.x, "submittal left of the bestek").toBeLessThan(right!.x);
+  // Phone: one document at a time, and the typed comparison survives the switch.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(1000);
+  await check.locator(".spec-compliance-row").first().getByLabel("Comment").fill("kept across the switch");
+  await expect(check.locator(".spec-compliance-row").first().getByLabel("Comment")).toHaveValue("kept across the switch");
+  await check.getByRole("button", { name: "Source (bestek)" }).click();
+  await expect(viewer.locator(".compliance-pane--bestek")).toBeVisible();
+  await expect(viewer.locator(".compliance-pane--submittal")).toBeHidden();
+  await check.getByRole("button", { name: "Submittal", exact: true }).click();
+  await expect(check.locator(".spec-compliance-row").first().getByLabel("Comment")).toHaveValue("kept across the switch");
 
   for (const size of [{ name: "desktop", width: 1280, height: 900 }, { name: "tablet", width: 820, height: 1180 }, { name: "phone", width: 390, height: 844 }]) {
     await page.setViewportSize({ width: size.width, height: size.height });

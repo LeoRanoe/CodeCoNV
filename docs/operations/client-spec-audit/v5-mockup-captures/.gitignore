@@ -1,0 +1,5 @@
+# The other widths are made again by tests/e2e/v5-mockup-captures.spec.ts on every run (checked in captures-report.txt).
+*-1440x900.png
+*-1024x768.png
+*-844x390.png
+*-empty-390x844.png

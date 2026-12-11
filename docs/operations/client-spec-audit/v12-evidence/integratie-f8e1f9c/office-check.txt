@@ -1,0 +1,56 @@
+
+file                                                              app                 opened pages error
+----                                                              ---                 ------ ----- -----
+CDC-2026-014_Actions_2026-11-16_2026-11-22_v1.docx                Microsoft Word 16.0   True     2      
+CDC-2026-014_AGR-2026-0001_v1.docx                                Microsoft Word 16.0   True     2      
+CDC-2026-014_CO-2026-0001_v1.docx                                 Microsoft Word 16.0   True     3      
+CDC-2026-014_CO-Register_2026-11-16_2026-11-22_v1.docx            Microsoft Word 16.0   True     2      
+CDC-2026-014_Contractor-Performance_2026-11-16_2026-11-22_v1.docx Microsoft Word 16.0   True     2      
+CDC-2026-014_Custom-Period_2026-11-16_2026-11-22_v1.docx          Microsoft Word 16.0   True    10      
+CDC-2026-014_Daily-Supervision_2026-11-18_v1.docx                 Microsoft Word 16.0   True     3      
+CDC-2026-014_DEL-2026-0002_v1.docx                                Microsoft Word 16.0   True     2      
+CDC-2026-014_Delay-Analysis_2026-11-16_2026-11-22_v1.docx         Microsoft Word 16.0   True     3      
+CDC-2026-014_Document-Register_2026-11-16_2026-11-22_v1.docx      Microsoft Word 16.0   True     2      
+CDC-2026-014_HSE_2026-11-16_2026-11-22_v1.docx                    Microsoft Word 16.0   True     3      
+CDC-2026-014_INC-2026-0001_v1.docx                                Microsoft Word 16.0   True     3      
+CDC-2026-014_INS-2026-0003_v1.docx                                Microsoft Word 16.0   True     3      
+CDC-2026-014_Inspection-Report_2026-11-16_2026-11-22_v1.docx      Microsoft Word 16.0   True     3      
+CDC-2026-014_ISS-2026-0001_v1.docx                                Microsoft Word 16.0   True     2      
+CDC-2026-014_Materials-Delivery_2026-11-16_2026-11-22_v1.docx     Microsoft Word 16.0   True     3      
+CDC-2026-014_Monthly-Progress_2026-11_v1.docx                     Microsoft Word 16.0   True    22      
+CDC-2026-014_NCR-2026-0001_v1.docx                                Microsoft Word 16.0   True     4      
+CDC-2026-014_NCR-Summary_2026-11-16_2026-11-22_v1.docx            Microsoft Word 16.0   True     3      
+CDC-2026-014_PDR-2026-0002_v1.docx                                Microsoft Word 16.0   True     2      
+CDC-2026-014_Photo-Report_2026-11-16_2026-11-22_v1.docx           Microsoft Word 16.0   True     4      
+CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.docx                Microsoft Word 16.0   True     3      
+CDC-2026-014_TI-2026-0001_v1.docx                                 Microsoft Word 16.0   True     2      
+CDC-2026-014_Weekly-Progress_2026-W47_v1.docx                     Microsoft Word 16.0   True    10      
+CDC-2026-014_Workforce_2026-11-16_2026-11-22_v1.docx              Microsoft Word 16.0   True     4      
+CDC-2026-014_Actions_2026-11-16_2026-11-22_v1.pdf                 Adobe Acrobat         True     2      
+CDC-2026-014_AGR-2026-0001_v1.pdf                                 Adobe Acrobat         True     2      
+CDC-2026-014_CO-2026-0001_v1.pdf                                  Adobe Acrobat         True     3      
+CDC-2026-014_CO-Register_2026-11-16_2026-11-22_v1.pdf             Adobe Acrobat         True     2      
+CDC-2026-014_Contractor-Performance_2026-11-16_2026-11-22_v1.pdf  Adobe Acrobat         True     2      
+CDC-2026-014_Custom-Period_2026-11-16_2026-11-22_v1.pdf           Adobe Acrobat         True    10      
+CDC-2026-014_Daily-Supervision_2026-11-18_v1.pdf                  Adobe Acrobat         True     3      
+CDC-2026-014_DEL-2026-0002_v1.pdf                                 Adobe Acrobat         True     2      
+CDC-2026-014_Delay-Analysis_2026-11-16_2026-11-22_v1.pdf          Adobe Acrobat         True     3      
+CDC-2026-014_Document-Register_2026-11-16_2026-11-22_v1.pdf       Adobe Acrobat         True     2      
+CDC-2026-014_HSE_2026-11-16_2026-11-22_v1.pdf                     Adobe Acrobat         True     3      
+CDC-2026-014_INC-2026-0001_v1.pdf                                 Adobe Acrobat         True     3      
+CDC-2026-014_INS-2026-0003_v1.pdf                                 Adobe Acrobat         True     3      
+CDC-2026-014_Inspection-Report_2026-11-16_2026-11-22_v1.pdf       Adobe Acrobat         True     3      
+CDC-2026-014_ISS-2026-0001_v1.pdf                                 Adobe Acrobat         True     2      
+CDC-2026-014_Materials-Delivery_2026-11-16_2026-11-22_v1.pdf      Adobe Acrobat         True     3      
+CDC-2026-014_Monthly-Progress_2026-11_v1.pdf                      Adobe Acrobat         True    22      
+CDC-2026-014_NCR-2026-0001_v1.pdf                                 Adobe Acrobat         True     4      
+CDC-2026-014_NCR-Summary_2026-11-16_2026-11-22_v1.pdf             Adobe Acrobat         True     3      
+CDC-2026-014_PDR-2026-0002_v1.pdf                                 Adobe Acrobat         True     2      
+CDC-2026-014_Photo-Report_2026-11-16_2026-11-22_v1.pdf            Adobe Acrobat         True     4      
+CDC-2026-014_Quality_2026-11-16_2026-11-22_v1.pdf                 Adobe Acrobat         True     3      
+CDC-2026-014_TI-2026-0001_v1.pdf                                  Adobe Acrobat         True     2      
+CDC-2026-014_Weekly-Progress_2026-W47_v1.pdf                      Adobe Acrobat         True    10      
+CDC-2026-014_Workforce_2026-11-16_2026-11-22_v1.pdf               Adobe Acrobat         True     4      
+
+
+

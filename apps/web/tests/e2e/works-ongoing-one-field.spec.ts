@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -30,9 +31,9 @@ async function signIn(page: Page) {
 
 test("Works ongoing is one text box and the buildings it happens in", async ({ page }, testInfo) => {
   // The sidebar route is the desktop one; the form is the same on every width.
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='works-ongoing']").click();
   // The tile opens the workbook activity record (20-11-2026); the day log is one tap away.
   await page.getByRole("button", { name: "Day log for the whole day" }).click();

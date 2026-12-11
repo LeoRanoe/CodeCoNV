@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -35,7 +36,7 @@ for (const portal of [
   { nav: "clientportal", label: "Client Portal", banner: /Preview of the Client Portal/, section: "Client portal" },
 ]) {
   test(`supervision previews the ${portal.label}, read-only`, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-office", "One viewport is enough for the preview.");
+    test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the preview.");
     test.setTimeout(180_000);
     const api = createClient(url!, key!, { auth: { persistSession: false } });
     expect((await api.auth.signInWithPassword({ email: email!, password: password! })).error).toBeNull();
@@ -44,8 +45,8 @@ for (const portal of [
     const before = await events();
 
     // It is in the menu, between Reports and Management.
-    await expect(page.getByRole("button", { name: portal.label, exact: true }).first()).toBeVisible();
-    await page.getByRole("button", { name: portal.label, exact: true }).first().click();
+    // On a phone or tablet it is in the bottom bar's More sheet.
+    await openModule(page, portal.label);
     await expect(page).toHaveURL(new RegExp(`nav=${portal.nav}`));
     await expect(page.getByRole("note").filter({ hasText: portal.banner })).toBeVisible();
     await expect(page.getByRole("tablist", { name: portal.section }).or(page.getByRole("button", { name: new RegExp(`^${portal.section}`) })).first()).toBeVisible();
@@ -63,7 +64,12 @@ for (const portal of [
       await page.keyboard.press("Escape");
     }
     // It survives a reload and leaves no view trace.
-    await page.reload();
+    // The preview writes its own address after opening; let that settle, and accept it replacing the reload.
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.reload().catch(async (error: Error) => {
+      if (!/ERR_ABORTED/.test(error.message)) throw error;
+      await page.waitForLoadState("load");
+    });
     await expect(page.getByRole("note").filter({ hasText: portal.banner })).toBeVisible();
     expect(await events(), "no portal event was written by looking").toBe(before);
     await page.screenshot({ path: testInfo.outputPath(`${portal.nav}.png`) });

@@ -5,7 +5,7 @@ import { panoramaFitSize } from "@/lib/images/field-image.mjs";
 import { idbDelete, idbGetAll, idbPut } from "@/lib/offline/idb";
 import { isPendingRecordId, resolvePendingRecordId } from "@/lib/offline/record-queue";
 import { uploadProjectFile } from "@/lib/storage/gateway";
-import { createDrawingPin, createFinding, createMediaFolder, createVisualCapture, linkFileToRecord } from "@/lib/supabase/operations";
+import { createDrawingPin, setDrawingPinArea, createFinding, createMediaFolder, createVisualCapture, linkFileToRecord } from "@/lib/supabase/operations";
 
 export type QueuedFindingDraft = {
   organizationId: string;
@@ -101,6 +101,8 @@ export type OfflineUpload = {
     pageNumber: number;
     xRatio: number;
     yRatio: number;
+    /** G02: an area drawn on the drawing ([x, y] corners, 0-1). */
+    area?: Array<[number, number]>;
   } | null;
   findingGroup?: OfflineFindingGroup | null;
   recordLink?: {
@@ -274,7 +276,7 @@ async function ensureVisualCapture(client: SupabaseClient, upload: OfflineUpload
   // location, so a drawing that has meanwhile been replaced must never send the picture
   // itself back into the queue.
   try {
-    await createDrawingPin(client, {
+    const pin = await createDrawingPin(client, {
       drawingFileId: upload.drawingPin.fileId,
       pageNumber: upload.drawingPin.pageNumber,
       xRatio: upload.drawingPin.xRatio,
@@ -283,6 +285,7 @@ async function ensureVisualCapture(client: SupabaseClient, upload: OfflineUpload
       linkedRecordId: capture.id,
       note: upload.title,
     });
+    if (upload.drawingPin.area && upload.drawingPin.area.length >= 3 && pin?.id) await setDrawingPinArea(client, { pinId: pin.id, points: upload.drawingPin.area });
   } catch {
     // Intentionally silent: the photo is safe, and the location is on it in words as well.
   }

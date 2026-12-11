@@ -38,7 +38,7 @@ async function signIn(page: Page) {
 }
 
 test("the Issue form takes every approved photo format, previews it, marks one and keeps the exact originals", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Runs on Chromium with local storage fixtures.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Runs on Chromium with local storage fixtures.");
   test.setTimeout(420_000);
   const stamp = Date.now().toString(36);
   const heic = readFileSync(new URL("./fixtures/site-photo.heic", import.meta.url));
@@ -92,7 +92,6 @@ test("the Issue form takes every approved photo format, previews it, marks one a
   await expect(markup).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await page.getByPlaceholder("First and last name").fill("Demo Hoofdaannemer");
   await fillSpecFields(page.locator(".record-form-shell").first());
   await page.getByRole("button", { name: "Sign, submit & notify" }).click();
   await finishSigning(page);

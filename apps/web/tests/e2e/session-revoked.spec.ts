@@ -31,7 +31,7 @@ async function signIn(page: Page) {
 }
 
 test("a refused session returns to sign-in instead of showing the cached workspace", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The behaviour does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The behaviour does not depend on the viewport.");
   await signIn(page);
 
   await page.route("**/auth/v1/user", (route) => route.fulfill({
@@ -47,7 +47,7 @@ test("a refused session returns to sign-in instead of showing the cached workspa
 });
 
 test("an unreachable server still opens the workspace from the device", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The behaviour does not depend on the viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The behaviour does not depend on the viewport.");
   await signIn(page);
   // Let the workspace be cached by opening the project once.
   await page.getByRole("button", { name: new RegExp(projectName) }).first().click();

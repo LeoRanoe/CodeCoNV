@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 import { notificationPath } from "../../lib/notifications/record-link.mjs";
 import { createHash } from "node:crypto";
+import { openModule } from "./section-nav";
 
 /**
  * Word 14 / WD-192: "Inspection scheduled or updated" reaches the person who must carry it out.
@@ -79,7 +80,7 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 }
 
 async function openInspections(page: Page) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination=inspections]").click();
 }
 
@@ -91,7 +92,7 @@ async function countFor(recipient: { email?: string; password?: string }) {
 }
 
 test("planning an inspection in the app notifies the executor once, and not the planner", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   test.setTimeout(180_000);
   await signIn(page, planner);
   await openInspections(page);
@@ -124,7 +125,7 @@ test("planning an inspection in the app notifies the executor once, and not the 
 });
 
 test("moving it notifies the executor again; an unchanged save and the actor's own changes send nothing", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   test.setTimeout(180_000);
   await signIn(page, planner);
   await openInspections(page);
@@ -169,7 +170,7 @@ test("moving it notifies the executor again; an unchanged save and the actor's o
 });
 
 test("the executor opens the exact inspection from the notification list", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   test.setTimeout(180_000);
   await signIn(page, executor);
   await page.getByRole("button", { name: /^Notifications/ }).click();
@@ -186,7 +187,7 @@ test("the executor opens the exact inspection from the notification list", async
 });
 
 test("a delivery link survives sign-in and opens only the recipient's inspection", async ({ page, browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   test.setTimeout(180_000);
   const notifications = await countFor(executor);
   const target = notificationPath(projectId, notifications[0].id);
@@ -219,7 +220,7 @@ test("a delivery link survives sign-in and opens only the recipient's inspection
 });
 
 test("with two inspections, each notification opens its own record: in the app, from a delivery link after sign-in, after a reload, and never for another account", async ({ page, browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   test.setTimeout(300_000);
   const plannerApi = await api(planner);
   const template = (await plannerApi.from("inspections").select("building_id,template_id,location_node_id").eq("id", inspectionId).single()).data!;
@@ -296,7 +297,7 @@ test("with two inspections, each notification opens its own record: in the app, 
 });
 
 test("a role that cannot manage inspections cannot plan one", async ({}, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   const contractorApi = await api({ email: process.env.CODECO_E2E_CONTRACTOR_EMAIL, password: process.env.CODECO_E2E_CONTRACTOR_PASSWORD });
   const before = await countFor(executor);
   const refused = await contractorApi.rpc("reschedule_project_inspection", { p_inspection_id: inspectionId, p_planned_at: "2027-04-01T09:00:00Z", p_executed_by: executorId });

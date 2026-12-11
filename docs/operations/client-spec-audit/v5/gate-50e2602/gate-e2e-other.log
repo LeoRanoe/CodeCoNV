@@ -1,0 +1,262 @@
+
+Running 255 tests using 1 worker
+
+  ok   1 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Overview has no contrast, naming or landmark violations (3.8s)
+  ok   2 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Workspace has no contrast, naming or landmark violations (3.6s)
+  ok   3 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Actions has no contrast, naming or landmark violations (3.8s)
+  ok   4 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Rapid Verify has no contrast, naming or landmark violations (4.1s)
+  ok   5 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Reports has no contrast, naming or landmark violations (4.3s)
+  ok   6 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Issues has no contrast, naming or landmark violations (6.0s)
+  ok   7 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: NCR has no contrast, naming or landmark violations (5.3s)
+  ok   8 [mobile-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Project Docs has no contrast, naming or landmark violations (4.3s)
+  -    9 [mobile-field] › tests\e2e\action-center-tabs.spec.ts:43:1 › the Action center views are tall, horizontal and inside the window on every width
+  ok  10 [mobile-field] › tests\e2e\action-center-tabs.spec.ts:84:1 › a number on a tile or a tab is the number of rows it leaves (3.8s)
+  -   11 [mobile-field] › tests\e2e\action-center-tabs.spec.ts:113:1 › the Action center tabs are not coloured like a late record and show no 'n/9' next to a count
+  ok  12 [mobile-field] › tests\e2e\action-center-tabs.spec.ts:136:1 › the Action center can be filtered to one contractor and reset (5.3s)
+  ok  13 [mobile-field] › tests\e2e\action-without-assignee.spec.ts:18:1 › a manager creates an action without choosing an employee (7.3s)
+  -   14 [mobile-field] › tests\e2e\audit-sweep.spec.ts:140:1 › sweep every module and workspace tile at five widths
+  -   15 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1920x1080
+  -   16 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1440x900
+  -   17 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1366x768
+  -   18 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1280x720
+  -   19 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1024x768
+  -   20 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 820x1180
+  -   21 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 390x844
+  -   22 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 844x390
+  -   23 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1920x1080
+  -   24 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1440x900
+  -   25 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1366x768
+  -   26 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1280x720
+  -   27 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1024x768
+  -   28 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 820x1180
+  -   29 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 390x844
+  -   30 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 844x390
+  -   31 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1920x1080
+  -   32 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1440x900
+  -   33 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1366x768
+  -   34 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1280x720
+  -   35 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1024x768
+  -   36 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 820x1180
+  -   37 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 390x844
+  -   38 [mobile-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 844x390
+  ok  39 [mobile-field] › tests\e2e\close-verify-approve-dialog.spec.ts:62:1 › an issue is closed from the dialog: the closure note is required and lands in the sign-off log (5.7s)
+  ok  40 [mobile-field] › tests\e2e\day-overview-export.spec.ts:47:1 › the day overview exports every Workspace form of the day as PDF and Word (30.2s)
+  ok  41 [mobile-field] › tests\e2e\delay-report-evidence.spec.ts:79:1 › a delay report is saved with its attached photo confirmed (9.8s)
+  ok  42 [mobile-field] › tests\e2e\delay-report-evidence.spec.ts:93:1 › a delay report whose attached photo is not confirmed is not left behind (10.7s)
+  ok  43 [mobile-field] › tests\e2e\double-submit.spec.ts:39:1 › two taps on 'Create controlled document' create one document (10.8s)
+  ok  44 [mobile-field] › tests\e2e\field-note-signing.spec.ts:33:1 › saving a field note opens the signing popup; the note can be signed or saved without a signature (5.8s)
+  ok  45 [mobile-field] › tests\e2e\first-load.spec.ts:18:1 › a direct workspace link opens quickly, without a refused request or a console error (2.9s)
+  ok  46 [mobile-field] › tests\e2e\form-evidence-formats.spec.ts:40:1 › the Issue form takes every approved photo format, previews it, marks one and keeps the exact originals (13.2s)
+  ok  47 [mobile-field] › tests\e2e\help-layer.spec.ts:16:1 › the Help window is on top of the sidebar (2.5s)
+  ok  48 [mobile-field] › tests\e2e\issue-card-decision-dialog.spec.ts:81:1 › Verify on the Issue card is a dialog: the closure note is required and lands in the sign-off log (8.0s)
+  ok  49 [mobile-field] › tests\e2e\issue-card-decision-dialog.spec.ts:117:1 › Return on the Issue card is a dialog: the reason and the next responsible are required and logged (4.9s)
+  ok  50 [mobile-field] › tests\e2e\issue-return-for-correction.spec.ts:60:1 › supervision sends a finished repair back with a reason, and the issue is open again (6.6s)
+  ok  51 [mobile-field] › tests\e2e\login-a11y.spec.ts:20:1 › a refused sign-in field is announced and linked to its message (1.7s)
+  ok  52 [mobile-field] › tests\e2e\login-a11y.spec.ts:40:1 › an expired recovery link is explained and a new one can be asked for (1.5s)
+  ok  53 [mobile-field] › tests\e2e\media-and-sharing.spec.ts:335:1 › photo stacks, point-and-shoot, normal pins, 360, drawing pins and account-free sharing work end to end (35.1s)
+  ok  54 [mobile-field] › tests\e2e\media-and-sharing.spec.ts:351:1 › a placed pin is confirmed on screen, its record opens from the pin, and a drawing stays out of the photo count (17.6s)
+  ok  55 [mobile-field] › tests\e2e\media-and-sharing.spec.ts:405:1 › saving photos twice in one day files them in one folder (9.2s)
+  -   56 [mobile-field] › tests\e2e\media-desktop-upload.spec.ts:41:1 › on a desktop a chosen photo shows its stack and the save button
+  ok  57 [mobile-field] › tests\e2e\niche-hardening.spec.ts:43:1 › Rapid Verify keeps successful sources, extracts real PDF pages and invalidates stale evidence (6.4s)
+  ok  58 [mobile-field] › tests\e2e\niche-hardening.spec.ts:79:1 › Dictation appends final results, preserves typed text on failure and aborts on leaving (5.2s)
+  ok  59 [mobile-field] › tests\e2e\niche-hardening.spec.ts:116:1 › Two agreement signatures survive resize, save, refresh and correction (12.1s)
+  ok  60 [mobile-field] › tests\e2e\overview-counts.spec.ts:44:1 › overview inspections, photos and open follow-up equal what the other screens list (4.4s)
+  -   61 [mobile-field] › tests\e2e\overview-metrics-tablet.spec.ts:16:1 › the overview counts line up in two columns on a tablet
+  ok  62 [mobile-field] › tests\e2e\records-no-flicker.spec.ts:33:1 › the records stay on the screen once they have appeared (7.3s)
+  -   63 [mobile-field] › tests\e2e\reflow-320.spec.ts:55:1 › the main screens fit a 320 px wide window
+  ok  64 [mobile-field] › tests\e2e\register-touch-targets.spec.ts:45:1 › a Workforce draft restores its lines and counts every line on site (8.3s)
+  ok  65 [mobile-field] › tests\e2e\register-touch-targets.spec.ts:83:1 › the register steppers, remove buttons and sync chip are 44 px on a phone and a tablet (7.9s)
+  ok  66 [mobile-field] › tests\e2e\requirements-final.spec.ts:85:1 › the main menu follows the client's mind map and the overview shows every panel (5.0s)
+  ok  67 [mobile-field] › tests\e2e\requirements-final.spec.ts:114:1 › a document is registered, revised and superseded without losing the earlier revision (11.5s)
+  ok  68 [mobile-field] › tests\e2e\requirements-final.spec.ts:169:1 › a client approver approves the routed document in the client portal (7.8s)
+  ok  69 [mobile-field] › tests\e2e\requirements-final.spec.ts:186:1 › a contractor reports an action complete with a photo and Rapid Verify closes it (16.9s)
+  ok  70 [mobile-field] › tests\e2e\requirements-final.spec.ts:225:1 › Records & Photos, the register reports, the action views and document settings open (10.7s)
+  ok  71 [mobile-field] › tests\e2e\session-revoked.spec.ts:33:1 › a refused session returns to sign-in instead of showing the cached workspace (2.7s)
+  ok  72 [mobile-field] › tests\e2e\session-revoked.spec.ts:49:1 › an unreachable server still opens the workspace from the device (3.3s)
+  ok  73 [mobile-field] › tests\e2e\tap-targets.spec.ts:33:1 › the Issue form's thumb targets are 44 px and its tick boxes are named (4.1s)
+  -   74 [mobile-field] › tests\e2e\time-field.spec.ts:20:1 › a shift time is picked on a 24-hour clock whatever the browser language
+  -   75 [mobile-field] › tests\e2e\ui-audit-screenshots.spec.ts:64:1 › capture signed-in UI audit screens at desktop and phone widths
+  -   76 [mobile-field] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at desktop
+  -   77 [mobile-field] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at tablet
+  -   78 [mobile-field] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at phone
+  ok  79 [mobile-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:52:1 › the company register keeps a contact per company and refuses an invalid e-mail address (10.1s)
+  ok  80 [mobile-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:77:1 › a report template and a schedule can be saved, used and removed, and the new report types pre-select their forms (8.9s)
+  ok  81 [mobile-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:112:1 › Actions shows its follow-up count and lists an unresolved compliance check until a later check complies (7.1s)
+  ok  82 [mobile-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:153:1 › Open log in the Workspace opens the Form Log of the open form (4.7s)
+  -   83 [mobile-field] › tests\e2e\v5-visual-evidence.spec.ts:70:3 › v5 screens at desktop: Issue dialog, report options, Actions filter, numbered sheet
+  -   84 [mobile-field] › tests\e2e\v5-visual-evidence.spec.ts:70:3 › v5 screens at phone: Issue dialog, report options, Actions filter, numbered sheet
+  ok  85 [mobile-field] › tests\e2e\works-ongoing-one-field.spec.ts:32:1 › Works ongoing is one text box and the buildings it happens in (5.0s)
+  -   86 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Overview has no contrast, naming or landmark violations
+  -   87 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Workspace has no contrast, naming or landmark violations
+  -   88 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Actions has no contrast, naming or landmark violations
+  -   89 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Rapid Verify has no contrast, naming or landmark violations
+  -   90 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Reports has no contrast, naming or landmark violations
+  -   91 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Issues has no contrast, naming or landmark violations
+  -   92 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: NCR has no contrast, naming or landmark violations
+  -   93 [tablet-field] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Project Docs has no contrast, naming or landmark violations
+  -   94 [tablet-field] › tests\e2e\action-center-tabs.spec.ts:43:1 › the Action center views are tall, horizontal and inside the window on every width
+  ok  95 [tablet-field] › tests\e2e\action-center-tabs.spec.ts:84:1 › a number on a tile or a tab is the number of rows it leaves (4.1s)
+  -   96 [tablet-field] › tests\e2e\action-center-tabs.spec.ts:113:1 › the Action center tabs are not coloured like a late record and show no 'n/9' next to a count
+  ok  97 [tablet-field] › tests\e2e\action-center-tabs.spec.ts:136:1 › the Action center can be filtered to one contractor and reset (4.6s)
+  ok  98 [tablet-field] › tests\e2e\action-without-assignee.spec.ts:18:1 › a manager creates an action without choosing an employee (4.7s)
+  -   99 [tablet-field] › tests\e2e\audit-sweep.spec.ts:140:1 › sweep every module and workspace tile at five widths
+  -  100 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1920x1080
+  -  101 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1440x900
+  -  102 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1366x768
+  -  103 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1280x720
+  -  104 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1024x768
+  -  105 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 820x1180
+  -  106 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 390x844
+  -  107 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 844x390
+  -  108 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1920x1080
+  -  109 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1440x900
+  -  110 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1366x768
+  -  111 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1280x720
+  -  112 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1024x768
+  -  113 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 820x1180
+  -  114 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 390x844
+  -  115 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 844x390
+  -  116 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1920x1080
+  -  117 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1440x900
+  -  118 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1366x768
+  -  119 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1280x720
+  -  120 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1024x768
+  -  121 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 820x1180
+  -  122 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 390x844
+  -  123 [tablet-field] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 844x390
+  ok 124 [tablet-field] › tests\e2e\close-verify-approve-dialog.spec.ts:62:1 › an issue is closed from the dialog: the closure note is required and lands in the sign-off log (5.0s)
+  ok 125 [tablet-field] › tests\e2e\day-overview-export.spec.ts:47:1 › the day overview exports every Workspace form of the day as PDF and Word (26.6s)
+  ok 126 [tablet-field] › tests\e2e\delay-report-evidence.spec.ts:79:1 › a delay report is saved with its attached photo confirmed (10.6s)
+  ok 127 [tablet-field] › tests\e2e\delay-report-evidence.spec.ts:93:1 › a delay report whose attached photo is not confirmed is not left behind (8.6s)
+  ok 128 [tablet-field] › tests\e2e\double-submit.spec.ts:39:1 › two taps on 'Create controlled document' create one document (10.7s)
+  ok 129 [tablet-field] › tests\e2e\field-note-signing.spec.ts:33:1 › saving a field note opens the signing popup; the note can be signed or saved without a signature (5.6s)
+  ok 130 [tablet-field] › tests\e2e\first-load.spec.ts:18:1 › a direct workspace link opens quickly, without a refused request or a console error (2.8s)
+  ok 131 [tablet-field] › tests\e2e\form-evidence-formats.spec.ts:40:1 › the Issue form takes every approved photo format, previews it, marks one and keeps the exact originals (13.7s)
+  ok 132 [tablet-field] › tests\e2e\help-layer.spec.ts:16:1 › the Help window is on top of the sidebar (2.5s)
+  ok 133 [tablet-field] › tests\e2e\issue-card-decision-dialog.spec.ts:81:1 › Verify on the Issue card is a dialog: the closure note is required and lands in the sign-off log (8.2s)
+  ok 134 [tablet-field] › tests\e2e\issue-card-decision-dialog.spec.ts:117:1 › Return on the Issue card is a dialog: the reason and the next responsible are required and logged (5.3s)
+  ok 135 [tablet-field] › tests\e2e\issue-return-for-correction.spec.ts:60:1 › supervision sends a finished repair back with a reason, and the issue is open again (5.7s)
+  ok 136 [tablet-field] › tests\e2e\login-a11y.spec.ts:20:1 › a refused sign-in field is announced and linked to its message (1.5s)
+  ok 137 [tablet-field] › tests\e2e\login-a11y.spec.ts:40:1 › an expired recovery link is explained and a new one can be asked for (1.3s)
+  ok 138 [tablet-field] › tests\e2e\media-and-sharing.spec.ts:335:1 › photo stacks, point-and-shoot, normal pins, 360, drawing pins and account-free sharing work end to end (35.5s)
+  ok 139 [tablet-field] › tests\e2e\media-and-sharing.spec.ts:351:1 › a placed pin is confirmed on screen, its record opens from the pin, and a drawing stays out of the photo count (18.1s)
+  ok 140 [tablet-field] › tests\e2e\media-and-sharing.spec.ts:405:1 › saving photos twice in one day files them in one folder (10.0s)
+  -  141 [tablet-field] › tests\e2e\media-desktop-upload.spec.ts:41:1 › on a desktop a chosen photo shows its stack and the save button
+  ok 142 [tablet-field] › tests\e2e\niche-hardening.spec.ts:43:1 › Rapid Verify keeps successful sources, extracts real PDF pages and invalidates stale evidence (5.0s)
+  ok 143 [tablet-field] › tests\e2e\niche-hardening.spec.ts:79:1 › Dictation appends final results, preserves typed text on failure and aborts on leaving (5.0s)
+  ok 144 [tablet-field] › tests\e2e\niche-hardening.spec.ts:116:1 › Two agreement signatures survive resize, save, refresh and correction (12.1s)
+  ok 145 [tablet-field] › tests\e2e\overview-counts.spec.ts:44:1 › overview inspections, photos and open follow-up equal what the other screens list (4.1s)
+  -  146 [tablet-field] › tests\e2e\overview-metrics-tablet.spec.ts:16:1 › the overview counts line up in two columns on a tablet
+  ok 147 [tablet-field] › tests\e2e\records-no-flicker.spec.ts:33:1 › the records stay on the screen once they have appeared (7.1s)
+  -  148 [tablet-field] › tests\e2e\reflow-320.spec.ts:55:1 › the main screens fit a 320 px wide window
+  ok 149 [tablet-field] › tests\e2e\register-touch-targets.spec.ts:45:1 › a Workforce draft restores its lines and counts every line on site (5.9s)
+  ok 150 [tablet-field] › tests\e2e\register-touch-targets.spec.ts:83:1 › the register steppers, remove buttons and sync chip are 44 px on a phone and a tablet (4.5s)
+  ok 151 [tablet-field] › tests\e2e\requirements-final.spec.ts:85:1 › the main menu follows the client's mind map and the overview shows every panel (3.9s)
+  ok 152 [tablet-field] › tests\e2e\requirements-final.spec.ts:114:1 › a document is registered, revised and superseded without losing the earlier revision (7.0s)
+  ok 153 [tablet-field] › tests\e2e\requirements-final.spec.ts:169:1 › a client approver approves the routed document in the client portal (4.6s)
+  ok 154 [tablet-field] › tests\e2e\requirements-final.spec.ts:186:1 › a contractor reports an action complete with a photo and Rapid Verify closes it (12.6s)
+  ok 155 [tablet-field] › tests\e2e\requirements-final.spec.ts:225:1 › Records & Photos, the register reports, the action views and document settings open (10.4s)
+  ok 156 [tablet-field] › tests\e2e\session-revoked.spec.ts:33:1 › a refused session returns to sign-in instead of showing the cached workspace (2.7s)
+  ok 157 [tablet-field] › tests\e2e\session-revoked.spec.ts:49:1 › an unreachable server still opens the workspace from the device (3.1s)
+  ok 158 [tablet-field] › tests\e2e\tap-targets.spec.ts:33:1 › the Issue form's thumb targets are 44 px and its tick boxes are named (3.8s)
+  -  159 [tablet-field] › tests\e2e\time-field.spec.ts:20:1 › a shift time is picked on a 24-hour clock whatever the browser language
+  -  160 [tablet-field] › tests\e2e\ui-audit-screenshots.spec.ts:64:1 › capture signed-in UI audit screens at desktop and phone widths
+  -  161 [tablet-field] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at desktop
+  -  162 [tablet-field] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at tablet
+  -  163 [tablet-field] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at phone
+  ok 164 [tablet-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:52:1 › the company register keeps a contact per company and refuses an invalid e-mail address (9.3s)
+  ok 165 [tablet-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:77:1 › a report template and a schedule can be saved, used and removed, and the new report types pre-select their forms (11.7s)
+  ok 166 [tablet-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:112:1 › Actions shows its follow-up count and lists an unresolved compliance check until a later check complies (6.5s)
+  ok 167 [tablet-field] › tests\e2e\v5-companies-templates-compliance.spec.ts:153:1 › Open log in the Workspace opens the Form Log of the open form (4.4s)
+  -  168 [tablet-field] › tests\e2e\v5-visual-evidence.spec.ts:70:3 › v5 screens at desktop: Issue dialog, report options, Actions filter, numbered sheet
+  -  169 [tablet-field] › tests\e2e\v5-visual-evidence.spec.ts:70:3 › v5 screens at phone: Issue dialog, report options, Actions filter, numbered sheet
+  ok 170 [tablet-field] › tests\e2e\works-ongoing-one-field.spec.ts:32:1 › Works ongoing is one text box and the buildings it happens in (4.7s)
+  ok 171 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Overview has no contrast, naming or landmark violations (4.0s)
+  ok 172 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Workspace has no contrast, naming or landmark violations (3.5s)
+  ok 173 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Actions has no contrast, naming or landmark violations (3.5s)
+  ok 174 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Rapid Verify has no contrast, naming or landmark violations (3.6s)
+  ok 175 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Reports has no contrast, naming or landmark violations (3.6s)
+  ok 176 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Issues has no contrast, naming or landmark violations (5.4s)
+  ok 177 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: NCR has no contrast, naming or landmark violations (4.6s)
+  ok 178 [desktop-office] › tests\e2e\a11y-audit.spec.ts:111:3 › axe: Project Docs has no contrast, naming or landmark violations (3.6s)
+  ok 179 [desktop-office] › tests\e2e\action-center-tabs.spec.ts:43:1 › the Action center views are tall, horizontal and inside the window on every width (5.0s)
+  ok 180 [desktop-office] › tests\e2e\action-center-tabs.spec.ts:84:1 › a number on a tile or a tab is the number of rows it leaves (4.1s)
+  ok 181 [desktop-office] › tests\e2e\action-center-tabs.spec.ts:113:1 › the Action center tabs are not coloured like a late record and show no 'n/9' next to a count (3.5s)
+  ok 182 [desktop-office] › tests\e2e\action-center-tabs.spec.ts:136:1 › the Action center can be filtered to one contractor and reset (5.1s)
+  ok 183 [desktop-office] › tests\e2e\action-without-assignee.spec.ts:18:1 › a manager creates an action without choosing an employee (5.5s)
+  -  184 [desktop-office] › tests\e2e\audit-sweep.spec.ts:140:1 › sweep every module and workspace tile at five widths
+  -  185 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1920x1080
+  -  186 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1440x900
+  -  187 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1366x768
+  -  188 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1280x720
+  -  189 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 1024x768
+  -  190 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 820x1180
+  -  191 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 390x844
+  -  192 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk supervisor 844x390
+  -  193 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1920x1080
+  -  194 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1440x900
+  -  195 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1366x768
+  -  196 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1280x720
+  -  197 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 1024x768
+  -  198 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 820x1180
+  -  199 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 390x844
+  -  200 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk contractor 844x390
+  -  201 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1920x1080
+  -  202 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1440x900
+  -  203 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1366x768
+  -  204 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1280x720
+  -  205 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 1024x768
+  -  206 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 820x1180
+  -  207 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 390x844
+  -  208 [desktop-office] › tests\e2e\audit-walk.spec.ts:151:5 › audit walk client 844x390
+  ok 209 [desktop-office] › tests\e2e\close-verify-approve-dialog.spec.ts:62:1 › an issue is closed from the dialog: the closure note is required and lands in the sign-off log (5.0s)
+  ok 210 [desktop-office] › tests\e2e\day-overview-export.spec.ts:47:1 › the day overview exports every Workspace form of the day as PDF and Word (27.8s)
+  ok 211 [desktop-office] › tests\e2e\delay-report-evidence.spec.ts:79:1 › a delay report is saved with its attached photo confirmed (9.9s)
+  ok 212 [desktop-office] › tests\e2e\delay-report-evidence.spec.ts:93:1 › a delay report whose attached photo is not confirmed is not left behind (9.3s)
+  ok 213 [desktop-office] › tests\e2e\double-submit.spec.ts:39:1 › two taps on 'Create controlled document' create one document (11.3s)
+  ok 214 [desktop-office] › tests\e2e\field-note-signing.spec.ts:33:1 › saving a field note opens the signing popup; the note can be signed or saved without a signature (8.0s)
+  ok 215 [desktop-office] › tests\e2e\first-load.spec.ts:18:1 › a direct workspace link opens quickly, without a refused request or a console error (2.9s)
+  ok 216 [desktop-office] › tests\e2e\form-evidence-formats.spec.ts:40:1 › the Issue form takes every approved photo format, previews it, marks one and keeps the exact originals (14.1s)
+  ok 217 [desktop-office] › tests\e2e\help-layer.spec.ts:16:1 › the Help window is on top of the sidebar (2.5s)
+  ok 218 [desktop-office] › tests\e2e\issue-card-decision-dialog.spec.ts:81:1 › Verify on the Issue card is a dialog: the closure note is required and lands in the sign-off log (8.6s)
+  ok 219 [desktop-office] › tests\e2e\issue-card-decision-dialog.spec.ts:117:1 › Return on the Issue card is a dialog: the reason and the next responsible are required and logged (5.8s)
+  ok 220 [desktop-office] › tests\e2e\issue-return-for-correction.spec.ts:60:1 › supervision sends a finished repair back with a reason, and the issue is open again (5.7s)
+  ok 221 [desktop-office] › tests\e2e\login-a11y.spec.ts:20:1 › a refused sign-in field is announced and linked to its message (1.4s)
+  ok 222 [desktop-office] › tests\e2e\login-a11y.spec.ts:40:1 › an expired recovery link is explained and a new one can be asked for (1.4s)
+  ok 223 [desktop-office] › tests\e2e\media-and-sharing.spec.ts:335:1 › photo stacks, point-and-shoot, normal pins, 360, drawing pins and account-free sharing work end to end (36.9s)
+  ok 224 [desktop-office] › tests\e2e\media-and-sharing.spec.ts:351:1 › a placed pin is confirmed on screen, its record opens from the pin, and a drawing stays out of the photo count (20.4s)
+  ok 225 [desktop-office] › tests\e2e\media-and-sharing.spec.ts:405:1 › saving photos twice in one day files them in one folder (10.3s)
+  ok 226 [desktop-office] › tests\e2e\media-desktop-upload.spec.ts:41:1 › on a desktop a chosen photo shows its stack and the save button (4.6s)
+  ok 227 [desktop-office] › tests\e2e\niche-hardening.spec.ts:43:1 › Rapid Verify keeps successful sources, extracts real PDF pages and invalidates stale evidence (5.9s)
+  ok 228 [desktop-office] › tests\e2e\niche-hardening.spec.ts:79:1 › Dictation appends final results, preserves typed text on failure and aborts on leaving (4.8s)
+  ok 229 [desktop-office] › tests\e2e\niche-hardening.spec.ts:116:1 › Two agreement signatures survive resize, save, refresh and correction (12.4s)
+  ok 230 [desktop-office] › tests\e2e\overview-counts.spec.ts:44:1 › overview inspections, photos and open follow-up equal what the other screens list (4.2s)
+  ok 231 [desktop-office] › tests\e2e\overview-metrics-tablet.spec.ts:16:1 › the overview counts line up in two columns on a tablet (2.5s)
+  ok 232 [desktop-office] › tests\e2e\records-no-flicker.spec.ts:33:1 › the records stay on the screen once they have appeared (7.2s)
+  ok 233 [desktop-office] › tests\e2e\reflow-320.spec.ts:55:1 › the main screens fit a 320 px wide window (26.5s)
+  ok 234 [desktop-office] › tests\e2e\register-touch-targets.spec.ts:45:1 › a Workforce draft restores its lines and counts every line on site (6.3s)
+  -  235 [desktop-office] › tests\e2e\register-touch-targets.spec.ts:83:1 › the register steppers, remove buttons and sync chip are 44 px on a phone and a tablet
+  ok 236 [desktop-office] › tests\e2e\requirements-final.spec.ts:85:1 › the main menu follows the client's mind map and the overview shows every panel (3.7s)
+  ok 237 [desktop-office] › tests\e2e\requirements-final.spec.ts:114:1 › a document is registered, revised and superseded without losing the earlier revision (6.7s)
+  ok 238 [desktop-office] › tests\e2e\requirements-final.spec.ts:169:1 › a client approver approves the routed document in the client portal (4.8s)
+  ok 239 [desktop-office] › tests\e2e\requirements-final.spec.ts:186:1 › a contractor reports an action complete with a photo and Rapid Verify closes it (12.4s)
+  ok 240 [desktop-office] › tests\e2e\requirements-final.spec.ts:225:1 › Records & Photos, the register reports, the action views and document settings open (8.7s)
+  ok 241 [desktop-office] › tests\e2e\session-revoked.spec.ts:33:1 › a refused session returns to sign-in instead of showing the cached workspace (2.6s)
+  ok 242 [desktop-office] › tests\e2e\session-revoked.spec.ts:49:1 › an unreachable server still opens the workspace from the device (3.3s)
+  -  243 [desktop-office] › tests\e2e\tap-targets.spec.ts:33:1 › the Issue form's thumb targets are 44 px and its tick boxes are named
+  -  244 [desktop-office] › tests\e2e\time-field.spec.ts:20:1 › a shift time is picked on a 24-hour clock whatever the browser language
+  ok 245 [desktop-office] › tests\e2e\ui-audit-screenshots.spec.ts:64:1 › capture signed-in UI audit screens at desktop and phone widths (1.9m)
+  -  246 [desktop-office] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at desktop
+  -  247 [desktop-office] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at tablet
+  -  248 [desktop-office] › tests\e2e\ux-walk.spec.ts:44:3 › ux walk at phone
+  ok 249 [desktop-office] › tests\e2e\v5-companies-templates-compliance.spec.ts:52:1 › the company register keeps a contact per company and refuses an invalid e-mail address (7.5s)
+  ok 250 [desktop-office] › tests\e2e\v5-companies-templates-compliance.spec.ts:77:1 › a report template and a schedule can be saved, used and removed, and the new report types pre-select their forms (6.8s)
+  ok 251 [desktop-office] › tests\e2e\v5-companies-templates-compliance.spec.ts:112:1 › Actions shows its follow-up count and lists an unresolved compliance check until a later check complies (7.9s)
+  ok 252 [desktop-office] › tests\e2e\v5-companies-templates-compliance.spec.ts:153:1 › Open log in the Workspace opens the Form Log of the open form (4.6s)
+  ok 253 [desktop-office] › tests\e2e\v5-visual-evidence.spec.ts:70:3 › v5 screens at desktop: Issue dialog, report options, Actions filter, numbered sheet (8.7s)
+  ok 254 [desktop-office] › tests\e2e\v5-visual-evidence.spec.ts:70:3 › v5 screens at phone: Issue dialog, report options, Actions filter, numbered sheet (8.8s)
+  ok 255 [desktop-office] › tests\e2e\works-ongoing-one-field.spec.ts:32:1 › Works ongoing is one text box and the buildings it happens in (4.6s)
+
+  113 skipped
+  142 passed (20.7m)
+exit=0

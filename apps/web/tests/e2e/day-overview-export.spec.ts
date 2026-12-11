@@ -1,3 +1,4 @@
+import { openModule } from "./section-nav";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { fillSpecFields } from "./spec-fill";
@@ -44,13 +45,13 @@ async function pdfText(path: string) {
 }
 
 test("the day overview exports every Workspace form of the day as PDF and Word", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document is the same on every viewport.");
   test.setTimeout(180_000);
   await signIn(page);
 
   // A record of today, so the export has something of the day in it.
   const title = `Day export ${Date.now().toString(36)}`;
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='materials-delivery']").click();
   const form = page.locator(".record-form-shell").first();
   // The Materials Delivery sheet: the record is read back by its material description.
@@ -68,7 +69,7 @@ test("the day overview exports every Workspace form of the day as PDF and Word",
   await finishSigning(page);
   await expect(page.getByText(/saved/i).first()).toBeVisible();
 
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   const overview = page.locator(".day-overview");
   await expect(overview).toBeVisible();
   await expect(overview.getByRole("button", { name: new RegExp(title) })).toBeVisible();

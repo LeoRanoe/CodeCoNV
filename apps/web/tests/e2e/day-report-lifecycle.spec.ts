@@ -1,4 +1,4 @@
-import { openSection } from "./section-nav";
+import { openSection, openModule } from "./section-nav";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { mkdir, readFile } from "node:fs/promises";
 import { finishSigning } from "./sign-popup";
@@ -67,7 +67,7 @@ function dialog(page: Page): Locator {
 }
 
 test("a two-building day is started, closed, submitted, approved, frozen, signed and exported", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "The document workflow is the same on every viewport.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document workflow is the same on every viewport.");
   test.setTimeout(300_000);
   await signIn(page);
 
@@ -82,7 +82,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await expect(page.getByRole("button", { name: "Start today" })).toHaveCount(0);
 
   // 2. Workforce per building, on the Workforce page itself — not a pop-up.
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator('[data-workspace-destination="workforce"]').click();
   await expect(page.getByRole("heading", { name: "Who is on site today?" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -106,7 +106,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await expect(page.locator(".record-row").filter({ hasText: "3 people on site" })).toBeVisible();
 
   // 3. The day log, for both buildings, on its own workspace page.
-  await page.locator(".sidebar").getByRole("button", { name: "Overview", exact: true }).click();
+  await openModule(page, "Overview");
   await page.getByRole("button", { name: "Day log" }).click();
   await expect(page.getByRole("heading", { name: "Today on site" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -121,7 +121,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await finishSigning(page);
   await expect(page.getByText(/Daily log saved/)).toBeVisible();
   await expect(page.locator(".record-row").filter({ hasText: "Formwork and reinforcement" }).first()).toBeVisible();
-  await page.locator(".sidebar").getByRole("button", { name: "Overview", exact: true }).click();
+  await openModule(page, "Overview");
 
   // 4. Check and submit.
   await page.getByRole("button", { name: "Check report" }).click();
@@ -130,7 +130,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // 5. Approve (freezes the snapshot) and sign.
-  await page.locator(".sidebar").getByRole("button", { name: "Reports", exact: true }).click();
+  await openModule(page, "Reports");
   await openSection(page, /Review & sign/);
   await page.getByLabel("Review comment").fill("Workforce, day log and the start of both buildings match the site.");
   await page.getByRole("button", { name: /Approve and freeze/ }).click();

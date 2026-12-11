@@ -261,3 +261,31 @@ button.prompt-source:hover > svg { color: var(--green); }
     font-size: var(--text-xs) !important;
   }
 }
+
+/* Rapportsjablonen v1.2: the Word/PDF report panel, the Project Admin report settings and the sentence library. */
+.report-templates-v12,
+.report-settings-admin { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.report-templates-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.report-own-text { display: grid; gap: var(--space-2); }
+.report-own-text-check { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: var(--space-3); }
+/* A phone is narrower than the five columns: the table scrolls inside its own box, the page does not move sideways. */
+.report-issues { max-width: 100%; min-width: 0; overflow-x: auto; }
+.report-issues table { width: 100%; border-collapse: collapse; }
+.report-issues th,
+.report-issues td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.report-sentence-library { display: grid; gap: var(--space-2); }
+.report-sentence-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto auto auto auto;
+  gap: var(--space-2);
+  align-items: start;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.report-sentence-row textarea { width: 100%; min-height: 3.5rem; resize: vertical; }
+.record-row-extra { display: contents; }
+.record-report-export { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 640px) {
+  .report-sentence-row { grid-template-columns: 1fr; }
+  .report-own-text-check { grid-template-columns: 1fr; }
+}

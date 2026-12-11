@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./section-nav";
 
 /**
  * Third round of the client's developer specification (21-11-2026): people and records are
@@ -31,20 +32,18 @@ async function signIn(page: Page) {
 }
 
 async function openTile(page: Page, id: string) {
-  await page.locator(".sidebar").getByRole("button", { name: "Workspace", exact: true }).click();
+  await openModule(page, "Workspace");
   await page.locator(`[data-workspace-destination='${id}']`).click();
 }
 
-test("an incident's people, reviewer and corrective actions come from the registers", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+test("an incident's people and corrective actions come from the registers, with no HSE reviewer", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openTile(page, "hse-incident");
   const spec = page.locator("[data-spec-form='hse_incident']").last();
   await expect(spec).toBeVisible();
-  // The reviewer is a person of this project, chosen from the register; "Other" stays possible.
-  const reviewer = spec.locator("[data-spec-field='hse_reviewer'] select");
-  await expect(reviewer.locator("optgroup")).not.toHaveCount(0);
-  await expect(reviewer.locator("option[value='other']")).toHaveCount(1);
+  // Word v2.0 has no reviewer and Excel v5.0 has no reviewer row: a new incident does not ask for one.
+  await expect(spec.locator("[data-spec-field='hse_reviewer']")).toHaveCount(0);
   // Each corrective action is a row with its owner and due date.
   // They stand in section 10 of the client's own form, where the corrective action was asked.
   const rows = page.locator("[data-spec-rows='corrective_actions']");
@@ -54,13 +53,14 @@ test("an incident's people, reviewer and corrective actions come from the regist
   await expect(rows.locator("[data-spec-field='corrective_actions.0.due'] input[type='date']")).toBeVisible();
   await rows.getByRole("button", { name: "Add a row" }).click();
   await expect(rows.locator("[data-spec-field='corrective_actions.1.action'] input")).toBeVisible();
-  // The status is shown, never typed.
-  await expect(spec.locator("[data-spec-readonly='workflow_status']")).toContainText("Open");
+  // Excel row 25: the status is shown in the auto bar only, never typed and not repeated in a card.
+  await expect(spec.locator("[data-spec-readonly='workflow_status']")).toHaveCount(0);
+  await expect(page.locator("main [data-auto-bar-item='status']")).toContainText("Open");
   await page.screenshot({ path: testInfo.outputPath("hse-incident-spec.png"), fullPage: true });
 });
 
-test("the risk rating appears once likelihood and severity are chosen", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+test("the risk rating is calculated once likelihood and severity are chosen", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openTile(page, "hse");
   const spec = page.locator("[data-spec-form='hse']").last();
@@ -68,14 +68,16 @@ test("the risk rating appears once likelihood and severity are chosen", async ({
   // Short lists are pictured tiles (client, 20-11-2026): each a radio with its own picture.
   await spec.locator("[data-spec-field='risk_likelihood']").getByRole("radio", { name: "Likely", exact: true }).check();
   await spec.locator("[data-spec-field='risk_severity']").getByRole("radio", { name: "Major", exact: true }).check();
-  await expect(spec.locator("[data-spec-field='risk_rating'] .choice-tile")).toHaveText(["Low", "Medium", "High", "Critical"]);
+  // Excel HSE row 13 "System-calculated (read-only)", mockup 07 "AUTO · High · 16": likelihood 4 × severity 4.
+  await expect(spec.locator("[data-spec-field='risk_rating'] .spec-rating-value")).toHaveText("High · 16");
+  await expect(spec.locator("[data-spec-field='risk_rating'] .choice-tile")).toHaveCount(0);
   await expect(spec.locator("[data-spec-field='risk_likelihood'] .choice-tile svg")).toHaveCount(5);
 });
 
 test("Management keeps the project's lists and workflow settings", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "desktop route");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
-  await page.locator(".sidebar").getByRole("button", { name: "Management", exact: true }).click();
+  await openModule(page, "Management");
   // With Portals and Document settings the bar may fold into its menu.
   if (!(await page.getByRole("tab", { name: "Workflows & lists" }).isVisible().catch(() => false))) await page.locator("#main-content button[aria-haspopup='true']").first().click();
   await page.getByRole("tab", { name: "Workflows & lists" }).click();

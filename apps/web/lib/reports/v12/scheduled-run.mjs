@@ -1,0 +1,65 @@
+/**
+ * G05 · Rapportsjablonen v1.2 §2: one pass of the scheduler over the open deliveries. A scheduled report is mailed as PDF
+ * and Word, made from the saved template exactly as by hand. Without the conversion service it is not sent as something
+ * else: the open deliveries wait ('waiting', with the reason, no attempt used) and are sent on the first pass after the
+ * service is configured again. A failed delivery keeps its reason; after three attempts it can be sent again from the
+ * schedule (retry_report_delivery).
+ */
+import { buildScheduledReportV12, scheduledHistoryStart } from "./scheduled.mjs";
+import { converterUrl } from "./convert.mjs";
+import { projectDayOf } from "./format.mjs";
+
+export const waitingForConverter = "Waiting for the document conversion service (PDF and Word); the report is sent as soon as it is available.";
+
+/**
+ * @param {any} admin  service-role Supabase client
+ * @param {{ id: string, recipient_email: string | null }} delivery
+ * @param {{ send: (message: any) => Promise<unknown>, readFileBytes?: (file: any) => Promise<Uint8Array | null>, env?: Record<string, string | undefined>, now?: Date }} io
+ */
+export async function deliverScheduledReport(admin, delivery, { send, readFileBytes, env = process.env, now = new Date() }) {
+  try {
+    if (!delivery.recipient_email) throw new Error("The recipient has no e-mail address.");
+    const head = await admin.from("report_schedule_deliveries").select("run_id, report_schedule_runs(period_start, period_end, project_id, projects(start_date))").eq("id", delivery.id).maybeSingle();
+    const run = head.data?.report_schedule_runs;
+    const payload = await admin.rpc("scheduled_report_snapshot_v12", { p_delivery_id: delivery.id, p_history_start: scheduledHistoryStart(run?.period_start ?? projectDayOf(now.toISOString()), run?.projects?.start_date ?? "", run?.period_end ?? run?.period_start ?? projectDayOf(now.toISOString())) });
+    if (payload.error) throw new Error(payload.error.message);
+    const report = await buildScheduledReportV12(payload.data, { env, now, readFileBytes });
+    await send({
+      to: delivery.recipient_email,
+      subject: `CODECO | ${report.title}`,
+      text: `${report.title}\n\nThe scheduled report is attached as PDF and Word (${report.files.map((file) => file.fileName).join(", ")}). It contains what your role on the project may see, for the period shown.`,
+      attachments: report.files,
+      idempotencyKey: delivery.id,
+    });
+    await admin.rpc("record_report_delivery_files", { p_delivery_id: delivery.id, p_files: report.files.map((file) => ({ fileName: file.fileName, sha256: file.sha256, bytes: file.bytes.byteLength, contentType: file.contentType, version: report.model.meta.version, libraryVersion: report.model.summary.libraryVersion, choices: report.model.summary.choices })) });
+    const pdf = report.files[0];
+    const finished = await admin.rpc("finish_report_delivery", { p_delivery_id: delivery.id, p_sent: true, p_file_name: pdf.fileName, p_file_sha256: pdf.sha256, p_file_bytes: pdf.bytes.byteLength });
+    if (finished.error) throw new Error(finished.error.message);
+    return true;
+  } catch (error) {
+    await admin.rpc("finish_report_delivery", { p_delivery_id: delivery.id, p_sent: false, p_failure: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
+}
+
+/**
+ * @param {any} admin
+ * @param {{ send: (message: any) => Promise<unknown>, readFileBytes?: (file: any) => Promise<Uint8Array | null>, env?: Record<string, string | undefined>, now?: Date, limit?: number, onError?: (event: string, error: unknown) => void }} io
+ * @returns {Promise<{ reportsSent: number, reportsFailed: number, reportsWaiting: number }>}
+ */
+export async function processReportDeliveries(admin, { send, readFileBytes, env = process.env, now = new Date(), limit = 20, onError = () => {} }) {
+  if (!converterUrl(env)) {
+    const held = await admin.rpc("hold_report_deliveries", { p_reason: waitingForConverter });
+    if (held.error) onError("report_delivery_hold_failed", held.error);
+    return { reportsSent: 0, reportsFailed: 0, reportsWaiting: Number(held.data ?? 0) };
+  }
+  let reportsSent = 0;
+  let reportsFailed = 0;
+  const claimed = await admin.rpc("claim_report_deliveries", { p_limit: limit });
+  if (claimed.error) onError("report_delivery_claim_failed", claimed.error);
+  for (const delivery of claimed.data ?? []) {
+    if (await deliverScheduledReport(admin, delivery, { send, readFileBytes, env, now })) reportsSent += 1;
+    else reportsFailed += 1;
+  }
+  return { reportsSent, reportsFailed, reportsWaiting: 0 };
+}

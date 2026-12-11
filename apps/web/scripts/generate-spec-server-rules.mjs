@@ -43,7 +43,8 @@ function requirement(field) {
 export function specServerRules() {
   const rules = {};
   for (const [form, fields] of Object.entries(specForms)) {
-    if (!sheetLayouts[form]) continue;
+    // V5-06: the Inspection screen is laid out by its own start and checklist cards, not a sheet layout; its rules are the server's too.
+    if (!sheetLayouts[form] && form !== "inspection") continue;
     const required = [];
     const rows = [];
     const conditional = [];

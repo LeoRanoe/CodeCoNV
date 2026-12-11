@@ -971,6 +971,13 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .report-templates legend, .report-schedules legend { color: var(--ink-900); font-weight: var(--weight-semibold); padding: 0 var(--space-2); }
 .report-templates ul, .report-schedules ul { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .report-templates li, .report-schedules li { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; }
+.report-deliveries { display: grid; gap: var(--space-2); min-width: 0; }
+.report-deliveries h3 { color: var(--ink-900); font-size: var(--text-sm); font-weight: var(--weight-semibold); margin: 0; }
+.report-deliveries small { color: var(--ink-600); flex-basis: 100%; overflow-wrap: anywhere; }
+.report-preview-pdf { border: 1px solid var(--ink-300); border-radius: var(--radius-md); max-height: 45rem; overflow: auto; }
+.report-offline-queue { border: 1px solid var(--ink-300); border-radius: var(--radius-md); display: grid; gap: var(--space-2); padding: var(--space-3); }
+.report-offline-queue ul { display: grid; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+.report-offline-queue small { color: var(--ink-600); display: block; overflow-wrap: anywhere; }
 .report-template-save { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .report-template-save input { flex: 1 1 14rem; min-height: var(--control-h-md); }
 .report-schedule-form { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
@@ -1312,6 +1319,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 @container (min-width: 760px) {
   .sheet-card-grid > [data-sheet-cell="drawing_location"]:has(.drawing-location-inline),
   [data-sheet-cell="drawing_location"] > .sheet-slot:has(.drawing-location-inline),
+  [data-sheet-cell="drawing_location"] .location-block,
+  [data-sheet-cell="drawing_location"] .location-block-grid,
   [data-sheet-cell="drawing_location"] .sheet-drawing-location,
   [data-sheet-cell="drawing_location"] .drawing-location-inline,
   [data-sheet-cell="drawing_location"] .drawing-location-inline > .drawing-location-body { display: contents; }
@@ -1338,6 +1347,9 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .spec-slider { align-items: center; display: flex; gap: var(--space-3); min-height: var(--control-h-md); }
 .spec-slider input[type="range"] { accent-color: var(--signal); flex: 1 1 auto; min-width: 0; }
 .spec-slider output { font-weight: var(--weight-bold); min-width: 3.5ch; text-align: right; }
+.spec-unit-input { align-items: center; display: flex; gap: var(--space-2); }
+.spec-unit-input input { flex: 1 1 auto; min-width: 0; }
+.spec-unit-input .spec-unit { color: var(--muted); flex: none; }
 
 /* OPUS-D10. Mockups 01-15: the form's state ("Draft") at the right of the header, and a description of two lines that
    grows as you type. */
@@ -1436,4 +1448,104 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 @media (min-width: 1280px) {
   .inspection-sheet .checklist-section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inspection-sheet .checklist-section > header { grid-column: 1 / -1; }
+}
+
+/* V5-01 · mockup 01: the Photos form (thumbnails beside the two upload buttons, the photo date corrected in the auto bar). */
+.photo-record-thumb { position: relative; display: inline-flex; width: 56px; height: 56px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line); }
+.photo-record-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-record-thumb .spec-chip-remove { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 24px; min-height: 24px; background: var(--surface); border-radius: var(--radius-pill); }
+.form-auto-correct { align-items: center; background: none; border: 0; color: inherit; cursor: pointer; display: inline-flex; font: inherit; min-height: var(--control-h-sm); padding: 0; }
+@media (pointer: coarse) { .form-auto-correct { min-height: 44px; } }
+.form-auto-correct:hover, .form-auto-correct:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.photo-library-new { display: flex; justify-content: flex-end; margin-block-end: var(--space-3); }
+.photo-record-signoff { display: grid; gap: var(--space-2); max-width: 32rem; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.location-block { container-type: inline-size; }
+/* Works forms lay the block out in their own card grid (OPUS-D08): there it is not a container of its own. */
+[data-sheet-cell="drawing_location"] .location-block { container-type: normal; }
+.location-block-grid { display: grid; gap: var(--space-3); }
+.location-from-drawing { display: grid; gap: var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.location-from-drawing .location-from-drawing-change { grid-column: 1 / -1; justify-self: start; }
+/* Mockups 01-15, Location card: the drawing on the left (7 of 12 columns); the Drawing dropdown and the building and
+   level from the drawing on the right. The picker's own boxes step aside (display: contents). One column under 760 px. */
+@container (min-width: 760px) {
+  .location-block-grid { align-items: start; column-gap: var(--space-4); grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .location-block-grid > .sheet-drawing-location,
+  .location-block-grid .drawing-location-inline,
+  .location-block-grid .drawing-location-inline > .drawing-location-body { display: contents; }
+  .location-block-grid .drawing-inline-select { grid-column: 8 / -1; grid-row: 1; margin: 0; }
+  .location-block-grid :is(.drawing-canvas-frame, .drawing-inline-empty, .visual-load-state) { grid-column: 1 / 8; grid-row: 1 / span 3; }
+  .location-block-grid :is(.drawing-location-pages, .sheet-drawing-tools, .location-block-warning) { grid-column: 1 / 8; }
+  .location-block-grid > .sheet-location { grid-column: 8 / -1; grid-row: 2 / span 2; }
+}
+.location-block-all { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.location-block-warning { display: flex; align-items: center; gap: var(--space-2); }
+
+/* V5-11 · Word §11.1: the place / company / open filters and the preview of the report builder. */
+.report-scope-filters { margin-block: var(--space-3); }
+.report-preview { display: grid; gap: var(--space-3); margin-block: var(--space-3); }
+.report-preview-body { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-card); max-height: 28rem; overflow: auto; }
+.report-preview-counts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.report-preview-lines { margin: 0; padding-inline-start: var(--space-4); font-size: var(--text-sm); }
+.spec-compliance-follow-up { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Works Ongoing 16 / Works Completed 8.1: the activity's technical fields of the Technical Prompts sheet, several per row. */
+.spec-technical-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
+.spec-technical-grid > .spec-choices { grid-column: 1 / -1; }
+.sheet-row > .spec-technical, .sheet-cell > .spec-technical { grid-column: 1 / -1; }
+/* Mockups 05-15, the sign-off cards: chip, title and (right) "On this tablet" or "Sign now" in the head; under the box the
+   signer and the confirmation; on a party card the representative and "Not on site? Send to … app" as a link. */
+.signature-field-badge { margin-inline-start: auto; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--ink-100); color: var(--ink-800); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+.signature-field-badge--open { background: var(--signal-soft); color: var(--signal-dark); }
+.signature-field-confirm { display: grid; gap: var(--space-1); }
+.signature-field-signer { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+.signature-field-signer strong { color: var(--text); }
+.signature-field-statement { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-size: var(--text-sm); color: var(--text); }
+.signature-field-tick { display: inline-flex; flex: none; align-items: center; justify-content: center; inline-size: 18px; block-size: 18px; margin-top: 1px; border: 1px solid var(--border); border-radius: var(--space-1); background: var(--paper); }
+.signature-field-statement.is-confirmed .signature-field-tick { border-color: var(--signal); background: var(--signal); color: var(--paper); }
+.party-signature-card { display: grid; gap: var(--space-3); align-content: start; }
+.party-signature-representative input { inline-size: 100%; }
+.signature-send-to-app { display: grid; gap: 2px; font-size: var(--text-sm); }
+.signature-send-to-app-link { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--signal-dark); font-weight: var(--weight-semibold); cursor: pointer; text-align: start; }
+.signature-send-to-app-link[aria-pressed="true"] { color: var(--green); }
+.signature-send-to-app small { color: var(--muted); font-size: var(--text-sm); }
+.sheet-signoff .signature-field-copy { flex-wrap: nowrap; align-items: center; }
+.sheet-signoff .signature-field-copy > strong { flex: 1 1 0; min-width: 0; }
+.sheet-signoff .signature-field-copy > .signature-field-party, .sheet-signoff .signature-field-copy > .signature-field-badge { flex: none; }
+.sheet-signoff .signature-field-copy:has(> small) { flex-wrap: wrap; }
+/* Mockups 03, 05-14: a value the system fills ("AUTO", "FROM DRAWING") stands in a grey read-only box with a lock. */
+.spec-locked > strong { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-h-md); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--ink-50); color: var(--ink-800); font-weight: var(--weight-normal); }
+.spec-locked > strong svg { flex: none; color: var(--ink-600); }
+/* Mockup 07: the calculated risk rating in its class colour (record state colours of the tokens). */
+.spec-rating-value { padding: 2px var(--space-2); border-radius: var(--radius-sm); font-weight: var(--weight-semibold); }
+.spec-rating-value--low { background: var(--green-soft); color: var(--green); }
+.spec-rating-value--medium { background: var(--yellow-soft); color: var(--yellow); }
+.spec-rating-value--high, .spec-rating-value--critical { background: var(--red-soft); color: var(--red); }
+/* Mockup 09: the checklist toolbar above the points. */
+.checklist-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-2); }
+.checklist-tally { margin-inline-end: auto; font-size: var(--text-sm); color: var(--muted); }
+.checklist-toolbar [aria-pressed="true"] { border-color: var(--signal); color: var(--signal-dark); }
+/* Mockup 14 (and the other action lists): a row is a line of the table, action | owner | due date, on a wide screen. */
+@media (min-width: 1024px) {
+  .sheet-form .spec-row-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; }
+}
+/* A long card title wraps beside its chip and badge instead of running under the badge (mockups 05-15). */
+.sheet-signoff .signature-field-copy { align-items: flex-start; }
+.sheet-signoff .signature-field-copy > strong { overflow-wrap: break-word; hyphens: auto; }
+.sheet-signoff .signature-field-badge { max-inline-size: 7rem; white-space: normal; text-align: center; }
+/* The exact location inside the Location block takes the full right column (mockups 01, 05-14). */
+.location-block-detail .form-grid-2 { grid-template-columns: minmax(0, 1fr); }
+.location-block-detail .record-section { padding: 0; border: 0; background: none; }
+/* The bottom bar's Actions carries the same follow-up count as the sidebar. */
+.mobile-nav-button .nav-badge { background: var(--ink-100); border-radius: var(--radius-pill); color: var(--ink-900); font-size: var(--text-xs); font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); left: calc(50% + 6px); line-height: 1.25rem; min-width: 1.25rem; padding: 0 var(--space-1); position: absolute; text-align: center; top: 2px; }
+
+.rapid-entries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-block: var(--space-3); }
+.rapid-entry { display: grid; gap: var(--space-2); text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.rapid-entry > strong { font-size: var(--text-md); }
+@media (max-width: 1024px) { .rapid-entries { grid-template-columns: 1fr; } }
+
+.compliance-step { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
+.compliance-pane-switch { display: none; gap: var(--space-2); }
+@media (max-width: 1024px) {
+  .compliance-pane-switch { display: flex; }
+  .compliance-viewer[data-shown="submittal"] .compliance-pane--bestek,
+  .compliance-viewer[data-shown="bestek"] .compliance-pane--submittal { display: none; }
 }

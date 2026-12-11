@@ -173,6 +173,18 @@ export async function withdrawDocumentRelease(client: SupabaseClient, input: { r
   if (result.error) fail(result.error, "The release was not withdrawn.");
 }
 
+/** "Send to app": the representative signs a record shared for signature; it is logged as an acknowledgement. */
+export async function signInPortal(client: SupabaseClient, input: { shareId: string; signatureImage: string; position?: string; comment?: string }) {
+  const result = await client.rpc("sign_in_portal", {
+    p_share_id: input.shareId,
+    p_signature_image: input.signatureImage,
+    p_position: input.position?.trim() || null,
+    p_comment: input.comment?.trim() || null,
+  });
+  if (result.error) fail(result.error, "The signature was not saved.");
+  return result.data as string;
+}
+
 export async function respondInPortal(client: SupabaseClient, input: { shareId: string; action: string; comment?: string; payload?: Record<string, unknown>; fileIds?: string[] }) {
   const result = await client.rpc("respond_in_portal", {
     p_share_id: input.shareId,

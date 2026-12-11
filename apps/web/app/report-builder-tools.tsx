@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CalendarClock, Loader2, Save, Trash2 } from "lucide-react";
+import { CalendarClock, Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { addReportDays, reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
@@ -22,6 +22,13 @@ export type ReportBuilderSettings = {
 
 type ReportPresetId = "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month";
 type Template = { id: string; name: string; settings: ReportBuilderSettings };
+/** G05: one delivery of a scheduled report, as the schedule's owner sees it. */
+type Delivery = {
+  id: string; status: "pending" | "waiting" | "sending" | "sent" | "failed" | "skipped"; attempts: number; recipient_email: string | null;
+  failure_reason: string | null; file_name: string | null; sent_at: string | null; updated_at: string;
+  report_schedule_runs: { schedule_id: string; period_start: string; period_end: string } | null;
+};
+
 type Schedule = {
   id: string;
   name: string;
@@ -174,6 +181,30 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // G05: the latest deliveries with their status; a failed or waiting one can be sent again.
+  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const fetchDeliveries = useCallback(async () => client.from("report_schedule_deliveries")
+    .select("id,status,attempts,recipient_email,failure_reason,file_name,sent_at,updated_at,report_schedule_runs(schedule_id,period_start,period_end)")
+    .eq("project_id", projectId).order("created_at", { ascending: false }).limit(20), [client, projectId]);
+  useEffect(() => {
+    let alive = true;
+    void fetchDeliveries().then((result) => { if (alive && !result.error) setDeliveries((result.data ?? []) as unknown as Delivery[]); });
+    return () => { alive = false; };
+  }, [fetchDeliveries]);
+  const sendAgain = async (delivery: Delivery) => {
+    setBusy(true);
+    setError("");
+    const result = await client.rpc("retry_report_delivery", { p_delivery_id: delivery.id });
+    setBusy(false);
+    if (result.error) { setError(result.error.message); return; }
+    const fresh = await fetchDeliveries();
+    if (!fresh.error) setDeliveries((fresh.data ?? []) as unknown as Delivery[]);
+  };
+  const deliveryStatus = (status: Delivery["status"]) => ({
+    pending: text("Queued", "In de wachtrij"), waiting: text("Waiting for PDF and Word", "Wacht op PDF en Word"), sending: text("Sending", "Wordt verstuurd"),
+    sent: text("Sent", "Verstuurd"), failed: text("Failed", "Mislukt"), skipped: text("Not sent: no access", "Niet verstuurd: geen toegang"),
+  })[status] ?? status;
+
   const fetchSchedules = useCallback(async () => {
     return client.from("report_schedules").select("id,name,template_id,frequency,weekday,day_of_month,run_time,recipient_user_ids,publish_to_client,active").eq("project_id", projectId).order("name");
   }, [client, projectId]);
@@ -255,6 +286,26 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
           ))}
         </ul>
       ) : <small>{text("No schedules yet.", "Nog geen planning.")}</small>}
+      {deliveries.length ? (
+        <div className="report-deliveries" data-report-deliveries>
+          <h3>{text("Recent deliveries", "Recente verzendingen")}</h3>
+          <ul>
+            {deliveries.map((delivery) => {
+              const schedule = schedules.find((item) => item.id === delivery.report_schedule_runs?.schedule_id);
+              return (
+                <li key={delivery.id} data-delivery-status={delivery.status}>
+                  <strong>{schedule?.name ?? text("Schedule", "Planning")}</strong>
+                  <span>{delivery.report_schedule_runs ? `${delivery.report_schedule_runs.period_start}${delivery.report_schedule_runs.period_end !== delivery.report_schedule_runs.period_start ? ` – ${delivery.report_schedule_runs.period_end}` : ""} · ` : ""}{delivery.recipient_email ?? "–"} · {deliveryStatus(delivery.status)}{delivery.status === "failed" ? ` (${delivery.attempts}×)` : ""}</span>
+                  {delivery.failure_reason && delivery.status !== "sent" ? <small>{delivery.failure_reason}</small> : null}
+                  {canEdit && (delivery.status === "failed" || delivery.status === "waiting") ? (
+                    <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void sendAgain(delivery)}><RotateCcw size={14} /> {text("Send again", "Opnieuw versturen")}</button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {canEdit ? (
         <div className="report-schedule-form">
           <label className="form-field"><span>{text("Name", "Naam")}</span><input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>

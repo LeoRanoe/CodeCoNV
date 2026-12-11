@@ -39,7 +39,7 @@ async function signIn(page: Page) {
 }
 
 test("each approved photo format is previewed, marked, saved, kept as the exact original and downloadable", async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "Runs on Chromium with local storage fixtures.");
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Runs on Chromium with local storage fixtures.");
   test.setTimeout(540_000);
   const stamp = Date.now().toString(36);
   const colour = (index: number) => ({ r: 40 + index * 25, g: 90, b: 160 - index * 15 });
@@ -87,6 +87,10 @@ test("each approved photo format is previewed, marked, saved, kept as the exact 
     await markup.getByRole("button", { name: "Save markings on the photo" }).click();
     await expect(markup).toHaveCount(0);
     await expect(review).toContainText("1 marked");
+    // The details sheet stays open under the marking pad (back closes the pad first); it is closed before saving.
+    const details = page.getByRole("dialog", { name: "Photo details" });
+    await details.getByRole("button", { name: "Close" }).click();
+    await expect(details).toHaveCount(0);
   };
 
   for (const [index, format] of formats.entries()) {

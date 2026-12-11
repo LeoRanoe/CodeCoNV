@@ -172,6 +172,8 @@
   /* Record forms: the top of every form is a short strip, not a screenful. */
   .operation-form { padding: var(--space-3); }
   .operation-form-heading { gap: var(--space-2); margin: 0; padding: 0; }
+  /* A one-column form takes the screen's width, not the widest field's natural width (320 px reflow, Issue form). */
+  .sectioned-record-form, .sheet-card, .record-signatures, .record-signatures-grid { grid-template-columns: minmax(0, 1fr); }
   .sectioned-record-heading { align-items: center; display: flex; flex-wrap: wrap; }
   .sectioned-record-heading > div:not(.record-form-heading-aside) { flex: 1 1 calc(100% - 64px); min-width: 0; }
   .sectioned-record-heading h2 { font-size: var(--text-lg); }

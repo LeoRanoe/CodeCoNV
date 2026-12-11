@@ -1,0 +1,9 @@
+  ok 1 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › supervisor: every kind of notification they hold opens its record from a delivery link (3.7s)
+  ok 2 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › contractor: every kind of notification they hold opens its record from a delivery link (2.7s)
+  -  3 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › client portal: every kind of notification they hold opens its record from a delivery link
+  -  4 [desktop-office] › tests\e2e\notification-destinations.spec.ts:22:3 › client: every kind of notification they hold opens its record from a delivery link
+  ok 5 [desktop-office] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing (5.1s)
+  ok 6 [desktop-office] › tests\e2e\v5-report-single-record.spec.ts:41:1 › G08 Photos and Workforce records as Single record, in Reports and from the record (13.6s)
+  ok 7 [desktop-office] › tests\e2e\v5-scheduled-report.spec.ts:26:1 › a due schedule delivers its report once, built for the recipient (4.2s)
+  2 skipped
+  5 passed (32.0s)

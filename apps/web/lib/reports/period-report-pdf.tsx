@@ -34,8 +34,8 @@ export const allPeriodReportSections: PeriodReportSection[] = ["management", "wo
 export type PeriodReportTopic =
   | "photos" | "works_ongoing" | "works_completed" | "workforce" | "delays"
   | "issues" | "hse" | "materials_delivery" | "inspections" | "technical_instructions"
-  | "change_order" | "ncr" | "deadlines" | "hse_incident" | "agreements_made";
-export const allPeriodReportTopics: PeriodReportTopic[] = ["photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse", "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr", "deadlines", "hse_incident", "agreements_made"];
+  | "change_order" | "ncr" | "deadlines" | "hse_incident" | "agreements_made" | "lessons_learned";
+export const allPeriodReportTopics: PeriodReportTopic[] = ["photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse", "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr", "deadlines", "hse_incident", "agreements_made", "lessons_learned"];
 
 /** HSE event types that count as an incident rather than a routine observation. */
 export const hseIncidentTypes = ["incident", "near_miss", "stop_work"];
@@ -81,6 +81,8 @@ export type PeriodReportOptions = {
   photoMode?: ReportPhotoMode; photos?: Record<string, ReportPhoto>; photosOmitted?: number;
   signatures?: boolean; signoffLog?: PeriodSignoffLogEntry[];
   structure?: PeriodReportStructure;
+  /** Word §11: the filters of the report, printed in the head. */
+  filtersText?: string;
 };
 
 /**
@@ -336,6 +338,7 @@ export function PeriodReportDocument({ snapshot: source, options = {}, logoSourc
           <Text style={styles.metaLabel}>Project</Text><Text style={styles.metaValue}>{projectName}</Text>
           <Text style={styles.metaLabel}>Periode</Text><Text style={styles.metaValue}>{formatDate(snapshot.period.start_date)} t/m {formatDate(snapshot.period.end_date)}</Text>
           <Text style={styles.metaLabel}>Gegenereerd</Text><Text style={styles.metaValue}>{formatDate(snapshot.generated_at)}</Text>
+          <Text style={styles.metaLabel}>Filters</Text><Text style={styles.metaValue}>{options.filtersText || "geen"}</Text>
           {periodProjectHead(snapshot).map(([label, text]) => <View key={label}><Text style={styles.metaLabel}>{label}</Text><Text style={styles.metaValue}>{text}</Text></View>)}
         </View>
 
@@ -429,6 +432,7 @@ export function PeriodReportDocument({ snapshot: source, options = {}, logoSourc
         {sections.has("logistics") && topics.has("delays") ? <><Text style={styles.heading}>Vertragingen</Text><RecordRows rows={register("delay")} /></> : null}
         {sections.has("instructions") && topics.has("technical_instructions") ? <><Text style={styles.heading}>Technische instructies</Text><RecordRows rows={[...register("technical_instruction"), ...register("site_instruction")]} /></> : null}
         {sections.has("commercial") && topics.has("change_order") ? <><Text style={styles.heading}>Change orders en meer-/minderwerk</Text><RecordRows rows={[...register("change_order"), ...register("variation")]} /></> : null}
+        {sections.has("communications") && topics.has("lessons_learned") ? <><Text style={styles.heading}>Lessons learned</Text><RecordRows rows={register("lessons_learned")} empty="Geen lessons learned in deze periode." /></> : null}
         {sections.has("communications") && topics.has("agreements_made") ? <><Text style={styles.heading}>Afspraken, communicatie en besluiten</Text><RecordRows rows={[...register("agreement"), ...register("communication"), ...register("meeting")]} /></> : null}
         {sections.has("requests") ? <><Text style={styles.heading}>RFA, RFI en inspectieverzoeken</Text><RecordRows rows={[...register("rfa"), ...register("rfi"), ...register("inspection_request")]} /></> : null}
         {sections.has("documents") ? <><Text style={styles.heading}>Document control matrix</Text><RecordRows rows={controlledDocuments} empty="Geen beheerde klantdocumenten in deze periode." /></> : null}

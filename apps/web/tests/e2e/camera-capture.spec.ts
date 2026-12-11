@@ -93,7 +93,7 @@ test("a HEIC photo from the camera button is named instead of dropped", async ({
 });
 
 test("the photo library saves approved formats and keeps the exact originals", async ({ page }, testInfo) => {
-  test.skip(!fakeBlob || testInfo.project.name !== "desktop-office", "Runs on Chromium with local storage fixtures.");
+  test.skip(!fakeBlob || (testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "Runs on Chromium with local storage fixtures.");
   const project = await signIn(page);
   await page.goto(`/supervisie?project=${project}&nav=project&tab=files`);
   await expect(page.getByRole("heading", { name: "Project photos" })).toBeVisible();

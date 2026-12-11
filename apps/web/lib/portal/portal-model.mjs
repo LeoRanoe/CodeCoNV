@@ -136,10 +136,12 @@ export function portalStepsFor(share, rights) {
     if (!rights.respond) return [];
     if (share.status === "accepted" || share.status === "verified") return ["comment"];
     const steps = [];
-    if (share.status === "assigned") steps.push("acknowledge");
-    if (share.requested_action !== "acknowledge" && share.requested_action !== "information") {
+    // "Send to app" (Word v2.0 §7.3): a signature request is answered by signing, which is the acknowledgement.
+    if (share.status === "assigned") steps.push(share.requested_action === "sign" ? "sign" : "acknowledge");
+    if (share.requested_action !== "acknowledge" && share.requested_action !== "information" && share.requested_action !== "sign") {
       steps.push("respond", "submit_evidence");
-      if (["implement", "submit_evidence"].includes(share.requested_action) || share.record_type === "action") steps.push("mark_complete");
+      // Once reported complete it waits on CODECO; reporting it complete again adds nothing.
+      if ((["implement", "submit_evidence"].includes(share.requested_action) || share.record_type === "action") && share.status !== "submitted_for_verification") steps.push("mark_complete");
     }
     steps.push("comment");
     return steps;
@@ -147,7 +149,7 @@ export function portalStepsFor(share, rights) {
   if (!rights.review) return [];
   if (decidedStatuses.has(share.status)) return ["comment"];
   const steps = [];
-  if (["assigned", "published"].includes(share.status)) steps.push("acknowledge");
+  if (["assigned", "published"].includes(share.status)) steps.push(share.requested_action === "sign" ? "sign" : "acknowledge");
   if (share.requested_action === "approve" && rights.approve && share.record_type !== "publication") steps.push("approve", "reject");
   if (share.record_type !== "publication") steps.push("request_clarification");
   steps.push("comment");
@@ -190,7 +192,9 @@ export function contractorSections(shares, now = new Date()) {
     overdue: open.filter((share) => isOverdueShare(share, now)),
     returned: open.filter((share) => share.status === "returned"),
     upcoming: open
-      .filter((share) => share.due_at && !isOverdueShare(share, now) && new Date(share.due_at).getTime() - now.getTime() < 7 * 86_400_000)
+      // A date that has passed is not upcoming, also when the item waits on CODECO rather than the party.
+      .filter((share) => share.due_at && !isOverdueShare(share, now) && new Date(share.due_at).getTime() >= now.getTime()
+        && new Date(share.due_at).getTime() - now.getTime() < 7 * 86_400_000)
       .sort((a, b) => String(a.due_at).localeCompare(String(b.due_at))),
   };
 }

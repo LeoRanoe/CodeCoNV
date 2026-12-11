@@ -1,0 +1,83 @@
+
+Running 51 tests using 1 worker
+
+[1/51] [mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+[mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+supervisor: finding
+
+[2/51] [mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › contractor: every kind of notification they hold opens its record from a delivery link
+[mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › contractor: every kind of notification they hold opens its record from a delivery link
+contractor: portal_share
+
+[3/51] [mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › client portal: every kind of notification they hold opens its record from a delivery link
+[mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › client portal: every kind of notification they hold opens its record from a delivery link
+client portal: portal_share
+
+[4/51] [mobile-field] › tests\e2e\notification-destinations.spec.ts:79:3 › client: every kind of notification they hold opens its record from a delivery link
+[5/51] [mobile-field] › tests\e2e\portal-preview.spec.ts:38:3 › supervision previews the Contractor Portal, read-only
+[6/51] [mobile-field] › tests\e2e\portal-preview.spec.ts:38:3 › supervision previews the Client Portal, read-only
+[7/51] [mobile-field] › tests\e2e\records-folders.spec.ts:31:1 › Records & Photos folders carry the Workspace names and open their records
+[8/51] [mobile-field] › tests\e2e\role-views.spec.ts:101:1 › a client reads and signs; nothing offers to write
+[9/51] [mobile-field] › tests\e2e\role-views.spec.ts:127:1 › a contractor works in the contractor portal, never in the supervisor workspace
+[10/51] [mobile-field] › tests\e2e\role-views.spec.ts:137:1 › a supervisor keeps every control a supervisor needs
+[11/51] [mobile-field] › tests\e2e\role-views.spec.ts:154:1 › a contractor who types the Reports address lands back on the overview, with the reason
+[12/51] [mobile-field] › tests\e2e\role-views.spec.ts:163:1 › Management offers a contractor and a client only what their role may do
+[13/51] [mobile-field] › tests\e2e\role-views.spec.ts:187:1 › a link to a project the account cannot open says so
+[14/51] [mobile-field] › tests\e2e\role-views.spec.ts:194:1 › a client is not told to assign a record nobody owns
+[15/51] [mobile-field] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns
+[16/51] [mobile-field] › tests\e2e\v5-photo-record.spec.ts:53:1 › the Photos tile opens the Photos form; a saved photo is a PH record
+[17/51] [mobile-field] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing
+[18/51] [tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+[tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+supervisor: action, finding
+
+[19/51] [tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › contractor: every kind of notification they hold opens its record from a delivery link
+[tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › contractor: every kind of notification they hold opens its record from a delivery link
+contractor: portal_share
+
+[20/51] [tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › client portal: every kind of notification they hold opens its record from a delivery link
+[tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › client portal: every kind of notification they hold opens its record from a delivery link
+client portal: portal_share
+
+[21/51] [tablet-field] › tests\e2e\notification-destinations.spec.ts:79:3 › client: every kind of notification they hold opens its record from a delivery link
+[22/51] [tablet-field] › tests\e2e\portal-preview.spec.ts:38:3 › supervision previews the Contractor Portal, read-only
+[23/51] [tablet-field] › tests\e2e\portal-preview.spec.ts:38:3 › supervision previews the Client Portal, read-only
+[24/51] [tablet-field] › tests\e2e\records-folders.spec.ts:31:1 › Records & Photos folders carry the Workspace names and open their records
+[25/51] [tablet-field] › tests\e2e\role-views.spec.ts:101:1 › a client reads and signs; nothing offers to write
+[26/51] [tablet-field] › tests\e2e\role-views.spec.ts:127:1 › a contractor works in the contractor portal, never in the supervisor workspace
+[27/51] [tablet-field] › tests\e2e\role-views.spec.ts:137:1 › a supervisor keeps every control a supervisor needs
+[28/51] [tablet-field] › tests\e2e\role-views.spec.ts:154:1 › a contractor who types the Reports address lands back on the overview, with the reason
+[29/51] [tablet-field] › tests\e2e\role-views.spec.ts:163:1 › Management offers a contractor and a client only what their role may do
+[30/51] [tablet-field] › tests\e2e\role-views.spec.ts:187:1 › a link to a project the account cannot open says so
+[31/51] [tablet-field] › tests\e2e\role-views.spec.ts:194:1 › a client is not told to assign a record nobody owns
+[32/51] [tablet-field] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns
+[33/51] [tablet-field] › tests\e2e\v5-photo-record.spec.ts:53:1 › the Photos tile opens the Photos form; a saved photo is a PH record
+[34/51] [tablet-field] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing
+[35/51] [desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+[desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › supervisor: every kind of notification they hold opens its record from a delivery link
+supervisor: action, finding
+
+[36/51] [desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › contractor: every kind of notification they hold opens its record from a delivery link
+[desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › contractor: every kind of notification they hold opens its record from a delivery link
+contractor: portal_share
+
+[37/51] [desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › client portal: every kind of notification they hold opens its record from a delivery link
+[desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › client portal: every kind of notification they hold opens its record from a delivery link
+client portal: portal_share
+
+[38/51] [desktop-office] › tests\e2e\notification-destinations.spec.ts:79:3 › client: every kind of notification they hold opens its record from a delivery link
+[39/51] [desktop-office] › tests\e2e\portal-preview.spec.ts:38:3 › supervision previews the Contractor Portal, read-only
+[40/51] [desktop-office] › tests\e2e\portal-preview.spec.ts:38:3 › supervision previews the Client Portal, read-only
+[41/51] [desktop-office] › tests\e2e\records-folders.spec.ts:31:1 › Records & Photos folders carry the Workspace names and open their records
+[42/51] [desktop-office] › tests\e2e\role-views.spec.ts:101:1 › a client reads and signs; nothing offers to write
+[43/51] [desktop-office] › tests\e2e\role-views.spec.ts:127:1 › a contractor works in the contractor portal, never in the supervisor workspace
+[44/51] [desktop-office] › tests\e2e\role-views.spec.ts:137:1 › a supervisor keeps every control a supervisor needs
+[45/51] [desktop-office] › tests\e2e\role-views.spec.ts:154:1 › a contractor who types the Reports address lands back on the overview, with the reason
+[46/51] [desktop-office] › tests\e2e\role-views.spec.ts:163:1 › Management offers a contractor and a client only what their role may do
+[47/51] [desktop-office] › tests\e2e\role-views.spec.ts:187:1 › a link to a project the account cannot open says so
+[48/51] [desktop-office] › tests\e2e\role-views.spec.ts:194:1 › a client is not told to assign a record nobody owns
+[49/51] [desktop-office] › tests\e2e\role-views.spec.ts:209:1 › a supervisor is still told to assign a record nobody owns
+[50/51] [desktop-office] › tests\e2e\v5-photo-record.spec.ts:53:1 › the Photos tile opens the Photos form; a saved photo is a PH record
+[51/51] [desktop-office] › tests\e2e\v5-report-record-links.spec.ts:34:1 › G09 a report's record link survives the sign-in and opens that record; another organisation gets nothing
+  51 passed (4.0m)
+exit=0

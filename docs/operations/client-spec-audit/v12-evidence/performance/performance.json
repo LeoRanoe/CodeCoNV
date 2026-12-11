@@ -1,0 +1,49 @@
+{
+  "measuredAt": "2026-11-28T13:23:30.001Z",
+  "node": "v24.19.0",
+  "converter": "http://127.0.0.1:3414",
+  "results": [
+    {
+      "label": "A9-daily-24-photos",
+      "type": "daily",
+      "photos": 24,
+      "ms": 14521,
+      "photoSourceMs": 12937,
+      "pdfMb": 5.38,
+      "docxMb": 5.17,
+      "targetMb": 10,
+      "withinSize": true,
+      "withinTime": true
+    },
+    {
+      "label": "weekly-photo-appendix",
+      "type": "weekly",
+      "photos": 20,
+      "ms": 14893,
+      "photoSourceMs": 11017,
+      "pdfMb": 4.7,
+      "docxMb": 4.35,
+      "targetMb": 25,
+      "withinSize": true
+    },
+    {
+      "label": "monthly-12-large",
+      "type": "monthly",
+      "photos": 12,
+      "ms": 9448,
+      "photoSourceMs": 6341,
+      "pdfMb": 3.25,
+      "docxMb": 2.66,
+      "targetMb": 40,
+      "withinSize": true
+    },
+    {
+      "label": "weekly-data-package",
+      "type": "zip",
+      "photos": 20,
+      "mb": 6.52,
+      "targetMb": 25,
+      "withinSize": true
+    }
+  ]
+}

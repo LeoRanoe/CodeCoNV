@@ -1139,9 +1139,10 @@ test("processes the third batch of annotated screens from 31 July", async () => 
   // section 8 is client / contractor / supervision and then the name.
   assert.match(workspace, /expectedResolutionDate: one\("target_date"\)/);
   assert.doesNotMatch(workspace, /Contractor · owner of the correction|Aannemer · eigenaar van de correctie/);
-  assert.match(workspace, /function ResponsiblePartyFields\(/);
-  assert.match(workspace, /\{ id: "client", en: "Client", nl: "Opdrachtgever" \}/);
-  assert.match(workspace, /\{ id: "supervision", en: "Supervision", nl: "Supervisie" \}/);
+  // Replaced by Excel v5.0 Issue rows 13 / 13.1 (27-11-2026): the company comes from the Project Company Register and
+  // its kind routes the issue; the person is a field of its own (lib/forms/spec-forms.ts).
+  assert.match(workspace, /const responsibleRoleForPartyType = \(type: string\): ResponsibleRole =>/);
+  assert.doesNotMatch(workspace, /function ResponsiblePartyFields\(/);
   // The NCR module keeps the client's own paper form, with its own columns.
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Date identified", "Datum vastgesteld"\)/);
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Expected resolution date", "Verwachte oplossingsdatum"\)/);
@@ -1333,7 +1334,7 @@ test("keeps the action centre and makes its deadlines and choices true on site",
   assert.match(workspace, /describe, mark or remove it|omschrijven, markeren of verwijderen/);
   // Three forms keep the list of photos and its sentence; the two record screens the
   // client drew show a strip of pictures, and say so in their own words.
-  assert.equal(workspace.match(/photoCaptureHint\}/g)?.length, 4);
+  assert.equal(workspace.match(/photoCaptureHint\}/g)?.length, 5);
   assert.match(workspace, /const photoStripHint = text\(/);
   assert.equal(workspace.match(/\{photoStripHint\}/g)?.length, 2);
 
@@ -1459,12 +1460,15 @@ test("gives the phone back button a screen to go back to", async () => {
 
   // Every screen the user perceives as a page is a history entry with its own address.
   assert.match(app, /const screen: AppScreen = useMemo/);
-  assert.match(app, /useScreenHistory\(screen, applyScreen, Boolean\(deliveryLink\)\)/);
+  assert.match(app, /useScreenHistory\(screen, applyScreen, Boolean\(deliveryLink\) \|\| urlScreenPending\)/);
   assert.match(history, /typeof window === "undefined" \|\| waitingForLink/);
   assert.match(app, /const applyScreen = useCallback/);
   // Each entry also remembers the screen underneath it.
   assert.match(history, /window\.history\.pushState\(\{ codecoScreen: screen, codecoBelow: previous \} satisfies HistoryEntry, "", url\)/);
   assert.match(history, /window\.addEventListener\("popstate", onPopState\)/);
+  // A dialog opened over another overlay (signing over a portal item) closes alone: back landing on the lower
+  // overlay's own entry leaves that overlay open.
+  assert.match(history, /if \(marker\.current && state\?\.codecoOverlay === marker\.current\) return;/);
   // Closing a dialog by hand steps back only when the entry underneath is the screen that
   // remains; otherwise it rewrites the entry, so an older screen or dialog never resurfaces.
   assert.match(history, /if \(below && sameScreen\(below, screen\)\) \{\s*\n\s*window\.history\.back\(\);/);
@@ -1829,7 +1833,10 @@ test("processes the feedback of 4 August: photos first, written signatures, an N
   // foto's, daarna met de optie uploaden of foto maken en 360 upload": the tile opens the
   // library, and the four ways to add something stand on top of the photos themselves.
   assert.match(workspaceHome, /openPhotoLibrary: \(\) => void;/);
-  assert.match(operations, /openPhotoLibrary=\{\(\) => switchTab\("files"\)\}/);
+  // v5 (Word §2.1, mockup 01) replaces that start: the tile opens the Photos form itself, which still does not
+  // open the camera on its own (Take a picture / Add a file are its buttons); the library is one tap away (V5-01).
+  assert.match(operations, /openPhotoLibrary=\{\(\) => \{ setPhotoFormOpen\(true\); switchTab\("files"\); \}\}/);
+  assert.match(operations, /<PhotoRecordForm /);
   assert.doesNotMatch(app, /openQuickCamera=/);
   assert.match(media, /media-choice-bar/);
   assert.match(media, /Take photo|Maak foto/);
@@ -2118,16 +2125,17 @@ test("covers section 4.3 of the product plan on the workforce screen", async () 
   assert.match(register, /export type VisitorRow/);
   assert.match(register, /Visitors \(not counted\)/);
   assert.match(app, /entryType: "visitor" as const/);
-  // Toelichting bij afwijkende bezetting: the deviation is signalled, the reason goes in Remarks, never required.
-  assert.match(register, /workforce-deviation-list/);
+  // The deviation signal had no source in the v5 package (Excel v5.0, Word v2.0, mockup 04) and is gone (WF-H194);
+  // Remarks stay optional.
+  assert.doesNotMatch(register, /workforce-deviation-list/);
   assert.match(register, /\{text\("Remarks", "Opmerkingen"\)\}/);
   assert.match(register, /filledBuildings\.length \? "" : text\("Workers on site"/);
   assert.match(dataLayer, /notes: row\.notes\?\.trim\(\) \|\| null/);
 
-  // Automatisering: vorige werkdag kopiëren, het totaal, en grote afwijkingen signaleren.
+  // Automatisering: "Copy yesterday" (Excel Auto-fill & Visibility row 71: rows without the numbers) and the total.
   assert.match(dataLayer, /export async function loadPreviousWorkdayAttendance/);
   assert.match(register, /workforceHeadcount/);
-  assert.match(register, /workforceDeviations/);
+  assert.match(register, /\{ \.\.\.row, count: 0, spec: undefined \}/);
   assert.match(register, /workforce-total/);
 
   // The columns the screen writes have a migration, and it stays additive: a column that
@@ -2167,7 +2175,9 @@ test("processes the annotated screens of 5 August: one building field, a signed 
 
   // #26 and #26A: the checklist can be pinned on the drawing, is signed before it can be
   // completed, and can raise the NCR itself.
-  assert.match(operations, /Pin this location on the drawing|Locatie op de tekening pinnen/);
+  // Round 4 (mockup 09): the started checklist has the Location block itself; its pin is saved with the inspection.
+  assert.match(operations, /<LocationBlock id="active-inspection"/);
+  assert.match(operations, /await pinRecord\("inspection", activeInspection\.id, inspectionDrawing\)/);
   assert.match(drawings, /initialInspectionId\?: string;/);
   assert.match(drawings, /linkedRecordType: incomingFinding \? "observation" : "inspection"/);
   assert.match(operations, /<RecordSignatureField[\s\S]{0,500}By signing you confirm that you checked every point/);
@@ -2323,12 +2333,14 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   // 19-11-2026, so emptying the name box is how a person is cleared again.
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(operations, /function deadlineDistanceLabel\(/);
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(operations, /className="record-due-distance"/);
-  assert.match(operations, /text\("Name of the responsible person", "Naam van de verantwoordelijke"\)/);
+  // Replaced by Excel v5.0 Issue row 13.1 (27-11-2026): "Responsible person", optional, at most 100 characters.
+  assert.match(operations, /responsible_person: findingSpec\.responsible_person \?\? findingForm\.responsiblePerson/);
 
   // Every control on the client's bar does something: the chip pushes what is still on
   // the device, the paperclip attaches, and the boxes read back where they are looked for.
   assert.match(operations, /const syncWaitingRecordsNow = \(\) => void run\(/);
-  assert.match(operations, /<label className="record-attachment-count">/);
+  // Mockups 06 and 07: the bar is Cancel, Save draft and the primary action; evidence is added in the form's own field.
+  assert.doesNotMatch(operations, /<label className="record-attachment-count">/);
   assert.match(operations, /event\.responsible_person \? text\(`for \$\{event\.responsible_person\}`/);
   assert.match(operations, /Already done:", "Al gedaan:/);
 
@@ -2437,10 +2449,9 @@ test("shows the spot on a satellite view without opening the application to the 
   assert.match(mapComponent, /if \(!cancelled\) setMapImage\(null\)/);
   assert.match(mapComponent, /No coordinates recorded yet|Nog geen coördinaten vastgelegd/);
 
-  // Both record screens use the one map block, centred on the project until the phone
-  // has been asked.
-  assert.equal(operations.match(/<RecordLocationMap/g)?.length, 2);
-  assert.match(operations, /const projectCenter = liveWeather \? \{ latitude: liveWeather\.latitude, longitude: liveWeather\.longitude \} : null/);
+  // V5 (Excel Form Steps & Location, mockups 06/07/14): the Location card of a form is the drawing block with the
+  // exact location text; the satellite view is no longer placed in the Issue and HSE forms.
+  assert.equal(operations.match(/<RecordLocationMap/g)?.length ?? 0, 0);
 
   // Whoever deploys this has to know the key exists, what it costs and how to cap it.
   assert.match(checklist, /GOOGLE_MAPS_API_KEY/);
@@ -3177,8 +3188,10 @@ test("gives every record form the width of the desktop it is opened on", async (
   for (const title of ['title={text("Inspection", "Inspectie")}', 'title={text("Location", "Locatie")}', 'title={text("Checklist", "Checklist")}', 'title={text("Result", "Resultaat")}', 'title={text("Sign-off / review workflow"']) {
     assert.ok(workspace.includes(`<SheetCard number={`) && workspace.includes(title), `inspection card ${title}`);
   }
-  assert.match(workspace, /const inspectionStartNeeded = \[\s*\.\.\.specMissing\("inspection", inspectionStartSpec, language, \["inspection_result"\]\)/);
-  assert.match(workspace, /await updateInspectionSpec\(client, started\.id, spec\)/);
+  // Round 4: the exact location (row 8) is checked when the checklist completes, not when it starts.
+  assert.match(workspace, /const inspectionStartNeeded = \[[\s\S]*?\.\.\.specMissing\("inspection", inspectionStartSpec, language, \["inspection_result", "exact_location"\]\)/);
+  // V5-06: the classification is sent with the start, which the server checks and stores in one transaction.
+  assert.match(workspace, /await startInspection\(client, \{[^}]*title: resolvedTitle, spec \}\)/);
   assert.match(workspace, /checklistFailCount \? "Re-inspection Required" : answeredChecklistItems === activeTemplate\.items\.length \? "Accepted" : ""/);
   assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*if \(!\["passed", "cancelled"\]/);
 

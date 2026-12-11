@@ -540,13 +540,11 @@ export async function loadProjectDay(
   projectId: string,
   reportDate = reportDateInSuriname(),
 ): Promise<ProjectDaySnapshot> {
-  const [reportResult, partyResult, actionResult] = await Promise.all([
-    client
-      .from("day_reports")
-      .select("id,organization_id,project_id,report_date,report_number,status,completeness_percent,created_at,updated_at")
-      .eq("project_id", projectId)
-      .eq("report_date", reportDate)
-      .maybeSingle(),
+  // V5-02: the Workforce Record ID (<PROJECT>-WF-<YYYY>-<NNNN>) lives on the day report; older databases lack it.
+  const reportQuery = (columns: string) => client.from("day_reports").select(columns).eq("project_id", projectId).eq("report_date", reportDate).maybeSingle();
+  const reportColumns = "id,organization_id,project_id,report_date,report_number,status,completeness_percent,created_at,updated_at";
+  const [firstReportResult, partyResult, actionResult] = await Promise.all([
+    reportQuery(`${reportColumns},workforce_number`),
     client.from("parties").select("id,name,party_type").eq("project_id", projectId).eq("active", true).order("name"),
     client
       .from("actions")
@@ -563,6 +561,7 @@ export async function loadProjectDay(
         .order("due_at", { ascending: true, nullsFirst: false })
         .limit(1000)
     : actionResult;
+  const reportResult = schemaColumnMissing(firstReportResult.error, "workforce_number") ? await reportQuery(reportColumns) : firstReportResult;
   fail(reportResult.error);
   fail(partyResult.error);
   fail(compatibleActionResult.error);

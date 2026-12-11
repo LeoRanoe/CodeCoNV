@@ -148,7 +148,8 @@ select lives_ok(
   ),
   'critical HSE event is centrally registered'
 );
-select matches((select event_number from public.hse_events), '^OPS-001-HSE-[0-9]{4}-[0-9]{4}$', 'HSE event receives a traceable number');
+-- V5 · a near miss is registered on the HSE Incident Registration form, so it carries the INC code (START HERE row 29).
+select matches((select event_number from public.hse_events), '^OPS-001-INC-[0-9]{4}-[0-9]{4}$', 'HSE event receives a traceable number');
 select is((select status::text from public.hse_events), 'action_required', 'critical HSE event requires action');
 select is((select count(*) from public.notifications where notification_type = 'hse_critical'), 1::bigint, 'urgent HSE notification is deduplicated per recipient');
 

@@ -55,6 +55,9 @@ import { DictateButton, appendDictation } from "@/app/dictate-button";
 import { photoTitle, photoUploadDescription, samePhotoFile, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
 import { ClientDashboard } from "@/app/client-dashboard";
 import { PortalApp } from "@/app/portal-app";
+import { PinSignIn } from "@/app/pin-sign-in";
+import { PinAccountPanel } from "@/app/pin-account-panel";
+import { isPinAccountEmail } from "@/lib/forms/pin-accounts";
 import { ViewAsPortal } from "@/app/view-as-portal";
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { ActionCategoryField, RecordVerifications } from "@/app/verification-queue";
@@ -487,7 +490,9 @@ export function CodecoSupervisionApp() {
     enabled: Boolean(supabase && session),
   });
 
-  const activeOrganizationId = workspaceQuery.data?.organizations[0]?.id;
+  // The organisation of the open project: an account in several organisations otherwise managed
+  // the users of whichever organisation happened to come first.
+  const activeOrganizationId = selectedProject?.organizationId ?? workspaceQuery.data?.organizations[0]?.id;
   const canManageMembers = Boolean(
     activeOrganizationId
     && workspaceQuery.data?.manageableOrganizationIds.includes(activeOrganizationId),
@@ -1213,7 +1218,11 @@ export function CodecoSupervisionApp() {
     const project = query.get("project");
     return id && project ? { id, project } : null;
   });
-  useScreenHistory(screen, applyScreen, Boolean(deliveryLink));
+  // G09: a record link (from a report, a mail or a shared address) waits in the address bar until it has been opened.
+  // While the sign-in is in front, or the projects are still loading, the history hook would otherwise replace it with
+  // the start screen, and a reload or a second sign-in attempt lost the destination.
+  const [urlScreenPending, setUrlScreenPending] = useState(() => Boolean(screenFromSearch(initialSearch).project));
+  useScreenHistory(screen, applyScreen, Boolean(deliveryLink) || urlScreenPending);
   // The projects arrive from the server, so the screen in the address bar can only be
   // restored once they are there. That is exactly what an effect is for.
   useEffect(() => {
@@ -1222,17 +1231,22 @@ export function CodecoSupervisionApp() {
     if (!projects?.length) return;
     restoredFromUrlRef.current = true;
     const fromUrl = screenFromSearch(initialSearch);
-    if (!fromUrl.project) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address bar can only be restored once the projects have loaded
+    setUrlScreenPending(false);
+    if (!fromUrl.project) {
+      // A contractor or client signing in with name and PIN opens their one project instead of a list of one.
+      if (projects.length === 1 && isPinAccountEmail(session?.user.email ?? "")) applyScreen(screenFromSearch(`?project=${projects[0].id}`));
+      return;
+    }
     const project = projects.find((candidate) => candidate.id === fromUrl.project);
     if (!project) {
       // A link to a project this account cannot open (or that no longer exists) says so,
       // instead of landing on the project list as if nothing had been asked.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the address bar can only be checked once the projects have loaded
       setAccountNotice(text("That project is not available to this account. Choose one from the list.", "Dat project is niet beschikbaar voor dit account. Kies een project uit de lijst."));
       return;
     }
     applyScreen(fromUrl);
-  }, [applyScreen, initialSearch, text, workspaceQuery.data?.projects]);
+  }, [applyScreen, initialSearch, text, workspaceQuery.data?.projects, session?.user.email]);
 
   const openNotificationRecord = (notification: Pick<ProjectNotification, "source_id" | "source_type">) => {
     if (!selectedProject || !notification.source_id) return;
@@ -1240,6 +1254,8 @@ export function CodecoSupervisionApp() {
   };
 
   const notificationPortalMode = Boolean(portalModeFor(permissions));
+  // A portal account opens the portal's screen: the link waits until the account's permissions are known.
+  const notificationPermissionsKnown = permissions.known;
   const notificationProjectId = selectedProject?.id;
   const notificationUserId = session?.user.id;
   useEffect(() => {
@@ -1249,7 +1265,7 @@ export function CodecoSupervisionApp() {
       setDeliveryLink(null);
       return;
     }
-    if (notificationProjectId !== deliveryLink.project) return;
+    if (notificationProjectId !== deliveryLink.project || !notificationPermissionsKnown) return;
     let cancelled = false;
     void (async () => {
       const { data } = await supabase.from("notifications").select("source_type,source_id")
@@ -1261,7 +1277,7 @@ export function CodecoSupervisionApp() {
       setDeliveryLink(null);
     })();
     return () => { cancelled = true; };
-  }, [applyScreen, deliveryLink, notificationPortalMode, notificationProjectId, notificationUserId, supabase, text, workspaceQuery.data]);
+  }, [applyScreen, deliveryLink, notificationPermissionsKnown, notificationPortalMode, notificationProjectId, notificationUserId, supabase, text, workspaceQuery.data]);
 
   const focusedAction = useQuery({
     queryKey: ["notification-action", notificationProjectId, focusRecordId, notificationUserId],
@@ -1670,6 +1686,7 @@ export function CodecoSupervisionApp() {
         initialNote={attendanceNote}
         initialVisitors={attendanceVisitors}
         currentUserName={currentUserName}
+        recordNumber={typeof dayQuery.data?.report?.workforce_number === "string" ? dayQuery.data.report.workforce_number : undefined}
         busy={syncState === "saving"}
         copyPreviousWorkday={async (workforceBuildingId) => {
           const previous = await loadPreviousWorkdayAttendance(supabase, selectedProject.id, reportDate, workforceBuildingId);
@@ -1894,6 +1911,7 @@ export function CodecoSupervisionApp() {
               </button>
             ) : null}
             <FieldGuide
+              autoOpen={permissions.known && !portalModeFor(permissions)}
               canManage={canManageMembers}
               onOpenDestination={(destination) => {
                 if (destination === "today") { navigate("vandaag"); return; }
@@ -2071,11 +2089,16 @@ export function CodecoSupervisionApp() {
         ) : null}
         {localizedNavigation.filter((item) => item.id === "acties").map((item) => {
           const Icon = item.icon;
+          // The follow-up count of the sidebar, also on a phone or tablet.
           return (
-            <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => navigate(item.id)} key={item.id}>
-              <Icon size={20} />
-              {item.label}
-            </button>
+            <Fragment key={item.id}>
+              <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => navigate(item.id)} aria-describedby={item.badge ? `mobile-nav-badge-${item.id}` : undefined}>
+                <Icon size={20} />
+                {item.label}
+                {item.badge ? <span className="nav-badge" aria-hidden="true">{item.badge}</span> : null}
+              </button>
+              {item.badge ? <span className="sr-only" id={`mobile-nav-badge-${item.id}`}>{text(`${item.badge} open follow-ups`, `${item.badge} openstaande acties`)}</span> : null}
+            </Fragment>
           );
         })}
         <button
@@ -2330,6 +2353,8 @@ export function CodecoSupervisionApp() {
       {modal === "user_admin" && activeOrganizationId ? (
         <UserAdminModal
           close={() => setModal(null)}
+          client={supabase}
+          currentProjectId={selectedProject?.id ?? ""}
           organizationId={activeOrganizationId}
           projects={workspaceQuery.data.projects.filter((project) => project.organizationId === activeOrganizationId)}
           access={internalAccessQuery.data ?? null}
@@ -2495,6 +2520,8 @@ function AuthScreen({ client }: { client: SupabaseClient }) {
     ? text("This link has expired or was already used. Ask for a new one with “Forgot your password?”.", "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan met “Wachtwoord vergeten?”.")
     : "");
   const [resetSent, setResetSent] = useState(false);
+  // Contractors and clients sign in with the name and PIN CODECO gave them; staff with email.
+  const [method, setMethod] = useState<"email" | "pin">("email");
   const { register, handleSubmit, getValues, formState: { errors } } = useForm<AuthAnswers>({
     resolver: zodResolver(localizedAuthSchema),
     defaultValues: { email: "", password: "" },
@@ -2557,6 +2584,11 @@ function AuthScreen({ client }: { client: SupabaseClient }) {
         <div className="auth-heading">
           <h1>{text("Sign in", "Aanmelden")}</h1>
         </div>
+        <div className="ui-tabs auth-method-tabs" role="tablist" aria-label={text("Sign-in method", "Aanmeldmethode")}>
+          <button type="button" role="tab" aria-selected={method === "email"} onClick={() => setMethod("email")}>{text("With email", "Met e-mail")}</button>
+          <button type="button" role="tab" aria-selected={method === "pin"} onClick={() => setMethod("pin")}>{text("With PIN", "Met pincode")}</button>
+        </div>
+        {method === "pin" ? <PinSignIn client={client} /> : <>
         <form className="access-form" onSubmit={handleSubmit(submit)} noValidate>
           <label className="form-field"><span>{text("Email address", "E-mailadres")}</span><input type="email" autoComplete="email" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} {...register("email")} />{errors.email ? <small className="field-error" id="login-email-error" role="alert">{errors.email.message}</small> : null}</label>
           <label className="form-field"><span>{text("Password", "Wachtwoord")}</span><input type="password" autoComplete="current-password" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} {...register("password")} />{errors.password ? <small className="field-error" id="login-password-error" role="alert">{errors.password.message}</small> : null}</label>
@@ -2565,7 +2597,10 @@ function AuthScreen({ client }: { client: SupabaseClient }) {
           <button className="ui-button ui-button--primary ui-button--lg access-submit" type="submit" disabled={busy}>{busy ? <Loader2 className="spin" size={16} /> : <LogIn size={16} />}{text("Sign in securely", "Veilig aanmelden")}</button>
           <button className="auth-help-button" type="button" disabled={busy} onClick={() => void sendPasswordReset()}>{text("Forgot your password?", "Wachtwoord vergeten?")}</button>
         </form>
-        <p className="security-note">{text("No account? Ask your CODECO administrator for a personal invitation.", "Geen account? Vraag je CODECO-beheerder om een persoonlijke uitnodiging.")}</p>
+        </>}
+        <p className="security-note">{method === "pin"
+          ? text("Contractor or client? CODECO gives you your name and PIN.", "Aannemer of opdrachtgever? Je naam en pincode krijg je van CODECO.")
+          : text("No account? Ask your CODECO administrator for a personal invitation.", "Geen account? Vraag je CODECO-beheerder om een persoonlijke uitnodiging.")}</p>
       </section>
     </main>
   );
@@ -3148,6 +3183,8 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
 
 function UserAdminModal({
   close,
+  client,
+  currentProjectId,
   organizationId,
   projects,
   access,
@@ -3160,6 +3197,8 @@ function UserAdminModal({
   changeProjectRole,
 }: {
   close: () => void;
+  client: SupabaseClient;
+  currentProjectId: string;
   organizationId: string;
   projects: WorkspaceProject[];
   access: InternalAccessSnapshot | null;
@@ -3176,7 +3215,7 @@ function UserAdminModal({
   const [busy, setBusy] = useState(false);
   const [inviteError, setInviteError] = useState("");
   const [success, setSuccess] = useState("");
-  const [activePanel, setActivePanel] = useState<"invite" | "members">("invite");
+  const [activePanel, setActivePanel] = useState<"invite" | "pin" | "members">("invite");
   const [inviteStep, setInviteStep] = useState<1 | 2 | 3>(1);
   const [invitedEmail, setInvitedEmail] = useState("");
   const [memberError, setMemberError] = useState("");
@@ -3301,6 +3340,7 @@ function UserAdminModal({
         <div className="modal-body user-admin-body">
           <div className="user-admin-tabs ui-tabs" role="tablist" aria-label={text("User management", "Gebruikersbeheer")}>
             <button role="tab" aria-selected={activePanel === "invite"} className={activePanel === "invite" ? "active" : ""} type="button" onClick={() => setActivePanel("invite")}><UserPlus size={16} /> {text("Invite someone", "Iemand uitnodigen")}</button>
+            <button role="tab" aria-selected={activePanel === "pin"} className={activePanel === "pin" ? "active" : ""} type="button" onClick={() => setActivePanel("pin")}><KeyRound size={16} /> {text("Name and PIN", "Naam en pincode")}</button>
             <button role="tab" aria-selected={activePanel === "members"} className={activePanel === "members" ? "active" : ""} type="button" onClick={() => setActivePanel("members")}><Users size={16} /> {text("Current access", "Huidige toegang")} <span>{access?.members.length ?? 0}</span></button>
           </div>
           {activePanel === "invite" ? <section className="invite-panel" aria-labelledby="invite-heading">
@@ -3320,6 +3360,8 @@ function UserAdminModal({
             </form>}
           </section> : null}
 
+          {activePanel === "pin" ? <PinAccountPanel client={client} defaultProjectId={currentProjectId} organizationId={organizationId} projects={projects} changed={reload} /> : null}
+
           {activePanel === "members" ? <section className="internal-members" aria-labelledby="members-heading">
             <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{access?.members.length ?? 0} {text("account(s) with organization or project access", "account(s) met organisatie- of projecttoegang")}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}>{text("Reload", "Opnieuw laden")}</button> : null}</div>
             {loading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
@@ -3336,7 +3378,7 @@ function UserAdminModal({
                 return <div className="member-access-card" key={member.userId}>
                   <article className="member-row">
                     <span className="avatar">{initials(member.displayName || member.email)}</span>
-                    <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
+                    <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{isPinAccountEmail(member.email) ? text("Signs in with name and PIN", "Meldt aan met naam en pincode") : member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
                     <span className="member-access-controls"><span className={`task-status ${member.membershipStatus === "active" && member.accessStatus === "active" ? "green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}>{text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}>{text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--quiet ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}>{text("Revoke", "Intrekken")}</button></span> : null}</span>
                   </article>
                   {member.projectRoles.map((projectRole) => <div className="member-project-permission" key={`${member.userId}:${projectRole.projectId}:${projectRole.roleCode}`}>

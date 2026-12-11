@@ -1,0 +1,1024 @@
+{
+ "library": "codeco-report-sentences",
+ "source": "CODECO Rapportsjablonen v1.2 (28-11-2026) §6.2, §6.4, §6.5",
+ "version": 1,
+ "codes": [
+  {
+   "code": "S01",
+   "condition_source": "Altijd (dag)",
+   "meaning_nl": "Datum, weer, regen en verloren uren.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "On {{date}} works were carried out on {{project}}. The weather was {{weather}} with {{rain_mm}} mm rainfall; {{hours_lost}} working hours were lost due to weather."
+    }
+   ]
+  },
+  {
+   "code": "S02",
+   "condition_source": "hours_lost = 0",
+   "meaning_nl": "Geen verlet door weer.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "No working time was lost due to weather."
+    }
+   ]
+  },
+  {
+   "code": "S03",
+   "condition_source": "Altijd (dag)",
+   "meaning_nl": "Totaal workers, grootste discipline.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "A total of {{workers_total}} workers were on site, of which {{top_discipline_count}} {{top_discipline}}."
+    }
+   ]
+  },
+  {
+   "code": "S04",
+   "condition_source": "Week/maand",
+   "meaning_nl": "Gemiddelde, piek en man-days.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "During {{period}} an average of {{workers_avg}} workers were on site per working day (peak {{workers_peak}} on {{peak_date}}), totalling {{man_days}} man-days."
+    }
+   ]
+  },
+  {
+   "code": "S05",
+   "condition_source": "works_ongoing > 0",
+   "meaning_nl": "Aantal activiteiten en afgerond.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Progress was recorded on {{activities_count}} activities. {{activities_completed}} activities were completed."
+    }
+   ]
+  },
+  {
+   "code": "S06",
+   "condition_source": "deliveries > 0",
+   "meaning_nl": "Leveringen en afkeuringen.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{deliveries}} material deliveries were received; {{rejected}} were rejected."
+    }
+   ]
+  },
+  {
+   "code": "S07",
+   "condition_source": "inspections > 0",
+   "meaning_nl": "Inspecties en slagingspercentage.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{inspections}} inspections were held: {{pass}} passed, {{fail}} failed (pass rate {{pass_rate}} %)."
+    }
+   ]
+  },
+  {
+   "code": "S08",
+   "condition_source": "Altijd",
+   "meaning_nl": "Issues nieuw, gesloten, open, overdue.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{issues_new}} new issues were raised and {{issues_closed}} were closed. {{issues_open}} issues remain open, of which {{issues_overdue}} are overdue."
+    }
+   ]
+  },
+  {
+   "code": "S09",
+   "condition_source": "ncr_open > 0",
+   "meaning_nl": "Open NCR’s naar ernst.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{ncr_open}} non-conformance reports are open ({{ncr_major}} major, {{ncr_critical}} critical)."
+    }
+   ]
+  },
+  {
+   "code": "S10",
+   "condition_source": "ncr_new = 0 en ncr_open = 0",
+   "meaning_nl": "Geen NCR’s.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "No non-conformances were raised or open in this period."
+    }
+   ]
+  },
+  {
+   "code": "S11",
+   "condition_source": "hse_obs > 0",
+   "meaning_nl": "HSE-observaties en hoog risico.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{hse_obs}} HSE observations were recorded ({{hse_high}} high or critical risk)."
+    }
+   ]
+  },
+  {
+   "code": "S12",
+   "condition_source": "incidents = 0",
+   "meaning_nl": "Geen incidenten, dagen zonder LTI.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "No HSE incidents occurred. Days since last lost time injury: {{days_since_lti}}."
+    }
+   ]
+  },
+  {
+   "code": "S13",
+   "condition_source": "incidents > 0",
+   "meaning_nl": "Incidenten met verwijzing.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{incidents}} HSE incident(s) were registered; see section {{section_ref}} for details and corrective actions."
+    }
+   ]
+  },
+  {
+   "code": "S14",
+   "condition_source": "delay_days > 0",
+   "meaning_nl": "Vertraging, kritiek pad, hoofdoorzaak.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Delays totalling {{delay_days}} working days were reported, of which {{delay_cp_days}} days affect the critical path. Main cause: {{main_cause}}."
+    }
+   ]
+  },
+  {
+   "code": "S15",
+   "condition_source": "utility_outage > 0",
+   "meaning_nl": "Stroom/water-uitval EBS/SWM.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Utility outages (EBS power / SWM water) caused {{outage_hours}} hours of lost time."
+    }
+   ]
+  },
+  {
+   "code": "S16",
+   "condition_source": "co_count > 0",
+   "meaning_nl": "Change Orders, bedrag SRD/USD apart.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{co_count}} change orders are in this period: {{co_approved}} approved, {{co_pending}} pending. Approved cost impact: SRD {{co_srd}} and USD {{co_usd}}; approved time impact {{co_days}} days."
+    }
+   ]
+  },
+  {
+   "code": "S17",
+   "condition_source": "ti_count > 0",
+   "meaning_nl": "TI’s en niet bevestigd.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{ti_count}} technical instructions were issued; {{ti_unack}} have not yet been acknowledged by the contractor."
+    }
+   ]
+  },
+  {
+   "code": "S18",
+   "condition_source": "actions_due > 0",
+   "meaning_nl": "Acties komende 7 dagen.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{actions_due}} actions are due within the next 7 days; see the open actions list."
+    }
+   ]
+  },
+  {
+   "code": "S19",
+   "condition_source": "Altijd (slot)",
+   "meaning_nl": "Bronvermelding en peildatum.",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This report was compiled from records submitted by CODECO Supervision up to {{cutoff}}."
+    }
+   ]
+  },
+  {
+   "code": "D01",
+   "situation_source": "Opening, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This daily supervision report covers the works on {{project}} on {{weekday}} {{date}}."
+    },
+    {
+     "letter": "B",
+     "text": "On {{weekday}} {{date}}, CODECO Supervision monitored the works on {{project}}."
+    },
+    {
+     "letter": "C",
+     "text": "Site activities on {{project}} were followed by CODECO Supervision on {{date}}; the main observations are summarised below."
+    }
+   ]
+  },
+  {
+   "code": "D02",
+   "situation_source": "Weer: geen verlet / Groep weer (prio 3)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The weather was {{weather}} and no working time was lost."
+    },
+    {
+     "letter": "B",
+     "text": "Weather conditions ({{weather}}) allowed the works to continue without interruption."
+    },
+    {
+     "letter": "C",
+     "text": "The weather had no impact on progress today."
+    }
+   ]
+  },
+  {
+   "code": "D03",
+   "situation_source": "Weer: verlet door regen / Groep weer (prio 1)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{weather}} with {{rain_mm}} mm of rainfall caused the loss of {{hours_lost}} working hours."
+    },
+    {
+     "letter": "B",
+     "text": "Works were interrupted for {{hours_lost}} hours due to rain ({{rain_mm}} mm)."
+    },
+    {
+     "letter": "C",
+     "text": "Rainfall of {{rain_mm}} mm limited the outdoor works; {{hours_lost}} hours were lost."
+    }
+   ]
+  },
+  {
+   "code": "D04",
+   "situation_source": "Workforce, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{workers_total}} workers were present on site, the largest group being {{top_discipline}} ({{top_discipline_count}})."
+    },
+    {
+     "letter": "B",
+     "text": "The contractor(s) deployed {{workers_total}} workers today across {{discipline_count}} disciplines."
+    },
+    {
+     "letter": "C",
+     "text": "Manpower on site totalled {{workers_total}}, with {{top_discipline}} as the main trade."
+    }
+   ]
+  },
+  {
+   "code": "D05",
+   "situation_source": "Workforce < 75 % van gemiddelde laatste 7 dagen",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Manpower was noticeably lower than the 7-day average of {{workers_avg7}} workers."
+    },
+    {
+     "letter": "B",
+     "text": "With {{workers_total}} workers, site attendance was below the recent average of {{workers_avg7}}."
+    }
+   ]
+  },
+  {
+   "code": "D06",
+   "situation_source": "Voortgang, als Works Ongoing > 0",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Progress was recorded on {{activities_count}} activities, mainly in {{top_area}}."
+    },
+    {
+     "letter": "B",
+     "text": "Works continued on {{activities_count}} activities; {{activities_completed}} were completed today."
+    },
+    {
+     "letter": "C",
+     "text": "The main activities today were {{top_activities}}."
+    }
+   ]
+  },
+  {
+   "code": "D07",
+   "situation_source": "Geen nieuwe issues / Groep issues (prio 3)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "No new issues were raised today."
+    },
+    {
+     "letter": "B",
+     "text": "No issues requiring follow-up were identified today."
+    },
+    {
+     "letter": "C",
+     "text": "No new site issues were recorded."
+    }
+   ]
+  },
+  {
+   "code": "D08",
+   "situation_source": "Nieuwe issues / Groep issues (prio 2)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{issues_new}} new issue(s) were raised, including “{{top_issue_title}}” ({{top_issue_priority}})."
+    },
+    {
+     "letter": "B",
+     "text": "Supervision raised {{issues_new}} issue(s) today; the most important is “{{top_issue_title}}”."
+    },
+    {
+     "letter": "C",
+     "text": "{{issues_new}} issue(s) were recorded and assigned to {{top_issue_party}}."
+    }
+   ]
+  },
+  {
+   "code": "D09",
+   "situation_source": "Overdue items > 0 (ook in week/maand)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Attention: {{overdue_total}} items are overdue; the oldest ({{overdue_oldest_id}}) is {{overdue_oldest_days}} days late."
+    },
+    {
+     "letter": "B",
+     "text": "{{overdue_total}} follow-up items have passed their due date and require action by the contractor."
+    },
+    {
+     "letter": "C",
+     "text": "The contractor is reminded that {{overdue_total}} items are overdue."
+    }
+   ]
+  },
+  {
+   "code": "D10",
+   "situation_source": "Geen HSE-incident / Groep HSE (prio 2)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "No HSE incidents occurred."
+    },
+    {
+     "letter": "B",
+     "text": "The day passed without HSE incidents; {{days_since_lti}} days without lost time injury."
+    },
+    {
+     "letter": "C",
+     "text": "No accidents or near misses were reported."
+    }
+   ]
+  },
+  {
+   "code": "D11",
+   "situation_source": "HSE-incident / Groep HSE (prio 1)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "An HSE incident occurred: “{{incident_title}}” ({{incident_severity}}). See section {{section_ref}}."
+    },
+    {
+     "letter": "B",
+     "text": "{{incidents}} HSE incident(s) were registered; details and the immediate response are given in section {{section_ref}}."
+    }
+   ]
+  },
+  {
+   "code": "D12",
+   "situation_source": "Vertraging gemeld",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "A delay of {{delay_duration}} was reported for {{delay_activity}} due to {{delay_cause}}."
+    },
+    {
+     "letter": "B",
+     "text": "{{delay_activity}} was delayed by {{delay_duration}} ({{delay_cause}}); recovery action: {{recovery_action}}."
+    }
+   ]
+  },
+  {
+   "code": "D13",
+   "situation_source": "Uitval EBS/SWM",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "An {{utility}} outage of {{outage_hours}} hours affected the works."
+    },
+    {
+     "letter": "B",
+     "text": "Works were hindered by a {{utility}} outage lasting {{outage_hours}} hours."
+    }
+   ]
+  },
+  {
+   "code": "D14",
+   "situation_source": "Slot, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This report is based on records submitted up to {{cutoff}}."
+    },
+    {
+     "letter": "B",
+     "text": "All figures are taken from records submitted by CODECO Supervision up to {{cutoff}}."
+    },
+    {
+     "letter": "C",
+     "text": "Data cut-off: {{cutoff}}."
+    }
+   ]
+  },
+  {
+   "code": "W01",
+   "situation_source": "Opening, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This report summarises progress on {{project}} for week {{week}} ({{period}})."
+    },
+    {
+     "letter": "B",
+     "text": "Week {{week}} ({{period}}) on {{project}} is summarised below."
+    },
+    {
+     "letter": "C",
+     "text": "The following report covers the works carried out in week {{week}}."
+    }
+   ]
+  },
+  {
+   "code": "W02",
+   "situation_source": "Op schema / Groep planning (prio 3)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Overall, the works progressed according to plan; no delays affecting the critical path were reported."
+    },
+    {
+     "letter": "B",
+     "text": "No critical delays were recorded this week and the project remains on schedule."
+    },
+    {
+     "letter": "C",
+     "text": "Progress this week was in line with the planning."
+    }
+   ]
+  },
+  {
+   "code": "W03",
+   "situation_source": "Kleine vertraging, niet kritiek / Groep planning (prio 2)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Some delays ({{delay_days}} working days in total) occurred, without impact on the critical path."
+    },
+    {
+     "letter": "B",
+     "text": "Minor delays were reported, mainly due to {{main_cause}}; the critical path is not affected."
+    },
+    {
+     "letter": "C",
+     "text": "Delays of {{delay_days}} days were recorded, which can be absorbed within the planning."
+    }
+   ]
+  },
+  {
+   "code": "W04",
+   "situation_source": "Kritieke vertraging / Groep planning (prio 1)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The project is behind schedule: {{delay_cp_days}} days of delay affect the critical path, mainly due to {{main_cause}}."
+    },
+    {
+     "letter": "B",
+     "text": "Critical path delays of {{delay_cp_days}} days were reported this week. Recovery measures: {{recovery_actions}}."
+    },
+    {
+     "letter": "C",
+     "text": "Attention is required for {{delay_cp_days}} days of critical path delay caused by {{main_cause}}."
+    }
+   ]
+  },
+  {
+   "code": "W05",
+   "situation_source": "Workforce stijgt > 10 % / Groep workforce",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Average manpower increased to {{workers_avg}} workers per day ({{trend_pct}} % more than last week)."
+    },
+    {
+     "letter": "B",
+     "text": "The contractor increased the workforce this week to an average of {{workers_avg}}, up from {{workers_avg_prev}}."
+    }
+   ]
+  },
+  {
+   "code": "W06",
+   "situation_source": "Workforce daalt > 10 % / Groep workforce",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Average manpower decreased to {{workers_avg}} workers per day ({{trend_pct}} % less than last week)."
+    },
+    {
+     "letter": "B",
+     "text": "Site manpower dropped to an average of {{workers_avg}} workers, compared with {{workers_avg_prev}} last week."
+    }
+   ]
+  },
+  {
+   "code": "W07",
+   "situation_source": "Workforce gelijk / Groep workforce",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Manpower remained stable at an average of {{workers_avg}} workers per day."
+    },
+    {
+     "letter": "B",
+     "text": "An average of {{workers_avg}} workers were present per working day, similar to last week."
+    }
+   ]
+  },
+  {
+   "code": "W08",
+   "situation_source": "Kwaliteit goed (pass rate ≥ 90 %) / Groep kwaliteit (prio 2)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The quality of the works was good: {{pass_rate}} % of the {{inspections}} inspections passed."
+    },
+    {
+     "letter": "B",
+     "text": "{{inspections}} inspections were held with a pass rate of {{pass_rate}} %."
+    },
+    {
+     "letter": "C",
+     "text": "Inspections confirmed good workmanship ({{pass}} of {{inspections}} passed)."
+    }
+   ]
+  },
+  {
+   "code": "W09",
+   "situation_source": "Kwaliteit zwak (< 75 % of nieuwe Major/Critical NCR) / Groep kwaliteit (prio 1)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Quality requires attention: only {{pass_rate}} % of the inspections passed and {{ncr_new}} NCR(s) were raised."
+    },
+    {
+     "letter": "B",
+     "text": "{{fail}} inspections failed this week; the contractor must improve workmanship on {{top_fail_activity}}."
+    },
+    {
+     "letter": "C",
+     "text": "The number of rejected inspections ({{fail}}) is a concern and is followed up through {{ncr_new}} NCR(s)."
+    }
+   ]
+  },
+  {
+   "code": "W10",
+   "situation_source": "Meer issues gesloten dan nieuw / Groep issues",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Good progress was made on open items: {{issues_closed}} issues were closed against {{issues_new}} new."
+    },
+    {
+     "letter": "B",
+     "text": "The number of open issues decreased from {{issues_open_prev}} to {{issues_open}}."
+    }
+   ]
+  },
+  {
+   "code": "W11",
+   "situation_source": "Open issues stijgen / Groep issues",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The number of open issues increased from {{issues_open_prev}} to {{issues_open}}; the contractor’s response time needs to improve."
+    },
+    {
+     "letter": "B",
+     "text": "{{issues_new}} new issues were raised while only {{issues_closed}} were closed."
+    }
+   ]
+  },
+  {
+   "code": "W12",
+   "situation_source": "Dagen zonder LTI ≥ 30 en geen incident",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "{{days_since_lti}} days have now passed without a lost time injury."
+    },
+    {
+     "letter": "B",
+     "text": "The site has worked {{days_since_lti}} days without a lost time injury."
+    }
+   ]
+  },
+  {
+   "code": "W13",
+   "situation_source": "Vooruitblik, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "For next week, the main focus is on {{lookahead_activities}}."
+    },
+    {
+     "letter": "B",
+     "text": "{{actions_due}} actions fall due next week."
+    },
+    {
+     "letter": "C",
+     "text": "Next week the contractor is expected to close {{actions_due}} open actions and continue with {{lookahead_activities}}."
+    }
+   ]
+  },
+  {
+   "code": "M01",
+   "situation_source": "Opening, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This monthly report presents the progress of {{project}} for {{month}}."
+    },
+    {
+     "letter": "B",
+     "text": "The works on {{project}} during {{month}} are summarised in this report."
+    },
+    {
+     "letter": "C",
+     "text": "This report covers {{month}} and compares the results with {{prev_month}}."
+    }
+   ]
+  },
+  {
+   "code": "M02",
+   "situation_source": "Voortgang t.o.v. vorige maand",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Compared with {{prev_month}}, manpower {{trend_word}} to an average of {{workers_avg}} workers and {{activities_completed}} activities were completed."
+    },
+    {
+     "letter": "B",
+     "text": "In {{month}}, {{activities_completed}} activities were completed with an average of {{workers_avg}} workers per day ({{trend_word}} compared with {{prev_month}})."
+    }
+   ]
+  },
+  {
+   "code": "M03",
+   "situation_source": "Mijlpaal behaald",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Milestone “{{milestone}}” was achieved on {{milestone_date}}."
+    },
+    {
+     "letter": "B",
+     "text": "The project reached milestone “{{milestone}}” on {{milestone_date}}."
+    }
+   ]
+  },
+  {
+   "code": "M04",
+   "situation_source": "Mijlpaal in gevaar (kritieke vertraging gekoppeld)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Milestone “{{milestone}}” is at risk due to {{delay_cp_days}} days of critical delay."
+    },
+    {
+     "letter": "B",
+     "text": "Unless recovery measures are effective, milestone “{{milestone}}” will not be met."
+    }
+   ]
+  },
+  {
+   "code": "M05",
+   "situation_source": "KPI-overzicht",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The inspection pass rate was {{pass_rate}} % ({{prev_pass_rate}} % last month); {{ncr_closed}} NCRs were closed and {{ncr_open}} remain open."
+    },
+    {
+     "letter": "B",
+     "text": "Quality indicators: pass rate {{pass_rate}} %, {{ncr_open}} open NCRs, {{issues_open}} open issues."
+    }
+   ]
+  },
+  {
+   "code": "M06",
+   "situation_source": "Change Orders cumulatief",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Cumulative approved change orders amount to SRD {{co_srd_cum}} and USD {{co_usd_cum}}, with {{co_days_cum}} days extension of time."
+    },
+    {
+     "letter": "B",
+     "text": "To date, change orders worth SRD {{co_srd_cum}} and USD {{co_usd_cum}} have been approved by the Project Manager."
+    }
+   ]
+  },
+  {
+   "code": "M07",
+   "situation_source": "Vooruitblik, altijd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The focus for {{next_month}} is on {{lookahead_activities}}."
+    },
+    {
+     "letter": "B",
+     "text": "In {{next_month}}, the contractor is expected to {{lookahead_activities}} and close the {{overdue_total}} overdue items."
+    }
+   ]
+  },
+  {
+   "code": "C01",
+   "situation_source": "Change Order: opening",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This change order concerns “{{change_title}}”, requested by {{originator}} on {{request_date}}."
+    },
+    {
+     "letter": "B",
+     "text": "Change order {{co_id}} was raised on {{request_date}} following a request by {{originator}}."
+    },
+    {
+     "letter": "C",
+     "text": "The following change, requested by {{originator}}, is described in this change order: “{{change_title}}”."
+    }
+   ]
+  },
+  {
+   "code": "C02",
+   "situation_source": "CO goedgekeurd / Groep CO-status",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The change was approved by {{pm_name}} (Project Manager) on {{approval_date}} for {{currency}} {{approved_amount}} and {{approved_days}} days."
+    },
+    {
+     "letter": "B",
+     "text": "Approval was given by the Project Manager, {{pm_name}}, on {{approval_date}}."
+    }
+   ]
+  },
+  {
+   "code": "C03",
+   "situation_source": "CO in afwachting / Groep CO-status",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "This change order is pending final approval by the Project Manager."
+    },
+    {
+     "letter": "B",
+     "text": "Final approval by the Project Manager has not yet been given."
+    }
+   ]
+  },
+  {
+   "code": "C04",
+   "situation_source": "CO afgewezen / Groep CO-status",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The change was rejected by the Project Manager on {{approval_date}}. Reason: {{decision_comment}}."
+    },
+    {
+     "letter": "B",
+     "text": "The Project Manager did not approve this change ({{approval_date}})."
+    }
+   ]
+  },
+  {
+   "code": "C05",
+   "situation_source": "Geen kosten- of tijdeffect",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The change has no cost impact."
+    },
+    {
+     "letter": "B",
+     "text": "No time extension is associated with this change."
+    }
+   ]
+  },
+  {
+   "code": "N01",
+   "situation_source": "NCR: opening",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "A {{severity}} non-conformance was raised on {{date_raised}} for {{location}}."
+    },
+    {
+     "letter": "B",
+     "text": "NCR {{ncr_id}} records a {{severity}} deviation from {{requirement_ref}}, detected during {{detected_during}}."
+    },
+    {
+     "letter": "C",
+     "text": "During {{detected_during}} a non-conformance was found at {{location}}."
+    }
+   ]
+  },
+  {
+   "code": "N02",
+   "situation_source": "NCR Critical",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Because of the critical nature of this non-conformance, the affected work must be stopped immediately."
+    },
+    {
+     "letter": "B",
+     "text": "Work on the affected element is stopped until the disposition has been agreed."
+    }
+   ]
+  },
+  {
+   "code": "N03",
+   "situation_source": "NCR open en overdue",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The corrective action is overdue by {{days_overdue}} days."
+    },
+    {
+     "letter": "B",
+     "text": "The target completion date of {{target_date}} has passed without closure."
+    }
+   ]
+  },
+  {
+   "code": "N04",
+   "situation_source": "NCR gesloten",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The corrective action was verified by {{verified_by}} on {{verified_date}} and the NCR is closed."
+    },
+    {
+     "letter": "B",
+     "text": "Following verification on {{verified_date}}, this NCR has been closed."
+    }
+   ]
+  },
+  {
+   "code": "H01",
+   "situation_source": "HSE Incident: opening",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "On {{incident_date}} at {{incident_time}} an incident of type “{{incident_type}}” occurred at {{location}}."
+    },
+    {
+     "letter": "B",
+     "text": "This report describes the {{incident_type}} that occurred on {{incident_date}} at {{location}}."
+    }
+   ]
+  },
+  {
+   "code": "H02",
+   "situation_source": "Geen letsel",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "No person was injured."
+    },
+    {
+     "letter": "B",
+     "text": "The incident did not result in injury."
+    }
+   ]
+  },
+  {
+   "code": "H03",
+   "situation_source": "Verzuimongeval (LTI)",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The incident resulted in a lost time injury; the injured person was {{injury_followup}}."
+    },
+    {
+     "letter": "B",
+     "text": "This is a lost time injury; the counter of days without LTI has been reset."
+    }
+   ]
+  },
+  {
+   "code": "H04",
+   "situation_source": "Autoriteiten/opdrachtgever geïnformeerd",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The {{notified_party}} was notified on {{notified_date}}."
+    },
+    {
+     "letter": "B",
+     "text": "Notification to the {{notified_party}} took place on {{notified_date}}."
+    }
+   ]
+  },
+  {
+   "code": "H05",
+   "situation_source": "Onderzoek nog open",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The investigation is ongoing; findings will be reported separately."
+    },
+    {
+     "letter": "B",
+     "text": "Root cause investigation has not yet been completed."
+    }
+   ]
+  },
+  {
+   "code": "I01",
+   "situation_source": "Inspectie Pass",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The inspection result is Pass: all {{items}} checklist items complied."
+    },
+    {
+     "letter": "B",
+     "text": "The inspected work complies with the requirements ({{ok}} of {{items}} items OK)."
+    }
+   ]
+  },
+  {
+   "code": "I02",
+   "situation_source": "Pass with comments",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The work was accepted with comments; {{not_ok}} item(s) require minor correction."
+    },
+    {
+     "letter": "B",
+     "text": "The inspection was passed subject to the comments listed below."
+    }
+   ]
+  },
+  {
+   "code": "I03",
+   "situation_source": "Fail",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "The inspection result is Fail: {{not_ok}} of {{items}} items did not comply. Re-inspection is planned for {{reinspection_date}}."
+    },
+    {
+     "letter": "B",
+     "text": "The work was rejected; the contractor must correct the items listed and request re-inspection."
+    }
+   ]
+  },
+  {
+   "code": "I04",
+   "situation_source": "NCR aangemaakt",
+   "variants": [
+    {
+     "letter": "A",
+     "text": "Non-conformance {{ncr_id}} was raised as a result of this inspection."
+    },
+    {
+     "letter": "B",
+     "text": "The findings are followed up through {{ncr_id}}."
+    }
+   ]
+  }
+ ]
+}
