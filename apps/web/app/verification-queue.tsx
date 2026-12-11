@@ -1,15 +1,17 @@
 "use client";
 
-import { Camera, CheckCircle2, ClipboardCheck, History, Loader2, MapPin, Search, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, CircleDashed, ClipboardCheck, FileText, History, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
+
+const resultIcons = { pass: <CheckCircle2 size={15} />, partial: <CircleDashed size={15} />, further_action: <AlertTriangle size={15} />, fail: <XCircle size={15} /> };
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SectionNav } from "@/app/section-nav";
 import { useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { locateCoordinates } from "@/lib/browser/geolocation";
-import { uploadProjectFile } from "@/lib/storage/gateway";
+import { loadProjectFileObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
 import { loadPortalSnapshot, loadRecordFiles } from "@/lib/portal/portal-data";
 import { buildVerificationQueue, verificationResultLabels } from "@/lib/verification/verification-model.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
@@ -171,7 +173,7 @@ export function VerificationWorkspace({
               <span className="ui-list-row__meta">{[statusText(item.status, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="portal-row-side">
-              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}>{text("Open record", "Record openen")}</button> : null}
+              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Record openen")}</button> : null}
               {canVerify(item) ? <button className="ui-button ui-button--primary ui-button--sm" type="button" onClick={() => setOpenKey(item.key)}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
             </span>
           </div>
@@ -228,7 +230,7 @@ export function VerificationWorkspace({
             <small>{text("3 steps: source, compare, sign", "3 stappen: bron, vergelijken, ondertekenen")}</small>
           </button>
         </div>
-        <p className="portal-note"><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setSection("specs")}>{text("Search project documents", "Zoeken in projectdocumenten")}</button></p>
+        <p className="portal-note"><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setSection("specs")}><Search size={14} /> {text("Search project documents", "Zoeken in projectdocumenten")}</button></p>
         <div className="portal-stats" role="list">
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.all.length}</span><span className="ui-stat__label">{text("Waiting for verification", "Wacht op verificatie")}</span></div>
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></div>
@@ -257,6 +259,22 @@ export function VerificationWorkspace({
   );
 }
 
+function EvidenceImage({ client, fileId, name }: { client: SupabaseClient; fileId: string; name: string }) {
+  const [source, setSource] = useState("");
+  useEffect(() => {
+    let active = true;
+    let url = "";
+    void loadProjectFileObjectUrl(client, fileId).then((value) => {
+      url = value;
+      if (active) setSource(value); else URL.revokeObjectURL(value);
+    }).catch(() => undefined);
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [client, fileId]);
+  // A private object URL cannot pass through the Next image optimizer.
+  // eslint-disable-next-line @next/next/no-img-element
+  return source ? <img className="verify-evidence-image" src={source} alt={name} /> : null;
+}
+
 function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId, parties, close }: {
   client: SupabaseClient; projectId: string; item: QueueItem; buildingName: string; defaultBuildingId: string;
   parties: Array<{ id: string; name: string; type: string }>; close: () => void;
@@ -278,15 +296,20 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
   const evidence = useQuery({
     queryKey: ["verify-evidence", item.key],
     queryFn: async () => {
-      if (item.recordType === "portal_share") {
-        const snapshot = await loadPortalSnapshot(client, projectId, { recordType: item.sourceRecordType, recordId: item.sourceRecordId });
-        const share = snapshot.shares.find((row) => row.id === item.recordId);
-        const files = snapshot.shareFiles.filter((row) => row.share_id === item.recordId && row.source === "response").map((row) => snapshot.files.get(row.file_id)).filter(Boolean);
-        const last = snapshot.events.filter((event) => event.share_id === item.recordId && event.actor_side === "contractor").at(-1);
-        return { files: files as Array<{ id: string; original_name: string }>, note: last?.comment ?? share?.visible_summary ?? "" };
-      }
-      const files = await loadRecordFiles(client, projectId, item.recordType === "finding" ? "finding" : item.recordType, item.recordId);
-      return { files: files as Array<{ id: string; original_name: string }>, note: "" };
+      type EvidenceFile = { id: string; original_name: string; mime_type?: string };
+      const isShare = item.recordType === "portal_share";
+      // What the contractor sent through the portal (note and files), also for a record whose portal item moved it here.
+      const snapshot = await loadPortalSnapshot(client, projectId, isShare
+        ? { recordType: item.sourceRecordType, recordId: item.sourceRecordId }
+        : { recordType: item.recordType, recordId: item.recordId }).catch(() => null);
+      const shareIds = new Set(isShare ? [item.recordId] : snapshot?.shares.map((share) => share.id) ?? []);
+      const portalFiles = (snapshot?.shareFiles ?? []).filter((row) => shareIds.has(row.share_id) && row.source === "response")
+        .map((row) => snapshot?.files.get(row.file_id)).filter(Boolean) as EvidenceFile[];
+      const last = (snapshot?.events ?? []).filter((event) => shareIds.has(event.share_id) && event.actor_side === "contractor" && event.comment).at(-1);
+      const recordFiles = isShare ? [] : await loadRecordFiles(client, projectId, item.recordType, item.recordId) as EvidenceFile[];
+      const files = [...new Map([...recordFiles, ...portalFiles].map((file) => [file.id, file])).values()];
+      const summary = isShare ? snapshot?.shares.find((share) => share.id === item.recordId)?.visible_summary ?? "" : "";
+      return { files, note: last?.comment ?? summary, fromContractor: Boolean(last) };
     },
   });
   const canFollowUp = permissions.can("actions.manage");
@@ -353,10 +376,13 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
           <div><dt>{text("Status", "Status")}</dt><dd>{statusText(item.status, text)}</dd></div>
           {buildingName ? <div><dt>{text("Location", "Locatie")}</dt><dd>{buildingName}</dd></div> : null}
         </dl>
-        {evidence.data?.note ? <p className="portal-summary">{evidence.data.note}</p> : null}
+        {evidence.data?.note ? <p className="portal-summary">{evidence.data.fromContractor ? <strong>{text("Contractor: ", "Aannemer: ")}</strong> : null}{evidence.data.note}</p> : null}
         {evidence.data?.files.length ? (
           <section className="portal-detail-section"><h3>{text("Evidence", "Bewijs")}</h3>
-            <ul className="portal-files">{evidence.data.files.map((file) => <li key={file.id}><span><Camera size={14} /> {file.original_name}</span></li>)}</ul>
+            <ul className="portal-files">{evidence.data.files.map((file) => <li key={file.id}>
+              {file.mime_type?.startsWith("image/") ? <EvidenceImage client={client} fileId={file.id} name={file.original_name} /> : null}
+              <span><Camera size={14} /> {file.original_name}</span>
+            </li>)}</ul>
           </section>
         ) : null}
         <section className="portal-detail-section">
@@ -364,7 +390,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
           <div className="portal-steps" role="radiogroup" aria-label={text("Result", "Resultaat")}>
             {(["pass", "partial", "further_action", "fail"] as const).map((id) => (
               <button key={id} type="button" role="radio" aria-checked={result === id} className={`ui-button ui-button--md ${result === id ? "ui-button--primary" : "ui-button--secondary"}`} onClick={() => setResult(id)}>
-                {id === "pass" ? <CheckCircle2 size={15} /> : null}{verificationResultLabels[id][language]}
+                {resultIcons[id]}{verificationResultLabels[id][language]}
               </button>
             ))}
           </div>

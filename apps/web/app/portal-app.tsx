@@ -3,19 +3,28 @@
 import {
   AlertTriangle,
   Bell,
+  CalendarClock,
   Camera,
   CheckCircle2,
   ClipboardCheck,
   Download,
+  Eye,
   FileText,
+  FolderOpen,
   History,
+  LayoutDashboard,
+  ListChecks,
+  ListTodo,
   Loader2,
   LogOut,
+  Mail,
   MessageSquare,
   Paperclip,
   RefreshCw,
   Send,
+  TrendingUp,
   Upload,
+  UserCheck,
   X,
 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -182,25 +191,25 @@ export function PortalApp({
 
   const sections = mode === "contractor"
     ? [
-      { id: "dashboard", label: text("Dashboard", "Dashboard"), count: contractor.awaiting.length },
-      { id: "assigned", label: text("Assigned to me", "Aan mij toegewezen"), count: contractor.assigned.length },
-      { id: "responses", label: text("Responses & submissions", "Reacties & indieningen") },
-      { id: "pending", label: text("Pending actions", "Openstaande acties"), count: contractor.pendingActions.length },
-      { id: "history", label: text("History", "Historie"), count: contractor.history.length },
-      { id: "documents", label: text("Shared documents", "Gedeelde documenten"), count: contractor.sharedDocuments.length },
+      { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Dashboard", "Dashboard"), count: contractor.awaiting.length },
+      { id: "assigned", icon: <UserCheck size={16} />, label: text("Assigned to me", "Aan mij toegewezen"), count: contractor.assigned.length },
+      { id: "responses", icon: <MessageSquare size={16} />, label: text("Responses & submissions", "Reacties & indieningen") },
+      { id: "pending", icon: <ListTodo size={16} />, label: text("Pending actions", "Openstaande acties"), count: contractor.pendingActions.length },
+      { id: "history", icon: <History size={16} />, label: text("History", "Historie"), count: contractor.history.length },
+      { id: "documents", icon: <FileText size={16} />, label: text("Shared documents", "Gedeelde documenten"), count: contractor.sharedDocuments.length },
     ]
     : [
-      { id: "dashboard", label: text("Client dashboard", "Dashboard"), count: clientView.openReview.length },
-      { id: "status", label: text("Status of the work", "Status van het werk") },
-      { id: "progress", label: text("Project progress", "Projectvoortgang"), count: clientView.progress.length },
-      { id: "reports", label: text("Reports & publications", "Rapporten & publicaties"), count: clientView.currentPublications.length },
-      { id: "photos", label: text("Photos & site updates", "Foto's & updates"), count: clientView.photos.length },
-      { id: "documents", label: text("Shared project documents", "Gedeelde projectdocumenten"), count: clientView.documents.length },
-      { id: "review", label: text("Items for client review", "Ter beoordeling"), count: clientView.openReview.length },
-      { id: "issues", label: text("Key issues & risks", "Belangrijke issues & risico's"), count: clientView.issues.length },
-      { id: "schedule", label: text("Milestones & schedule", "Mijlpalen & planning") },
-      { id: "decisions", label: text("Correspondence & decisions", "Correspondentie & besluiten") },
-      { id: "history", label: text("History & notifications", "Historie & meldingen"), count: unread || undefined },
+      { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Client dashboard", "Dashboard"), count: clientView.openReview.length },
+      { id: "status", icon: <ListChecks size={16} />, label: text("Status of the work", "Status van het werk") },
+      { id: "progress", icon: <TrendingUp size={16} />, label: text("Project progress", "Projectvoortgang"), count: clientView.progress.length },
+      { id: "reports", icon: <FileText size={16} />, label: text("Reports & publications", "Rapporten & publicaties"), count: clientView.currentPublications.length },
+      { id: "photos", icon: <Camera size={16} />, label: text("Photos & site updates", "Foto's & updates"), count: clientView.photos.length },
+      { id: "documents", icon: <FolderOpen size={16} />, label: text("Shared project documents", "Gedeelde projectdocumenten"), count: clientView.documents.length },
+      { id: "review", icon: <Eye size={16} />, label: text("Items for client review", "Ter beoordeling"), count: clientView.openReview.length },
+      { id: "issues", icon: <AlertTriangle size={16} />, label: text("Key issues & risks", "Belangrijke issues & risico's"), count: clientView.issues.length },
+      { id: "schedule", icon: <CalendarClock size={16} />, label: text("Milestones & schedule", "Mijlpalen & planning") },
+      { id: "decisions", icon: <Mail size={16} />, label: text("Correspondence & decisions", "Correspondentie & besluiten") },
+      { id: "history", icon: <Bell size={16} />, label: text("History & notifications", "Historie & meldingen"), count: unread || undefined },
     ];
 
   const row = (share: PortalShare) => (
@@ -362,7 +371,7 @@ export function PortalApp({
         ) : null}
         <SectionNav
           label={mode === "contractor" ? text("Contractor portal", "Aannemersportaal") : text("Client portal", "Opdrachtgeversportaal")}
-          items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))}
+          items={sections.map((item) => ({ id: item.id, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))}
         />
         <div className="portal-section">{body}</div>
       </Main>
@@ -456,7 +465,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
             })}
           </ul>
         ) : <p className="record-list-empty">{compact ? text("No contractor task is open.", "Er staat geen taak van een aannemer open.") : text("No task has been assigned to a contractor yet.", "Er is nog geen taak aan een aannemer toegewezen.")}</p>}
-        {compact && openAll ? <button className="ui-button ui-button--quiet ui-button--sm portal-more" type="button" onClick={openAll}>{text("All tasks and statuses", "Alle taken en statussen")}</button> : null}
+        {compact && openAll ? <button className="ui-button ui-button--quiet ui-button--sm portal-more" type="button" onClick={openAll}><ListChecks size={14} /> {text("All tasks and statuses", "Alle taken en statussen")}</button> : null}
       </PortalPanel>
     </>
   );
@@ -870,6 +879,9 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
     }
   };
 
+  // The step CODECO asked for is the one primary button until another step is chosen.
+  const expectedStep = share.requested_action === "implement" && steps.includes("mark_complete") ? "mark_complete" : "";
+
   const stepLabel = (id: string) => ({
     acknowledge: text("Acknowledge receipt", "Ontvangst bevestigen"),
     sign: text("Sign", "Ondertekenen"),
@@ -953,7 +965,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
             <h3>{text("Your step", "Jouw stap")}</h3>
             <div className="portal-steps" role="group" aria-label={text("Your step", "Jouw stap")}>
               {steps.map((id) => (
-                <button key={id} type="button" className={`ui-button ui-button--md ${step === id ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); }}>
+                <button key={id} type="button" className={`ui-button ui-button--md ${(step ? step === id : expectedStep === id) ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); }}>
                   {id === "acknowledge" ? <CheckCircle2 size={15} /> : id === "mark_complete" ? <ClipboardCheck size={15} /> : id === "comment" || id === "request_clarification" ? <MessageSquare size={15} /> : id === "submit_evidence" ? <Paperclip size={15} /> : <Send size={15} />}
                   {stepLabel(id)}
                 </button>
@@ -1030,7 +1042,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                         ))}
                       </dl>
                     ) : null}
-                    {event.file_ids?.length ? <small><Paperclip size={12} /> {event.file_ids.length} {text("file(s)", "bestand(en)")}</small> : null}
+                    {event.file_ids?.length ? <small className="portal-timeline-files"><Paperclip size={12} /> {event.file_ids.length} {text("file(s)", "bestand(en)")}</small> : null}
                   </li>
                 ))}
               </ol>

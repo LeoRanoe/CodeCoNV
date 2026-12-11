@@ -50,3 +50,11 @@ test("a requirement that stands on its own line of the page is read as its own r
   const cover = rows.find((row) => /cover/i.test(row.parameter));
   assert.equal(cover.result, "complies", "45 mm is at least 40 mm");
 });
+
+test("Dutch limit words are read whole, so the parameter keeps its own words and is found in the submittal", () => {
+  assert.equal(parameterOf("Dekking wapening minimaal 40 mm"), "Dekking wapening");
+  assert.equal(parameterOf("Wanddikte maximaal 300 mm"), "Wanddikte");
+  assert.equal(limitOf("Dekking wapening minimaal 40 mm"), "min");
+  const [row] = proposeComplianceRows([{ page: 1, text: "Dekking wapening minimaal 40 mm" }], [{ page: 1, text: "Dekking wapening: 45 mm" }]);
+  assert.deepEqual([row.parameter, row.required, row.submitted, row.result], ["Dekking wapening", "min. 40 mm", "45 mm", "complies"]);
+});

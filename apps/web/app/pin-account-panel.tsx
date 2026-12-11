@@ -86,6 +86,8 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
   const parties = (partiesQuery.data ?? []).filter((party) => kind === "client"
     ? party.party_type === "client"
     : ["contractor", "subcontractor", "supplier", "consultant", "other"].includes(party.party_type));
+  // One organisation of the chosen kind needs no choice.
+  const chosenPartyId = partyId || (parties.length === 1 ? parties[0].id : "");
 
   const chooseKind = (next: Kind) => {
     setKind(next);
@@ -97,11 +99,11 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
     event.preventDefault();
     setError("");
     if (loginName.trim().length < 2) return setError(text("Enter a name of at least 2 characters.", "Vul een naam van minimaal 2 tekens in."));
-    if (!partyId) return setError(kind === "client" ? text("Choose the client.", "Kies de opdrachtgever.") : text("Choose the contractor.", "Kies de aannemer."));
+    if (!chosenPartyId) return setError(kind === "client" ? text("Choose the client.", "Kies de opdrachtgever.") : text("Choose the contractor.", "Kies de aannemer."));
     if (!/^[0-9]{4,8}$/.test(pin)) return setError(text("The PIN has 4 to 8 digits.", "De pincode heeft 4 tot 8 cijfers."));
     setBusy(true);
     try {
-      await call(client, "POST", { organizationId, projectId, partyId, roleCode, loginName: loginName.trim(), pin });
+      await call(client, "POST", { organizationId, projectId, partyId: chosenPartyId, roleCode, loginName: loginName.trim(), pin });
       setDone({ name: loginName.trim(), pin });
       setLoginName("");
       setPin("");
@@ -137,7 +139,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
       {done ? (
         <div className="invite-success" role="status"><span><Check size={24} /></span><div>
           <h3>{text("Account created", "Account aangemaakt")}</h3>
-          <p>{text("Give this person:", "Geef deze persoon:")} <strong>{done.name}</strong> · {text("PIN", "pincode")} <strong>{done.pin}</strong>. {text("They sign in under “Name and PIN”.", "Aanmelden gaat via “Naam en pincode”.")}</p>
+          <p>{text("Give this person:", "Geef deze persoon:")} <strong>{done.name}</strong> · {text("PIN", "pincode")} <strong>{done.pin}</strong>. {text("They sign in on the “With PIN” tab.", "Aanmelden gaat via het tabblad “Met pincode”.")}</p>
           <div className="button-row"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setDone(null)}><UserPlus size={15} /> {text("Create another", "Nog een account")}</button></div>
         </div></div>
       ) : (
@@ -157,7 +159,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
             </select>
           </label>
           <label className="form-field"><span>{kind === "client" ? text("Client organisation *", "Opdrachtgever *") : text("Contractor *", "Aannemer *")}</span>
-            <select value={partyId} onChange={(event) => setPartyId(event.target.value)} disabled={partiesQuery.isLoading}>
+            <select value={chosenPartyId} onChange={(event) => setPartyId(event.target.value)} disabled={partiesQuery.isLoading}>
               <option value="">{text("Choose", "Kies")}</option>
               {parties.map((party) => <option value={party.id} key={party.id}>{party.name}</option>)}
             </select>
@@ -194,7 +196,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
               </span>
               <span className="member-access-controls">
                 {account.locked ? <span className="task-status"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ${account.status === "active" ? "green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}>{text("New PIN", "Nieuwe pincode")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}><KeyRound size={15} /> {text("New PIN", "Nieuwe pincode")}</button>
               </span>
             </article>
             {pinEdit?.userId === account.userId ? (

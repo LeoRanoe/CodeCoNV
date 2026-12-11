@@ -155,5 +155,5 @@
 
 /* Sign-in method: staff with email, contractors and the client with name and PIN. */
 .auth-method-tabs { margin-block-end: var(--space-4); }
-.auth-method-tabs > button { flex: 1 1 0; min-height: var(--control-h-md); }
+.auth-method-tabs > button { align-items: center; display: inline-flex; flex: 1 1 0; gap: var(--space-2); justify-content: center; min-height: var(--control-h-md); }
 .pin-input { letter-spacing: 0.3em; }

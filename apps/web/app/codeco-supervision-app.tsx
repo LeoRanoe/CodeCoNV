@@ -22,6 +22,7 @@ import {
   Images,
   Home,
   KeyRound,
+  Mail,
   LayoutDashboard,
   Loader2,
   LogIn,
@@ -2585,8 +2586,8 @@ function AuthScreen({ client }: { client: SupabaseClient }) {
           <h1>{text("Sign in", "Aanmelden")}</h1>
         </div>
         <div className="ui-tabs auth-method-tabs" role="tablist" aria-label={text("Sign-in method", "Aanmeldmethode")}>
-          <button type="button" role="tab" aria-selected={method === "email"} onClick={() => setMethod("email")}>{text("With email", "Met e-mail")}</button>
-          <button type="button" role="tab" aria-selected={method === "pin"} onClick={() => setMethod("pin")}>{text("With PIN", "Met pincode")}</button>
+          <button type="button" role="tab" aria-selected={method === "email"} onClick={() => setMethod("email")}><Mail size={15} aria-hidden="true" /> {text("With email", "Met e-mail")}</button>
+          <button type="button" role="tab" aria-selected={method === "pin"} onClick={() => setMethod("pin")}><KeyRound size={15} aria-hidden="true" /> {text("With PIN", "Met pincode")}</button>
         </div>
         {method === "pin" ? <PinSignIn client={client} /> : <>
         <form className="access-form" onSubmit={handleSubmit(submit)} noValidate>
