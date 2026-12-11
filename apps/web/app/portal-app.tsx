@@ -441,7 +441,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
               // The same rule as the contractor's own portal: late only while the contractor has to act.
               const late = isOverdueShare({ status: task.status, due_at: task.dueAt });
               return (
-                <li className="ui-list-row portal-row" key={task.id}>
+                <li className="ui-list-row portal-task" key={task.id}>
                   <span className="portal-row-main">
                     <span className="ui-list-row__code">{task.code ?? label(recordTypeLabels, task.recordType, language)} · {task.party}</span>
                     <span className="ui-list-row__title">{task.title}</span>
