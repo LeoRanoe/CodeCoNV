@@ -168,6 +168,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const requirement = sourceKind === "document" ? documents.find((file) => file.id === requirementId) : undefined;
   const source = requirement ?? boqItem;
   const verdict = complianceVerdict(rows, comments) as keyof typeof overallLabels;
+  // An empty form (e.g. right after saving) has no result yet; its default "not stated" row would read as "complies with comments".
+  const hasValues = rows.some((row) => row.parameter.trim() || row.required.trim() || row.submitted.trim());
   const rowProblem = rows.some((row) => !row.parameter.trim());
   const ready = Boolean(subject && source && clause.trim() && rows.length && !rowProblem && signature?.image);
   const missing1 = [!subject && text("submittal", "inzending"), !source && text("source", "bron"), !clause.trim() && text("section or clause", "artikel of paragraaf")].filter(Boolean) as string[];
@@ -444,7 +446,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
           <h3 id="cs-3">{text("3. Review and sign", "3. Beoordelen en ondertekenen")}</h3>
           <p className="form-hint" role="status">{missing3.length ? `${text("Still missing", "Nog nodig")}: ${missing3.join(", ")}` : text("Ready to sign.", "Klaar om te ondertekenen.")}</p>
           <label className="form-field"><span>{text("Comments on the whole check", "Opmerkingen bij de hele controle")}</span><textarea rows={2} maxLength={2000} value={comments} onChange={(event) => setComments(event.target.value)} /></label>
-          <p className={`spec-compliance-verdict ${verdict}`} role="status"><strong>{text("Overall result", "Totaalresultaat")}:</strong> {text(overallLabels[verdict].en, overallLabels[verdict].nl)}</p>
+          {hasValues ? <p className={`spec-compliance-verdict ${verdict}`} role="status"><strong>{text("Overall result", "Totaalresultaat")}:</strong> {text(overallLabels[verdict].en, overallLabels[verdict].nl)}</p> : null}
           <SignatureField
             label={text("Sign the result", "Onderteken het resultaat")}
             declaration={text("I have compared the submittal with the specification and confirm this result.", "Ik heb de inzending met het bestek vergeleken en bevestig dit resultaat.")}
