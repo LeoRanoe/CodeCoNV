@@ -824,7 +824,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
           </div>
         </div>
       ) : (
-        <div className="empty-list-state visual-empty"><FileUp size={24} /><strong>{text("No previewable drawing yet", "Nog geen bekijkbare tekening")}</strong></div>
+        <div className="empty-list-state visual-empty"><FileUp size={24} /><strong>{text("No previewable drawing yet", "Nog geen bekijkbare tekening")}</strong><span>{text("Choose a PDF or image of a plan above, then place pins on it.", "Kies hierboven een pdf of afbeelding van een plattegrond en plaats er pins op.")}</span></div>
       )}
 
       {activeDrawing ? <div className="operation-alert"><ShieldCheck size={18} /><div><strong>{text("Original drawing remains unchanged", "Originele tekening blijft ongewijzigd")}</strong></div></div> : null}

@@ -1660,3 +1660,11 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 .portal-section > .rapid-entries:first-child { margin-block-start: 0; }
 /* Rapid Verify: the section menu margin, the grid gap and the section margin stacked to a 52 px hole above the cards. */
 .section-nav--menu + .portal-section { margin-block-start: 0; }
+/* Management controls open a section each; a chevron at the end of the row says so. */
+.management-attention-list > button.ui-list-row::after,
+.management-control-list button::after { border-block-start: 2px solid var(--ink-600); border-inline-end: 2px solid var(--ink-600); content: ""; flex: none; height: 7px; margin-inline: auto var(--space-2); transform: rotate(45deg); width: 7px; }
+.management-attention-list > button.ui-list-row:hover::after,
+.management-control-list button:hover::after { border-color: var(--ink-900); }
+/* Management attention rows open the findings list, like the High-risk findings count above them. */
+.management-attention-list > button.ui-list-row { align-items: center; color: inherit; cursor: pointer; display: flex; font: inherit; gap: var(--space-3); text-align: start; width: 100%; }
+.management-attention-list > button.ui-list-row:hover { background: var(--ink-50); }
