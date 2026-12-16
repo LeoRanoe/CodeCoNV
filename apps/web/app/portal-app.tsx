@@ -750,8 +750,8 @@ function PortalHistory({ client, snapshot, notifications, open, refresh }: {
               const share = shareById.get(event.share_id);
               return (
                 <li key={event.id}>
-                  <strong>{label(eventLabels, event.action, language)}</strong>
-                  {share ? <> · <button className="portal-link" type="button" onClick={() => open(share.id)}>{share.record_code ?? share.title}</button></> : null}
+                  {/* One line: what happened · which record (a bare " · " was a grid row of its own). */}
+                  <span><strong>{label(eventLabels, event.action, language)}</strong>{share ? <> · <button className="portal-link" type="button" onClick={() => open(share.id)}>{share.record_code ?? share.title}</button></> : null}</span>
                   <small>{event.actor_name ?? ""} · {formatDate(event.created_at, locale, true)}</small>
                 </li>
               );
