@@ -1636,3 +1636,9 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
   .workspace-launcher-grid .workspace-launcher-tile.ui-list-row { column-gap: var(--space-1); }
   :root .workspace-launcher-grid .workspace-launcher-tile.ui-list-row { padding-inline: var(--space-2); }
 }
+/* Phone: the Actions filters each sized to their longest option and ended at different points; they now run the
+   full width like the search field below them. */
+@media (max-width: 640px) {
+  .action-center-toolbar > .action-center-focus { flex: 1 1 100%; width: 100%; }
+  .action-center-toolbar .action-center-focus select { width: 100%; }
+}
