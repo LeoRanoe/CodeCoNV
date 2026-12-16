@@ -4224,7 +4224,7 @@ function ProjectOperations({
             {/* The "Switch module" dropdown used to sit here. The client wrote next to it: "ik
                 begrijp dit niet, misschien kan het weg". Every module is one tap away on the
                 workspace itself, so there is no second, hidden way in any more. */}
-            {canCreateRecord && !activeInspection ? <button className={`ui-button ${showForm ? "ui-button--secondary" : "ui-button--primary"} ui-button--md workspace-module-create`} type="button" onClick={() => setShowForm((value) => !value)}><Plus size={15} /> {text("New", "Nieuw")}</button> : null}
+            {canCreateRecord && !activeInspection ? <button className={`ui-button ${showForm ? "ui-button--secondary" : "ui-button--primary"} ui-button--md workspace-module-create`} type="button" onClick={() => setShowForm((value) => !value)}><Plus size={15} aria-hidden="true" /> <span className="workspace-module-create-label">{text("New", "Nieuw")}</span></button> : null}
           </div>
         </>
       )}

@@ -1558,3 +1558,55 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .records-archive > .section-nav { margin-bottom: 0; }
   .records-archive > .portal-section { margin-top: 0; }
 }
+
+/* Production polish 15-12-2026. Defects found walking every screen at phone, tablet and laptop width. */
+/* A signer's role ("Recording supervisor") broke letter by letter between its chips on a phone; the title now takes its
+   own line when the card is too narrow, and wraps between words. */
+.sheet-signoff .signature-field-copy { flex-wrap: wrap; }
+.sheet-signoff .signature-field-copy > strong { flex: 1 1 9rem; hyphens: manual; }
+/* The photo form's save bar follows the other forms: what is still needed first (two lines at most on a phone, one with
+   "…" on a desktop), then Cancel, Save draft and the primary button, whose labels never break. */
+.record-form-footer.sheet-action-bar { flex-wrap: wrap; }
+.record-form-footer.sheet-action-bar .record-still-needed { flex: 1 1 16rem; order: -1; margin: 0; color: var(--ink-600); font-size: var(--text-xs); }
+.record-form-footer.sheet-action-bar > .ui-button { white-space: nowrap; }
+@media (max-width: 640px) {
+  .record-form-footer.sheet-action-bar .record-still-needed { flex-basis: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .record-form-footer.sheet-action-bar > .ui-button--primary { flex-basis: 100%; }
+}
+@media (min-width: 1024px) {
+  .record-form-footer.sheet-action-bar { contain: inline-size; flex-wrap: nowrap; }
+  .record-form-footer.sheet-action-bar .record-still-needed { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* Overview panels: a two-line title keeps its open arrow beside it, and the contractor table's headers wrap instead of
+   being cut ("Awaitin…"). */
+.overview-extra-panel .ui-panel__heading { flex-wrap: nowrap; align-items: flex-start; }
+.overview-extra-panel .ui-panel__heading h2 { min-width: 0; }
+.overview-extra-panel .ui-panel__heading > .ui-button { flex: none; }
+.overview-extra-panel .portal-table th { vertical-align: bottom; white-space: normal; }
+/* A photo that is still loading, or whose preview is missing, shows its camera mark in the middle of the frame. */
+.overview-evidence-grid .evidence-thumbnail:not(:has(img)) { display: grid; place-items: center; color: var(--ink-500); }
+/* The Actions filters were bare text with no outline and the arrow on the last letter; they are fields like any other. */
+.action-center-focus select { border: 1px solid var(--ink-500); border-radius: var(--radius-control); background-color: var(--paper); padding-inline: var(--space-3); }
+.action-center-focus select:hover { border-color: var(--ink-700); }
+.action-center-search { border-color: var(--ink-500); }
+/* The parts of the browser nobody draws: selected text and the caret in CODECO orange (the colour of the current
+   selection), quiet ink scrollbars, and figures that line up in every table and count. */
+::selection { background: color-mix(in srgb, var(--signal) 26%, var(--paper)); color: var(--ink-950); }
+input, textarea { caret-color: var(--signal-dark); }
+html { scrollbar-color: var(--ink-400) transparent; }
+td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; }
+/* Selects and text areas in a form get the same 3:1 outline as the text boxes beside them: an older rule gave them
+   --ink-200 (1.3:1), which all but disappears in daylight. */
+:is(.form-field, .spec-person, .spec-record-search, .spec-people-add, .workforce-cell) :is(select, textarea) { border-color: var(--ink-500); }
+:is(.form-field, .spec-person, .spec-record-search, .spec-people-add, .workforce-cell) :is(select, textarea):hover { border-color: var(--ink-700); }
+:is(.form-field, .spec-person, .spec-record-search, .spec-people-add, .workforce-cell) :is(select, textarea):focus { border-color: var(--ink-900); }
+/* A module on a phone: "New" is the + alone (its name stays for screen readers, like Open log), and the module name
+   wraps to a second line between words instead of ending in "Work…", so Works ongoing and Works completed differ. */
+@media (max-width: 640px) {
+  .workspace-module-create-label { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+  .workspace-section-controls .workspace-module-create { min-width: var(--control-h-lg); padding-inline: var(--space-3); justify-content: center; }
+  .workspace-section-controls .workspace-current-module h1 { -webkit-box-orient: vertical; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-md); line-height: 1.15; overflow-wrap: normal; white-space: normal; }
+}
+/* A section title keeps one line beside its number; a hint too long to share the row (the sign-off workflow code) drops
+   under it instead of squeezing "Sign-off / review workflow" into three lines. */
+.sheet-section-title { flex-wrap: wrap; row-gap: var(--space-1); }
