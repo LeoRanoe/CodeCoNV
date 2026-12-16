@@ -1610,3 +1610,19 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 /* A section title keeps one line beside its number; a hint too long to share the row (the sign-off workflow code) drops
    under it instead of squeezing "Sign-off / review workflow" into three lines. */
 .sheet-section-title { flex-wrap: wrap; row-gap: var(--space-1); }
+/* The shared-link page an external contractor opens: the record title is a heading in weight, not body text. */
+.external-share-card h1 { font-weight: var(--weight-bold); }
+/* The language picker on the sign-in and setup screens stands beside the form's fields and gets their outline. */
+.language-switcher select { border-color: var(--ink-500); }
+/* Editable fields that had no visible edge (preflight sets border-width 0, and these containers set no border): the
+   folder table in Document settings, company contacts, the spec comparison rows and the photo library filters. */
+:is(.portal-table, .company-contact-form, .spec-compliance-row, .asset-library-filters) input:not([type="checkbox"]):not([type="radio"]),
+:is(.portal-table, .spec-compliance-row, .asset-library-filters) select { border: 1px solid var(--ink-500); border-radius: var(--radius-sm); padding-inline: var(--space-2); }
+:is(.portal-table, .company-contact-form, .spec-compliance-row, .asset-library-filters) input:not([type="checkbox"]):not([type="radio"]):hover,
+:is(.portal-table, .spec-compliance-row, .asset-library-filters) select:hover { border-color: var(--ink-700); }
+:is(.portal-table, .company-contact-form, .spec-compliance-row, .asset-library-filters) input:not([type="checkbox"]):not([type="radio"]):focus,
+:is(.portal-table, .spec-compliance-row, .asset-library-filters) select:focus { border-color: var(--ink-900); }
+.portal-table input:disabled { background: var(--ink-025); border-color: var(--ink-200); }
+/* The photo library filter row: search, kind, status and dates at the height of the grid/list toggle beside them. */
+:is(.asset-library-filters, .asset-bulk-actions) :is(input:not([type="checkbox"]), select) { background-color: var(--paper); min-height: 44px; min-width: 0; width: 100%; }
+.asset-bulk-actions select { border: 1px solid var(--ink-500); border-radius: var(--radius-sm); padding-inline: var(--space-2); }

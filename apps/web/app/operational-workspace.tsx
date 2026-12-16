@@ -7152,6 +7152,9 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
       ) : null}
       {reportView === "create" ? (
         <ReportTemplatesPanel
+          // Daily, Weekly and Monthly report in the menu open the builder on that report, not on today's daily report.
+          key={periodPreset}
+          initialType={({ day: "daily", week: "weekly", month: "monthly" } as Record<string, string>)[periodPreset]}
           client={client}
           projectId={projectId}
           today={today}
