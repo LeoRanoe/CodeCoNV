@@ -1650,3 +1650,5 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
   .records-archive .portal-filters { gap: var(--space-2) var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .records-archive .portal-filters :is(input, select) { min-width: 0; width: 100%; }
 }
+/* Actions search: the field was fixed at 170 px inside a box three times as wide, cutting its own placeholder. */
+.action-center-search input { flex: 1 1 auto; min-width: 0; width: auto; }
