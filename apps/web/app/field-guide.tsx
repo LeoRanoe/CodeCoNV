@@ -82,7 +82,10 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      // Escape is a close like the X: the first-use tour must not come back on the next visit.
+      try { window.localStorage.setItem(guideStorageKey, "yes"); } catch { /* private browsing */ }
+      setOpen(false);
     };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", closeOnEscape);
