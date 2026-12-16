@@ -1626,3 +1626,37 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 /* The photo library filter row: search, kind, status and dates at the height of the grid/list toggle beside them. */
 :is(.asset-library-filters, .asset-bulk-actions) :is(input:not([type="checkbox"]), select) { background-color: var(--paper); min-height: 44px; min-width: 0; width: 100%; }
 .asset-bulk-actions select { border: 1px solid var(--ink-500); border-radius: var(--radius-sm); padding-inline: var(--space-2); }
+/* Until the day is started, Start today is the one thing to do on Overview: it carries the primary colour, so a
+   supervisor on a phone sees which of the three day buttons comes first. Wider screens keep their one orange action, Take photo in the top bar. */
+@media (max-width: 640px) {
+  .project-overview .overview-icon-button.overview-start-button { background: var(--signal); border-color: var(--signal-dark); color: var(--ink-950); }
+  .project-overview .overview-icon-button.overview-start-button:hover { background: var(--signal-dark); border-color: var(--signal-dark); color: var(--paper); }
+}
+/* Phone: "Technical instructions" and "Agreements Made" split mid-word in the 74 px label column of the Workspace
+   tiles. Tighter tile padding and gaps give the label the 8 px it needs, down to a 360 px phone, at full type size. */
+@media (max-width: 640px) {
+  .workspace-launcher-grid .workspace-launcher-tile.ui-list-row { column-gap: var(--space-1); }
+  :root .workspace-launcher-grid .workspace-launcher-tile.ui-list-row { padding-inline: var(--space-2); }
+}
+/* Phone: the Actions filters each sized to their longest option and ended at different points; they now run the
+   full width like the search field below them. */
+@media (max-width: 640px) {
+  .action-center-toolbar > .action-center-focus { flex: 1 1 100%; width: 100%; }
+  .action-center-toolbar .action-center-focus select { width: 100%; }
+}
+/* Phone: the nine Records & Photos filters stood one per row and pushed the records ~630 px down; two per row halves
+   that, so the list starts right below the first screen. */
+@media (max-width: 640px) {
+  .records-archive .portal-filters { gap: var(--space-2) var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .records-archive .portal-filters :is(input, select) { min-width: 0; width: 100%; }
+}
+/* Actions search: the field was fixed at 170 px inside a box three times as wide, cutting its own placeholder. */
+.action-center-search input { flex: 1 1 auto; min-width: 0; width: auto; }
+/* Rapid Verify: the two entry cards are the way in; an arrow and a darker edge on hover say so, as on the Workspace tiles. */
+.rapid-entry > strong { align-items: center; display: flex; gap: var(--space-2); justify-content: space-between; }
+.rapid-entry > strong > svg { color: var(--ink-600); flex: none; }
+.rapid-entry:hover { border-color: var(--ink-500); }
+.rapid-entry:hover > strong > svg { color: var(--ink-900); }
+.portal-section > .rapid-entries:first-child { margin-block-start: 0; }
+/* Rapid Verify: the section menu margin, the grid gap and the section margin stacked to a 52 px hole above the cards. */
+.section-nav--menu + .portal-section { margin-block-start: 0; }
