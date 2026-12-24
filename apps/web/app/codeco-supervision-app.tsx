@@ -1604,6 +1604,17 @@ export function CodecoSupervisionApp() {
   const availableProjects = workspaceQuery.data.projects;
   const projectCount = availableProjects.length;
   const buildingName = selectedBuilding?.name ?? text("Building", "Gebouw");
+  const overviewPanelProps = {
+    client: supabase!,
+    projectId: selectedProject?.id ?? "",
+    organizationId: activeOrganizationId ?? "",
+    reportId: dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null,
+    parties: dayQuery.data?.parties ?? [],
+    actions: dayActions,
+    openModule: openModuleRecords,
+    openNav: (nav: "acties" | "verify" | "meer" | "rapporten") => navigate(nav),
+    openOverdue: () => { navigate("acties"); setActionCenterView("deadlines"); },
+  };
   const buildingCount = selectedProject?.buildings.length ?? 0;
   const buildingContextLabel = buildingCount > 1
     ? text(`${buildingCount} buildings`, `${buildingCount} gebouwen`)
@@ -2052,7 +2063,6 @@ export function CodecoSupervisionApp() {
               onClose={() => navigate("vandaag")}
             />
           ) : activeNav === "vandaag" ? (
-            <>
             <ClientDashboard
               entries={entries ?? []}
               entriesState={entries ? "ready" : projectRecordsQuery.isError || dayQuery.isError ? "failed" : "loading"}
@@ -2083,32 +2093,9 @@ export function CodecoSupervisionApp() {
                 openModuleRecords(tab);
                 setFocusRecordId(recordId);
               }}
-              charts={(
-              <OverviewPanels
-                part="charts"
-                client={supabase}
-                projectId={selectedProject!.id}
-                organizationId={activeOrganizationId!}
-                reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
-                parties={dayQuery.data?.parties ?? []}
-                actions={dayActions}
-                openModule={openModuleRecords}
-                openNav={(nav) => navigate(nav)}
-              />
-              )}
+              attention={<OverviewPanels part="attention" {...overviewPanelProps} />}
+              charts={<><OverviewPanels part="charts" {...overviewPanelProps} /><OverviewPanels part="status" {...overviewPanelProps} /></>}
             />
-            <OverviewPanels
-              part="panels"
-              client={supabase}
-              projectId={selectedProject!.id}
-              organizationId={activeOrganizationId!}
-              reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
-              parties={dayQuery.data?.parties ?? []}
-              actions={dayActions}
-              openModule={openModuleRecords}
-              openNav={(nav) => navigate(nav)}
-            />
-            </>
           ) : (
             <OperationalWorkspace
               mode={activeNav === "acties" ? "actions" : activeNav === "verify" ? "verify" : activeNav === "records" ? "records" : activeNav === "project" || activeNav === "projectdocs" || activeNav === "punchlist" ? "project" : activeNav === "rapporten" ? "reports" : "admin"}

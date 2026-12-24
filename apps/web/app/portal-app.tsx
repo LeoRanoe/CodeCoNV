@@ -275,17 +275,12 @@ export function PortalApp({
       const latest = clientView.currentPublications[0];
       body = (
         <>
+          {/* The one thing only the client can do comes first. */}
+          {clientView.openReview.length
+            ? <PortalPanel title={text("Waiting for your decision", "Wacht op jouw besluit")}>{list(clientView.openReview, "")}</PortalPanel>
+            : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for your decision.", "Er wacht niets op jouw besluit.")}</p>}
           <ProjectStatus client={client} projectId={projectId} compact openAll={() => setSection("status")} />
-          <div className="portal-stats" role="list">
-            <PortalStat value={clientView.openReview.length} label={text("Open client decisions", "Open besluiten")} />
-            <PortalStat value={clientView.overdueReview.length} label={text("Overdue reviews", "Beoordelingen over tijd")} tone={clientView.overdueReview.length ? "red" : undefined} />
-            <PortalStat value={clientView.photos.length} label={text("Shared photos", "Gedeelde foto's")} />
-            <PortalStat value={clientView.currentPublications.length} label={text("Published reports", "Gepubliceerde rapporten")} />
-          </div>
-          <PortalPanel title={text("Latest published report", "Laatst gepubliceerd rapport")}>
-            {latest ? list([latest], "") : <p className="record-list-empty">{text("No report has been published yet.", "Er is nog geen rapport gepubliceerd.")}</p>}
-          </PortalPanel>
-          <PortalPanel title={text("Waiting for your decision", "Wacht op jouw besluit")}>{list(clientView.openReview, text("Nothing is waiting for a decision.", "Er wacht niets op een besluit."))}</PortalPanel>
+          {latest ? <PortalPanel title={text("Latest published report", "Laatst gepubliceerd rapport")}>{list([latest], "")}</PortalPanel> : null}
           {openIssues.length ? <PortalPanel title={text("Open issues & risks", "Open issues & risico's")}>{list(openIssues.slice(0, 5), "")}</PortalPanel> : null}
           {clientView.photos.length ? <PortalPanel title={text("Latest site photos", "Laatste foto's")}><PhotoGrid client={client} shares={clientView.photos.slice(0, 6)} snapshot={snapshot!} open={setOpenShareId} /></PortalPanel> : null}
           {clientView.documents.length ? <PortalPanel title={text("Recently shared documents", "Recent gedeelde documenten")}>{list(clientView.documents.slice(0, 5), "")}</PortalPanel> : null}
@@ -452,9 +447,9 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
   return (
     <>
       <div className="portal-stats" role="list" aria-label={text("Status of the work", "Status van het werk")}>
-        <PortalStat value={openTasks.length} label={text(`Contractor tasks open · ${doneTasks} done`, `Taken aannemers open · ${doneTasks} gereed`)} />
-        <PortalStat value={actions.open + actions.inProgress} label={text(`Open actions · ${actions.done} done`, `Open acties · ${actions.done} afgerond`)} />
-        <PortalStat value={findings.open + findings.ready} label={text(`Open issues / NCRs · ${findings.closed} closed`, `Open issues / NCR's · ${findings.closed} gesloten`)} />
+        <PortalStat value={openTasks.length} label={text("Contractor tasks open", "Taken aannemers open")} done={doneTasks} />
+        <PortalStat value={actions.open + actions.inProgress} label={text("Open actions", "Open acties")} done={actions.done} checking={actions.ready} />
+        <PortalStat value={findings.open + findings.ready} label={text("Open issues / NCRs", "Open issues / NCR's")} done={findings.closed} />
         <PortalStat value={overdue} label={text("Overdue", "Te laat")} tone={overdue ? "red" : undefined} />
       </div>
       {compact ? null : (
@@ -493,11 +488,17 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
   );
 }
 
-function PortalStat({ value, label: name, tone }: { value: number; label: string; tone?: "red" | "amber" }) {
+function PortalStat({ value, label: name, tone, done, checking = 0 }: { value: number; label: string; tone?: "red" | "amber"; /** Finished items: adds a bar of how far the work is. */ done?: number; /** Reported ready, not finished yet; counts in the total only. */ checking?: number }) {
+  const { text } = useLanguage();
+  const total = value + checking + (done ?? 0);
   return (
     <div className={`ui-stat portal-stat${tone ? ` portal-stat--${tone}` : ""}`} role="listitem">
       <span className="ui-stat__value">{value}</span>
       <span className="ui-stat__label">{name}</span>
+      {done !== undefined && total ? <>
+        <span className="portal-stat__bar" aria-hidden="true"><i style={{ width: `${(done / total) * 100}%` }} /></span>
+        <small>{text(`${done} of ${total} done`, `${done} van ${total} gereed`)}</small>
+      </> : null}
     </div>
   );
 }

@@ -14,7 +14,6 @@ import {
   FileCheck2,
   FileText,
   Loader2,
-  MapPin,
   RefreshCw,
   Ruler,
   Search,
@@ -243,9 +242,12 @@ export function ClientDashboard({
   openReportCheck,
   dayStarted = true,
   openRecord,
+  attention,
   charts,
 }: {
-  /** The project charts, straight under the figures. */
+  /** What has to be done, before any figure. */
+  attention?: React.ReactNode;
+  /** The project charts and the status per subject, straight under the figures. */
   charts?: React.ReactNode;
   /** What was recorded today, newest first. */
   entries: DashboardEntry[];
@@ -340,19 +342,9 @@ export function ClientDashboard({
   const qualityNcr = openFindings.filter((row) => row.finding_type === "ncr").length;
   const inspectionTotal = projectCounts.data?.inspections ?? 0;
   const photoTotal = projectCounts.data?.photos ?? 0;
-  const workEntries = entries.filter((entry) => entry.kind === "activity");
   // A queue without the actions would call a project "under control" too early.
   const queueReady = Boolean(projectCounts.data) && (actionsLoaded || entriesState === "failed");
   const completion = actions.length ? Math.round((completedItems.length / actions.length) * 100) : 0;
-
-  const visibleEntries = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase(locale);
-    const source = workEntries.length ? workEntries : entries;
-    if (!term) return source.slice(0, 5);
-    return source.filter((entry) =>
-      `${entry.title} ${entry.detail} ${entry.location} ${entry.person}`.toLocaleLowerCase(locale).includes(term),
-    ).slice(0, 5);
-  }, [entries, locale, search, workEntries]);
 
   /**
    * Searching from the overview reaches the whole project, not only the day on the screen:
@@ -475,7 +467,7 @@ export function ClientDashboard({
     else openRecord(openFindings.find((row) => row.id === item.id)?.finding_type === "ncr" ? "ncr" : "findings", item.id);
   };
 
-  const activityEntries = entries.slice(0, 6);
+  const activityEntries = entries.slice(0, 8);
   const evidencePhotos = recentPhotos.slice(0, 4);
   const today = new Date();
   const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(today);
@@ -515,7 +507,7 @@ export function ClientDashboard({
           </label>
           {/* The day in its order: start it, answer the day's questions, check the report.
               The built-in guide and the report screen both point here. */}
-          {canWriteDay && dayStarted === false && openProjectStart ? <button className="overview-icon-button overview-start-button overview-day-action" type="button" aria-label={text("Start today", "Werkdag starten")} title={text("Start today", "Werkdag starten")} onClick={openProjectStart}><CloudSun size={17} /> <span>{text("Start", "Start")}</span></button> : null}
+          {canWriteDay && dayStarted === false && openProjectStart ? <button className="overview-icon-button overview-start-button overview-day-action" type="button" aria-label={text("Start today", "Werkdag starten")} title={text("Start today", "Werkdag starten")} onClick={openProjectStart}><CloudSun size={17} /> <span>{text("Start today", "Werkdag starten")}</span></button> : null}
           {keepDayPlace ? <button className={`overview-icon-button overview-day-action${unseen}`} type="button" aria-label={text("Day log", "Daglog")} title={text("Day log", "Daglog")} onClick={openDailyQuestions}><CalendarDays size={17} /> <span>{text("Day log", "Daglog")}</span></button> : null}
           {keepDayPlace && openReportCheck ? <button className={`overview-icon-button overview-day-action${unseen}`} type="button" aria-label={text("Check report", "Rapport controleren")} title={text("Check report", "Rapport controleren")} onClick={openReportCheck}><FileCheck2 size={17} /> <span>{text("Report", "Rapport")}</span></button> : null}
           {/* This screen reads the day; it does not write it. Recording a photo or a field
@@ -536,6 +528,8 @@ export function ClientDashboard({
       ) : (
         <>
 
+        {attention}
+
         <div className="overview-metrics">
           <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("high priority", "hoge prioriteit")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
           <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
@@ -546,30 +540,9 @@ export function ClientDashboard({
         {charts}
 
         <div className={`overview-primary-grid${entriesState === "loading" ? " is-waiting" : ""}`}>
-          <div className="overview-column">
-            <article className="overview-panel overview-work-panel">
-              <header className="overview-panel-heading">
-                <div className="overview-panel-title"><Wrench size={18} aria-hidden="true" /><h2>{text("Latest recorded work", "Laatst vastgelegde werkzaamheden")}</h2></div>
-              </header>
-              <div className="overview-work-list">
-                {visibleEntries.length ? visibleEntries.map((entry, index) => (
-                  <button type="button" key={entry.id} onClick={() => openRecord(entry.tab, entry.recordId)}>
-                    <span className="overview-work-index">{String(index + 1).padStart(2, "0")}</span>
-                    <span><strong>{entry.title}</strong><small>{entry.detail || text("No note", "Geen notitie")}</small></span>
-                    <span className="overview-work-location"><MapPin size={13} /> {entry.location || buildingName}</span>
-                    <time>{entry.time}</time>
-                  </button>
-                )) : entriesState === "failed" ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={retryEntries} /> : entriesState === "loading" ? <p className="overview-inline-empty" role="status">{text("Loading…", "Laden…")}</p> : (
-                  <div className="overview-purposeful-empty">
-                    <div><strong>{text("No work recorded today", "Vandaag geen werk vastgelegd")}</strong></div>
-                  </div>
-                )}
-              </div>
-            </article>
-
             <article className="overview-panel overview-activity-panel">
               <header className="overview-panel-heading">
-                <div className="overview-panel-title"><Activity size={18} aria-hidden="true" /><h2>{text("Recent activity", "Recente activiteit")}</h2></div>
+                <div className="overview-panel-title"><Activity size={18} aria-hidden="true" /><h2>{text("Recorded today", "Vandaag vastgelegd")}</h2></div>
               </header>
               {/* A line in this list is something that already happened. Tapping it opens the
                   record, whatever it is; a photo line used to hand the user to the camera. */}
@@ -577,14 +550,13 @@ export function ClientDashboard({
                 {activityEntries.length ? activityEntries.map((entry) => (
                   <button type="button" onClick={() => openRecord(entry.tab, entry.recordId)} key={entry.id}>
                     <i className={entry.badgeTone === "red" ? "alert" : entry.kind}><EntryIcon kind={entry.kind} alert={entry.badgeTone === "red"} /></i>
-                    <span><strong>{entry.title}</strong><small>{[entry.person, entry.location || buildingName].filter(Boolean).join(" · ")}</small></span>
+                    <span><strong>{entry.title}</strong><small>{[entry.kind === "activity" ? entry.detail : entry.person, entry.location || buildingName].filter(Boolean).join(" · ")}</small></span>
                     <time>{entry.time}</time>
                   </button>
-                )) : entriesState === "ready" ? <p className="overview-inline-empty">{text("No activity today.", "Vandaag geen activiteit.")}</p>
+                )) : entriesState === "ready" ? <p className="overview-inline-empty">{text("Nothing recorded today yet.", "Vandaag is nog niets vastgelegd.")}</p>
                   : entriesState === "loading" ? <p className="overview-inline-empty" role="status">{text("Loading…", "Laden…")}</p> : <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={retryEntries} />}
               </div>
             </article>
-          </div>
 
           <article className={`overview-panel overview-priority-panel${queueReady ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
             <header className="overview-panel-heading">
@@ -645,7 +617,6 @@ export function ClientDashboard({
               <span><small>{text("Wind", "Wind")}</small><strong>{liveWeather.windSpeedKph} km/h</strong></span>
               <span><small>{text("Rain", "Regen")}</small><strong>{liveWeather.precipitationMm} mm</strong></span>
             </div> : weatherError ? <p className="overview-weather-error">{text("Live weather could not be loaded. Check it on site.", "Het actuele weer kon niet worden geladen. Controleer het ter plaatse.")}</p> : null}
-            <div className="overview-site-meta"><span><TimerReset size={14} /> {text("Current report context", "Actuele rapportcontext")}</span><strong>{buildingContextLabel}</strong></div>
           </article>
         </div>
         </>

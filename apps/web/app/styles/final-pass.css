@@ -172,10 +172,10 @@
 .project-overview .overview-hero { align-items: stretch; flex-wrap: wrap; gap: var(--space-3) var(--space-4); min-height: 0; padding: 0; }
 @media not all and (max-width: 1024px) {
   .project-overview .overview-hero { align-items: end; }
-  .project-overview .overview-hero-copy { flex: 1 1 380px; min-width: 0; }
-  /* A fixed width: the Start button takes its room from the search field instead of pushing the row to a second line. */
-  .project-overview .overview-hero-actions { flex: 0 1 640px; justify-content: flex-end; }
-  .project-overview .overview-hero-actions .overview-search { flex: 0 1 280px; min-width: 0; }
+  .project-overview .overview-hero-copy { flex: 1 1 100%; min-width: 0; }
+  /* A row of its own: the Start button takes its room from the search field instead of pushing the row to a second line. */
+  .project-overview .overview-hero-actions { flex: 1 1 100%; }
+  .project-overview .overview-hero-actions .overview-search { flex: 1 1 280px; min-width: 0; }
   .project-overview .overview-hero-actions .overview-search input { min-width: 0; width: 100%; }
   .project-overview .overview-hero-actions > button { flex: none; }
 }
@@ -1942,7 +1942,6 @@ input, textarea { caret-color: var(--signal-dark); }
 /* Overview: what stands below the day's records waits for them, so nothing moves under a finger that is about to tap. */
 .overview-day-state.is-unknown,
 .overview-day-action.is-unknown,
-.overview-primary-grid.is-waiting .overview-activity-panel,
 .overview-primary-grid.is-waiting + .overview-secondary-grid { visibility: hidden; }
 @media (max-width: 1024px) { .overview-primary-grid.is-waiting .overview-priority-panel { visibility: hidden; } }
 
@@ -2318,3 +2317,67 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .form-log-scroll { background: var(--paper); }
 .auto-actions .form-log-table :is(th, td):nth-child(3) { max-inline-size: 22rem; min-inline-size: 11rem; overflow-wrap: anywhere; white-space: normal; }
 .auto-actions .form-log-table :is(th, td):nth-child(4) { max-inline-size: 11rem; overflow-wrap: break-word; white-space: normal; }
+
+/* Overview: first what has to be done. One sentence per row, the whole row opens the list behind it. */
+.overview-attention { align-content: start; display: grid; }
+.overview-attention-row,
+.overview-subject {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--control-h-lg);
+  padding: var(--space-2) var(--space-1);
+  text-align: start;
+}
+.overview-attention-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.overview-attention .ui-panel__heading + .overview-attention-row { border-block-start: 0; }
+.overview-attention-row:hover,
+.overview-subject:hover { background: var(--ink-025); }
+.overview-attention-row > svg { color: var(--yellow); }
+.overview-attention-row.is-late > svg:first-child,
+.overview-attention-row.is-late b { color: var(--red); }
+.overview-attention-row > svg:last-child,
+.overview-subject > svg { color: var(--ink-600); }
+.overview-attention-row b { font-size: var(--text-lg); font-variant-numeric: tabular-nums; margin-inline-end: var(--space-1); }
+.overview-all-clear { align-items: center; color: var(--green); display: flex; font-weight: var(--weight-semibold); gap: var(--space-2); margin: 0; }
+.overview-all-clear > svg { flex: none; }
+.portal-all-clear { background: var(--paper); border-radius: var(--radius-card); padding: var(--space-4); }
+
+/* Overview: the status per subject, a line each, in two columns where there is room. */
+.overview-status { margin-block-start: var(--space-4); }
+.overview-subjects { column-gap: var(--space-6); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview-subject { grid-template-columns: 9rem minmax(0, 1fr) auto; }
+.overview-subject > span { color: var(--ink-700); display: flex; flex-wrap: wrap; font-size: var(--text-sm); gap: 0 var(--space-4); }
+.overview-subject b { color: var(--text); font-variant-numeric: tabular-nums; }
+.overview-subject .is-red, .overview-subject .is-red b { color: var(--red); }
+.overview-subject .is-amber, .overview-subject .is-amber b { color: var(--yellow); }
+.overview-subject:nth-child(-n+2) { border-block-start: 0; }
+@media (max-width: 1024px) {
+  .overview-subjects { grid-template-columns: minmax(0, 1fr); }
+  .overview-subject:nth-child(2) { border-block-start: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .overview-subject { gap: 0 var(--space-3); grid-template-columns: minmax(0, 1fr) auto; }
+  .overview-subject > strong, .overview-subject > span { grid-column: 1; }
+  .overview-subject > svg { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Everything recorded today in one list; it keeps the height of a normal day while it loads. */
+.project-overview .overview-activity-panel { min-height: 22rem; }
+
+/* Rapid Verify: three short entries on one line, so the list of work starts higher. */
+.rapid-entries { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rapid-entry { align-content: start; }
+.rapid-entry > span { color: var(--ink-700); font-size: var(--text-sm); }
+@media (max-width: 1024px) { .rapid-entries { grid-template-columns: 1fr; } }
+
+/* Portal figures show how far the work is, with the numbers written under the bar. */
+.portal-stat__bar { background: var(--ink-100); block-size: 8px; border-radius: var(--radius-pill); display: block; margin-block: var(--space-2) var(--space-1); max-inline-size: 12rem; overflow: hidden; }
+.portal-stat__bar > i { background: var(--green); block-size: 100%; display: block; }
+.portal-stat small { color: var(--ink-600); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }

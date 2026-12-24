@@ -60,6 +60,8 @@ function FittingNav({ label, items, className }: { label: string; items: Section
   useLayoutEffect(() => {
     if (!node) return;
     const measure = () => {
+      // A bar that has just been replaced by the menu measures zero, which would bring the bar back, and so on without end.
+      if (!node.isConnected) return;
       setRoom(node.clientWidth);
       if (!node.matches(".section-nav--bar") || !node.lastElementChild) return;
       const width = Math.ceil(node.lastElementChild.getBoundingClientRect().right - node.firstElementChild!.getBoundingClientRect().left);
