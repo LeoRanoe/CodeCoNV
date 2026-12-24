@@ -3200,7 +3200,7 @@ test("gives every record form the width of the desktop it is opened on", async (
   // V5-06: the classification is sent with the start, which the server checks and stores in one transaction.
   assert.match(workspace, /await startInspection\(client, \{[^}]*title: resolvedTitle, spec \}\)/);
   assert.match(workspace, /checklistFailCount \? "Re-inspection Required" : answeredChecklistItems === activeTemplate\.items\.length \? "Accepted" : ""/);
-  assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*if \(!\["passed", "cancelled"\]/);
+  assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*(?:\/\/[^\n]*\n\s*)?if \(inspectionOpen\(activeInspection\)\) \{\s*await finishInspection\(/);
 
   // And the width is used rather than only granted: two columns of sections once the form
   // itself is wide enough, measured on the form and not on the window.
