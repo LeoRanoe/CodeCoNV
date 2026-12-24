@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Download, Eye, FileUp, Link2, Loader2, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, Download, Eye, FileUp, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
@@ -28,6 +28,7 @@ import {
   uploaderStatuses,
 } from "@/lib/documents/document-register.mjs";
 import { saveSpecConfiguration, type OperationSnapshot } from "@/lib/supabase/operations";
+import { MoreActions } from "./forms/more-actions";
 import { projectList, type SpecConfiguration } from "@/lib/forms/spec-forms";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { parseGridLabels, type DrawingGrid } from "@/lib/forms/drawing-grid.mjs";
@@ -390,7 +391,7 @@ function RegisterDocumentDialog({ client, projectId, folders, parties, buildings
         <p className="portal-note">{text("An uploaded drawing is not approved for construction until a reviewer sets that status.", "Een geüploade tekening is pas vrijgegeven voor uitvoering als een beoordelaar die status zet.")}</p>
         {error ? <p className="field-warning" role="alert">{error}</p> : null}
         <div className="portal-response-actions">
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <FileUp size={15} />} {text("Register", "Registreren")}</button>
         </div>
       </aside>
@@ -565,11 +566,15 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
         </dl>
 
         <div className="portal-steps">
-          {canManage ? <button className={`ui-button ui-button--sm ${mode === "revision" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "revision" ? "" : "revision")}><FileUp size={14} /> {text("Upload new revision", "Nieuwe revisie uploaden")}</button> : null}
-          {canReview && reviewTarget && !reviewTarget.superseded_at ? <button className={`ui-button ui-button--sm ${mode === "status" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "status" ? "" : "status")}>{text("Review status", "Beoordelingsstatus")}</button> : null}
-          {canManage ? <button className={`ui-button ui-button--sm ${mode === "details" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "details" ? "" : "details")}>{text("Edit details", "Gegevens wijzigen")}</button> : null}
-          {canManage && row.document.document_type === "drawing" ? <button className={`ui-button ui-button--sm ${mode === "grid" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "grid" ? "" : "grid")}>{text("Drawing grid", "Stramien tekening")}</button> : null}
-          {canManage || permissions.can("records.edit") ? <button className={`ui-button ui-button--sm ${mode === "link" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Registratie koppelen")}</button> : null}
+          {canManage ? <button className="ui-button ui-button--sm ui-button--secondary" type="button" aria-pressed={mode === "revision"} onClick={() => setMode(mode === "revision" ? "" : "revision")}><FileUp size={14} /> {text("Upload new revision", "Nieuwe revisie uploaden")}</button> : null}
+          {canReview && reviewTarget && !reviewTarget.superseded_at ? <button className="ui-button ui-button--sm ui-button--secondary" type="button" aria-pressed={mode === "status"} onClick={() => setMode(mode === "status" ? "" : "status")}><ClipboardCheck size={15} aria-hidden="true" /> {text("Review status", "Beoordelingsstatus")}</button> : null}
+          {canManage ? (
+            <MoreActions>
+              <button className="ui-button ui-button--md ui-button--secondary" type="button" aria-pressed={mode === "details"} onClick={() => setMode(mode === "details" ? "" : "details")}><Pencil size={15} aria-hidden="true" /> {text("Edit details", "Gegevens wijzigen")}</button>
+              {row.document.document_type === "drawing" ? <button className="ui-button ui-button--md ui-button--secondary" type="button" aria-pressed={mode === "grid"} onClick={() => setMode(mode === "grid" ? "" : "grid")}><Grid3x3 size={15} aria-hidden="true" /> {text("Drawing grid", "Stramien tekening")}</button> : null}
+              <button className="ui-button ui-button--md ui-button--secondary" type="button" aria-pressed={mode === "link"} onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Registratie koppelen")}</button>
+            </MoreActions>
+          ) : permissions.can("records.edit") ? <button className="ui-button ui-button--sm ui-button--secondary" type="button" aria-pressed={mode === "link"} onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Registratie koppelen")}</button> : null}
         </div>
         {mode === "revision" ? (
           <div className="portal-response-form">
@@ -603,7 +608,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               <label className="form-field"><span>{text("Work package", "Werkpakket")}</span><input value={details.workPackage} maxLength={120} onChange={(event) => setDetails({ ...details, workPackage: event.target.value })} /></label>
             </div>
             <p className="portal-note">{text("Changing the details does not change the revisions or their status. The change is kept in the document history.", "Wijzigen van de gegevens verandert de revisies en hun status niet. De wijziging blijft in de documenthistorie.")}</p>
-            <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void saveDetails()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save details", "Gegevens opslaan")}</button></div>
+            <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void saveDetails()}>{busy ? <Loader2 className="spin" size={15} /> : <Save size={15} aria-hidden="true" />} {text("Save details", "Gegevens opslaan")}</button></div>
           </div>
         ) : null}
         {mode === "grid" ? (
@@ -618,8 +623,8 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
             </div>
             <p className="portal-note">{text("A pin or an area placed on this drawing then fills the exact location, e.g. Grid C/4. Labels: a range (A-H, 1-12) or a list (A, B, C).", "Een pin of gebied op deze tekening vult dan de exacte locatie, bv. Stramien C/4. Labels: een reeks (A-H, 1-12) of een lijst (A, B, C).")}</p>
             <div className="portal-response-actions">
-              {storedGrid ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void saveGrid(true)}>{text("Remove grid", "Stramien verwijderen")}</button> : null}
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void saveGrid()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save grid", "Stramien opslaan")}</button>
+              {storedGrid ? <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy} onClick={() => void saveGrid(true)}><Trash2 size={15} aria-hidden="true" /> {text("Remove grid", "Stramien verwijderen")}</button> : null}
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void saveGrid()}>{busy ? <Loader2 className="spin" size={15} /> : <Save size={15} aria-hidden="true" />} {text("Save grid", "Stramien opslaan")}</button>
             </div>
           </div>
         ) : null}
@@ -629,7 +634,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}><option value="">{text("Choose…", "Kies…")}</option>{reviewChoices.map((id) => <option key={id} value={id}>{statusMeta(id)[language]}</option>)}</select>
             </label>
             <label className="form-field"><span>{statusesNeedingReason.includes(newStatus) ? text("Reason (required)", "Reden (verplicht)") : text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
-            <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void setStatus()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save status", "Status opslaan")}</button></div>
+            <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void setStatus()}>{busy ? <Loader2 className="spin" size={15} /> : <Save size={15} aria-hidden="true" />} {text("Save status", "Status opslaan")}</button></div>
           </div>
         ) : null}
         {mode === "link" ? (
@@ -677,7 +682,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
                       {text(`rev ${pinned.revision}`, `rev ${pinned.revision}`)}{standing?.stale ? text(standing.newerApproved ? ` · rev ${standing.newerApproved.revision} approved since` : " · no longer valid", standing.newerApproved ? ` · sindsdien rev ${standing.newerApproved.revision} goedgekeurd` : " · niet meer geldig") : ""}
                     </small>;
                   })()}
-                  {canManage ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => void link(true, item as { record_type: string; record_id: string; record_code: string | null })}>{text("Unlink", "Ontkoppelen")}</button> : null}
+                  {canManage ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => void link(true, item as { record_type: string; record_id: string; record_code: string | null })}><Unlink size={15} aria-hidden="true" /> {text("Unlink", "Ontkoppelen")}</button> : null}
                 </li>
               ))}
             </ul>
@@ -781,7 +786,7 @@ export function DocumentSettings({ client, projectId, configuration }: {
       <p className="portal-note">{language === "nl" ? "Wie mag registreren en vrijgeven volgt de rechten documents.manage en documents.review onder Team & regels." : "Who may register and issue follows the documents.manage and documents.review rights under Team & rules."}</p>
       {error ? <p className="field-warning" role="alert">{error}</p> : null}
       {message ? <p className="portal-note" role="status">{message}</p> : null}
-      {canEdit ? <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save document settings", "Documentinstellingen opslaan")}</button></div> : null}
+      {canEdit ? <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <Save size={15} aria-hidden="true" />} {text("Save document settings", "Documentinstellingen opslaan")}</button></div> : null}
     </section>
   );
 }

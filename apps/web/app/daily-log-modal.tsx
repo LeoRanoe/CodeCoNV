@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, PenLine, X } from "lucide-react";
+import { ArrowRight, Camera, PenLine, X, ArrowLeft, Check, FileText, Replace, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BuildingMultiPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
@@ -416,7 +416,7 @@ export function DailyLogForm({
           ) : (
             <div className="daily-log-missing">
               <span>{text("Weather and hours are not confirmed yet (Project start).", "Weer en uren zijn nog niet bevestigd (Projectstart).")}</span>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openProjectStart}>{text("Confirm project start", "Bevestig projectstart")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openProjectStart}><Check size={15} aria-hidden="true" /> {text("Confirm project start", "Bevestig projectstart")}</button>
             </div>
           )}
         </>
@@ -750,9 +750,9 @@ export function DailyLogForm({
                 <button className="modal-close" type="button" onClick={() => setConfirmReplace(false)} aria-label={text("Close", "Sluiten")}><X size={18} /></button>
               </header>
               <footer className="modal-actions">
-                <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setConfirmReplace(false)}>{text("Back to the form", "Terug naar het formulier")}</button>
-                {buildingIds.length === 1 ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setConfirmReplace(false); loadBuilding(buildingIds[0]); }}>{text("Open the saved day log", "Opgeslagen daglog openen")}</button> : null}
-                <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => { setConfirmReplace(false); signing.request(); }}>{text("Replace", "Vervangen")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setConfirmReplace(false)}><ArrowLeft size={15} aria-hidden="true" /> {text("Back to the form", "Terug naar het formulier")}</button>
+                {buildingIds.length === 1 ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setConfirmReplace(false); loadBuilding(buildingIds[0]); }}><FileText size={15} aria-hidden="true" /> {text("Open the saved day log", "Opgeslagen daglog openen")}</button> : null}
+                <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => { setConfirmReplace(false); signing.request(); }}><Replace size={15} aria-hidden="true" /> {text("Replace", "Vervangen")}</button>
               </footer>
             </section>
           </div>
@@ -763,7 +763,7 @@ export function DailyLogForm({
       headerAside={draftState === "restored" ? (
         <span className="daily-log-draft" role="status">
           {text("Unsaved draft restored", "Niet-opgeslagen concept hersteld")}
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={discardDraft}>{text("Discard draft", "Concept weggooien")}</button>
+          <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={discardDraft}><Trash2 size={15} aria-hidden="true" /> {text("Discard draft", "Concept weggooien")}</button>
         </span>
       ) : null}
     >

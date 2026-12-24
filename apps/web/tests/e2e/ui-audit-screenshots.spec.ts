@@ -22,7 +22,11 @@ const modules = [
   { name: "Workspace", file: "workspace" },
   { name: "Actions", file: "actions" },
   { name: "Rapid Verify", file: "rapid-verify" },
+  { name: "Project Documents", file: "project-documents" },
+  { name: "Records & Photos", file: "records-photos" },
   { name: "Reports", file: "reports" },
+  { name: "Contractor Portal", file: "contractor-portal" },
+  { name: "Client Portal", file: "client-portal" },
   { name: "Management", file: "management" },
 ] as const;
 

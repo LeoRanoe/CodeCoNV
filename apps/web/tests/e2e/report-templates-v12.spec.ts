@@ -16,9 +16,9 @@ const password = process.env.CODECO_E2E_PASSWORD;
 const projectName = process.env.CODECO_E2E_PROJECT ?? "Paramaribo Health Centre";
 const evidence = process.env.REPORT_EVIDENCE_DIR ?? join(tmpdir(), "codeco-report-v12-evidence");
 const auditLog = process.env.NET_AUDIT_LOG ?? join(tmpdir(), "codeco-net-audit.jsonl");
-// The app's own services: the local Supabase API and the report converter of apps/web/.env.local.
+// The app's own services: the local Supabase API and the report converter, from the environment or apps/web/.env.local as in the app.
 const appEnv = existsSync(join(process.cwd(), ".env.local")) ? readFileSync(join(process.cwd(), ".env.local"), "utf8") : "";
-const converterPort = new URL(/^REPORT_CONVERTER_URL=(.*)$/m.exec(appEnv)?.[1]?.trim() || "http://127.0.0.1:3410").port;
+const converterPort = new URL(process.env.REPORT_CONVERTER_URL || /^REPORT_CONVERTER_URL=(.*)$/m.exec(appEnv)?.[1]?.trim() || "http://127.0.0.1:3410").port;
 // The local Supabase API of this checkout (the e2e environment, else the app's development settings).
 const devEnv = existsSync(join(process.cwd(), ".env.development.local")) ? readFileSync(join(process.cwd(), ".env.development.local"), "utf8") : "";
 const apiPort = new URL(process.env.CODECO_E2E_SUPABASE_URL || /^NEXT_PUBLIC_SUPABASE_URL=(.*)$/m.exec(`${appEnv}\n${devEnv}`)?.[1]?.trim() || "http://127.0.0.1:56621").port;

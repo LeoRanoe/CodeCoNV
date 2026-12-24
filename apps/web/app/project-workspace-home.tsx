@@ -9,6 +9,7 @@ import {
   Filter,
   Hash,
   Search,
+  Eraser,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
@@ -321,7 +322,7 @@ export function ProjectWorkspaceHome({
         <label><span>{text("To", "Tot")}</span><input type="date" value={filters.dateTo} onChange={(event) => setFilters({ ...filters, dateTo: event.target.value })} /></label>
         {authors.length ? <label><span>{text("Author", "Auteur")}</span><select value={filters.author} onChange={(event) => setFilters({ ...filters, author: event.target.value })}><option value="">{text("All authors", "Alle auteurs")}</option>{authors.map((author) => <option value={author} key={author}>{author}</option>)}</select></label> : null}
         <SpecFacetFilterBar id="workspace-spec-facets" facets={recordFacets} value={{ discipline: filters.discipline, type: filters.specType, status: filters.specStatus, priority: filters.priority }} onChange={(next) => setFilters({ ...filters, discipline: next.discipline ?? "", specType: next.type ?? "", specStatus: next.status ?? "", priority: next.priority ?? "" })} />
-        {filtersActive ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setFilters({ kind: "", buildingId: "", status: "", dateFrom: "", dateTo: "", author: "", discipline: "", specType: "", specStatus: "", priority: "" })}>{text("Clear filters", "Wis filters")}</button> : null}
+        {filtersActive ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setFilters({ kind: "", buildingId: "", status: "", dateFrom: "", dateTo: "", author: "", discipline: "", specType: "", specStatus: "", priority: "" })}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}
       </div> : null}
 
       {query.trim().length >= 2 || filtersActive ? (
@@ -354,7 +355,7 @@ export function ProjectWorkspaceHome({
         })}
       </div>
 
-      {!visibleTiles.length && !matches.length ? <div className="workspace-launcher-empty"><span>{text("No workspace item found. Try another term.", "Geen werkruimte-item gevonden. Probeer een andere zoekterm.")}</span><button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setQuery("")}>{text("Clear", "Wissen")}</button></div> : null}
+      {!visibleTiles.length && !matches.length ? <div className="workspace-launcher-empty"><span>{text("No workspace item found. Try another term.", "Geen werkruimte-item gevonden. Probeer een andere zoekterm.")}</span><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setQuery("")}><Eraser size={15} aria-hidden="true" /> {text("Clear", "Wissen")}</button></div> : null}
 
       <div className="workspace-support-strip" aria-label={text("Supporting project tools", "Ondersteunende projecttools")}>
         <span><Clock3 size={15} /> {text("Supporting tools", "Hulpmiddelen")}</span>

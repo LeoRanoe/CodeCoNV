@@ -20,7 +20,7 @@
   padding: 19px 21px;
 }
 
-.action-center-hero > div > span { color: var(--teal); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: .08em; text-transform: uppercase; }
+.action-center-hero > div > span { color: var(--teal); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: .08em; }
 .action-center-hero h1 { color: var(--ink-900); font-size: var(--text-xl); margin: var(--space-1) 0; }
 .action-center-hero p { color: var(--ink-600); font-size: var(--text-xs); margin: 0; }
 
@@ -124,7 +124,7 @@
 .unified-action-icon.wir { background: var(--blue-soft); color: var(--blue); }
 .unified-action-copy { min-width: 0; }
 .unified-action-copy > span { align-items: center; display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
-.unified-action-copy b { color: var(--teal); font-size: var(--text-xs); letter-spacing: .04em; text-transform: uppercase; }
+.unified-action-copy b { color: var(--teal); font-size: var(--text-xs); letter-spacing: .04em; }
 .unified-action-copy em { color: var(--ink-700); font-size: var(--text-xs); font-style: normal; min-width: 0; overflow-wrap: anywhere; }
 .unified-action-copy strong,
 .unified-action-copy small { display: block; overflow-wrap: anywhere; }
@@ -150,7 +150,7 @@
 .unified-action-next.step-finish { color: var(--yellow); }
 .unified-action-next.step-verify { color: var(--blue); }
 .unified-action-next.step-done { color: var(--ink-700); font-weight: var(--weight-bold); }
-.unified-action-flag { align-items: center; background: var(--red-soft); border-radius: var(--radius-pill); color: var(--red); display: inline-flex; font-size: var(--text-xs); font-style: normal; font-weight: var(--weight-bold); gap: 3px; padding: 1px 6px; text-transform: uppercase; }
+.unified-action-flag { align-items: center; background: var(--red-soft); border-radius: var(--radius-pill); color: var(--red); display: inline-flex; font-size: var(--text-xs); font-style: normal; font-weight: var(--weight-bold); gap: 3px; padding: 1px 6px; }
 
 .action-focus-card {
   display: grid;
@@ -194,7 +194,7 @@
 /* A registration that is on the device and still has to be sent. It is deliberately calm,
    not an error: the record is safe, it is only not central yet. */
 .record-waiting {
-  border-left: 3px solid var(--signal);
+  border: 1px dashed var(--ink-500);
   background: var(--ink-025);
 }
 
@@ -389,7 +389,6 @@
     font-size: var(--text-xs);
     font-weight: var(--weight-bold);
     letter-spacing: .06em;
-    text-transform: uppercase;
   }
 
   .mobile-module-sheet > header h2 {
@@ -667,7 +666,7 @@
 .report-archive-list small { display: block; }
 .report-archive-list strong { color: var(--ink-900); font-size: var(--text-xs); }
 .report-archive-list small { color: var(--ink-700); font-size: var(--text-xs); margin-top: 3px; }
-.report-type-badge { border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: var(--weight-bold); padding: 5px 7px; text-transform: uppercase; }
+.report-type-badge { border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: var(--weight-bold); padding: 5px 7px; }
 .report-type-badge.daily { background: var(--blue-soft); color: var(--blue); }
 .report-type-badge.weekly { background: var(--green-soft); color: var(--green); }
 .report-type-badge.monthly { background: var(--blue-soft); color: var(--blue); }
@@ -689,7 +688,7 @@
   border: 1px solid var(--ink-100);
   border-radius: var(--radius-sm);
   display: grid;
-  gap: 3px;
+  gap: 3px var(--space-2);
   grid-template-columns: auto 1fr;
   padding: 10px;
 }
@@ -813,15 +812,14 @@
 .ncr-form-boxes > div {
   background: var(--ink-025);
   border: 1px solid var(--panel-border);
-  border-left: 3px solid var(--ink-200);
   border-radius: var(--radius-sm);
   display: grid;
   gap: var(--space-1);
   padding: 10px 11px;
 }
 
-.ncr-form-boxes > div.answered { background: var(--canvas); border-left-color: var(--ink-500); }
-.ncr-form-boxes span { color: var(--ink-600); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: .03em; text-transform: uppercase; }
+.ncr-form-boxes > div.answered { background: var(--canvas); border-color: var(--ink-500); }
+.ncr-form-boxes span { color: var(--ink-600); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: .03em; }
 .ncr-form-boxes strong { color: var(--ink-900); font-size: var(--text-xs); }
 .ncr-form-boxes p { color: var(--ink-700); font-size: var(--text-xs); line-height: 1.45; margin: 0; }
 .ncr-form-boxes small { color: var(--ink-600); font-size: var(--text-xs); }
@@ -870,7 +868,7 @@
   padding: 13px 14px;
 }
 
-.external-ncr-instruction span { color: var(--yellow); font-size: var(--text-xs); font-weight: var(--weight-bold); text-transform: uppercase; }
+.external-ncr-instruction span { color: var(--yellow); font-size: var(--text-xs); font-weight: var(--weight-bold); }
 .external-ncr-instruction strong { color: var(--ink-800); font-size: var(--text-sm); }
 .external-ncr-instruction p { color: var(--ink-800); font-size: var(--text-xs); line-height: 1.5; margin: 0; }
 .external-ncr-instruction small { color: var(--ink-700); font-size: var(--text-xs); }
@@ -1145,7 +1143,6 @@
   padding: 0.55rem 0.25rem 0.2rem;
   color: var(--muted);
   font-size: var(--text-xs);
-  text-transform: uppercase;
 }
 
 .record-row-actions button {

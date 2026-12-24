@@ -29,21 +29,33 @@
   color: var(--text);
 }
 
+/* An extra action: a soft fill, so it never reads as loose text. */
 .ui-button--quiet {
-  background: transparent;
+  background: var(--ink-100);
   color: var(--text);
 }
 
+/* Takes something away: red words and a red icon everywhere. Only the question that confirms it has a red outline. */
 .ui-button--danger {
   background: var(--paper);
-  border-color: var(--red);
+  border-color: var(--ink-500);
   color: var(--red);
 }
 
 .ui-button--secondary:hover,
 .ui-button--quiet:hover { background: var(--ink-50); }
 
-.ui-button--danger:hover { background: var(--red-soft); }
+.ui-button--danger:hover { background: var(--red-soft); border-color: var(--red); }
+.ask-dialog .ui-button--danger { border-color: var(--red); }
+.ui-button > svg { flex: none; }
+
+/* A chosen option is soft orange, so it never looks like the one solid orange action. */
+.ui-button.ui-button[aria-pressed="true"],
+.ui-button.ui-button[aria-checked="true"] {
+  background: var(--signal-soft);
+  border-color: var(--signal);
+  color: var(--signal-dark);
+}
 
 .ui-button:disabled { cursor: not-allowed; }
 .ui-button--primary:disabled {
@@ -92,13 +104,13 @@
   grid-template-columns: minmax(0, 1fr) auto;
   padding-block: var(--space-3);
 }
-.ui-list-row__code { color: var(--muted); font-family: var(--font-geist-mono), monospace; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.ui-list-row__code { color: var(--muted); font-family: inherit; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .ui-list-row__title { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
 .ui-list-row__meta { color: var(--muted); font-size: var(--text-sm); }
 
 .ui-page-header { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; margin-block-end: var(--space-5); }
 .ui-page-header h1 { color: var(--text); font-size: var(--text-2xl); font-weight: var(--weight-bold); margin: 0; }
-.ui-page-header__code { color: var(--muted); font-family: var(--font-geist-mono), monospace; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ui-page-header__code { color: var(--muted); font-family: inherit; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 
 .ui-tabs { border-block-end: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .ui-tabs > button,
@@ -173,5 +185,5 @@ textarea { border-color: var(--ink-600); }
 .ui-button--secondary { border-width: 2px; border-color: var(--ink-700); }
 .ui-status-badge { border: 1px solid currentColor; font-weight: var(--weight-bold); }
 @media (prefers-contrast: more) {
-  :root { --border: var(--ink-700); --muted: var(--ink-900); --line: var(--ink-500); }
+  :root { --border: var(--ink-700); --muted: var(--ink-900); --line: var(--ink-500); --panel-edge: var(--ink-500); }
 }

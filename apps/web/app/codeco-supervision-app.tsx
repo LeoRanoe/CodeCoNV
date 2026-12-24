@@ -38,6 +38,10 @@ import {
   Users,
   UserPlus,
   X,
+  Ban,
+  Pencil,
+  RotateCcw,
+  Save,
   type LucideIcon,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -168,6 +172,7 @@ import {
 } from "@/lib/supabase/data";
 import type { DailyReportPdfSnapshot, FormalReportSnapshot } from "@/lib/reports/daily-report-pdf";
 import type { CurrentProjectWeather } from "@/lib/weather";
+import { accessInLanguage } from "@/lib/role-names";
 
 function CompanyLogo({ subtitle }: { subtitle?: string }) {
   return (
@@ -579,9 +584,13 @@ export function CodecoSupervisionApp() {
       && (modal === "user_admin" || modal === "action_create" || activeNav === "meer" || activeNav === "rapporten"),
     ),
   });
+  const internalAccess = useMemo(
+    () => internalAccessQuery.data ? accessInLanguage(internalAccessQuery.data, language) : null,
+    [internalAccessQuery.data, language],
+  );
   const companyEmployees = useMemo(() => {
     const employeeProjectRoles = new Set(["supervisor", "lead_supervisor", "project_manager", "quality_hse_manager"]);
-    return (internalAccessQuery.data?.members ?? []).filter((member) => (
+    return (internalAccess?.members ?? []).filter((member) => (
       member.membershipStatus === "active"
       && member.accessStatus === "active"
       && (
@@ -589,7 +598,7 @@ export function CodecoSupervisionApp() {
         || member.projectRoles.some((role) => role.projectId === selectedProject?.id && employeeProjectRoles.has(role.roleCode))
       )
     ));
-  }, [internalAccessQuery.data?.members, selectedProject?.id]);
+  }, [internalAccess?.members, selectedProject?.id]);
 
   const permissions = useProjectPermissionsQuery(supabase as SupabaseClient | null, session?.user.id, selectedProject?.id);
 
@@ -683,7 +692,7 @@ export function CodecoSupervisionApp() {
       ? text("Not saved", "Niet opgeslagen")
       : syncState === "saved"
         ? text("Saved centrally", "Centraal opgeslagen")
-        : text("Live workspace · synchronized", "Live werkruimte · gesynchroniseerd");
+        : text("Everything is up to date", "Alles is bijgewerkt");
   // One copy of the project's records for the Actions badge (Word 9: "Counts per form are shown as badges in
   // the left menu"), today's lines on the Overview and the report check. It shares the cache of the workspace,
   // so nothing loads twice.
@@ -1518,7 +1527,7 @@ export function CodecoSupervisionApp() {
               organizationId: workspaceQuery.data!.organizations[0].id,
               ...answers,
             }),
-            text("Configured project workspace created.", "Geconfigureerde projectwerkruimte aangemaakt."),
+            text("Project created.", "Project aangemaakt."),
           );
           if (saved) await queryClient.invalidateQueries({ queryKey: ["workspace", session.user.id] });
           return saved ? true : (lastSaveErrorRef.current || false);
@@ -1550,7 +1559,7 @@ export function CodecoSupervisionApp() {
           <span className="state-icon"><AlertTriangle size={26} /></span>
           <h1>{text("This project has no building yet", "Dit project heeft nog geen gebouw")}</h1>
           <p>{text("Add a first building to continue.", "Voeg een eerste gebouw toe om verder te gaan.")}</p>
-          <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setWorkspaceStage("projects")}>{text("Back to projects", "Terug naar projecten")}</button>
+          <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setWorkspaceStage("projects")}><ArrowLeft size={15} aria-hidden="true" /> {text("Back to projects", "Terug naar projecten")}</button>
         </section>
       </div>
     );
@@ -2411,7 +2420,7 @@ export function CodecoSupervisionApp() {
           currentProjectId={selectedProject?.id ?? ""}
           organizationId={activeOrganizationId}
           projects={workspaceQuery.data.projects.filter((project) => project.organizationId === activeOrganizationId)}
-          access={internalAccessQuery.data ?? null}
+          access={internalAccess}
           loading={internalAccessQuery.isLoading}
           loadError={internalAccessQuery.error ? userFacingError(internalAccessQuery.error, text, text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")) : ""}
           reload={() => void internalAccessQuery.refetch()}
@@ -2563,7 +2572,7 @@ function AppStateScreen({
               <div className="skeleton-tiles"><span /><span /><span /></div>
             </div>
           ) : null}
-          {action ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={action}>{text("Try again", "Opnieuw proberen")}</button> : null}
+          {action ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={action}><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button> : null}
         </div>
       </section>
     </div>
@@ -2712,7 +2721,7 @@ function PasswordSetupScreen({
           <label className="form-field"><span>{text("New password", "Nieuw wachtwoord")}</span><input type="password" autoComplete="new-password" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "new-password-error" : undefined} {...register("password")} />{errors.password ? <small className="field-error" id="new-password-error" role="alert">{errors.password.message}</small> : null}</label>
           <label className="form-field"><span>{text("Repeat password", "Herhaal wachtwoord")}</span><input type="password" autoComplete="new-password" aria-invalid={Boolean(errors.passwordConfirmation)} aria-describedby={errors.passwordConfirmation ? "new-password-confirmation-error" : undefined} {...register("passwordConfirmation")} />{errors.passwordConfirmation ? <small className="field-error" id="new-password-confirmation-error" role="alert">{errors.passwordConfirmation.message}</small> : null}</label>
           {error ? <p className="access-message error" role="alert">{error}</p> : null}
-          <button className="ui-button ui-button--primary ui-button--md access-submit" type="submit" disabled={busy}>{busy ? <Loader2 className="spin" size={16} /> : <Check size={16} />}{text("Save password", "Wachtwoord opslaan")}</button>
+          <button className="ui-button ui-button--primary ui-button--md access-submit" type="submit" disabled={busy}>{busy ? <Loader2 className="spin" size={16} /> : <Save size={16} />}{text("Save password", "Wachtwoord opslaan")}</button>
         </form>
       </section>
     </div>
@@ -2840,7 +2849,7 @@ function ProjectSetupScreen({
     <div className={embedded ? "modal-backdrop" : "access-shell setup-shell"} onMouseDown={(event) => embedded && event.target === event.currentTarget && close?.()}>
       <section className={embedded ? "modal setup-card project-setup-card" : "access-card setup-card project-setup-card"} role={embedded ? "dialog" : undefined} aria-modal={embedded ? true : undefined}>
         <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={`${organizationName} · ${embedded ? text("New project", "Nieuw project") : text("Initial setup", "Eerste inrichting")}`} /></div><LanguageSwitcher />{embedded ? <button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={signOut}><LogOut size={14} /> {text("Sign out", "Afmelden")}</button>}</div>
-        <h1>{embedded ? text("Create configured project", "Maak geconfigureerd project") : text("First project and building", "Eerste project en gebouw")}</h1><p>{embedded ? text("Configure before activation", "Configureer vóór activatie") : text("Step 2 of 2", "Stap 2 van 2")}</p>
+        <h1>{embedded ? text("New project", "Nieuw project") : text("First project and building", "Eerste project en gebouw")}</h1><p>{embedded ? text("Fill in the settings first, then activate the project.", "Vul eerst de instellingen in en activeer daarna het project.") : text("Step 2 of 2", "Stap 2 van 2")}</p>
         <form className="access-form setup-form two-columns" onSubmit={handleSubmit(submit)} noValidate>
           <label className="form-field"><span>{text("Project code", "Projectcode")}</span><input {...register("code")} />{errors.code ? <small className="field-error">{errors.code.message}</small> : null}</label>
           <label className="form-field"><span>{text("Project name", "Projectnaam")}</span><input {...register("name")} />{errors.name ? <small className="field-error">{errors.name.message}</small> : null}</label>
@@ -2946,7 +2955,7 @@ function ContextSelection({
 
         <section className="context-heading">
           <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className={`access-message ${notice.tone}`} role="status">{notice.message}</p> : null}</div>
-          {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md portfolio-cta" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New configured project", "Nieuw geconfigureerd project")}</button> : null}
+          {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New project", "Nieuw project")}</button> : null}
         </section>
         {/* No portfolio counters here: this screen only has to answer "which project am I
             working on today?". The numbers live in the project dashboard, in context. */}
@@ -3251,14 +3260,14 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
               <strong>
                 {pushState === "active" ? text("Push is active on this device", "Push is actief op dit apparaat")
                   : pushState === "blocked" ? text("Push is blocked in browser settings", "Push is geblokkeerd in de browserinstellingen")
-                  : pushState === "not-configured" ? text("Push is not configured for this deployment yet", "Push is nog niet geconfigureerd voor deze omgeving")
+                  : pushState === "not-configured" ? text("Push messages are not set up yet", "Pushmeldingen zijn nog niet ingesteld")
                   : pushState === "ios-add-to-home-screen" ? text("Add this app to your Home Screen first", "Voeg deze app eerst toe aan je beginscherm")
                   : pushState === "unsupported" ? text("This browser does not support push", "Deze browser ondersteunt geen push")
                   : text("Activate push on this device", "Activeer push op dit apparaat")}
               </strong>
               <small>
                 {pushState === "active" ? ""
-                  : pushState === "not-configured" ? text("Push is not configured. An administrator must add the VAPID keys.", "Push is niet geconfigureerd. Een beheerder moet de VAPID-sleutels toevoegen.")
+                  : pushState === "not-configured" ? text("Push messages are not set up. Ask your administrator.", "Pushmeldingen zijn niet ingesteld. Vraag je beheerder.")
                   : pushState === "ios-add-to-home-screen" ? text("On iPhone and iPad, push works only from the Home Screen. Tap Share, then Add to Home Screen, and open the app from there.", "Op iPhone en iPad werkt push alleen vanaf het beginscherm. Tik op Deel, dan Zet op beginscherm, en open de app daar.")
                   : pushState === "inactive" ? text("Activate failed? Check that your browser allows Google push services (Brave: Settings → Privacy and security → Use Google services for push messaging).", "Activeren mislukt? Controleer of je browser Google-pushdiensten toestaat (Brave: Instellingen → Privacy en beveiliging → Google-services voor pushberichten gebruiken).")
                   : ""}
@@ -3471,7 +3480,7 @@ function UserAdminModal({
           {activePanel === "pin" ? <PinAccountPanel client={client} defaultProjectId={currentProjectId} organizationId={organizationId} projects={projects} changed={reload} /> : null}
 
           {activePanel === "members" ? <section className="internal-members" aria-labelledby="members-heading">
-            <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{text(`${access?.members.length ?? 0} account(s) with organization or project access`, `${access?.members.length ?? 0} account(s) met organisatie- of projecttoegang`)}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}>{text("Reload", "Opnieuw laden")}</button> : null}</div>
+            <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{text(`${access?.members.length ?? 0} account(s) with organization or project access`, `${access?.members.length ?? 0} account(s) met organisatie- of projecttoegang`)}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}><RefreshCw size={15} aria-hidden="true" /> {text("Reload", "Opnieuw laden")}</button> : null}</div>
             {loading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
             {loadError ? <p className="access-message error" role="alert">{loadError}</p> : null}
             {memberError ? <p className="access-message error" role="alert">{memberError}</p> : null}
@@ -3488,14 +3497,14 @@ function UserAdminModal({
                   <article className="member-row">
                     <span className="avatar">{initials(member.displayName || member.email)}</span>
                     <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{isPinAccountEmail(member.email) ? text("Signs in with name and PIN", "Meldt aan met naam en pincode") : member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
-                    <span className="member-access-controls"><span className={`task-status ui-status-badge ${member.membershipStatus === "active" && member.accessStatus === "active" ? "ui-status-badge--green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}>{text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}>{text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--quiet ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}>{text("Revoke", "Intrekken")}</button></span> : null}</span>
+                    <span className="member-access-controls"><span className={`task-status ui-status-badge ${member.membershipStatus === "active" && member.accessStatus === "active" ? "ui-status-badge--green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}><RotateCcw size={15} aria-hidden="true" /> {text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}><Ban size={15} aria-hidden="true" /> {text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--danger ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}><Ban size={15} aria-hidden="true" /> {text("Revoke", "Intrekken")}</button></span> : null}</span>
                   </article>
                   {member.projectRoles.map((projectRole) => <div className="member-project-permission" key={`${member.userId}:${projectRole.projectId}:${projectRole.roleCode}`}>
                     <span><KeyRound size={14} /><span><strong>{projectRole.projectName}</strong><small>{projectRole.roleName} · {text(roleAccessCopy[projectRole.roleCode]?.[0] ?? "Controlled project role", roleAccessCopy[projectRole.roleCode]?.[1] ?? "Gecontroleerde projectrol")}</small></span></span>
-                    {member.userId !== currentUserId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit({ userId: member.userId, projectId: projectRole.projectId, roleCode: projectRole.roleCode, reason: "" })}>{text("Edit rights", "Rechten aanpassen")}</button> : null}
+                    {member.userId !== currentUserId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit({ userId: member.userId, projectId: projectRole.projectId, roleCode: projectRole.roleCode, reason: "" })}><Pencil size={15} aria-hidden="true" /> {text("Edit rights", "Rechten aanpassen")}</button> : null}
                   </div>)}
-                  {roleEdit?.userId === member.userId ? <div className="member-status-form role-editor"><label className="form-field"><span>{text("New project role", "Nieuwe projectrol")}</span><select value={roleEdit.roleCode} onChange={(event) => setRoleEdit({ ...roleEdit, roleCode: event.target.value })}>{projectRoles.map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select></label><label className="form-field"><span>{text("Reason for access change *", "Reden voor rechtenwijziging *")}</span><textarea rows={2} value={roleEdit.reason} onChange={(event) => setRoleEdit({ ...roleEdit, reason: event.target.value })} placeholder={text("Stored permanently in the access audit history", "Wordt blijvend opgeslagen in de toegangs-auditgeschiedenis")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit(null)}>{text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || roleEdit.reason.trim().length < 5} onClick={() => void confirmProjectRole()}><ShieldCheck size={14} /> {text("Save least-privilege role", "Sla minimale rol op")}</button></div></div> : null}
-                  {memberAction?.userId === member.userId ? <div className="member-status-form"><label className="form-field"><span>{text("Reason for", "Reden voor")} {memberAction.nextStatus === "active" ? text("reactivation", "heractivering") : memberAction.nextStatus === "suspended" ? text("suspension", "opschorting") : text("permanent revocation", "definitieve intrekking")} *</span><textarea rows={2} value={memberAction.reason} onChange={(event) => setMemberAction({ ...memberAction, reason: event.target.value })} placeholder={text("At least 5 characters; stored in the audit trail", "Minimaal 5 tekens; wordt in de audittrail bewaard")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setMemberAction(null)}>{text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || memberAction.reason.trim().length < 5} onClick={() => void confirmMemberAction()}>{busy ? <Loader2 className="spin" size={14} /> : <ShieldCheck size={14} />} {text("Confirm status", "Status bevestigen")}</button></div></div> : null}
+                  {roleEdit?.userId === member.userId ? <div className="member-status-form role-editor"><label className="form-field"><span>{text("New project role", "Nieuwe projectrol")}</span><select value={roleEdit.roleCode} onChange={(event) => setRoleEdit({ ...roleEdit, roleCode: event.target.value })}>{projectRoles.map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select></label><label className="form-field"><span>{text("Reason for access change *", "Reden voor rechtenwijziging *")}</span><textarea rows={2} value={roleEdit.reason} onChange={(event) => setRoleEdit({ ...roleEdit, reason: event.target.value })} placeholder={text("Stored permanently in the access audit history", "Wordt blijvend opgeslagen in de toegangs-auditgeschiedenis")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || roleEdit.reason.trim().length < 5} onClick={() => void confirmProjectRole()}><Save size={14} /> {text("Save least-privilege role", "Sla minimale rol op")}</button></div></div> : null}
+                  {memberAction?.userId === member.userId ? <div className="member-status-form"><label className="form-field"><span>{text("Reason for", "Reden voor")} {memberAction.nextStatus === "active" ? text("reactivation", "heractivering") : memberAction.nextStatus === "suspended" ? text("suspension", "opschorting") : text("permanent revocation", "definitieve intrekking")} *</span><textarea rows={2} value={memberAction.reason} onChange={(event) => setMemberAction({ ...memberAction, reason: event.target.value })} placeholder={text("At least 5 characters; kept in the history", "Minimaal 5 tekens; blijft in de geschiedenis staan")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setMemberAction(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || memberAction.reason.trim().length < 5} onClick={() => void confirmMemberAction()}>{busy ? <Loader2 className="spin" size={14} /> : <ShieldCheck size={14} />} {text("Confirm status", "Status bevestigen")}</button></div></div> : null}
                 </div>;
               })}
             </div>
@@ -3641,8 +3650,8 @@ function ActionCreateModal({
           <div className="modal-actions">
             {/* Cancel closes the form. "Back" used to open a hidden sheet of record types that
                 each already have a workspace tile. */}
-            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
-            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || parties.length === 0 || locationMissing}>{busy ? <Loader2 className="spin" size={14} /> : <Check size={14} />} {text("Save and assign", "Opslaan en toewijzen")}</button>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
+            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || parties.length === 0 || locationMissing}>{busy ? <Loader2 className="spin" size={14} /> : <Save size={14} />} {text("Save and assign", "Opslaan en toewijzen")}</button>
           </div>
         </form>
       </section>
@@ -3780,13 +3789,13 @@ function SignOutDialog({
         <footer className="modal-actions">
           {confirmDiscard ? (
             <>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => setConfirmDiscard(false)}>{text("Back", "Terug")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => setConfirmDiscard(false)}><ArrowLeft size={15} aria-hidden="true" /> {text("Back", "Terug")}</button>
               <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy} onClick={() => signOut(true)}>{busy ? <Loader2 className="spin" size={15} /> : <Trash2 size={15} />} {text("Delete and sign out", "Verwijderen en afmelden")}</button>
             </>
           ) : (
             <>
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setConfirmDiscard(true)}>{text("Discard unsent work…", "Niet-verstuurd werk weggooien…")}</button>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={close}>{text("Stay signed in", "Aangemeld blijven")}</button>
+              <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy} onClick={() => setConfirmDiscard(true)}><Trash2 size={15} aria-hidden="true" /> {text("Discard unsent work…", "Niet-verstuurd werk weggooien…")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={close}><ShieldCheck size={15} aria-hidden="true" /> {text("Stay signed in", "Aangemeld blijven")}</button>
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => signOut(false)}>{busy ? <Loader2 className="spin" size={15} /> : <LogOut size={15} />} {text("Keep work and sign out", "Werk bewaren en afmelden")}</button>
             </>
           )}
@@ -4036,7 +4045,7 @@ function ReportModal({
                 <span className="report-check-copy"><strong>{check.title}</strong><span>{check.detail}</span></span>
                 {check.complete || !check.open
                   ? <span className="report-check-label">{check.complete ? text("Complete", "Compleet") : text("Missing", "Ontbreekt")}</span>
-                  : <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={check.open}>{text("Fill in", "Aanvullen")}</button>}
+                  : <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={check.open}><Pencil size={15} aria-hidden="true" /> {text("Fill in", "Aanvullen")}</button>}
               </div>
             ))}
           </div>

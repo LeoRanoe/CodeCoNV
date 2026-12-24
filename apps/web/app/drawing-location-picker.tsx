@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X, Square, Eraser } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { useLanguage } from "@/lib/i18n";
@@ -144,11 +144,11 @@ export function DrawingLocationPicker({
   const modeBar = activeDrawing ? (
     <div className="drawing-location-mode" role="group" aria-label={text("Pin or area", "Pin of gebied")}>
       <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "pin"} onClick={() => switchMode("pin")}><MapPin size={14} /> {text("Pin", "Pin")}</button>
-      <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "area"} onClick={() => switchMode("area")}>{text("Area", "Gebied")}</button>
+      <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "area"} onClick={() => switchMode("area")}><Square size={15} aria-hidden="true" /> {text("Area", "Gebied")}</button>
       {mode === "area" ? (
         <>
           <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea(area.slice(0, -1))}><Undo2 size={14} /> {text("Undo point", "Punt terug")}</button>
-          <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea([])}><X size={14} /> {text("Clear area", "Gebied wissen")}</button>
+          <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea([])}><Eraser size={14} /> {text("Clear area", "Gebied wissen")}</button>
           <small role="status">{area.length >= 3
             ? text(`Area of ${area.length} points`, `Gebied van ${area.length} punten`)
             : text(`Tap the corners of the area (${area.length} of at least 3)`, `Tik de hoeken van het gebied aan (${area.length} van minstens 3)`)}</small>
@@ -289,7 +289,7 @@ export function DrawingLocationPicker({
         </div>
 
         <footer className="modal-actions">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           {activeDrawing ? <button
             className="ui-button ui-button--primary ui-button--md"
             type="button"
@@ -478,7 +478,7 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
         ) : null}
         {point ? <span className="drawing-pin-anchor" style={{ left: `${point.xRatio * 100}%`, top: `${point.yRatio * 100}%`, transform: `scale(${1 / viewport.scale})`, transformOrigin: "0 0" }}><span className="drawing-pin pending"><MapPin size={13} /></span></span> : null}
         </div>
-        {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Rendering secured drawing…", "Beveiligde tekening wordt weergegeven…")}</div> : null}
+        {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Loading the drawing…", "Tekening laden…")}</div> : null}
       </div>
     </div>
   );

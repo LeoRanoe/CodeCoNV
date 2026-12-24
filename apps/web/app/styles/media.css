@@ -35,7 +35,7 @@
 .media-code-chip {
   background: transparent;
   color: var(--muted);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
 }
 

@@ -41,7 +41,7 @@ import { formDraftKey } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { downloadProjectFile, loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
 import { statusMeta } from "@/lib/documents/document-register.mjs";
-import { priorityText, statusText } from "@/lib/status-labels";
+import { priorityText, statusText, typeText } from "@/lib/status-labels";
 import { userFacingError } from "@/lib/user-facing-error";
 import {
   clientSections,
@@ -336,6 +336,12 @@ export function PortalApp({
         </div>
       </header>}
       <Main id={preview ? undefined : "main-content"} tabIndex={preview ? undefined : -1} className="portal-main">
+        {preview ? (
+          <header className="secondary-header ui-page-header"><div>
+            <h1>{mode === "contractor" ? text("Contractor Portal", "Aannemersportaal") : text("Client Portal", "Opdrachtgeversportaal")}</h1>
+            <p>{projectName}</p>
+          </div></header>
+        ) : null}
         {viewAs ? (
           <div className="portal-view-as" role="status">
             <label className="form-field"><span>{text("View as", "Bekijk als")}</span>
@@ -672,7 +678,7 @@ function ContractorResponses({ client, projectId, snapshot, openShare }: { clien
             {submissions.data.map((entry) => (
               <div key={String(entry.id)} className="ui-list-row">
                 <span className="portal-row-main">
-                  <span className="ui-list-row__code">{String(entry.entry_number)} · {String(entry.register_type).toUpperCase()}</span>
+                  <span className="ui-list-row__code">{String(entry.entry_number)} · {typeText(String(entry.register_type), text)}</span>
                   <span className="ui-list-row__title">{String(entry.title)}</span>
                   <span className="ui-list-row__meta">{formatDate(String(entry.created_at), locale)}</span>
                 </span>
@@ -1043,7 +1049,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                   </div>
                 ) : null}
                 <div className="portal-response-actions">
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setStep(""); setError(""); }}>{text("Cancel", "Annuleren")}</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setStep(""); setError(""); }}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                   <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <Send size={15} />} {stepLabel(step)}</button>
                 </div>
               </div>

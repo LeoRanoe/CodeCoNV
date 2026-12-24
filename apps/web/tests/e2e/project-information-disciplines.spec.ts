@@ -206,7 +206,7 @@ test("Management keeps the project's disciplines: the workbook's 18 stay, the pr
   await expect(values.first()).toBeVisible();
   // The 18 workbook disciplines (v5 added Timber Structures & Carpentry) cannot be switched off: the Works forms depend on them.
   await expect(panel.locator(".spec-config-values input[type='checkbox'][disabled]")).toHaveCount(18);
-  await expect(panel.locator(".spec-config-values").getByText("workbook standard").first()).toBeVisible();
+  await expect(panel.locator(".spec-config-values").getByText("standard, always on").first()).toBeVisible();
   await panel.getByLabel("New value").fill(ownDiscipline);
   await panel.getByRole("button", { name: "Add", exact: true }).click();
   await expect(panel.getByText(ownDiscipline)).toBeVisible();
@@ -273,6 +273,7 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   await register.getByRole("button", { name: documentTitle }).click();
   const detail = page.locator(".document-detail");
   await expect(detail).toBeVisible({ timeout: 60_000 });
+  await detail.getByRole("button", { name: "More actions" }).click();
   await detail.getByRole("button", { name: "Edit details" }).click();
   const editSelect = detail.locator("[data-document-edit] [data-document-field='discipline'] select");
   await expect(editSelect).toHaveValue(ownDiscipline);
@@ -280,6 +281,7 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   await detail.getByRole("button", { name: "Save details" }).click();
   await expect(detail.locator(".portal-facts")).toContainText("Structural");
   expect((await (await api(supervisor)).from("project_documents").select("discipline").eq("document_number", documentNumber).single()).data!.discipline).toBe("Structural");
+  await detail.getByRole("button", { name: "More actions" }).click();
   await detail.getByRole("button", { name: "Edit details" }).click();
   await detail.locator("[data-document-edit] [data-document-field='discipline'] select").selectOption(ownDiscipline);
   await detail.getByRole("button", { name: "Save details" }).click();
@@ -298,6 +300,7 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   expect(await filterAgain.locator("option").allTextContents()).toContain(olderDiscipline);
   await page.locator(".document-register").getByRole("button", { name: documentTitle }).click();
   const detailAgain = page.locator(".document-detail");
+  await detailAgain.getByRole("button", { name: "More actions" }).click();
   await detailAgain.getByRole("button", { name: "Edit details" }).click();
   const olderSelect = detailAgain.locator("[data-document-edit] [data-document-field='discipline'] select");
   await expect(olderSelect).toHaveValue(olderDiscipline);
@@ -356,7 +359,7 @@ test("the new Management, Documents and Inspections screens fit every viewport a
   await checkScreen(page, `${testInfo.project.name} · Project information`);
   await openSection(page, /^Workflows & lists$/);
   await page.getByRole("region", { name: "Specification settings" }).locator("label.form-field", { hasText: "List" }).first().locator("select").selectOption({ label: "Project disciplines" });
-  await expect(page.getByText("workbook standard").first()).toBeVisible();
+  await expect(page.getByText("standard, always on").first()).toBeVisible();
   await checkScreen(page, `${testInfo.project.name} · Project disciplines`);
   await goTo(page, "Workspace");
   const back = page.locator(".workspace-back-button");
@@ -381,6 +384,6 @@ test("the new screens read in Dutch", async ({ page }, testInfo) => {
   await expect(panel.getByRole("button", { name: "Projectgegevens opslaan" })).toBeVisible();
   await openSection(page, /^Workflows & lijsten$/);
   await page.getByRole("region", { name: "Specificatie-instellingen" }).locator("label.form-field", { hasText: "Lijst" }).first().locator("select").selectOption({ label: "Projectdisciplines" });
-  await expect(page.getByText("standaard van het werkboek").first()).toBeVisible();
+  await expect(page.getByText("standaard, altijd aan").first()).toBeVisible();
   await page.evaluate(() => localStorage.setItem("codeco-language-choice", "en"));
 });

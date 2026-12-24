@@ -30,7 +30,7 @@
 .backup-health-card.attention > span { background: var(--yellow-soft); color: var(--yellow); }
 
 .backup-health-card > div { display: grid; gap: 3px; min-width: 0; }
-.backup-health-card strong { color: var(--ink-600); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.05em; text-transform: uppercase; }
+.backup-health-card strong { color: var(--ink-600); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.05em; }
 .backup-health-card b { color: var(--ink-950); font-size: var(--text-sm); font-weight: var(--weight-bold); }
 .backup-health-card small { color: var(--ink-700); font-size: var(--text-xs); line-height: 1.45; }
 
@@ -146,7 +146,6 @@
   font-weight: var(--weight-bold);
   letter-spacing: 0.04em;
   padding: 3px 9px;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .backup-history-status.verified,
@@ -162,14 +161,13 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   padding: 2px 7px;
-  text-transform: uppercase;
 }
 .backup-history-row svg.open { transform: rotate(180deg); }
 
 .backup-history-detail { border-top: 1px solid var(--ink-100); display: grid; gap: 11px; padding: var(--space-3) 13px; }
 .backup-history-detail dl { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0; }
 .backup-history-detail dl > div { display: grid; gap: 2px; min-width: 0; }
-.backup-history-detail dt { color: var(--ink-700); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.04em; text-transform: uppercase; }
+.backup-history-detail dt { color: var(--ink-700); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.04em; }
 .backup-history-detail dd { color: var(--ink-900); font-size: var(--text-xs); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .backup-history-detail code { background: var(--ink-100); border-radius: var(--radius-sm); font-size: var(--text-xs); padding: 1px 5px; }
 .backup-history-error { color: var(--red); font-size: var(--text-xs); line-height: 1.5; margin: 0; }

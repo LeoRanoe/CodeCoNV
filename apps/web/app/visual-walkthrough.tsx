@@ -107,7 +107,7 @@ const tours: Record<GuideAudience, readonly Tour[]> = {
       [w("Use the project's supplier, party or document register where offered, and check the dependent categories.", "Gebruik waar beschikbaar het leveranciers-, partijen- of documentenregister en controleer de afhankelijke categorieën."), w("For an instruction or change, pick the exact document revision and follow the sign-off steps.", "Kies bij een instructie of wijziging de exacte documentrevisie en volg de stappen voor ondertekening.")],
       w("The saved record lists what response, signature or action is still due.", "De opgeslagen registratie toont welke reactie, handtekening of actie nog openstaat.")),
     tour("photos", "project", "photos", w("Save and mark up photos", "Bewaar en markeer foto's"), [w("Workspace", "Werkruimte"), w("Photos", "Foto's")],
-      w("Open Workspace > Photos, or tap Take photo at the bottom of the menu.", "Open Werkruimte > Foto's of tik onderaan het menu op Foto maken."),
+      w("Open Workspace > Photos, or tap Take photo at the top. On a phone, tap Photo at the bottom.", "Open Werkruimte > Foto's of tik bovenaan op Foto maken. Op een telefoon tik je onderaan op Foto."),
       [w("Take or choose photos, then set the photo purpose in the review. Add a caption or mark the problem on the photo.", "Maak of kies foto's en kies in de beoordeling het fotodoel. Voeg een bijschrift toe of markeer het probleem op de foto."), w("Save the batch. Offline, the photos wait on the device and send when the connection returns.", "Sla de reeks op. Offline wachten de foto's op het apparaat en worden verstuurd zodra er verbinding is.")],
       w("The photos appear in the library with a PHO number; the original is kept next to the marked copy.", "De foto's staan in de bibliotheek met een PHO-nummer; het origineel blijft naast de gemarkeerde kopie bewaard.")),
     tour("actions", "acties", undefined, w("Assign and follow up", "Wijs toe en volg op"), [w("Actions", "Acties")],
@@ -224,7 +224,7 @@ export function VisualWalkthrough({ audience, canManage, onNavigate, onSkip }: {
             ))}
           </ul>
         </section>
-        {onSkip ? <div className="walk-controls"><button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}>{text("Skip the tour", "Sla de rondleiding over")}</button></div> : null}
+        {onSkip ? <div className="walk-controls"><button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}><X size={15} aria-hidden="true" /> {text("Skip the tour", "Sla de rondleiding over")}</button></div> : null}
       </div>
     );
   }
@@ -267,7 +267,7 @@ export function VisualWalkthrough({ audience, canManage, onNavigate, onSkip }: {
           ? <button type="button" className="ui-button ui-button--secondary ui-button--md" onClick={() => go(1)}>{text("Next step", "Volgende stap")}<ArrowRight size={16} aria-hidden="true" /></button>
           : null}
         <button type="button" className="ui-button ui-button--primary ui-button--md" data-guide-open={item.id} onClick={() => onNavigate(item.target)}>{text("Open in app", "Open in app")}<ArrowRight size={16} aria-hidden="true" /></button>
-        {onSkip ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}>{text("Skip the tour", "Sla de rondleiding over")}</button> : null}
+        {onSkip ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}><X size={15} aria-hidden="true" /> {text("Skip the tour", "Sla de rondleiding over")}</button> : null}
       </div>
     </div>
   );

@@ -118,8 +118,8 @@
 }
 
 .workspace-support-strip button {
-  background: transparent;
-  border: 0;
+  background: var(--paper);
+  border: 1px solid var(--ink-500);
   border-radius: var(--radius-control);
   color: var(--text);
   font-size: var(--text-sm);
@@ -136,7 +136,7 @@
   background: transparent;
   border-radius: initial;
   color: var(--text);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: inherit;
 }
 
 .workspace-launcher-empty {
@@ -187,7 +187,7 @@
 .workspace-launcher-grid .workspace-launcher-icon svg { height: 28px; width: 28px; }
 .workspace-launcher-grid .workspace-launcher-tile > strong { font-size: var(--text-md); font-weight: var(--weight-bold); }
 .workspace-launcher-grid .workspace-launcher-count { color: var(--text); font-size: var(--text-lg); font-weight: var(--weight-bold); }
-.workspace-support-strip button { font-size: var(--text-md); min-height: var(--control-h-lg); padding: var(--space-2) var(--space-3); }
+.workspace-support-strip button { font-size: var(--text-sm); min-height: var(--control-h-lg); padding: var(--space-2) var(--space-3); }
 @media (max-width: 640px) {
   .workspace-launcher-grid .workspace-launcher-tile.ui-list-row { min-height: 72px; padding: var(--space-3) var(--space-4); }
 }

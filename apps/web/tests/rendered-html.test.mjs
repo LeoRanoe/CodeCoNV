@@ -217,7 +217,7 @@ test("keeps the central post-MVP interaction and accessibility hooks in source",
   assert.match(app, /bootstrapOrganization/);
   assert.match(app, /createProjectWorkspace/);
   assert.match(app, /Centraal opgeslagen/);
-  assert.match(app, /Live werkruimte · gesynchroniseerd/);
+  assert.match(app, /Alles is bijgewerkt/);
   assert.match(app, /postgres_changes/);
   assert.doesNotMatch(app, /Demosessie|Kwattaweg Residence|Commewijne Port Facility/);
   assert.match(page, /Design and engineering for Suriname/);
@@ -310,7 +310,7 @@ test("keeps standard photo and validated 360 camera annotation production paths"
   assert.match(migration, /create table public\.visual_captures/);
   assert.match(migration, /create table public\.visual_annotations/);
   assert.match(migration, /'annotation'/);
-  assert.match(drawingWorkspace, /Drawings workspace/);
+  assert.match(drawingWorkspace, /Drawings and pins/);
   // The link types are the pin legend now: a pin is placed for the record you came with.
   assert.match(drawingWorkspace, /rfi: \{ en: "RFI"/);
   assert.match(drawingWorkspace, /visual: \{ en: "Photo \/ 360°"/);
@@ -427,7 +427,7 @@ test("implements the late client document set as controlled forms and shared rep
   assert.doesNotMatch(workspace, /Client B1 issue catalog/);
   assert.match(workspace, /Record inspection progress/);
   assert.match(workspace, /Create controlled document/);
-  assert.match(workspace, /Confirm human response/);
+  assert.match(workspace, /Confirm response/);
   assert.match(operations, /respond_to_controlled_project_document/);
   assert.match(operations, /record_finding_progress/);
   assert.match(operations, /build_client_period_report_snapshot/);
@@ -1992,7 +1992,7 @@ test("gives the workforce screen the full register, not a counter per party", as
   assert.match(register, /<TimeField /);
   // The context tiles were struck through later; the headcount they left is what remains.
   assert.match(register, /workforce-headline/);
-  assert.match(register, /No project parties configured yet|Nog geen projectpartijen ingericht/);
+  assert.match(register, /No companies in this project yet|Nog geen bedrijven in dit project/);
 
   // One register, on the Workforce page itself.
   assert.match(app, /<WorkforceForm/);

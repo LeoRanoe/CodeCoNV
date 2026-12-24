@@ -62,10 +62,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "compact-monthly",
       category: "report",
       title: text("A compact monthly report from the full month", "Een compact maandrapport uit de volle maand"),
-      why: text(
-        "The monthly report prints every record in the period. Deciding which of them a reader still needs is a judgement, so it is left to you.",
-        "Het maandrapport drukt elke registratie in de periode af. Bepalen welke daarvan een lezer nog nodig heeft is een afweging, en die blijft bij jou.",
-      ),
+      why: text("A two-page monthly summary for the client.", "Een maandsamenvatting van twee pagina's voor de opdrachtgever."),
       attach: text("Reports → Create report → Month, downloaded as Word", "Rapporten → Rapport maken → Maand, gedownload als Word"),
       sources: ["monthly-report"],
       prompt: text(
@@ -77,10 +74,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "executive-summary",
       category: "report",
       title: text("A management summary of one report", "Een managementsamenvatting van één rapport"),
-      why: text(
-        "Separating fact from risk from decision is an interpretation. The application will not make it on your behalf.",
-        "Feit, risico en besluit uit elkaar halen is een interpretatie. De applicatie maakt die niet namens jou.",
-      ),
+      why: text("Facts, risks and decisions in separate lists.", "Feiten, risico's en besluiten in aparte lijsten."),
       attach: text("Any downloaded CODECO report", "Elk gedownload CODECO-rapport"),
       sources: ["any-report"],
       prompt: text(
@@ -92,10 +86,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "steering-rewrite",
       category: "report",
       title: text("The same report, rewritten for a steering meeting", "Hetzelfde rapport, herschreven voor een stuurgroep"),
-      why: text(
-        "The report is written for the record, not for a room. Rewriting it for an audience is a writing job.",
-        "Het rapport is geschreven voor het dossier, niet voor een zaal. Het herschrijven voor een publiek is schrijfwerk.",
-      ),
+      why: text("The report rewritten for a meeting with the client.", "Het rapport herschreven voor een overleg met de opdrachtgever."),
       attach: text("The report for the period being discussed", "Het rapport over de periode die wordt besproken"),
       sources: ["any-report"],
       prompt: text(
@@ -107,10 +98,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "critical-path",
       category: "analysis",
       title: text("Likely critical-path risks from the schedule", "Waarschijnlijke kritieke-padrisico's uit de planning"),
-      why: text(
-        "The application holds no schedule logic and no dependencies between activities, so it cannot say what a delay costs downstream.",
-        "De applicatie kent geen planningslogica en geen afhankelijkheden tussen activiteiten, dus kan ze niet zeggen wat een vertraging verderop kost.",
-      ),
+      why: text("What the recorded delays may do to the schedule.", "Wat de vastgelegde vertragingen met de planning kunnen doen."),
       attach: text("Your own schedule, plus Works ongoing, Works completed, Delays and Deadlines", "Je eigen planning, plus Werkzaamheden gaande, Werkzaamheden afgerond, Vertragingen en Deadlines"),
       sources: ["own-schedule", "daily-work", "deadlines"],
       prompt: text(
@@ -122,10 +110,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "photo-trends",
       category: "analysis",
       title: text("Repeating observations across photos, issues and NCRs", "Terugkerende observaties over foto's, issues en NCR's"),
-      why: text(
-        "Every record stands on its own here. Recognising that the same thing keeps happening in a different place is a pattern judgement.",
-        "Elke registratie staat hier op zichzelf. Herkennen dat hetzelfde steeds op een andere plek gebeurt, is een patroonoordeel.",
-      ),
+      why: text("Problems that come back in more than one place.", "Problemen die op meer dan één plek terugkomen."),
       attach: text("Photo register, Issues, NCRs and inspection results over the same period", "Fotoregister, Issues, NCR's en inspectieresultaten over dezelfde periode"),
       sources: ["photos", "findings", "ncr", "inspections"],
       prompt: text(
@@ -137,10 +122,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "commercial-variance",
       category: "analysis",
       title: text("A draft commercial variance review", "Een concept commerciële afwijkingsanalyse"),
-      why: text(
-        "The application records quantities and change orders but takes no commercial position on them; what is exposure and what is agreed is a contract reading.",
-        "De applicatie legt hoeveelheden en wijzigingsopdrachten vast maar neemt er geen commerciële positie over in; wat risico is en wat is afgesproken, is een contractlezing.",
-      ),
+      why: text("A draft overview of extra work and quantities.", "Een conceptoverzicht van meerwerk en hoeveelheden."),
       attach: text("BOQ, Change Orders, material deliveries and the progress report", "BOQ, wijzigingsopdrachten, materiaalleveringen en de voortgangsrapportage"),
       sources: ["registers", "any-report"],
       prompt: text(
@@ -152,10 +134,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "hse-toolbox",
       category: "analysis",
       title: text("A toolbox agenda from HSE observations", "Een toolbox-agenda uit HSE-observaties"),
-      why: text(
-        "Turning incidents into what a crew should be told next Monday is a safety judgement that belongs to your HSE officer.",
-        "Incidenten omzetten in wat een ploeg maandag moet horen is een veiligheidsafweging die bij je HSE-functionaris hoort.",
-      ),
+      why: text("Topics for the next toolbox talk.", "Onderwerpen voor de volgende toolboxmeeting."),
       attach: text("HSE observations and incidents, Workforce and Works ongoing", "HSE-observaties en incidenten, Workforce en Werkzaamheden gaande"),
       sources: ["hse", "daily-work"],
       prompt: text(
@@ -167,10 +146,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "drawing-conflicts",
       category: "compare",
       title: text("A conflict matrix across drawings and specifications", "Een conflictmatrix over tekeningen en specificaties"),
-      why: text(
-        "The application stores drawings and specifications but does not read what is inside them, so it cannot see that two of them disagree.",
-        "De applicatie bewaart tekeningen en specificaties maar leest niet wat erin staat, dus ziet ze niet dat er twee tegenstrijdig zijn.",
-      ),
+      why: text("Where drawings and specifications contradict each other.", "Waar tekeningen en specificaties elkaar tegenspreken."),
       attach: text("Approved drawings, technical specifications and the current RFI/RFA log", "Goedgekeurde tekeningen, technische specificaties en het actuele RFI/RFA-log"),
       sources: ["drawings", "documents", "registers"],
       prompt: text(
@@ -182,10 +158,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "report-risk-review",
       category: "compare",
       title: text("A second reading of a report for risks", "Een tweede lezing van een rapport op risico's"),
-      why: text(
-        "A report is checked by the person who wrote it. A second, disinterested reading is something the application cannot give you.",
-        "Een rapport wordt gecontroleerd door wie het schreef. Een tweede, belangeloze lezing kan de applicatie je niet geven.",
-      ),
+      why: text("A second look at the report before you send it.", "Een tweede blik op het rapport voordat je het verstuurt."),
       attach: text("The report you are about to send", "Het rapport dat je op het punt staat te versturen"),
       sources: ["any-report"],
       prompt: text(
@@ -197,10 +170,7 @@ export function usePromptLibrary(): LibraryPrompt[] {
       id: "transcript-agreements",
       category: "capture",
       title: text("Agreements made, out of a meeting recording", "Gemaakte afspraken, uit een vergaderopname"),
-      why: text(
-        "The application records an agreement once somebody types it. It does not listen to meetings.",
-        "De applicatie legt een afspraak vast zodra iemand haar intypt. Ze luistert niet mee in vergaderingen.",
-      ),
+      why: text("Agreements taken from the text of a meeting.", "Afspraken uit de tekst van een vergadering."),
       attach: text("Your own transcript of the meeting", "Je eigen transcript van de vergadering"),
       sources: ["own-transcript", "registers"],
       prompt: text(
@@ -286,11 +256,11 @@ export function PromptLibrary({ shortcuts }: { shortcuts: PromptShortcutTargets 
       {copyError ? <p className="field-error" role="alert">{copyError}</p> : null}
       <header className="prompt-library-intro">
         <div>
-          <h2>{text("What CODECO deliberately leaves to you", "Wat CODECO bewust aan jou laat")}</h2>
+          <h2>{text("Prompts for your own writing tool", "Prompts voor je eigen schrijfhulpmiddel")}</h2>
           <p>
             {text(
-              "This application records facts and prints them. It does not summarise, weigh or write prose, because a supervision record that quietly invented a sentence would be worth less than no record at all. For the jobs that need exactly that, export the registers named below, attach them to a writing tool of your own and paste the prompt.",
-              "Deze applicatie legt feiten vast en drukt ze af. Ze vat niet samen, weegt niet af en schrijft geen proza, want een supervisieregistratie die stilletjes een zin verzint is minder waard dan geen registratie. Voor de klussen die juist dat vragen: exporteer de hieronder genoemde registers, hang ze aan een schrijfhulpmiddel naar keuze en plak de prompt.",
+              "CODECO does not write summaries or advice. To do that in a writing tool of your own: export the registers named with a prompt, attach them there and paste the prompt.",
+              "CODECO schrijft geen samenvattingen of adviezen. Wil je dat in een eigen schrijfhulpmiddel doen: exporteer de registers die bij een prompt staan, voeg ze daar toe en plak de prompt.",
             )}
           </p>
         </div>

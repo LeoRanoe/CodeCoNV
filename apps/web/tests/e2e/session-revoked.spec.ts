@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 /**
  * A server that answers and refuses the session must end it. Found in the live audit: after the
  * account behind a signed-in device disappeared, the app answered GET /auth/v1/user with 403 and
- * kept showing the account's cached projects under "Online · Live workspace · synchronized".
+ * kept showing the account's cached projects under "Online · Everything is up to date".
  * The offline copy is for a server that cannot be reached, not for one that said no.
  */
 const email = process.env.CODECO_E2E_EMAIL;
@@ -42,7 +42,7 @@ test("a refused session returns to sign-in instead of showing the cached workspa
   await page.reload();
 
   await expect(page.locator(".access-form")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Live workspace")).toHaveCount(0);
+  await expect(page.getByText("Everything is up to date")).toHaveCount(0);
   await expect(page.getByRole("button", { name: new RegExp(projectName) })).toHaveCount(0);
 });
 

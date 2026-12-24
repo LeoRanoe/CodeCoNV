@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, X } from "lucide-react";
+import { Check, Loader2, Undo2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
 import { useLanguage } from "@/lib/i18n";
@@ -80,9 +80,9 @@ export function IssueDecisionDialog({ action, issueNumber, title, defaultNextAct
           {missing.length ? <small className="confirm-needs">{text("Still needed", "Nog nodig")}: {missing.join(" · ")}</small> : null}
         </div>
         <div className="modal-actions">
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={onCancel} disabled={saving}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={onCancel} disabled={saving}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={!ready || saving} onClick={() => void confirm()}>
-            {saving ? <Loader2 className="spin" size={16} /> : null} {verify ? text("Confirm verification", "Verificatie bevestigen") : text("Send back for correction", "Stuur terug voor correctie")}
+            {saving ? <Loader2 className="spin" size={16} /> : verify ? <Check size={16} aria-hidden="true" /> : <Undo2 size={16} aria-hidden="true" />} {verify ? text("Confirm verification", "Verificatie bevestigen") : text("Send back for correction", "Stuur terug voor correctie")}
           </button>
         </div>
       </section>

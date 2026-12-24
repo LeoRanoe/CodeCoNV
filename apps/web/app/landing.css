@@ -306,7 +306,6 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
   grid-template-columns: 76px 1fr;
   gap: 6px 14px;
   padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.48);
 }
 
 .studio-hero-facts span {
@@ -478,17 +477,16 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
   background: var(--studio-black);
 }
 
-.studio-service-list {
-  border-top: 1px solid rgba(255, 255, 255, 0.48);
-}
-
 .studio-service {
   display: grid;
   grid-template-columns: minmax(220px, 0.6fr) minmax(360px, 1.4fr);
   align-items: baseline;
   gap: 30px;
   padding: 34px 0;
-  border-bottom: 1px solid var(--studio-line);
+}
+
+.studio-service + .studio-service {
+  border-top: 1px solid var(--studio-line);
 }
 
 .studio-service h3 {
@@ -511,7 +509,6 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
 .studio-clients {
   overflow: hidden;
   padding: 72px 0 86px;
-  border-top: 1px solid var(--studio-line);
   background: var(--studio-black);
 }
 
@@ -542,7 +539,6 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
 
 .studio-contact-actions {
   display: grid;
-  border-top: 1px solid rgba(17, 18, 15, 0.62);
 }
 
 .studio-contact-actions a {
@@ -551,10 +547,13 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  border-bottom: 1px solid rgba(17, 18, 15, 0.42);
   color: var(--studio-ink) !important;
   font-size: clamp(16px, 1.6vw, 22px);
   font-weight: var(--weight-semibold);
+}
+
+.studio-contact-actions a + a {
+  border-top: 1px solid rgba(17, 18, 15, 0.42);
 }
 
 .studio-contact-actions a .studio-icon-arrow {
@@ -635,7 +634,6 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
   justify-content: space-between;
   gap: 30px;
   padding-top: 26px;
-  border-top: 1px solid var(--studio-line);
 }
 
 .studio-footer-bottom p {
@@ -1053,6 +1051,6 @@ html:has(.studio-skip-link) { scroll-behavior: smooth; }
 
 .studio-client-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: 24px; }
 
-.studio-client-list span { padding: 18px 12px 18px 0; border-bottom: 1px solid var(--studio-line); color: var(--studio-soft); font-size: var(--text-xl); }
+.studio-client-list span { padding: 12px 12px 12px 0; color: var(--studio-soft); font-size: var(--text-xl); }
 
 @media (max-width: 640px) { .studio-client-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

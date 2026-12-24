@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Loader2, Plus, Save, Users, X } from "lucide-react";
+import { Copy, Loader2, Plus, Save, Users, X, Trash2, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { type HandwrittenSignature } from "@/app/signature-pad";
@@ -13,6 +13,7 @@ import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { TimeField } from "@/app/time-field";
 import { useLanguage } from "@/lib/i18n";
 import { FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
+import { clock } from "@/app/forms/draft-notice";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
 import {
   removedWorkforceRows,
@@ -117,7 +118,7 @@ export function WorkforceRegister({
     return (
       <div className="empty-list-state workforce-empty">
         <Users size={22} />
-        <strong>{text("No project parties configured yet", "Nog geen projectpartijen ingericht")}</strong>
+        <strong>{text("No companies in this project yet", "Nog geen bedrijven in dit project")}</strong>
         <span>{text("No parties yet. An administrator adds them under Management → Structure and parties.", "Nog geen partijen. Een beheerder voegt ze toe onder Management → Structuur en partijen.")}</span>
       </div>
     );
@@ -156,7 +157,7 @@ export function WorkforceRegister({
               <input type="number" inputMode="numeric" min={0} max={999} step={1} value={row.count ? String(row.count) : ""} placeholder="0"
                 onChange={(event) => change(index, { count: Math.max(0, Math.min(999, Math.round(Number(event.target.value) || 0))) })} />
             </label>
-            <button className="workforce-row-remove" type="button" onClick={() => remove(index)} aria-label={text(`Remove row ${line}`, `Verwijder rij ${line}`)}><X size={14} /></button>
+            <button className="workforce-row-remove" type="button" disabled={list.length === 1 && !row.discipline && !row.partyId && !row.count} onClick={() => remove(index)} aria-label={text(`Remove row ${line}`, `Verwijder rij ${line}`)}><X size={14} /></button>
           </div>
         );
       })}
@@ -298,6 +299,8 @@ export function WorkforceForm({
     return () => { cancelled = true; };
   }, [draftKey]);
   const [saving, setSaving] = useState(false);
+  /** What "Save draft" did: the time it was saved, or "failed". */
+  const [draftSaved, setDraftSaved] = useState("");
   // Only a change made on the form starts a draft; opening it and walking away does not.
   const draftArmed = useRef(false);
   useEffect(() => {
@@ -316,6 +319,7 @@ export function WorkforceForm({
     setVisitorsByBuilding({ [firstBuildingId]: initialVisitors });
     setNote(initialNote);
     setSignature(null);
+    setDraftSaved("");
     setDraftState("ready");
   };
 
@@ -420,6 +424,7 @@ export function WorkforceForm({
       // correction later in the day, which starts a new draft only when something changes.
       await clearFormDraft(draftKey);
       draftArmed.current = false;
+      setDraftSaved("");
       setDraftState("ready");
     }
     setSaving(false);
@@ -444,8 +449,13 @@ export function WorkforceForm({
   const today = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date());
   const saveDraftNow = () => {
     draftArmed.current = true;
-    void saveFormDraft<WorkforceDraft>(draftKey, { rowsByBuilding, visitorsByBuilding, note, signature, storedByBuilding });
+    setDraftSaved("");
+    void saveFormDraft<WorkforceDraft>(draftKey, { rowsByBuilding, visitorsByBuilding, note, signature, storedByBuilding })
+      .then((saved) => setDraftSaved(saved ? new Date().toISOString() : "failed"));
   };
+  const draftMessage = !draftSaved ? "" : draftSaved === "failed"
+    ? text("Draft not saved: this device has no room for it", "Concept niet bewaard: dit apparaat heeft er geen ruimte voor")
+    : text(`Draft saved on this device ${clock(draftSaved)}`, `Concept bewaard op dit apparaat ${clock(draftSaved)}`);
 
   return (
     <RecordFormShell
@@ -458,7 +468,7 @@ export function WorkforceForm({
       headerAside={draftState === "restored" ? (
         <span className="daily-log-draft" role="status">
           {text("Unsaved count restored", "Niet-opgeslagen telling hersteld")}
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={discardDraft}>{text("Discard draft", "Concept weggooien")}</button>
+          <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={discardDraft}><Trash2 size={15} aria-hidden="true" /> {text("Discard draft", "Concept weggooien")}</button>
         </span>
       ) : null}
     >
@@ -589,12 +599,17 @@ export function WorkforceForm({
           </section>
           </fieldset>
           <div className="record-form-actions">
-            {stillNeeded.length ? <small className="confirm-needs"><strong>{text(`${stillNeeded.length} required left`, `Nog ${stillNeeded.length} verplicht`)}</strong>: {stillNeeded.join(" · ")} · {text("auto-saved", "automatisch bewaard")}</small> : null}
+            {stillNeeded.length || draftMessage ? (
+              <small className="confirm-needs" aria-live="polite">
+                {draftMessage}{draftMessage && stillNeeded.length ? " · " : ""}
+                {stillNeeded.length ? <><strong>{text(`${stillNeeded.length} required left`, `Nog ${stillNeeded.length} verplicht`)}</strong>: {stillNeeded.join(" · ")}{draftMessage ? "" : <> · {text("auto-saved", "automatisch bewaard")}</>}</> : null}
+              </small>
+            ) : null}
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-            {readOnly ? null : <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={saveDraftNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>}
+            {readOnly ? null : <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={saveDraftNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>}
             {readOnly ? null : (
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || saving || stillNeeded.length > 0} onClick={signing.request}>
-                {busy || saving ? <Loader2 className="spin" size={15} /> : <Save size={15} />} {filledBuildings.length > 1
+                {busy || saving ? <Loader2 className="spin" size={15} /> : <PenLine size={15} />} {filledBuildings.length > 1
                   ? text(`Sign, submit & notify · ${filledBuildings.length} buildings`, `Ondertekenen, indienen & melden · ${filledBuildings.length} gebouwen`)
                   : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}
               </button>

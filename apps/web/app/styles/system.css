@@ -20,7 +20,7 @@ body { background: var(--canvas); color: var(--text); }
 .ui-button--primary:not(:disabled):hover { border-color: var(--signal-dark); }
 .ui-button--secondary { border-color: var(--ink-500); border-width: 1px; }
 .ui-button--secondary:hover { background: var(--ink-50); border-color: var(--ink-700); }
-.ui-button--quiet:hover { background: var(--ink-100); }
+.ui-button--quiet:hover { background: var(--ink-200); }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 select,
@@ -310,8 +310,6 @@ input[type="radio"] { accent-color: var(--green); }
 .overview-work-list time { font-variant-numeric: tabular-nums; }
 
 /* Urgent work: the panel carries the state of the project's open work in its top rule. */
-.project-overview .overview-priority-panel.is-attention { border-top: 3px solid var(--yellow); }
-.project-overview .overview-priority-panel.is-stable { border-top: 3px solid var(--green); }
 .overview-health { font-size: var(--text-sm); padding: 2px var(--space-2); }
 .overview-health.attention { background: var(--yellow-soft); color: var(--yellow); }
 .overview-health.stable { background: var(--green-soft); color: var(--green); }
@@ -549,8 +547,9 @@ input[type="radio"] { accent-color: var(--green); }
 .context-brand .company-logo-context { color: var(--ink-700); font-size: var(--text-sm); letter-spacing: 0; text-transform: none; }
 .context-heading h1 { color: var(--ink-950); font-weight: var(--weight-bold); letter-spacing: -.015em; }
 .data-mode-notice { border-color: var(--line); border-radius: var(--radius-md); font-size: var(--text-sm); }
-.data-mode-notice.connected { background: var(--green-soft); border-color: var(--line); color: var(--green); }
-.portfolio-cta { border-radius: var(--radius-sm); }
+/* "Online" is the normal state: a quiet line. Offline keeps its box. */
+.data-mode-notice.connected { background: transparent; border-color: transparent; color: var(--ink-700); padding-inline: 0; }
+.data-mode-notice.connected svg { color: var(--green); }
 .project-selection-grid { border-color: var(--line); }
 .project-selection-grid .project-selection-card { border-color: var(--ink-200); }
 .project-selection-grid .project-selection-card:hover { background: var(--ink-025); }
@@ -588,10 +587,8 @@ input[type="range"] { accent-color: var(--green); }
 .management-context > * { border-color: var(--ink-200); }
 .external-submission-center,
 .company-task-assignment { border-color: var(--line); }
-.external-submission-center > header .record-number,
-.company-task-assignment .record-number { color: var(--ink-950); font-size: var(--text-lg); font-weight: var(--weight-bold); }
 .external-submission-center > header h2,
-.company-task-assignment h3 { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-normal); }
+.company-task-assignment h3 { color: var(--ink-950); font-size: var(--text-lg); font-weight: var(--weight-bold); }
 .external-access-summary > *,
 .company-action-assignment-list > *,
 .employee-workload-strip > * { background: var(--ink-025); border-color: var(--ink-200); }
@@ -682,8 +679,6 @@ input[type="range"] { accent-color: var(--green); }
 .backup-health-card > span,
 .backup-health-card.healthy > span,
 .backup-health-card.attention > span { background: transparent; }
-.backup-health-card.healthy { border-top: 3px solid var(--green); }
-.backup-health-card.attention { border-top: 3px solid var(--yellow); }
 .backup-health-card b { font-size: var(--text-lg); }
 
 /* Account security and access cards sit on the same soft rule as every other surface. */

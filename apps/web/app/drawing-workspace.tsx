@@ -25,6 +25,8 @@ import {
   ArrowUpRight,
   ZoomIn,
   ZoomOut,
+  Check,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BuildingMultiPicker, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
@@ -599,7 +601,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
         strokeWidth,
         textContent: tool === "text" ? markupText.trim() : undefined,
       }),
-      text("Markup saved as an audited drawing overlay.", "Markering als geaudite tekenlaag opgeslagen."),
+      text("Markup saved on the drawing.", "Markering op de tekening opgeslagen."),
     );
   };
 
@@ -608,8 +610,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
       {queueError ? <p className="operation-alert error" role="alert">{queueError}</p> : null}
       <div className="visual-toolbar">
         <div>
-          <h2>{text("Pins that open the exact project record", "Pins die de juiste registratie openen")}</h2>
-          <p>{text("Drawings workspace", "Tekeningenwerkruimte")}</p>
+          <h2>{text("Drawings and pins", "Tekeningen en pins")}</h2>
         </div>
       </div>
 
@@ -772,14 +773,14 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                       : text("Nothing is saved until you confirm.", "Er wordt niets opgeslagen tot je bevestigt.")}</span>
                   </div>
                 </div>
-                <div className="button-row"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void placePin(point)}><MapPin size={15} /> {text("Confirm pin", "Pin bevestigen")}</button><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPoint(null)}>{text("Cancel", "Annuleren")}</button></div>
+                <div className="button-row"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void placePin(point)}><MapPin size={15} /> {text("Confirm pin", "Pin bevestigen")}</button><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPoint(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button></div>
               </div>
             ) : point ? (
               /* A spot on the drawing is usable on its own: write the issue here, or hang
                  an existing record on it. Leaving the screen to fetch a record first was
                  the dead end the client ran into. */
               <div className="drawing-link-form drawing-spot-form">
-                <div><span className="record-number">{text("This spot", "Deze plek")}</span><h2>{text("What belongs here?", "Wat hoort hier?")}</h2><p>X {Math.round(point.xRatio * 100)}% · Y {Math.round(point.yRatio * 100)}% · {text("page", "pagina")} {pageNumber}</p></div>
+                <div><h2>{text("What belongs here?", "Wat hoort hier?")}</h2><p>X {Math.round(point.xRatio * 100)}% · Y {Math.round(point.yRatio * 100)}% · {text("page", "pagina")} {pageNumber}</p></div>
                 <div className="drawing-spot-modes" role="group" aria-label={text("What to place", "Wat te plaatsen")}>
                   <button className={spotMode === "issue" ? "active" : ""} type="button" onClick={() => setSpotMode("issue")}><Plus size={14} /> {text("New issue here", "Nieuw issue hier")}</button>
                   <button className={spotMode === "link" ? "active" : ""} type="button" onClick={() => setSpotMode("link")}><Link2 size={14} /> {text("Existing record", "Bestaande registratie")}</button>
@@ -804,7 +805,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                     />
                     <div className="button-row">
                       <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || spotIssue.title.trim().length < 3} onClick={() => void createIssueAtPoint(point)}><MapPin size={15} /> {text("Record and pin it", "Vastleggen en pinnen")}</button>
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPoint(null)}>{text("Cancel", "Annuleren")}</button>
+                      <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPoint(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                     </div>
                   </>
                 ) : (
@@ -818,7 +819,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                     </label>
                     <div className="button-row">
                       <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !spotRecord} onClick={() => void linkRecordToPoint(point)}><MapPin size={15} /> {text("Place pin", "Pin plaatsen")}</button>
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPoint(null)}>{text("Cancel", "Annuleren")}</button>
+                      <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPoint(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                     </div>
                   </>
                 )}
@@ -1223,7 +1224,7 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
           })}
           {pendingPoint ? <span className="drawing-pin pending drawing-pin-scaled" style={{ left: `${pendingPoint.xRatio * 100}%`, top: `${pendingPoint.yRatio * 100}%`, "--pin-inverse-scale": 1 / viewport.scale } as React.CSSProperties}><Plus size={13} /></span> : null}
           </div>
-          {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Rendering secured drawing…", "Beveiligde tekening wordt weergegeven…")}</div> : null}
+          {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Loading the drawing…", "Tekening laden…")}</div> : null}
         </div>
       ) : null}
     </div>
@@ -1309,17 +1310,16 @@ function DrawingPinDetails({ pin, onOpen, onDelete }: { pin: DrawingPin; onOpen:
           <Trash2 size={18} />
           <div>
             <strong>{text("Remove this pin from the drawing?", "Deze pin van de tekening verwijderen?")}</strong>
-            <span>{text("The audit trail is retained.", "Het auditspoor blijft behouden.")}</span>
+            <span>{text("The history is kept.", "De geschiedenis blijft bewaard.")}</span>
             <div className="button-row">
-              <button className="ui-button ui-button--secondary ui-button--md ui-button--danger" type="button" onClick={() => { setConfirmingRemoval(false); onDelete(); }}>{text("Remove pin", "Pin verwijderen")}</button>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" autoFocus onClick={() => setConfirmingRemoval(false)}>{text("Keep pin", "Pin behouden")}</button>
+              <button className="ui-button ui-button--danger ui-button--md ui-button--danger" type="button" onClick={() => { setConfirmingRemoval(false); onDelete(); }}><Trash2 size={15} aria-hidden="true" /> {text("Remove pin", "Pin verwijderen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" autoFocus onClick={() => setConfirmingRemoval(false)}><Check size={15} aria-hidden="true" /> {text("Keep pin", "Pin behouden")}</button>
             </div>
           </div>
         </div>
       ) : (
-        <button className="ui-button ui-button--secondary ui-button--md ui-button--danger" type="button" disabled={pin.id.startsWith("pending:")} onClick={() => setConfirmingRemoval(true)}><Trash2 size={15} /> {text("Remove pin", "Pin verwijderen")}</button>
+        <button className="ui-button ui-button--danger ui-button--md ui-button--danger" type="button" disabled={pin.id.startsWith("pending:")} onClick={() => setConfirmingRemoval(true)}><Trash2 size={15} /> {text("Remove pin", "Pin verwijderen")}</button>
       )}
-      <div className="operation-alert"><Link2 size={18} /><div><strong>{text("Traceable project link", "Traceerbare projectkoppeling")}</strong></div></div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CalendarClock, Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
+import { CalendarClock, Loader2, RotateCcw, Save, Trash2, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { addReportDays, reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
@@ -279,7 +279,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
               <span>{describe(schedule)} · {schedule.recipient_user_ids.length} {text("recipients", "ontvangers")}{schedule.publish_to_client ? ` · ${text("publish to Client Portal", "publiceren naar Client Portal")}` : ""}{templates.find((template) => template.id === schedule.template_id) ? ` · ${templates.find((template) => template.id === schedule.template_id)!.name}` : ""}</span>
               {canEdit ? (
                 <>
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void toggleActive(schedule)}>{schedule.active ? text("Pause", "Pauzeren") : text("Resume", "Hervatten")}</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void toggleActive(schedule)}>{schedule.active ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />} {schedule.active ? text("Pause", "Pauzeren") : text("Resume", "Hervatten")}</button>
                   <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(schedule.id)} aria-label={text(`Delete schedule ${schedule.name}`, `Planning ${schedule.name} verwijderen`)}><Trash2 size={14} /></button>
                 </>
               ) : null}

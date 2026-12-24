@@ -482,7 +482,7 @@ test("refreshes expiring API bearer tokens and preserves every field image local
   assert.match(sharePage, /normalizeExternalShareToken/);
   assert.match(sharePage, /ExternalSourceImage/);
   assert.match(guide, /Stuur naar een externe partij zonder account/);
-  assert.match(guide, /vernieuwt de app een aflopende beveiligde sessie automatisch/);
+  assert.match(guide, /De app houdt je tijdens het werk vanzelf aangemeld/);
 });
 
 test("enforces project configuration, exact locations and auditable BOQ progress", async () => {
@@ -494,7 +494,7 @@ test("enforces project configuration, exact locations and auditable BOQ progress
     readFile(new URL("../../../supabase/migrations/202607270003_client_configuration_location_boq.sql", import.meta.url), "utf8"),
   ]);
 
-  assert.match(app, /New configured project/);
+  assert.match(app, /New project/);
   assert.match(app, /Workforce disciplines/);
   assert.match(app, /requiredLocationDepth/);
   assert.match(app, /action-location/);

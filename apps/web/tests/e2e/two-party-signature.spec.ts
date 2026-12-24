@@ -82,7 +82,7 @@ test("technical instruction: the issuer signs as themself, the recipient signs t
   await card.getByRole("button", { name: "Record formal response" }).click();
   await card.locator("label.form-field").filter({ hasText: "Position" }).locator("input").fill("Site manager");
   await card.locator("label.form-field").filter({ hasText: "Formal comments / remarks" }).locator("textarea").fill("Received; torque wrench calibration certificate attached to the site file.");
-  const confirm = card.getByRole("button", { name: "Confirm human response" });
+  const confirm = card.getByRole("button", { name: "Confirm response" });
   await expect(confirm).toBeDisabled(); // a technical instruction is acknowledged with a signature
 
   // The recipient's company starts as the party the document is addressed to, not CODECO.

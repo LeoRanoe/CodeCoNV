@@ -111,7 +111,7 @@ test("a client reads and signs; nothing offers to write", async ({ page }, testI
   await expect(page.getByRole("button", { name: /New action/ })).toHaveCount(0);
 
   await openWorkspaceModule(page, "Project Docs");
-  await expect(page.getByRole("button", { name: /Upload file|New controlled record/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Upload file|New formal document/ })).toHaveCount(0);
   await expect(page.getByLabel("Create a folder and upload")).toHaveCount(0);
 
   await openWorkspaceModule(page, "Issues");
@@ -140,7 +140,7 @@ test("a supervisor keeps every control a supervisor needs", async ({ page }) => 
   await goTo(page, "Actions");
   await expect(page.getByRole("button", { name: /New action/ })).toBeVisible();
   await openWorkspaceModule(page, "Project Docs");
-  await expect(page.getByRole("button", { name: /New controlled record/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /New formal document/ })).toBeVisible();
   await openWorkspaceModule(page, "Issues");
   await expect(page.getByRole("button", { name: /^New$/ })).toBeVisible();
 });

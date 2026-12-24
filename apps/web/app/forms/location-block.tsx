@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, Lock, MapPin, X } from "lucide-react";
+import { AlertTriangle, Lock, MapPin, Pencil, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { DrawingLocationPicker, drawingLocationLabel, type DrawingLocation } from "@/app/drawing-location-picker";
@@ -37,6 +37,7 @@ export function PlaceFromDrawing({ building, level, disabled, onChange }: { buil
         </div>
       ))}
       <button className="ui-button ui-button--quiet ui-button--md location-from-drawing-change" type="button" disabled={disabled} onClick={onChange}>
+        <Pencil size={15} aria-hidden="true" />
         {text("Change building or level", "Gebouw of niveau wijzigen")}
       </button>
     </div>
@@ -146,12 +147,12 @@ export function LocationBlock({
           ) : (
             <small>{drawings.length
               ? text("Choose the drawing first, then tap the spot. Building and level follow the drawing.", "Kies eerst de tekening en tik dan de plek aan. Gebouw en niveau volgen de tekening.")
-              : text("No issued drawing for this project yet: choose the building and level below. Drawings are added under Project Documents.", "Nog geen uitgegeven tekening voor dit project: kies hieronder gebouw en niveau. Tekeningen voeg je toe onder Projectdocumenten.")}</small>
+              : text("No issued drawing for this project yet: choose the building and level yourself. Drawings are added under Project Documents.", "Nog geen uitgegeven tekening voor dit project: kies zelf gebouw en niveau. Tekeningen voeg je toe onder Projectdocumenten.")}</small>
           )}
           {drawings.length ? (
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => setPicking(true)}><MapPin size={14} /> {value ? text("Change on drawing", "Wijzigen op tekening") : text("Open the drawing", "Tekening openen")}</button>
           ) : null}
-          {value ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><X size={14} /> {value.area?.length ? text("Remove the area", "Gebied verwijderen") : text("Remove the pin", "Pin verwijderen")}</button> : null}
+          {value ? <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><Trash2 size={14} /> {value.area?.length ? text("Remove the area", "Gebied verwijderen") : text("Remove the pin", "Pin verwijderen")}</button> : null}
           {others ? (
             <label className="location-block-all">
               <input type="checkbox" checked={showAll} disabled={disabled} onChange={(event) => setShowAll(event.target.checked)} /> {text("Show other revisions", "Andere revisies tonen")}
@@ -159,9 +160,9 @@ export function LocationBlock({
           ) : null}
         </div>
         {gridText ? (
-          <p className="form-helper" data-location-grid>{text(`${gridText} · from the drawing grid; the exact location below is filled with it and stays editable.`, `${gridText} · uit het stramien van de tekening; de exacte locatie hieronder is ermee gevuld en blijft te wijzigen.`)}</p>
+          <p className="form-helper" data-location-grid>{text(`${gridText} · from the drawing grid. Exact location is filled in; you can still change it.`, `${gridText} · uit het stramien van de tekening. Exacte locatie is ingevuld; je kunt die nog wijzigen.`)}</p>
         ) : value && !gridText && chosen ? (
-          <p className="form-helper" data-location-no-grid>{text("This drawing has no grid: type the exact location below.", "Deze tekening heeft geen stramien: typ de exacte locatie hieronder.")}</p>
+          <p className="form-helper" data-location-no-grid>{text("This drawing has no grid: type the exact location yourself.", "Deze tekening heeft geen stramien: typ de exacte locatie zelf.")}</p>
         ) : null}
         {value && chosen && !chosen.current ? (
           <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text(`Rev ${chosen.revision} is no longer the current revision. This record stays on Rev ${chosen.revision}; choose the drawing again for the current one.`, `Rev ${chosen.revision} is niet meer de geldende revisie. Deze registratie blijft op Rev ${chosen.revision}; kies de tekening opnieuw voor de geldende.`)}</p>

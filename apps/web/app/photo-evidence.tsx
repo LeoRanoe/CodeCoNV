@@ -603,7 +603,7 @@ export function PhotoDetailSheet({
 
         <footer className="modal-actions">
           {onRemove
-            ? <button className="ui-button ui-button--secondary ui-button--md photo-detail-remove" type="button" onClick={onRemove}><Trash2 size={15} /> {text("Remove photo", "Foto verwijderen")}</button>
+            ? <button className="ui-button ui-button--danger ui-button--md photo-detail-remove" type="button" onClick={onRemove}><Trash2 size={15} /> {text("Remove photo", "Foto verwijderen")}</button>
             : <span />}
           <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={close}><Check size={15} /> {text("Done", "Klaar")}</button>
         </footer>
