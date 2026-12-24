@@ -110,7 +110,7 @@ test("each approved photo format is previewed, marked, saved, kept as the exact 
   await choosePhotoPurpose(review, "Site Conditions");
   await context.setOffline(true);
   await review.locator(".ui-button--primary").first().click();
-  await expect(page.locator(".offline-queue")).toContainText("1 upload(s) waiting", { timeout: 60_000 });
+  await expect(page.locator(".offline-queue")).toContainText("1 upload waiting to be sent", { timeout: 60_000 });
   await context.setOffline(false);
   await expect(page.locator(".offline-queue")).toHaveCount(0, { timeout: 180_000 });
 
