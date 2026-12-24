@@ -5861,7 +5861,7 @@ function ProjectOperations({
                           <button className="ui-button ui-button--quiet ui-button--md register-line-remove" type="button" disabled={registerLines.length === 1} aria-label={text("Remove this line", "Verwijder deze regel")} onClick={() => setRegisterLines((lines) => lines.filter((item, position) => position !== index))}><X size={14} /></button>
                         </div>
                       ))}
-                      <button className="ui-button ui-button--secondary ui-button--md register-line-add" type="button" onClick={() => setRegisterLines((lines) => [...lines, { quantity: "", unit: "", description: "" }])}><Plus size={15} /> {text("Add a line", "Regel toevoegen")}</button>
+                      <button className="ui-button ui-button--secondary ui-button--md register-line-add" type="button" onClick={() => setRegisterLines((lines) => [...lines, { quantity: "", unit: "", description: "" }])}><Plus size={15} /> {text("Add a row", "Regel toevoegen")}</button>
                     </div>
                   </div>
                 ) : null}

@@ -301,7 +301,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       return (
         <span className="spec-compliance-follow-up">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "ncr")}><AlertTriangle size={15} /> {text("Create NCR", "NCR aanmaken")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "issue")}><CircleAlert size={15} /> {text("Create Issue", "Issue aanmaken")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "issue")}><CircleAlert size={15} /> {text("Create issue", "Issue aanmaken")}</button>
           {(check.subject_kind ?? "document") === "document" ? (
             <>
               <input aria-label={text(`Reason for returning ${check.check_number}`, `Reden van terugsturen ${check.check_number}`)} placeholder={text("Reason for the contractor", "Reden voor de aannemer")} value={notes[check.id] ?? ""} maxLength={500} onChange={(event) => setNotes({ ...notes, [check.id]: event.target.value })} />

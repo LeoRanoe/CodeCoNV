@@ -2208,7 +2208,7 @@ test("processes the annotated screens of 5 August: one building field, a signed 
   assert.doesNotMatch(operations, /Add project register item|Projectregister aanvullen/);
   assert.match(operations, /register-type-switch/);
   assert.match(operations, /const \[registerLines, setRegisterLines\]/);
-  assert.match(operations, /Add a line|Regel toevoegen/);
+  assert.match(operations, /Add a row|Regel toevoegen/);
   assert.match(operations, /Description · optional|Omschrijving · optioneel/);
   assert.match(operations, /lines: deliveryLines\.map/);
   assert.doesNotMatch(operations, /Different title or document content|Andere titel of documentinhoud/);
