@@ -16,7 +16,7 @@
   --ink-50: #f2f6f7;
   --ink-025: #f9fbfb;
   --paper: #ffffff;
-  --canvas: #f3f5f7;
+  --canvas: #eef2f4;
   --signal: #f07400;
   /* Orange as text on --signal-soft, and as the fill under white text: 5:1 (#cf6300 gave 3.5:1). */
   --signal-dark: #a64f00;
@@ -32,7 +32,10 @@
   --landing-yellow: #ebdf4a;
 
   --border: var(--ink-500);
-  --line: var(--ink-300);
+  /* Between the rows of a list. */
+  --line: var(--ink-200);
+  /* The edge of a white panel: the canvas around it already shows where it ends. */
+  --panel-edge: transparent;
   --text: var(--ink-900);
   --muted: var(--ink-700);
   --surface: var(--paper);

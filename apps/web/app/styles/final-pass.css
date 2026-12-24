@@ -2102,3 +2102,45 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .company-register, .purchase-order-register { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); margin-top: var(--space-4); padding: var(--space-4) var(--space-5); }
 /* The way in or out of a register stands under its field, on the left. */
 :is(.spec-record, .spec-record-search) > .ui-button { justify-self: start; }
+
+/* ---- Fewer lines 24-12-2026 (owner) ----------------------------------------------------------
+   A line has two jobs: it separates the rows of a list and it outlines a field or button. White on the canvas shows
+   a panel, space shows a group. Every edge keeps its width, so nothing moves; with more contrast the edges return. */
+:root .main-content :is(
+  .ui-panel.ui-panel, .overview-panel.overview-panel, .management-card.management-card, .sheet-card.sheet-card,
+  .form-auto-bar.form-auto-bar, .workspace-launcher-grid.client-workspace-grid.client-workspace-grid,
+  .overview-metrics.overview-metrics, .action-center-summary.action-center-summary, .management-kpis.management-kpis,
+  .portal-stats.portal-stats, .portal-view-as.portal-view-as, .company-register.company-register,
+  .purchase-order-register.purchase-order-register, .action-center-worklist.action-center-worklist,
+  .action-focus-card.action-focus-card, .external-submission-center.external-submission-center,
+  .management-context.management-context, .project-documents-summary.project-documents-summary
+) { border-color: var(--panel-edge); }
+/* A panel inside a panel has no canvas around it. */
+:root .main-content .ui-panel.ui-panel .ui-panel.ui-panel { border-color: var(--line); }
+
+/* Titles stand on space. */
+:root :is(
+  .secondary-header.ui-page-header.ui-page-header, .workspace-launcher-toolbar.ui-page-header.ui-page-header,
+  .project-overview .overview-hero.overview-hero, .action-center-hero.action-center-hero.action-center-hero,
+  .workspace-section-controls.workspace-section-controls.workspace-section-controls:not(.workspace-section-controls--form)
+) { border-block-end-color: transparent; }
+:root :is(.sheet-section-title.sheet-section-title, .project-overview .overview-panel-heading.overview-panel-heading) { border-block-end-color: transparent; padding-block-end: 0; }
+
+/* Figures side by side are kept apart by their columns. */
+:root :is(
+  .overview-metrics.overview-metrics.overview-metrics > *, .form-auto-bar.form-auto-bar.form-auto-bar > *,
+  .portal-stats.portal-stats > *, .management-kpis.management-kpis > button.ui-stat, .management-context.management-context > div
+) { border-color: transparent; }
+:root .action-center-summary.action-center-summary > button:not(.active),
+:root .management-overview .management-kpis.management-kpis > button { box-shadow: none; }
+
+/* The shell: white beside the canvas. */
+.sidebar.sidebar, .sidebar.sidebar .user-card { border-color: transparent; }
+.workspace-support-strip.workspace-support-strip { border-block-start-color: transparent; }
+.record-form-actions.record-form-actions, .record-form-footer.record-form-footer { border-block-start-color: var(--ink-300); }
+/* The white cards of a form are its sections already; the total of a table is large enough to be seen. */
+:root .record-section.record-section.sheet-form { border-block-start-color: transparent; }
+.workforce-sheet .workforce-total.workforce-total { border-block-start-color: transparent; }
+/* Each part of the day overview is a white panel, like the rest of the app. */
+.day-overview .day-overview-block.day-overview-block { background: var(--paper); border-block-start: 0; border-radius: var(--radius-card); padding: var(--space-4); }
+.day-overview-list > li:last-child { border-block-end: 0; }

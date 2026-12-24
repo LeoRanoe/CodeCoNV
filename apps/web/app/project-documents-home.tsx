@@ -250,7 +250,7 @@ export function ProjectDocumentsHome({
   return (
     <section className="project-documents">
       <div className="project-documents-summary">
-        <div><h2>{text("Project document center", "Projectdocumentencentrum")}</h2></div>
+        <div><h2>{text("Files and formal documents", "Bestanden en formele documenten")}</h2></div>
         <div className="project-documents-actions">
           {canManageFiles ? <button className={`ui-button ui-button--secondary ui-button--md${intakeOpen ? " active" : ""}`} type="button" aria-expanded={intakeOpen} aria-controls="project-document-upload" onClick={() => setIntakeOpen((open) => !open)}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button> : null}
           {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New formal document", "Nieuw formeel document")}</button> : null}

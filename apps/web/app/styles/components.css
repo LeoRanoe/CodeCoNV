@@ -185,5 +185,5 @@ textarea { border-color: var(--ink-600); }
 .ui-button--secondary { border-width: 2px; border-color: var(--ink-700); }
 .ui-status-badge { border: 1px solid currentColor; font-weight: var(--weight-bold); }
 @media (prefers-contrast: more) {
-  :root { --border: var(--ink-700); --muted: var(--ink-900); --line: var(--ink-500); }
+  :root { --border: var(--ink-700); --muted: var(--ink-900); --line: var(--ink-500); --panel-edge: var(--ink-500); }
 }

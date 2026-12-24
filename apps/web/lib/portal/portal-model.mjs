@@ -65,7 +65,7 @@ export const recordTypeLabels = Object.freeze({
   action: { en: "Action", nl: "Actie" },
   hse: { en: "HSE", nl: "HSE" },
   inspection: { en: "Inspection", nl: "Inspectie" },
-  register_entry: { en: "Register record", nl: "Registerrecord" },
+  register_entry: { en: "Form record", nl: "Formulierregistratie" },
   document: { en: "Project document", nl: "Projectdocument" },
   publication: { en: "Report", nl: "Rapport" },
   file: { en: "Photo / file", nl: "Foto / bestand" },
