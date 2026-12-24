@@ -54,6 +54,7 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   await start.click();
   const questions = page.locator(".checklist-question");
   await expect(questions.first()).toBeVisible();
+  const code = (await page.locator(".inspection-form").first().innerText()).match(/\S+-INS-\d{4}-\d{4}/)![0];
   const total = await questions.count();
 
   // The generic per-point instruction is gone.
@@ -80,7 +81,7 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
 
   // Back to the inspection: the same checklist is resumed with the answers still there.
   await openInspections(page);
-  await page.getByRole("button", { name: /Fill in checklist/ }).first().click();
+  await page.locator(".record-row").filter({ hasText: code }).getByRole("button", { name: /Fill in checklist/ }).click();
   await expect(questions.first()).toBeVisible();
   await expect(questions.first().getByLabel("No", { exact: true })).toBeChecked();
   await expect(questions.first().locator(".checklist-remark")).toHaveValue("Two operators without a helmet.");
