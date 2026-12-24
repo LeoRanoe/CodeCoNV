@@ -780,7 +780,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                  an existing record on it. Leaving the screen to fetch a record first was
                  the dead end the client ran into. */
               <div className="drawing-link-form drawing-spot-form">
-                <div><span className="record-number">{text("This spot", "Deze plek")}</span><h2>{text("What belongs here?", "Wat hoort hier?")}</h2><p>X {Math.round(point.xRatio * 100)}% · Y {Math.round(point.yRatio * 100)}% · {text("page", "pagina")} {pageNumber}</p></div>
+                <div><h2>{text("What belongs here?", "Wat hoort hier?")}</h2><p>X {Math.round(point.xRatio * 100)}% · Y {Math.round(point.yRatio * 100)}% · {text("page", "pagina")} {pageNumber}</p></div>
                 <div className="drawing-spot-modes" role="group" aria-label={text("What to place", "Wat te plaatsen")}>
                   <button className={spotMode === "issue" ? "active" : ""} type="button" onClick={() => setSpotMode("issue")}><Plus size={14} /> {text("New issue here", "Nieuw issue hier")}</button>
                   <button className={spotMode === "link" ? "active" : ""} type="button" onClick={() => setSpotMode("link")}><Link2 size={14} /> {text("Existing record", "Bestaande registratie")}</button>

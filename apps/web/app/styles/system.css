@@ -587,10 +587,8 @@ input[type="range"] { accent-color: var(--green); }
 .management-context > * { border-color: var(--ink-200); }
 .external-submission-center,
 .company-task-assignment { border-color: var(--line); }
-.external-submission-center > header .record-number,
-.company-task-assignment .record-number { color: var(--ink-950); font-size: var(--text-lg); font-weight: var(--weight-bold); }
 .external-submission-center > header h2,
-.company-task-assignment h3 { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-normal); }
+.company-task-assignment h3 { color: var(--ink-950); font-size: var(--text-lg); font-weight: var(--weight-bold); }
 .external-access-summary > *,
 .company-action-assignment-list > *,
 .employee-workload-strip > * { background: var(--ink-025); border-color: var(--ink-200); }
