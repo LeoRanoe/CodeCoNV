@@ -157,7 +157,7 @@ async function uploadDrawingAndCreatePin(page: Page, findingTitle: string) {
   // The coordinated drawing opens from the Action center.
   await openModule(page, "Actions");
   await page.getByRole("button", { name: /Drawings & pins/ }).click();
-  await expect(page.getByRole("heading", { name: "Pins that open the exact project record" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Drawings and pins" })).toBeVisible();
   await page.locator(".drawing-upload-strip input[type='file']").setInputFiles(drawing!);
   await page.getByRole("button", { name: "Upload drawing" }).click();
   await expect(page.locator(".operation-alert.success")).toContainText("Drawing uploaded", { timeout: 90_000 });
@@ -178,7 +178,7 @@ async function uploadDrawingAndCreatePin(page: Page, findingTitle: string) {
   const finding = page.locator(".finding-card").filter({ hasText: findingTitle });
   await finding.getByRole("button", { name: "More actions" }).click();
   await finding.getByRole("button", { name: "Place on drawing" }).click();
-  await expect(page.getByRole("heading", { name: "Pins that open the exact project record" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Drawings and pins" })).toBeVisible();
   await page.locator(".drawing-file-list button").filter({ hasText: drawingName }).first().click();
 
   const canvas = page.getByRole("application", { name: "Interactive drawing. Pan, zoom or place a linked pin." });

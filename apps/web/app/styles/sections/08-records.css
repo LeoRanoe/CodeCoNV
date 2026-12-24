@@ -710,13 +710,11 @@
   gap: 18px;
   padding: 18px;
   border: 1px solid var(--border);
-  border-left: 4px solid var(--signal);
   border-radius: var(--radius-md);
   background: var(--paper);
 }
 
 .readiness-item.complete {
-  border-left-color: var(--ink-600);
   background: var(--ink-025);
 }
 

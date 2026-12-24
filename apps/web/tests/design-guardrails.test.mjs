@@ -65,6 +65,10 @@ test("the app CSS uses no gradient", () => {
   assert.equal(gradients, 0);
 });
 
+test("no box has a thick coloured stripe on one side; a stamp or a word gives the status", () => {
+  assert.deepEqual([...css.matchAll(/border-(?:left|right|top|bottom|inline-start|inline-end|block-start|block-end)\s*:\s*(?:[3-9]|\d\d)px(?![^;}]*transparent)[^;}]*/g)].map((match) => match[0]), []);
+});
+
 test("app CSS has no blur or unsupported font weight", () => {
   assert.equal(blurs, 0);
   assert.equal(invalidWeights, 0);

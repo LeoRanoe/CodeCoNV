@@ -399,7 +399,7 @@ export function ProjectActionCenter({
               <button className={overdue(item) ? "overdue" : ""} type="button" onClick={() => openItem(item)} key={`${item.source}:${item.id}`}>
                 <span className={`unified-action-icon ${item.type}`}>{typeIcon(item.type)}</span>
                 <span className="unified-action-copy">
-                  <span><b>{typeTabs.find((tab) => tab.id === item.type)?.label ?? item.type}</b><em>{item.reference}</em>{isEscalated(item) ? <i className="unified-action-flag"><ShieldAlert size={10} /> {text("escalation", "escalatie")}</i> : null}</span>
+                  <span><b>{typeTabs.find((tab) => tab.id === item.type)?.label ?? item.type}</b><em>{item.reference}</em>{isEscalated(item) ? <i className="unified-action-flag"><ShieldAlert size={10} /> {text("Escalation", "Escalatie")}</i> : null}</span>
                   <strong>{item.title}</strong>
                   {/* What has to happen next, in words, so the row can be acted on without
                       opening it first. */}

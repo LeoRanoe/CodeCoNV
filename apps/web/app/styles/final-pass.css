@@ -214,7 +214,7 @@
 /* The priority queue is a plain list: no coloured cap, the severity is a word at the right. */
 .project-overview .overview-priority-panel,
 .project-overview .overview-priority-panel.is-attention,
-.project-overview .overview-priority-panel.is-stable { border-top: 1px solid var(--line); box-shadow: none; min-height: 0; }
+.project-overview .overview-priority-panel.is-stable { box-shadow: none; min-height: 0; }
 .overview-priority-panel .overview-health { background: transparent; border: 0; color: var(--ink-600); font-weight: var(--weight-semibold); padding: 0; }
 .overview-progress { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .overview-progress > span { background: var(--ink-100); border-radius: var(--radius-pill); height: 8px; overflow: hidden; }
@@ -994,7 +994,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .spec-compliance-head { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .spec-compliance-row input, .spec-compliance-row select { min-height: var(--control-h-md); min-width: 0; width: 100%; }
 .spec-compliance-table > button { justify-self: start; }
-.spec-compliance-verdict { border-left: 4px solid var(--ink-400); margin: 0; padding: var(--space-2) var(--space-3); }
+.spec-compliance-verdict { border: 1px solid var(--ink-400); border-radius: var(--radius-sm); margin: 0; padding: var(--space-2) var(--space-3); }
 .spec-compliance-verdict.complies { background: var(--green-soft); border-color: var(--green); }
 .spec-compliance-verdict.complies_with_comments { background: var(--yellow-soft); border-color: var(--yellow); }
 .spec-compliance-verdict.does_not_comply { background: var(--red-soft); border-color: var(--red); }
@@ -2015,7 +2015,6 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .overview-panels > .overview-panel-wide { grid-column: span 2; }
 @media (max-width: 1024px) { .overview-panels > .overview-panel-wide { grid-column: auto; } }
 /* The charts keep their height while they load, so nothing below them moves. */
-.overview-charts { margin-block: 0 var(--space-5); }
 .overview-charts > .ui-panel { min-block-size: 250px; }
 /* The rule under the title is enough; the first row brings no second one. */
 .overview-work-list > button:first-child,
@@ -2066,17 +2065,19 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* The bar at the foot of a form: room at its ends, and on a phone from edge to edge. */
 .record-form-actions.record-form-actions { padding-inline: var(--space-4); }
 @media (max-width: 640px) {
-  .operation-form.wide.sectioned-record-form:has(.form-auto-bar) { overflow: visible; }
+  /* On a phone the cards of a form get the width of the page, like the lists. */
+  .operation-form.wide.sectioned-record-form:has(.form-auto-bar) { overflow: visible; padding-inline: 0; }
   .ui-page-header > .document-register-search.document-register-search { flex: 0 0 auto; }
   .sectioned-record-form :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) {
     --to-edge: calc(var(--page-pad-x) + var(--space-6) + 1px);
     margin-inline: calc(-1 * var(--to-edge));
     padding-inline: var(--to-edge);
   }
+  .sectioned-record-form:has(.form-auto-bar) :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) { --to-edge: calc(var(--page-pad-x) + 1px); }
 }
 /* Title first, the project under it, and the search box at the far end: the same head on every page. */
 .workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module { border: 0; padding: 0; }
-.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module > span { grid-row: 2; }
+.workspace-section-controls:not(.workspace-section-controls--form) .workspace-current-module > span { grid-row: 2; }
 .ui-page-header > .document-register-search { flex: 0 1 420px; }
 /* The module tiles of Records & Photos stand on the same edges as those of the Workspace. */
 .records-folders.ui-panel { border: 0; padding: 0; }

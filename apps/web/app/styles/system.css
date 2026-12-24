@@ -310,8 +310,6 @@ input[type="radio"] { accent-color: var(--green); }
 .overview-work-list time { font-variant-numeric: tabular-nums; }
 
 /* Urgent work: the panel carries the state of the project's open work in its top rule. */
-.project-overview .overview-priority-panel.is-attention { border-top: 3px solid var(--yellow); }
-.project-overview .overview-priority-panel.is-stable { border-top: 3px solid var(--green); }
 .overview-health { font-size: var(--text-sm); padding: 2px var(--space-2); }
 .overview-health.attention { background: var(--yellow-soft); color: var(--yellow); }
 .overview-health.stable { background: var(--green-soft); color: var(--green); }
@@ -683,8 +681,6 @@ input[type="range"] { accent-color: var(--green); }
 .backup-health-card > span,
 .backup-health-card.healthy > span,
 .backup-health-card.attention > span { background: transparent; }
-.backup-health-card.healthy { border-top: 3px solid var(--green); }
-.backup-health-card.attention { border-top: 3px solid var(--yellow); }
 .backup-health-card b { font-size: var(--text-lg); }
 
 /* Account security and access cards sit on the same soft rule as every other surface. */

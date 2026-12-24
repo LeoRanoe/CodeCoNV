@@ -601,7 +601,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
         strokeWidth,
         textContent: tool === "text" ? markupText.trim() : undefined,
       }),
-      text("Markup saved as an audited drawing overlay.", "Markering als geaudite tekenlaag opgeslagen."),
+      text("Markup saved on the drawing.", "Markering op de tekening opgeslagen."),
     );
   };
 
@@ -610,8 +610,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
       {queueError ? <p className="operation-alert error" role="alert">{queueError}</p> : null}
       <div className="visual-toolbar">
         <div>
-          <h2>{text("Pins that open the exact project record", "Pins die de juiste registratie openen")}</h2>
-          <p>{text("Drawings workspace", "Tekeningenwerkruimte")}</p>
+          <h2>{text("Drawings and pins", "Tekeningen en pins")}</h2>
         </div>
       </div>
 

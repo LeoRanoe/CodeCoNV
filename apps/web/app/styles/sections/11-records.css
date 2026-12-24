@@ -648,7 +648,6 @@
 .external-response-success p { color: var(--ink-700); font-size: var(--text-xs); line-height: 1.5; }
 
 .controlled-document-form {
-  border-top: 5px solid var(--signal);
   max-width: 100%;
 }
 
@@ -755,7 +754,6 @@
 .controlled-document-card {
   background: var(--paper);
   border: 1px solid var(--ink-200);
-  border-left: 5px solid var(--signal);
   border-radius: var(--radius-md);
   display: grid;
   gap: var(--space-3);
@@ -844,7 +842,7 @@
 .external-submission-notice button { margin-left: auto; white-space: nowrap; }
 .finding-required-action {
   background: var(--canvas);
-  border-left: 3px solid var(--green);
+  border-radius: var(--radius-sm);
   color: var(--ink-700) !important;
   margin-top: 7px !important;
   padding: 7px 9px;

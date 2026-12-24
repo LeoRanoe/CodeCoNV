@@ -878,7 +878,6 @@
   background: var(--paper);
   border: 1px solid var(--ink-600);
   border-radius: var(--radius-md);
-  border-inline-start: 4px solid var(--green);
   display: grid;
   gap: var(--space-3);
   padding: 15px var(--space-4);
