@@ -478,7 +478,7 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
         ) : null}
         {point ? <span className="drawing-pin-anchor" style={{ left: `${point.xRatio * 100}%`, top: `${point.yRatio * 100}%`, transform: `scale(${1 / viewport.scale})`, transformOrigin: "0 0" }}><span className="drawing-pin pending"><MapPin size={13} /></span></span> : null}
         </div>
-        {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Rendering secured drawing…", "Beveiligde tekening wordt weergegeven…")}</div> : null}
+        {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Loading the drawing…", "Tekening laden…")}</div> : null}
       </div>
     </div>
   );

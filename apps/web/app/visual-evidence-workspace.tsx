@@ -845,7 +845,7 @@ function PhotoAnnotationViewer({ imageUrl, title, annotations, pendingPoint, onP
     const point = normalizedImagePoint(clientX, clientY, bounds);
     onPoint({ mode: "photo", xRatio: point.x, yRatio: point.y });
   };
-  if (imageFailed) return <div className="visual-load-state error"><AlertTriangle size={21} /> {text("The secured photo could not be displayed. Reload the image and try again.", "De beveiligde foto kon niet worden weergegeven. Laad het beeld opnieuw en probeer nogmaals.")}</div>;
+  if (imageFailed) return <div className="visual-load-state error"><AlertTriangle size={21} /> {text("The photo could not be displayed. Reload the image and try again.", "De foto kon niet worden weergegeven. Laad het beeld opnieuw en probeer nogmaals.")}</div>;
   return (
     <div className="photo-annotation-stage">
       <div className="photo-annotation-canvas" role="button" tabIndex={0} aria-label={text("Photo. Click to mark an issue.", "Foto. Klik om een probleem te markeren.")} onClick={(event) => placeFromPointer(event.clientX, event.clientY, event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPoint({ mode: "photo", xRatio: 0.5, yRatio: 0.5 }); } }}>
@@ -1120,7 +1120,7 @@ function CaptureDetails({ capture, file, client }: { capture: VisualCapture; fil
   const capturedAt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(capture.captured_at));
   const run = (operation: Promise<unknown>) => {
     setFailed("");
-    void operation.catch(() => setFailed(text("The secured file could not be opened. Check the connection and try again.", "Het beveiligde bestand kon niet worden geopend. Controleer de verbinding en probeer opnieuw.")));
+    void operation.catch(() => setFailed(text("The file could not be opened. Check the connection and try again.", "Het bestand kon niet worden geopend. Controleer de verbinding en probeer opnieuw.")));
   };
   return (
     <section className="capture-details" aria-label={text("Details of this image", "Details van dit beeld")}>

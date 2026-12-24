@@ -1223,7 +1223,7 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
           })}
           {pendingPoint ? <span className="drawing-pin pending drawing-pin-scaled" style={{ left: `${pendingPoint.xRatio * 100}%`, top: `${pendingPoint.yRatio * 100}%`, "--pin-inverse-scale": 1 / viewport.scale } as React.CSSProperties}><Plus size={13} /></span> : null}
           </div>
-          {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Rendering secured drawing…", "Beveiligde tekening wordt weergegeven…")}</div> : null}
+          {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Loading the drawing…", "Tekening laden…")}</div> : null}
         </div>
       ) : null}
     </div>
