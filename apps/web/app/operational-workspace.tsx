@@ -4381,8 +4381,9 @@ function ProjectOperations({
               <h1>{activeSectionLabel}</h1>
               <b>{activeSectionCount}</b>
             </div>
-            {/* Mockups 01-15: the record's state beside the title while a form is open (shown on a desktop, final-pass.css OPUS-D10). */}
-            {(showForm || tab === "workforce") && tab !== "documents" ? <span className="workspace-form-state">{editingRegisterId || editingFindingId || editingHseId ? text("Editing", "Bewerken") : text("Draft", "Concept")}</span> : null}
+            {/* Mockups 01-15: the record's state beside the title while a form is open (shown on a desktop, final-pass.css OPUS-D10).
+                The day log shows its own state and the drawings are no form: "Draft" would be untrue there. */}
+            {(showForm || tab === "workforce") && !["documents", "daily", "drawings"].includes(tab) ? <span className="workspace-form-state">{editingRegisterId || editingFindingId || editingHseId ? text("Editing", "Bewerken") : text("Draft", "Concept")}</span> : null}
             {/* The Works tiles open the workbook's activity record; the one-box day log the client used before stays
                 one tap away, in the header beside "Open log" (OPUS-D01). */}
             {tab === "registers" && (registerForm.type === "works_ongoing" || registerForm.type === "works_completed") && !editingRegisterId ? <button className="ui-button ui-button--quiet ui-button--md workspace-day-log" type="button" onClick={() => { openDailyWork(registerForm.type === "works_completed" ? "works_completed" : "works_ongoing"); switchTab("daily"); setShowForm(true); }}>
@@ -5692,7 +5693,7 @@ function ProjectOperations({
                       <div className="form-field">
                         <span>{text("Priority", "Prioriteit")}</span>
                         <div className="quick-issue-presets">
-                          {([["low", text("Low", "Laag")], ["normal", text("Normal", "Normaal")], ["high", text("High", "Hoog")], ["critical", text("Critical", "Kritiek")]] as const).map(([value, label]) => (
+                          {([["low", text("Low", "Laag")], ["normal", text("Medium", "Middel")], ["high", text("High", "Hoog")], ["critical", text("Critical", "Kritiek")]] as const).map(([value, label]) => (
                             <button className={agreementRecord.priority === value ? "active" : ""} type="button" onClick={() => setAgreementRecord({ ...agreementRecord, priority: value })} key={value}>{label}</button>
                           ))}
                         </div>
@@ -7647,8 +7648,8 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
         <section className="external-submission-center">
           <header><div><span className="record-number">{text("External parties", "Externe partijen")}</span><h2>{text("Submissions, decisions and task ownership", "Indieningen, besluiten en taakverdeling")}</h2></div><div className="button-row">{permissions.can("records.create") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openProjectArea("submissions")}><FileText size={15} /> {text("Record external submission", "Externe indiening registreren")}</button> : null}{permissions.can("actions.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openActionCenter}><ClipboardCheck size={15} /> {text("Manage tasks", "Taken beheren")}</button> : null}{permissions.can("actions.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createProjectAction}><Plus size={15} /> {text("Assign follow-up", "Opvolging toewijzen")}</button> : null}</div></header>
           <div className="external-access-summary">
-            <span><KeyRound size={17} /><strong>{text("With account", "Met account")}</strong></span>
-            <span><Link2 size={17} /><strong>{text("Without account", "Zonder account")}</strong></span>
+            <span><KeyRound size={17} /><strong>{text("With account", "Met account")}</strong><small>{text("Signs in to the portal; the role decides what they see and may do.", "Logt in op het portaal; de rol bepaalt wat zichtbaar is en mag.")}</small></span>
+            <span><Link2 size={17} /><strong>{text("Without account", "Zonder account")}</strong><small>{text("Gets a link to one task. You can withdraw the link.", "Krijgt een link naar één taak. De link is in te trekken.")}</small></span>
             <span><Archive size={17} /><strong>{externalSubmissions.length} {text("submissions", "indieningen")}</strong><small>{externalSubmissions.filter((entry) => !["approved", "closed", "cancelled"].includes(entry.status)).length} {text("require a decision", "vragen een besluit")}</small></span>
           </div>
         </section>

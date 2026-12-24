@@ -434,7 +434,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
                   <label className="form-field"><span>{text("Due", "Uiterlijk")}</span><input type="date" value={followUp.due} onChange={(event) => setFollowUp((current) => ({ ...current, due: event.target.value }))} /></label>
                   <label className="form-field"><span>{text("Priority", "Prioriteit")}</span>
                     <select value={followUp.priority} onChange={(event) => setFollowUp((current) => ({ ...current, priority: event.target.value }))}>
-                      <option value="low">{text("Low", "Laag")}</option><option value="normal">{text("Normal", "Normaal")}</option><option value="high">{text("High", "Hoog")}</option><option value="critical">{text("Critical", "Kritiek")}</option>
+                      <option value="low">{text("Low", "Laag")}</option><option value="normal">{text("Medium", "Middel")}</option><option value="high">{text("High", "Hoog")}</option><option value="critical">{text("Critical", "Kritiek")}</option>
                     </select>
                   </label>
                 </div>

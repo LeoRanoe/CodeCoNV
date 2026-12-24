@@ -53,6 +53,9 @@ import { revisionRefId, revisionReferenceText, revisionStanding, statusMeta } fr
 
 type Text = (en: string, nl: string) => string;
 
+/** A label inside a sentence: small letters, but NCR and HSE stay capitals. */
+const lowerWords = (label: string) => label.replace(/\S+/g, (word) => /^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase());
+
 /** Lists up to this long are pictured tiles; longer lists stay a dropdown. */
 const maxTiles = 6;
 
@@ -112,9 +115,10 @@ export function SpecFields({
   useEffect(() => {
     if (!autoUserKey || !currentUser || disabled) return;
     onChange({ ...setSpecValue(form, values, autoUserKey, currentUser.name), [refKey(autoUserKey)]: `user:${currentUser.id}` });
-    // Only when the field is still empty; the user can change it afterwards.
+    // Only when the field is still empty; the user can change it afterwards. The values are watched too: a form that
+    // clears itself while it opens would otherwise keep the field empty.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoUserKey, currentUser?.id]);
+  }, [autoUserKey, currentUser?.id, rawValues]);
   // "Date default" rows start with today or now; the user may correct them.
   const nowKeys = fields.filter((field) => field.defaultsToNow && !values[field.key]).map((field) => field.key).join(",");
   useEffect(() => {
@@ -130,7 +134,7 @@ export function SpecFields({
     onChange(next);
     // Only for fields that are still empty.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nowKeys]);
+  }, [nowKeys, rawValues]);
   const layout = slots ? sheetLayouts[form] : undefined;
   if (!fields.length && !layout) return null;
   const set = (key: string, value: SpecValue) => onChange(setSpecValue(form, values, key, value));
@@ -523,7 +527,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
     const parentField = field.parent && !String(values[field.parent] ?? "") ? specForms[form].find((item) => item.key === field.parent) : undefined;
     control = (
       <select id={id} value={single} required={required} disabled={disabled || Boolean(parentField && !options.length)} onChange={(event) => set(field.key, event.target.value)}>
-        <option value="">{parentField && !options.length ? text(`Filtered by ${parentField.label.en.toLowerCase()}`, `Gefilterd op ${parentField.label.nl.toLowerCase()}`) : text("Choose…", "Kies…")}</option>
+        <option value="">{parentField && !options.length ? text(`Filtered by ${lowerWords(parentField.label.en)}`, `Gefilterd op ${lowerWords(parentField.label.nl)}`) : text("Choose…", "Kies…")}</option>
         {options.map((option) => {
           const allowed = canChooseDecision(field, option.value, canDecide) || option.value === single;
           return <option key={option.value} value={option.value} disabled={!allowed}>{show(option.value)}{allowed ? "" : text(" · reviewer only", " · alleen beoordelaar")}</option>;

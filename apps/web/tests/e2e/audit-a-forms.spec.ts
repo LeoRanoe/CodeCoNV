@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayReport, draw, fillIssue, ok, openTile, ownProject, type OwnProject, requireFixture, signIn, submitButton } from "./audit-a-helpers";
+import { dayReport, draw, fillIssue, ok, openTile, ownProject, type OwnProject, requireFixture, signIn, siteDay, submitButton } from "./audit-a-helpers";
 import { openModule, openSavedRecords } from "./section-nav";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
@@ -201,4 +201,15 @@ test("audit 12: with two contractors and none named, no signature request goes o
   await expect(page.locator(".operation-alert.success")).toContainText("The signature request was not sent: choose the contractor", { timeout: 30_000 });
   expect(ok(await project.client.from("portal_shares").select("id").eq("project_id", project.id))).toEqual([]);
   await openModule(page, "Overview");
+});
+
+test("a form opened from its address starts with today's date, like one opened from its tile", async ({ page }) => {
+  const project = await ownProject();
+  await signIn(page, project.name);
+  await openModule(page, "Workspace");
+  await page.locator("[data-workspace-destination='ncr']").click();
+  const raised = page.locator(".ncr-record-form .form-auto-bar input[type='datetime-local']");
+  await expect(raised).toHaveValue(new RegExp(`^${siteDay()}T`));
+  await page.reload();
+  await expect(raised).toHaveValue(new RegExp(`^${siteDay()}T`));
 });

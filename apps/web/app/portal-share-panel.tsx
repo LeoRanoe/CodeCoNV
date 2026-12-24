@@ -215,7 +215,7 @@ function ShareForm({ client, projectId, recordType, recordId, recordTitle, parti
         <label className="form-field"><span>{text("Priority", "Prioriteit")}</span>
           <select value={priority} onChange={(event) => setPriority(event.target.value)}>
             <option value="low">{text("Low", "Laag")}</option>
-            <option value="normal">{text("Normal", "Normaal")}</option>
+            <option value="normal">{text("Medium", "Middel")}</option>
             <option value="high">{text("High", "Hoog")}</option>
             <option value="critical">{text("Critical", "Kritiek")}</option>
           </select>

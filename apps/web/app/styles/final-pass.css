@@ -459,6 +459,13 @@
 .drawing-pin-legend { padding-inline: var(--space-3); }
 .visual-stage-help { padding-inline: var(--space-3); }
 .drawing-unplaced-list > button { min-block-size: 60px; }
+/* The panel closes the list; a line under the last row points at nothing. */
+.portal-list > .ui-list-row:last-child,
+.management-attention-list > :last-child,
+.management-control-list > :last-child { border-block-end: 0; }
+.overview-weather-status { white-space: nowrap; }
+.portal-main > .section-nav--menu { margin-block-end: var(--space-4); }
+.sheet-location > * + .location-block-detail { margin-block-start: var(--space-3); }
 .drawing-canvas-frame,
 .drawing-canvas-surface { min-height: max(420px, calc(100dvh - 300px)); }
 @media (max-width: 1280px) {
@@ -1186,6 +1193,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
    90 px column, one word per line). */
 @media (max-width: 640px) {
   .portal-row,
+  .portal-task,
   .verification-row { grid-template-columns: minmax(0, 1fr); }
   .portal-row-side { justify-content: flex-start; }
 }
@@ -1791,7 +1799,7 @@ input, textarea { caret-color: var(--signal-dark); }
 .workspace-launcher-toolbar.ui-page-header,
 .project-overview .overview-hero { border-block-end: 2px solid var(--ink-900); border-radius: 0; padding-block-end: var(--space-3); }
 
-/* Module tiles: one sheet with hairlines. The last tile of an uneven row closes the row. */
+/* Module tiles: one white sheet. Lines between the tiles would only show beside an empty last cell. */
 .workspace-launcher-grid.client-workspace-grid.client-workspace-grid {
   background: var(--paper);
   border: 1px solid var(--ink-300);
@@ -1802,7 +1810,7 @@ input, textarea { caret-color: var(--signal-dark); }
 :root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row {
   border: 0;
   border-radius: 0;
-  box-shadow: var(--rule-cell);
+  box-shadow: none;
   min-height: 76px;
 }
 :root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row:hover { background: var(--ink-50); }

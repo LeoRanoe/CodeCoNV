@@ -35,7 +35,7 @@ export const actionStatusLabels: Labels = {
 export const severityLabels: Labels = {
   low: { en: "Low", nl: "Laag" },
   medium: { en: "Medium", nl: "Middel" },
-  normal: { en: "Normal", nl: "Normaal" },
+  normal: { en: "Medium", nl: "Middel" },
   high: { en: "High", nl: "Hoog" },
   critical: { en: "Critical", nl: "Kritiek" },
 };
@@ -189,9 +189,9 @@ export const partyTypeLabels: Labels = {
 
 export const priorityLabels: Labels = {
   low: { en: "Low", nl: "Laag" },
-  normal: { en: "Normal", nl: "Normaal" },
-  // Registers store the same middle level as "medium".
-  medium: { en: "Normal", nl: "Normaal" },
+  normal: { en: "Medium", nl: "Middel" },
+  // Actions store the middle level as "normal", registers as "medium": one word for both.
+  medium: { en: "Medium", nl: "Middel" },
   high: { en: "High", nl: "Hoog" },
   critical: { en: "Critical", nl: "Kritiek" },
 };
