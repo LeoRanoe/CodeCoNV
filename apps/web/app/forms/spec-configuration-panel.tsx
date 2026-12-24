@@ -67,7 +67,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
       <div className="operation-form">
         <div className="operation-form-heading"><div><h2>{text("Project lists", "Projectlijsten")}</h2></div></div>
         <p className="form-helper">{text("Choose what this project offers in each list. A value you switch off is no longer offered; records that already use it keep it.", "Kies per lijst wat dit project aanbiedt. Een waarde die je uitzet, wordt niet meer aangeboden; registraties die hem al gebruiken, houden hem.")}</p>
-        {listKey === "disciplines" ? <p className="form-helper">{text("The 17 standard disciplines always stay: the Works Ongoing, Works Completed and Technical Instructions forms depend on them. Add the project's own disciplines here; Project Documents offers all of them. Records keep the discipline they were saved with.", "De 17 standaarddisciplines blijven altijd: de formulieren Werkzaamheden gaande, Werkzaamheden afgerond en Technische instructies hangen eraan. Voeg hier de eigen disciplines van het project toe; Projectdocumenten biedt ze allemaal aan. Registraties houden de discipline waarmee ze zijn opgeslagen.")}</p> : null}
+        {listKey === "disciplines" ? <p className="form-helper">{text("The 17 standard disciplines always stay, because three forms use them. Add the project's own disciplines below.", "De 17 standaarddisciplines blijven altijd, omdat drie formulieren ze gebruiken. Voeg hieronder de eigen disciplines van het project toe.")}</p> : null}
         <label className="form-field">
           <span>{text("List", "Lijst")}</span>
           <select value={listKey} onChange={(event) => setListKey(event.target.value as SpecListKey)}>
