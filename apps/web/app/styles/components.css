@@ -49,6 +49,14 @@
 .ask-dialog .ui-button--danger { border-color: var(--red); }
 .ui-button > svg { flex: none; }
 
+/* A chosen option is soft orange, so it never looks like the one solid orange action. */
+.ui-button.ui-button[aria-pressed="true"],
+.ui-button.ui-button[aria-checked="true"] {
+  background: var(--signal-soft);
+  border-color: var(--signal);
+  color: var(--signal-dark);
+}
+
 .ui-button:disabled { cursor: not-allowed; }
 .ui-button--primary:disabled {
   background: var(--ink-50);

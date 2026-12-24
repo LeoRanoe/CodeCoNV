@@ -754,7 +754,7 @@
 }
 
 .management-button.active {
-  background: var(--green-soft);
-  border-color: var(--ink-600);
-  color: var(--green);
+  background: var(--signal-soft);
+  border-color: var(--signal);
+  color: var(--signal-dark);
 }

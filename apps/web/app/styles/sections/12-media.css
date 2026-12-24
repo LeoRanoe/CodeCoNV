@@ -87,7 +87,7 @@
 .field-guide-task-picker button strong { font-size: var(--text-xs); line-height: 1.3; }
 .field-guide-task-picker button.active {
   background: var(--signal-soft);
-  border-color: var(--ink-600);
+  border-color: var(--signal);
   color: var(--signal-dark);
 }
 .field-guide-task-picker button.active > span { background: var(--signal); color: var(--ink-950); }

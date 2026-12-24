@@ -147,7 +147,7 @@
   min-height: 38px;
   padding: 0 13px;
 }
-.photo-markup-modes button.active { background: var(--ink-900, var(--ink-900)); border-color: transparent; color: var(--paper); }
+.photo-markup-modes button.active { background: var(--signal-soft); border-color: var(--signal); color: var(--signal-dark); }
 .photo-markup-tones button::before {
   background: var(--markup-tone, var(--ink-200));
   border-radius: var(--radius-pill);

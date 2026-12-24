@@ -1496,8 +1496,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .party-signature-card { display: grid; gap: var(--space-3); align-content: start; }
 .party-signature-representative input { inline-size: 100%; }
 .signature-send-to-app { display: grid; gap: 2px; font-size: var(--text-sm); }
-.signature-send-to-app-link { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--signal-dark); font-weight: var(--weight-semibold); cursor: pointer; text-align: start; }
-.signature-send-to-app-link[aria-pressed="true"] { color: var(--green); }
+.signature-send-to-app-link { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--paper); color: var(--text); font-weight: var(--weight-semibold); cursor: pointer; text-align: start; text-decoration: none; }
+.signature-send-to-app-link[aria-pressed="true"] { background: var(--signal-soft); border-color: var(--signal); color: var(--signal-dark); }
 .signature-send-to-app small { color: var(--muted); font-size: var(--text-sm); }
 .sheet-signoff .signature-field-copy { flex-wrap: nowrap; align-items: center; }
 .sheet-signoff .signature-field-copy > strong { flex: 1 1 0; min-width: 0; }

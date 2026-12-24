@@ -125,8 +125,8 @@
 }
 
 .visual-capture-list > button.active {
-  border-color: var(--ink-500);
-  background: var(--green-soft);
+  border-color: var(--signal);
+  background: var(--signal-soft);
 }
 
 .visual-list-icon {
@@ -393,7 +393,7 @@
   padding: var(--space-2) var(--space-3);
 }
 
-.panorama-controls button.active { background: var(--signal); border-color: var(--signal); }
+.panorama-controls button.active { background: var(--signal); border-color: var(--signal); color: var(--ink-950); }
 
 /* The "mark the centre" bar is the last row of the stage; the controls sit above it, not on it. */
 .panorama-stage:has(> .viewer-center-action) > .panorama-controls { bottom: 60px; }
@@ -446,7 +446,7 @@
   width: 100%;
 }
 
-.visual-marker-list button.active { border-color: var(--ink-600); box-shadow: none; }
+.visual-marker-list button.active { background: var(--signal-soft); border-color: var(--signal); }
 .visual-marker-list strong { color: var(--ink-900); display: block; font-size: var(--text-xs); }
 .visual-marker-list small { color: var(--ink-600); display: block; font-size: var(--text-xs); }
 .visual-marker-number {
@@ -850,7 +850,6 @@
   .inspection-search .form-grid-2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .period-report-types button { gap: 3px; text-align: left; cursor: pointer; }
-.period-report-types button.active { border-color: var(--ink-600); }
 .period-report-types span { color: var(--muted); font-size: var(--text-xs); }
 .period-date-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
 .period-date-presets button { background: var(--ink-50); border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--text); cursor: pointer; font-size: var(--text-xs); padding: var(--space-2) 11px; }
