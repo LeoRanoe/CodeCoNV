@@ -159,9 +159,9 @@ export function LocationBlock({
           ) : null}
         </div>
         {gridText ? (
-          <p className="form-helper" data-location-grid>{text(`${gridText} · from the drawing grid; the exact location below is filled with it and stays editable.`, `${gridText} · uit het stramien van de tekening; de exacte locatie hieronder is ermee gevuld en blijft te wijzigen.`)}</p>
+          <p className="form-helper" data-location-grid>{text(`${gridText} · from the drawing grid. Exact location is filled in; you can still change it.`, `${gridText} · uit het stramien van de tekening. Exacte locatie is ingevuld; je kunt die nog wijzigen.`)}</p>
         ) : value && !gridText && chosen ? (
-          <p className="form-helper" data-location-no-grid>{text("This drawing has no grid: type the exact location below.", "Deze tekening heeft geen stramien: typ de exacte locatie hieronder.")}</p>
+          <p className="form-helper" data-location-no-grid>{text("This drawing has no grid: type the exact location yourself.", "Deze tekening heeft geen stramien: typ de exacte locatie zelf.")}</p>
         ) : null}
         {value && chosen && !chosen.current ? (
           <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text(`Rev ${chosen.revision} is no longer the current revision. This record stays on Rev ${chosen.revision}; choose the drawing again for the current one.`, `Rev ${chosen.revision} is niet meer de geldende revisie. Deze registratie blijft op Rev ${chosen.revision}; kies de tekening opnieuw voor de geldende.`)}</p>

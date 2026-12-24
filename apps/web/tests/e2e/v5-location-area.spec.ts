@@ -83,6 +83,12 @@ async function chooseDrawing(block: Locator, label: string) {
   return surface;
 }
 
+/** The buttons and the help under the drawing are as wide as the drawing, not squeezed into one grid column. */
+async function expectDrawingWidth(block: Locator, ...parts: string[]) {
+  const drawing = (await block.locator(".drawing-canvas-frame").first().boundingBox())!.width;
+  for (const part of parts) expect((await block.locator(part).boundingBox())!.width, part).toBeGreaterThan(drawing / 2);
+}
+
 test("G02/G03 an area on a drawing with a grid fills the exact location and comes back; a drawing without a grid says so", async ({ page }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The flow is the same on every viewport.");
   test.setTimeout(300_000);
@@ -128,6 +134,7 @@ test("G02/G03 an area on a drawing with a grid fills the exact location and come
   await expect(block.locator("[data-location-grid]")).toContainText(/Grids? [A-H]/);
   await expect(block.getByRole("textbox", { name: /Exact location/ })).toHaveValue(/Grids? [A-H](-[A-H])? \/ \d/);
   await expect(block.getByRole("button", { name: "Remove the area" })).toBeVisible();
+  await expectDrawingWidth(block, ".drawing-location-mode", "[data-location-grid]");
   await page.screenshot({ path: testInfo.outputPath("02-issue-area.png"), fullPage: true });
 
   const title = `Area issue ${stamp}`;
@@ -184,6 +191,7 @@ test("G02/G03 an area on a drawing with a grid fills the exact location and come
   }).toPass({ timeout: 30_000 });
   await expect(plainBlock.locator("[data-location-no-grid]")).toBeVisible();
   await expect(plainBlock.locator("[data-location-grid]")).toHaveCount(0);
+  await expectDrawingWidth(plainBlock, "[data-location-no-grid]");
   await page.screenshot({ path: testInfo.outputPath("04-no-grid.png"), fullPage: true });
 
   // Two fingers zoom the drawing without placing a pin; a tap on the zoomed drawing lands under the finger.

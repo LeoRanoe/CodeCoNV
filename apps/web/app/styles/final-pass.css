@@ -1317,7 +1317,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   [data-sheet-cell="drawing_location"] > .sheet-slot > .sheet-slot-label { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
   [data-sheet-cell="drawing_location"] .drawing-inline-select { grid-column: 8 / -1; grid-row: 1; margin: 0; }
   [data-sheet-cell="drawing_location"] :is(.drawing-canvas-frame, .drawing-inline-empty, .visual-load-state) { grid-column: 1 / 8; grid-row: 1 / span 3; }
-  [data-sheet-cell="drawing_location"] :is(.drawing-location-pages, .sheet-drawing-tools) { grid-column: 1 / 8; }
+  [data-sheet-cell="drawing_location"] :is(.drawing-location-mode, .drawing-location-pages, .sheet-drawing-tools, .sheet-drawing-location > .form-helper) { grid-column: 1 / 8; }
   .sheet-card-grid:has(> [data-sheet-cell="drawing_location"] .drawing-location-inline) > [data-sheet-cell="location"] { grid-column: 8 / -1; grid-row: 2; }
   .sheet-card-grid:has(> [data-sheet-cell="drawing_location"] .drawing-location-inline) > [data-sheet-cell="exact_location"] { grid-column: 8 / -1; grid-row: 3; }
 }
@@ -1464,7 +1464,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .location-block-grid .drawing-location-inline > .drawing-location-body { display: contents; }
   .location-block-grid .drawing-inline-select { grid-column: 8 / -1; grid-row: 1; margin: 0; }
   .location-block-grid :is(.drawing-canvas-frame, .drawing-inline-empty, .visual-load-state) { grid-column: 1 / 8; grid-row: 1 / span 3; }
-  .location-block-grid :is(.drawing-location-pages, .sheet-drawing-tools, .location-block-warning) { grid-column: 1 / 8; }
+  .location-block-grid :is(.drawing-location-mode, .drawing-location-pages, .sheet-drawing-tools, .sheet-drawing-location > .form-helper) { grid-column: 1 / 8; }
   .location-block-grid > .sheet-location { grid-column: 8 / -1; grid-row: 2 / span 2; }
 }
 .location-block-all { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
