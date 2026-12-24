@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, KeyRound, Loader2, Lock, UserPlus } from "lucide-react";
+import { Check, KeyRound, Loader2, Lock, UserPlus, X, Save } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -8,6 +8,7 @@ import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
 import { userFacingError } from "@/lib/user-facing-error";
 import { validAccessToken } from "@/lib/supabase/access-token";
+import { roleName } from "@/lib/role-names";
 
 type PinAccount = {
   userId: string;
@@ -76,7 +77,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
   projects: Array<{ id: string; code: string; name: string }>;
   changed: () => void;
 }) {
-  const { text, locale } = useLanguage();
+  const { language, text, locale } = useLanguage();
   const [kind, setKind] = useState<Kind>("contractor");
   const [projectId, setProjectId] = useState(projects.some((project) => project.id === defaultProjectId) ? defaultProjectId : projects[0]?.id ?? "");
   const [partyId, setPartyId] = useState("");
@@ -214,7 +215,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
               <span className="member-copy">
                 <strong>{account.loginName}</strong>
                 <span>{[account.partyName, account.projectName].filter(Boolean).join(" · ")}</span>
-                <small>{account.roleName ?? ""}{account.lastLoginAt ? ` · ${text("last sign-in", "laatst aangemeld")} ${new Date(account.lastLoginAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Paramaribo" })}` : ` · ${text("not signed in yet", "nog niet aangemeld")}`}</small>
+                <small>{roleName(account.roleName, language)}{account.lastLoginAt ? ` · ${text("last sign-in", "laatst aangemeld")} ${new Date(account.lastLoginAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Paramaribo" })}` : ` · ${text("not signed in yet", "nog niet aangemeld")}`}</small>
                 {account.locked ? <small>{text("Too many wrong PINs. Set a new PIN to unlock the account.", "Te vaak een verkeerde pincode. Stel een nieuwe pincode in om het account te ontgrendelen.")}</small> : null}
               </span>
               <span className="member-access-controls">
@@ -225,7 +226,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
             {pinEdit?.userId === account.userId ? (
               <div className="member-status-form">
                 <label className="form-field"><span>{text("New PIN (4 to 8 digits)", "Nieuwe pincode (4 tot 8 cijfers)")}</span><input autoComplete="off" inputMode="numeric" maxLength={8} value={pinEdit.pin} onChange={(event) => setPinEdit({ ...pinEdit, pin: event.target.value.replace(/\D/g, "") })} /></label>
-                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}>{text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin()}>{busy ? <Loader2 className="spin" size={14} /> : <KeyRound size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
+                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin()}>{busy ? <Loader2 className="spin" size={14} /> : <Save size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
               </div>
             ) : null}
           </div>

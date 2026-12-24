@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Download, Eye, FileArchive, FileText, Loader2, Send, Upload } from "lucide-react";
+import { Download, Eye, FileArchive, FileText, Loader2, Send, Upload, ClipboardCheck, FileCheck2, Paperclip, RefreshCw, Save, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import JSZip from "jszip";
 import { askText } from "@/app/ask-dialog";
@@ -318,6 +318,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
 
   const issueStatus: Record<string, string> = { issued: text("Issued", "Uitgegeven"), superseded: text("Superseded", "Vervangen"), withdrawn: text("Withdrawn", "Ingetrokken") };
+  const issueTone: Record<string, string> = { issued: "ui-status-badge ui-status-badge--green", superseded: "ui-status-badge portal-badge-neutral", withdrawn: "ui-status-badge ui-status-badge--red" };
   const ready = type.record ? Boolean(recordId) : Boolean(period.start && period.end && period.end >= period.start);
   const disabled = Boolean(busy) || !ready;
   return (
@@ -335,7 +336,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
               </li>
             ))}
           </ul>
-          {online ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void flushQueue()} data-report-queue-retry>{text("Try again now", "Nu opnieuw proberen")}</button> : null}
+          {online ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void flushQueue()} data-report-queue-retry><RefreshCw size={15} aria-hidden="true" /> {text("Try again now", "Nu opnieuw proberen")}</button> : null}
         </div>
       ) : null}
       <label className="form-field"><span>{text("Report language", "Rapporttaal")}</span>
@@ -396,12 +397,12 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           <label className="form-field"><span>{text("Executive Summary (own text)", "Executive Summary (eigen tekst)")} · {ownSummary.length}/{text("10,000", "10.000")}</span>
             <textarea rows={6} maxLength={10_000} value={ownSummary} onChange={(event) => setOwnSummary(event.target.value)} onPaste={pasteInto(setOwnSummary, ownSummary)} placeholder={text("Empty = the text from the sentence library", "Leeg = de tekst uit de zinnenbibliotheek")} data-own-summary />
           </label>
-          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" hidden onChange={(event) => void upload(setOwnSummary)(event.target.files?.[0])} /></label>
+          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" className="sr-only" onChange={(event) => void upload(setOwnSummary)(event.target.files?.[0])} /></label>
           <label className="form-field"><span>{text("Narrative (own text)", "Toelichting (eigen tekst)")} · {ownNarrative.length}/{text("10,000", "10.000")}</span>
             <textarea rows={4} maxLength={10_000} value={ownNarrative} onChange={(event) => setOwnNarrative(event.target.value)} onPaste={pasteInto(setOwnNarrative, ownNarrative)} placeholder={text("Empty = not shown", "Leeg = niet getoond")} data-own-narrative />
           </label>
-          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" hidden onChange={(event) => void upload(setOwnNarrative)(event.target.files?.[0])} /></label>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("summary", "summary")}>{text("Check figures and default text", "Cijfers en standaardtekst nalopen")}</button>
+          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" className="sr-only" onChange={(event) => void upload(setOwnNarrative)(event.target.files?.[0])} /></label>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("summary", "summary")}><ClipboardCheck size={15} aria-hidden="true" /> {text("Check figures and default text", "Cijfers en standaardtekst nalopen")}</button>
           {summary ? (
             <div className="report-own-text-check" data-report-check>
               <table><tbody>{summary.keyFigures.map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody></table>
@@ -416,33 +417,33 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       ) : null}
       <div className="report-templates-actions">
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("preview", "preview")} data-report-preview-pdf><Eye size={15} />{text("Preview", "Voorbeeld")}</button>
-        <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("docx", "docx")} data-report-word><FileText size={15} />{text("Download Word", "Word downloaden")}</button>
+        <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("docx", "docx")} data-report-word><Download size={15} />{text("Download Word", "Word downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("pdf", "pdf")} data-report-pdf><Download size={15} />{text("Download PDF", "PDF downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("xlsx", "xlsx")} data-report-excel><Download size={15} />{text("Download Excel", "Excel downloaden")}</button>
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Gegevens exporteren voor samenvatting")}</button>
-        {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}>{text("Save as template", "Opslaan als sjabloon")}</button> : null}
+        {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}><Save size={15} aria-hidden="true" /> {text("Save as template", "Opslaan als sjabloon")}</button> : null}
       </div>
-      <div className="form-grid-2">
+      <div className="report-templates-actions report-data-package">
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Gegevens exporteren voor samenvatting")}</button>
         <label><input type="checkbox" checked={withoutPhotos} onChange={(event) => setWithoutPhotos(event.target.checked)} /> {text("Data package without photos", "Datapakket zonder foto's")}</label>
         <label><input type="checkbox" checked={anonymize} onChange={(event) => setAnonymize(event.target.checked)} /> {text("Anonymise names (role + number)", "Namen anonimiseren (rol + nummer)")}</label>
       </div>
       {canEdit ? (
         <div className="report-templates-actions" data-report-issue>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}>{text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}><FileCheck2 size={15} aria-hidden="true" /> {text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
           {canPublish && clientParties.length ? (
             <>
               <select value={publishParty} onChange={(event) => setPublishParty(event.target.value)} aria-label={text("Client", "Opdrachtgever")}>
                 <option value="">{text("Client portal of…", "Opdrachtgeversportaal van…")}</option>
                 {clientParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
               </select>
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled || !publishParty} onClick={() => void perform("issue", "issue", { publishToPartyId: publishParty })} data-report-publish><Send size={15} />{text("Publish to Client Portal", "Publiceren naar klantportaal")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled || !publishParty} onClick={() => void perform("issue", "issue", { publishToPartyId: publishParty })} data-report-publish><Send size={15} />{text("Publish to Client Portal", "Publiceren naar klantportaal")}</button>
             </>
           ) : null}
         </div>
       ) : null}
       {busy ? <p className="form-helper" role="status"><Loader2 size={14} className="spin" /> {message}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      {retryBody ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void retry()} data-report-retry>{text("Try again", "Opnieuw proberen")}</button> : null}
+      {retryBody ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void retry()} data-report-retry><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button> : null}
       {issues.length ? (
         <details className="report-issues" data-report-issues open>
           <summary>{text("Issued versions", "Uitgegeven versies")}</summary>
@@ -450,14 +451,14 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
             <thead><tr><th>{text("Report", "Rapport")}</th><th>{text("Version", "Versie")}</th><th>{text("Status", "Status")}</th><th>{text("Issued", "Uitgegeven")}</th><th>{text("Files", "Bestanden")}</th></tr></thead>
             <tbody>{issues.map((issue) => (
               <tr key={issue.id} data-issue-version={issue.version}>
-                <td>{issue.title}</td><td>v{issue.version}</td><td>{issueStatus[issue.status] ?? issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "Opdrachtgeversportaal")}` : ""}</td>
+                <td>{issue.title}</td><td>v{issue.version}</td><td><span className={issueTone[issue.status] ?? issueTone.superseded}>{issueStatus[issue.status] ?? issue.status}</span>{issue.portal_share_id ? ` · ${text("Client Portal", "Opdrachtgeversportaal")}` : ""}</td>
                 <td>{new Date(issue.issued_at).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })} · {issue.issued_by_name ?? ""}</td>
                 <td>
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}>PDF</button>
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.docx_file_id, `v${issue.version}.docx`)} title={`SHA-256 ${issue.docx_sha256}`}>Word</button>
-                  {issue.edited_word ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.edited_word!.file_id, issue.edited_word!.original_name)}>{text("Edited Word (not official)", "Aangepast Word (niet officieel)")}</button> : null}
-                  {canEdit && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md">{text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" hidden onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
-                  {canEdit && issue.status !== "withdrawn" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void withdraw(issue)}>{text("Withdraw", "Intrekken")}</button> : null}
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}><Download size={15} aria-hidden="true" /> PDF</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.docx_file_id, `v${issue.version}.docx`)} title={`SHA-256 ${issue.docx_sha256}`}><Download size={15} aria-hidden="true" /> Word</button>
+                  {issue.edited_word ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.edited_word!.file_id, issue.edited_word!.original_name)}><FileText size={15} aria-hidden="true" /> {text("Edited Word (not official)", "Aangepast Word (niet officieel)")}</button> : null}
+                  {canEdit && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md"><Paperclip size={15} aria-hidden="true" /> {text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" className="sr-only" onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
+                  {canEdit && issue.status !== "withdrawn" ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => void withdraw(issue)}><Undo2 size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
                 </td>
               </tr>
             ))}</tbody>

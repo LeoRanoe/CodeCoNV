@@ -219,7 +219,7 @@
 .overview-progress { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .overview-progress > span { background: var(--ink-100); border-radius: var(--radius-pill); height: 8px; overflow: hidden; }
 .overview-progress > span > i { background: var(--green); border-radius: inherit; display: block; height: 100%; }
-.overview-progress strong { color: var(--green); }
+.overview-progress strong { color: var(--text); }
 .overview-priority-list { display: grid; }
 .overview-priority-list > .ui-list-row {
   align-items: start;
@@ -644,7 +644,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
   min-height: 40px;
   padding: 0 var(--space-3);
 }
-.day-overview-recent button.active { border-color: var(--signal); color: var(--signal-dark); }
+.day-overview-recent button.active { background: var(--signal-soft); border-color: var(--signal); color: var(--ink-950); }
 .day-overview-block {
   border-top: 1px solid var(--line);
   display: grid;
@@ -799,6 +799,10 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .spec-link-chip small { color: var(--muted); font-size: var(--text-sm); }
 .spec-configuration { display: grid; gap: var(--space-5); }
 .spec-configuration .spec-rows { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.spec-approvers > summary { align-items: center; cursor: pointer; display: flex; font-size: var(--text-sm); font-weight: var(--weight-semibold); gap: var(--space-2); min-height: 44px; }
+.spec-approvers > summary svg { color: var(--ink-700); flex: none; }
+.spec-approvers > summary::after { content: "+"; margin-inline-start: auto; }
+.spec-approvers[open] > summary::after { content: "\2212"; }
 .spec-config-values { display: grid; gap: var(--space-2); list-style: none; margin: var(--space-3) 0; padding: 0; }
 .spec-config-values .spec-choice span { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-normal); }
 .spec-config-values li { align-items: center; display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
@@ -1305,6 +1309,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
    so its dropdown and its drawing stand in the card's grid. Under 760 px wide the card keeps one column. */
 .drawing-inline-empty { align-items: center; background: var(--ink-50); border: 1px dashed var(--ink-300); border-radius: var(--radius-md); color: var(--ink-700); display: flex; font-size: var(--text-sm); justify-content: center; min-height: 12rem; padding: var(--space-4); text-align: center; }
 .sheet-drawing-tools { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* A tall drawing gives its spare height to the last row, not to a gap under the Drawing list. */
+.sheet-card-grid:has(> [data-sheet-cell="drawing_location"] .drawing-location-inline) { grid-template-rows: auto auto 1fr; }
 .sheet-location .record-form-field-copy > strong { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 @container (min-width: 760px) {
   .sheet-card-grid > [data-sheet-cell="drawing_location"]:has(.drawing-location-inline),
@@ -1317,7 +1323,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   [data-sheet-cell="drawing_location"] > .sheet-slot > .sheet-slot-label { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
   [data-sheet-cell="drawing_location"] .drawing-inline-select { grid-column: 8 / -1; grid-row: 1; margin: 0; }
   [data-sheet-cell="drawing_location"] :is(.drawing-canvas-frame, .drawing-inline-empty, .visual-load-state) { grid-column: 1 / 8; grid-row: 1 / span 3; }
-  [data-sheet-cell="drawing_location"] :is(.drawing-location-pages, .sheet-drawing-tools) { grid-column: 1 / 8; }
+  [data-sheet-cell="drawing_location"] :is(.drawing-location-mode, .drawing-location-pages, .sheet-drawing-tools, .sheet-drawing-location > .form-helper) { grid-column: 1 / 8; }
   .sheet-card-grid:has(> [data-sheet-cell="drawing_location"] .drawing-location-inline) > [data-sheet-cell="location"] { grid-column: 8 / -1; grid-row: 2; }
   .sheet-card-grid:has(> [data-sheet-cell="drawing_location"] .drawing-location-inline) > [data-sheet-cell="exact_location"] { grid-column: 8 / -1; grid-row: 3; }
 }
@@ -1458,13 +1464,13 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* Mockups 01-15, Location card: the drawing on the left (7 of 12 columns); the Drawing dropdown and the building and
    level from the drawing on the right. The picker's own boxes step aside (display: contents). One column under 760 px. */
 @container (min-width: 760px) {
-  .location-block-grid { align-items: start; column-gap: var(--space-4); grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .location-block-grid { align-items: start; column-gap: var(--space-4); grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
   .location-block-grid > .sheet-drawing-location,
   .location-block-grid .drawing-location-inline,
   .location-block-grid .drawing-location-inline > .drawing-location-body { display: contents; }
   .location-block-grid .drawing-inline-select { grid-column: 8 / -1; grid-row: 1; margin: 0; }
   .location-block-grid :is(.drawing-canvas-frame, .drawing-inline-empty, .visual-load-state) { grid-column: 1 / 8; grid-row: 1 / span 3; }
-  .location-block-grid :is(.drawing-location-pages, .sheet-drawing-tools, .location-block-warning) { grid-column: 1 / 8; }
+  .location-block-grid :is(.drawing-location-mode, .drawing-location-pages, .sheet-drawing-tools, .sheet-drawing-location > .form-helper) { grid-column: 1 / 8; }
   .location-block-grid > .sheet-location { grid-column: 8 / -1; grid-row: 2 / span 2; }
 }
 .location-block-all { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
@@ -1494,8 +1500,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .party-signature-card { display: grid; gap: var(--space-3); align-content: start; }
 .party-signature-representative input { inline-size: 100%; }
 .signature-send-to-app { display: grid; gap: 2px; font-size: var(--text-sm); }
-.signature-send-to-app-link { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--signal-dark); font-weight: var(--weight-semibold); cursor: pointer; text-align: start; }
-.signature-send-to-app-link[aria-pressed="true"] { color: var(--green); }
+.signature-send-to-app-link { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-height: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--paper); color: var(--text); font-weight: var(--weight-semibold); cursor: pointer; text-align: start; text-decoration: none; }
+.signature-send-to-app-link[aria-pressed="true"] { background: var(--signal-soft); border-color: var(--signal); color: var(--signal-dark); }
 .signature-send-to-app small { color: var(--muted); font-size: var(--text-sm); }
 .sheet-signoff .signature-field-copy { flex-wrap: nowrap; align-items: center; }
 .sheet-signoff .signature-field-copy > strong { flex: 1 1 0; min-width: 0; }
@@ -1643,7 +1649,8 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 /* Actions search: the field was fixed at 170 px inside a box three times as wide, cutting its own placeholder. */
 .action-center-search input { flex: 1 1 auto; min-width: 0; width: auto; }
 /* Rapid Verify: the two entry cards are the way in; an arrow and a darker edge on hover say so, as on the Workspace tiles. */
-.rapid-entry > strong { align-items: center; display: flex; gap: var(--space-2); justify-content: space-between; }
+.rapid-entry > strong { align-items: center; display: flex; gap: var(--space-2); }
+.rapid-entry > strong > svg:last-child { margin-inline-start: auto; }
 .rapid-entry > strong > svg { color: var(--ink-600); flex: none; }
 .rapid-entry:hover { border-color: var(--ink-500); }
 .rapid-entry:hover > strong > svg { color: var(--ink-900); }
@@ -1863,6 +1870,7 @@ input, textarea { caret-color: var(--signal-dark); }
 .management-overview .management-kpis > button:focus-visible { outline-offset: -3px; }
 .action-center-summary > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 1024px) { .action-center-summary > button:last-child:nth-child(odd) { grid-column: auto; } }
+.management-overview .management-kpis > button > span { align-items: center; display: flex; gap: var(--space-2); }
 .management-overview .management-kpis > button strong,
 .management-overview .management-kpis > button.healthy strong { color: var(--ink-950); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
 .management-overview .management-kpis > button.healthy strong::before {
@@ -1881,13 +1889,25 @@ input, textarea { caret-color: var(--signal-dark); }
 .document-status.document-status,
 .report-state-pill.report-state-pill,
 .overview-day-state.overview-day-state {
-  border: 1px solid currentcolor;
+  align-items: center;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
   padding: 3px var(--space-2);
   white-space: nowrap;
+}
+/* A stamp says something, a button does something: the stamp has a dot and no outline. */
+:is(.ui-status-badge, .task-status, .document-status, .report-state-pill, .workspace-form-state):not(:has(svg), :empty)::before {
+  background: currentcolor;
+  border-radius: var(--radius-pill);
+  content: "";
+  display: inline-block;
+  height: 7px;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+  width: 7px;
 }
 .form-auto-tag, .signature-field-badge, .workspace-code-chip { border-radius: var(--radius-control); }
 
@@ -1942,12 +1962,12 @@ input, textarea { caret-color: var(--signal-dark); }
 /* A finger that starts on the sheet still scrolls the page. */
 .drawing-location-inline .drawing-canvas-surface { touch-action: pan-y; }
 
-/* Chips are cut like the other controls. A pill is left to the sidebar count and the dots. */
+/* A choice is round, an action is square: the shape says whether a tap chooses or does something. */
 .choice-tiles--chips.choice-tiles--chips .choice-tile,
 .action-type-chips.action-type-chips > button,
 .day-overview-recent.day-overview-recent button,
 .building-multi-options.building-multi-options label,
-.workforce-buildings.workforce-buildings button { border-radius: var(--radius-control); }
+.workforce-buildings.workforce-buildings button { border-radius: var(--radius-pill); }
 
 /* "Auto" says where a value comes from. Eight grey pills in a row said it louder than the value. */
 .form-auto-bar .form-auto-tag { background: transparent; color: var(--ink-600); padding: 0; }
@@ -1979,7 +1999,7 @@ input, textarea { caret-color: var(--signal-dark); }
 
 /* A draft is not done: its stamp is ink. Green waits for what is approved or saved. */
 .workspace-section-controls--form > .workspace-form-state,
-.report-state-pill.report-state-pill.draft { background: var(--ink-50); border: 1px solid var(--ink-500); border-radius: var(--radius-control); color: var(--ink-800); }
+.report-state-pill.report-state-pill.draft { align-self: center; background: var(--ink-100); border: 1px solid transparent; border-radius: var(--radius-control); color: var(--ink-800); }
 
 .building-selection-grid + .optional-text-entry { margin-block-start: var(--space-4); }
 
@@ -2025,3 +2045,57 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .chart-rows__bar i[data-late] { background: var(--red); }
 .chart-rows small { color: var(--muted); font-size: var(--text-sm); }
 .chart-rows small b { color: var(--red); }
+
+/* ---- One frame 24-12-2026: every page starts on the same two edges, under the same kind of title ---- */
+.action-center-hero.action-center-hero,
+.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) { border-block-end: 2px solid var(--ink-900); border-radius: 0; padding: 0 0 var(--space-3); }
+/* Supervision's view of a portal stands in the page, which already has its margins. */
+.main-content .portal-shell { min-height: 0; }
+.main-content .portal-main { max-width: none; padding: 0; }
+/* Issues and NCR stood in a second white sheet around their cards; no form does now. */
+.operation-form.wide.sectioned-record-form:has(.form-auto-bar) { background: transparent; border-color: transparent; }
+/* What the system filled in reads from the left, with "Auto" directly behind its name. */
+.form-auto-bar-item,
+.form-auto-bar-item .form-auto-correct { text-align: start; }
+.form-auto-bar-item > small { display: block; }
+.form-auto-bar-item .form-auto-tag::before { content: "\00a0 "; }
+/* The number of a tile stands on the line of its name. */
+.workspace-launcher-grid .workspace-launcher-tile .workspace-launcher-count.workspace-launcher-count { align-self: center; line-height: 1; }
+/* Which buildings a document covers is a fact, not a warning. */
+.controlled-document-badge.controlled-document-badge { background: var(--ink-50); border: 1px solid var(--ink-300); border-radius: var(--radius-control); color: var(--ink-800); }
+/* The bar at the foot of a form: room at its ends, and on a phone from edge to edge. */
+.record-form-actions.record-form-actions { padding-inline: var(--space-4); }
+@media (max-width: 640px) {
+  .operation-form.wide.sectioned-record-form:has(.form-auto-bar) { overflow: visible; }
+  .ui-page-header > .document-register-search.document-register-search { flex: 0 0 auto; }
+  .sectioned-record-form :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) {
+    --to-edge: calc(var(--page-pad-x) + var(--space-6) + 1px);
+    margin-inline: calc(-1 * var(--to-edge));
+    padding-inline: var(--to-edge);
+  }
+}
+/* Title first, the project under it, and the search box at the far end: the same head on every page. */
+.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module { border: 0; padding: 0; }
+.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module > span { grid-row: 2; }
+.ui-page-header > .document-register-search { flex: 0 1 420px; }
+/* The module tiles of Records & Photos stand on the same edges as those of the Workspace. */
+.records-folders.ui-panel { border: 0; padding: 0; }
+.records-archive > .section-nav { margin-bottom: 0; }
+/* Follow-up per form: its rows of choices need the room the logbooks have. */
+.auto-actions { display: grid; gap: var(--space-4); }
+.auto-action-views { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* The connection is a state, so it is a stamp like every other state. */
+.connectivity-pill.connectivity-pill { background: transparent; border: 1px solid currentcolor; border-radius: var(--radius-control); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0; padding: 3px var(--space-2); text-transform: none; }
+.record-sync-chip.record-sync-chip:not(.offline) { background: transparent; }
+
+/* The loading and error screens are centred: the logo and the language stand above their text. */
+.access-card.state-card .setup-top { align-items: center; }
+/* A record number is set in the same type as the text around it, with figures of one width. */
+:is(.ui-list-row__code, .ui-page-header__code, .workspace-code-chip, .project-code) { font-variant-numeric: tabular-nums; }
+
+/* A heading with an icon is one line, wherever it stands. */
+.operation-form-heading h2 { align-items: center; display: flex; gap: var(--space-2); }
+/* The registers under the project information are panels like the one above them. */
+.company-register, .purchase-order-register { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); margin-top: var(--space-4); padding: var(--space-4) var(--space-5); }
+/* The way in or out of a register stands under its field, on the left. */
+:is(.spec-record, .spec-record-search) > .ui-button { justify-self: start; }

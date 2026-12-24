@@ -61,10 +61,8 @@
   text-align: left;
 }
 
-.drawing-file-list > button:hover,
-.drawing-file-list > button.active {
-  background: var(--ink-50);
-}
+.drawing-file-list > button:hover { background: var(--ink-50); }
+.drawing-file-list > button.active { background: var(--signal-soft); }
 
 .drawing-file-list strong,
 .drawing-file-list small {
@@ -129,11 +127,11 @@
   padding: 7px 10px;
 }
 
-.drawing-markup-toolbar > button:hover,
+.drawing-markup-toolbar > button:hover { border-color: var(--ink-500); }
 .drawing-markup-toolbar > button.active {
-  background: var(--green-soft);
-  border-color: var(--ink-500);
-  color: var(--primary-dark);
+  background: var(--signal-soft);
+  border-color: var(--signal);
+  color: var(--signal-dark);
 }
 
 .drawing-stroke-control,
@@ -314,8 +312,8 @@ button.drawing-pin {
 }
 
 .drawing-spot-modes button.active {
-  background: var(--accent-soft, var(--blue-soft));
-  color: var(--accent-strong, var(--blue));
+  background: var(--signal-soft);
+  color: var(--signal-dark);
 }
 
 /* The backlog: records in this building that do not stand on any drawing yet. */
@@ -463,7 +461,6 @@ button.drawing-pin {
   font-weight: var(--weight-bold);
   letter-spacing: .04em;
   padding: var(--space-2) 11px;
-  text-transform: uppercase;
 }
 
 .boq-preview > div {
@@ -896,7 +893,6 @@ textarea:focus-visible {
   font-weight: var(--weight-bold);
   line-height: 1;
   letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 
 .context-shell {
@@ -1035,7 +1031,7 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--ink-50);
   color: var(--ink-600);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: inherit;
   font-size: var(--text-xs);
 }
 

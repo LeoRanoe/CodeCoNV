@@ -22,7 +22,6 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   letter-spacing: .09em;
-  text-transform: uppercase;
 }
 
 .workspace-launcher-toolbar h2 {
@@ -407,7 +406,7 @@
 }
 
 .document-preview-modal > header > div:last-child { align-items: center; display: flex; gap: var(--space-2); }
-.document-preview-modal header span { color: var(--teal); display: block; font-size: var(--text-xs); font-weight: var(--weight-bold); text-transform: uppercase; }
+.document-preview-modal header span { color: var(--teal); display: block; font-size: var(--text-xs); font-weight: var(--weight-bold); }
 .document-preview-modal h3 { color: var(--ink-900); font-size: var(--text-xs); margin: 3px 0 0; }
 .document-preview-modal iframe { background: var(--ink-50); border: 0; height: 100%; width: 100%; }
 .document-preview-body { display: grid; grid-template-columns: minmax(0, 1fr) 270px; min-height: 0; }

@@ -62,7 +62,7 @@ function AskWindow({ question, answer }: { question: Question; answer: (values: 
             </form>
           ) : null}
           <footer className="modal-actions">
-            <button className="ui-button ui-button--secondary ui-button--md" type="button" data-autofocus={question.fields.length ? undefined : ""} onClick={() => answer(null)}>{text("Cancel", "Annuleren")}</button>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" data-autofocus={question.fields.length ? undefined : ""} onClick={() => answer(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
             <button className={`ui-button ${question.danger ? "ui-button--danger" : "ui-button--primary"} ui-button--md`} type="button" disabled={missing.length > 0} onClick={send}>{question.action}</button>
           </footer>
         </section>

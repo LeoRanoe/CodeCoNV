@@ -20,7 +20,7 @@ body { background: var(--canvas); color: var(--text); }
 .ui-button--primary:not(:disabled):hover { border-color: var(--signal-dark); }
 .ui-button--secondary { border-color: var(--ink-500); border-width: 1px; }
 .ui-button--secondary:hover { background: var(--ink-50); border-color: var(--ink-700); }
-.ui-button--quiet:hover { background: var(--ink-100); }
+.ui-button--quiet:hover { background: var(--ink-200); }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 select,
@@ -549,8 +549,9 @@ input[type="radio"] { accent-color: var(--green); }
 .context-brand .company-logo-context { color: var(--ink-700); font-size: var(--text-sm); letter-spacing: 0; text-transform: none; }
 .context-heading h1 { color: var(--ink-950); font-weight: var(--weight-bold); letter-spacing: -.015em; }
 .data-mode-notice { border-color: var(--line); border-radius: var(--radius-md); font-size: var(--text-sm); }
-.data-mode-notice.connected { background: var(--green-soft); border-color: var(--line); color: var(--green); }
-.portfolio-cta { border-radius: var(--radius-sm); }
+/* "Online" is the normal state: a quiet line. Offline keeps its box. */
+.data-mode-notice.connected { background: transparent; border-color: transparent; color: var(--ink-700); padding-inline: 0; }
+.data-mode-notice.connected svg { color: var(--green); }
 .project-selection-grid { border-color: var(--line); }
 .project-selection-grid .project-selection-card { border-color: var(--ink-200); }
 .project-selection-grid .project-selection-card:hover { background: var(--ink-025); }

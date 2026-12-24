@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, Save } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
@@ -103,7 +104,7 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
         <label className="form-field"><span>{text("Rate date", "Koersdatum")}</span><input type="date" value={settings.fx?.date ?? ""} onChange={(event) => set({ fx: { ...(settings.fx ?? {}), date: event.target.value } })} /></label>
         <label className="form-field"><span>{text("Milestones (name | planned | achieved, one per line)", "Mijlpalen (naam | gepland | behaald, één per regel)")}</span><textarea rows={3} value={(settings.milestones ?? []).map((item) => [item.name, item.planned_date ?? "", item.achieved_date ?? ""].join(" | ")).join("\n")} onChange={(event) => set({ milestones: event.target.value.split("\n").map((line) => line.split("|").map((part) => part.trim())).filter(([name]) => name).map(([name, planned, achieved]) => ({ name, planned_date: planned || undefined, achieved_date: achieved || undefined })) })} /></label>
       </div>
-      <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => void saveSettings()} data-report-settings-save>{text("Save report settings", "Rapportinstellingen opslaan")}</button>
+      <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => void saveSettings()} data-report-settings-save><Save size={15} aria-hidden="true" /> {text("Save report settings", "Rapportinstellingen opslaan")}</button>
       <h3>{text("Sentence library", "Zinnenbibliotheek")}</h3>
       <input type="search" placeholder={text("Filter by code, e.g. W01", "Filter op code, bv. W01")} value={filter} onChange={(event) => setFilter(event.target.value.toUpperCase())} aria-label={text("Filter sentences", "Zinnen filteren")} />
       <div className="report-sentence-library" data-report-sentences>
@@ -113,8 +114,8 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
             <textarea rows={2} value={variant.text} onChange={(event) => update(index, { text: event.target.value })} aria-label={`${variant.code}${variant.letter}`} />
             <label><input type="checkbox" checked={variant.active} onChange={(event) => update(index, { active: event.target.checked })} /> {text("active", "actief")}</label>
             <span className="form-helper">{variant.own ? text(`project version ${variant.revision}`, `projectversie ${variant.revision}`) : text("start set", "startset")}</span>
-            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void saveVariant(variant)}>{text("Save", "Opslaan")}</button>
-            {variant.letter === variants.filter((item) => item.code === variant.code).at(-1)?.letter ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => addVariant(variant.code)}>{text("Add variant", "Variant toevoegen")}</button> : null}
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void saveVariant(variant)}><Save size={15} aria-hidden="true" /> {text("Save", "Opslaan")}</button>
+            {variant.letter === variants.filter((item) => item.code === variant.code).at(-1)?.letter ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => addVariant(variant.code)}><Plus size={15} aria-hidden="true" /> {text("Add variant", "Variant toevoegen")}</button> : null}
           </div>
         ) : null)}
       </div>

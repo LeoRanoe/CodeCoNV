@@ -2,7 +2,7 @@
 
 import { LocationDetailContext, LocationDrawingSinkContext, LocationGridSinkContext } from "@/app/forms/location-block";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Check, Lock, Plus, X } from "lucide-react";
+import { Check, Lock, Plus, X, BookOpenCheck, Trash2 } from "lucide-react";
 import {
   activityGuide,
   activityTechnicalPrompts,
@@ -732,7 +732,7 @@ function RecordPicker({ id, field, label, hint, number, reference, activity, onC
       <div className="form-field spec-field spec-record" data-spec-field={field.key}>
         <label htmlFor={id}>{label}</label>
         <input id={id} value={number} maxLength={120} disabled={disabled} placeholder={text("Reference not in the register", "Referentie die niet in het register staat")} onChange={(event) => onChange(event.target.value, "")} />
-        <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={disabled} onClick={() => { setTyping(false); onChange("", ""); }}>{text("Choose from the register", "Kies uit het register")}</button>
+        <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={disabled} onClick={() => { setTyping(false); onChange("", ""); }}><BookOpenCheck size={15} aria-hidden="true" /> {text("Choose from the register", "Kies uit het register")}</button>
         {hint ? <p className="form-helper">{hint}</p> : null}
       </div>
     );
@@ -825,7 +825,7 @@ function DocumentRevisionPicker({ id, field, label, hint, reference, revisionRef
               <option key={revision.id} value={revision.id}>{revisionReferenceText(document, revision)} · {document!.title} · {text(statusMeta(revision.review_status).en, statusMeta(revision.review_status).nl)}</option>
             ))}
           </select>
-          <button type="button" className="ui-button ui-button--quiet ui-button--sm" disabled={disabled} onClick={() => setTyping(true)}>{text("Not in the register", "Niet in het register")}</button>
+          <button type="button" className="ui-button ui-button--quiet ui-button--sm" disabled={disabled} onClick={() => setTyping(true)}><Plus size={15} aria-hidden="true" /> {text("Not in the register", "Niet in het register")}</button>
         </div>
       )}
       {hint ? <p className="form-helper">{hint}</p> : null}
@@ -1009,7 +1009,7 @@ function SpecRows({ id, field, values, set, text, language, disabled, directory 
             </div>
             {row.action_id ? <p className="form-helper">{text("Action record created.", "Actie aangemaakt.")}</p> : null}
             {!field.rowsFrom && shown.length > 1 && !row.action_id ? (
-              <button type="button" className="ui-button ui-button--ghost ui-button--sm" onClick={() => write(shown.filter((_, item) => item !== index))}><X size={14} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
+              <button type="button" className="ui-button ui-button--danger ui-button--sm" onClick={() => write(shown.filter((_, item) => item !== index))}><Trash2 size={14} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
             ) : null}
           </li>
         ))}

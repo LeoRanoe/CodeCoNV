@@ -1,6 +1,6 @@
 "use client";
 
-import { Eraser, PenLine, Undo2, X } from "lucide-react";
+import { Eraser, PenLine, Undo2, X, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { strokeLayout, strokePoint } from "@/lib/images/stroke-layout.mjs";
 import { useLanguage } from "@/lib/i18n";
@@ -194,8 +194,8 @@ export function SketchPad({ close, save }: { close: () => void; save: (file: Fil
 
         {error ? <p className="field-error" role="alert">{error}</p> : null}
         <footer className="modal-actions">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
-          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={empty || busy} onClick={useSketch}>{text("Add the sketch", "Voeg de schets toe")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={empty || busy} onClick={useSketch}><Plus size={15} aria-hidden="true" /> {text("Add the sketch", "Voeg de schets toe")}</button>
         </footer>
       </section>
     </div>

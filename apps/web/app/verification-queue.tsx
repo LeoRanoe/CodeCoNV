@@ -98,6 +98,7 @@ export function RecordVerifications({ client, projectId, recordType, recordId }:
 export function VerificationWorkspace({
   client,
   projectId,
+  projectName,
   data,
   actions,
   buildings,
@@ -108,6 +109,7 @@ export function VerificationWorkspace({
 }: {
   client: SupabaseClient;
   projectId: string;
+  projectName: string;
   data: OperationSnapshot;
   actions: Array<{ id: string; title: string; action_number: string; status: string; due_at: string | null; source_type?: string | null; source_id?: string | null }>;
   buildings: Array<{ id: string; name: string }>;
@@ -224,12 +226,12 @@ export function VerificationWorkspace({
       <>
         <div className="rapid-entries">
           <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("pending")}>
-            <strong>{text("Work to verify", "Te verifiëren werk")}<ArrowRight size={16} aria-hidden="true" /></strong>
+            <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Te verifiëren werk")}<ArrowRight size={16} aria-hidden="true" /></strong>
             <span>{text("Completed work, NCR corrections and contractor evidence waiting for you. Open an item, record the result and add a photo or comment.", "Afgerond werk, NCR-correcties en bewijs van de aannemer die op jou wachten. Open een item, leg het resultaat vast en voeg een foto of opmerking toe.")}</span>
             <small>{queue.all.length} {text("waiting", "wachten")}</small>
           </button>
           <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("compliance")}>
-            <strong>{text("Start spec compliance check", "Bestekcontrole starten")}<ArrowRight size={16} aria-hidden="true" /></strong>
+            <strong><ClipboardCheck size={20} aria-hidden="true" /> {text("Start spec compliance check", "Bestekcontrole starten")}<ArrowRight size={16} aria-hidden="true" /></strong>
             <span>{text("Formally compare a submittal, delivery or inspection with the specification, then sign the result.", "Vergelijk een inzending, levering of inspectie formeel met het bestek en onderteken het resultaat.")}</span>
             <small>{text("3 steps: source, compare, sign", "3 stappen: bron, vergelijken, ondertekenen")}</small>
           </button>
@@ -253,7 +255,7 @@ export function VerificationWorkspace({
   return (
     <section className="verification-workspace">
       {/* The source check carries its own "Rapid Verify" heading. */}
-      <header className="secondary-header ui-page-header">{section !== "specs" ? <div><h1>Rapid Verify</h1></div> : null}
+      <header className="secondary-header ui-page-header">{section !== "specs" ? <div><h1>Rapid Verify</h1><p>{projectName}</p></div> : null}
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
       <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
@@ -444,7 +446,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
         </section>
         {error ? <p className="field-warning" role="alert">{error}</p> : null}
         <div className="portal-response-actions">
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <History size={15} />} {text("Record verification", "Verificatie vastleggen")}</button>
         </div>
       </aside>

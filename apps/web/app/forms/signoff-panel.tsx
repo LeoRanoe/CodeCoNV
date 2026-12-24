@@ -1,5 +1,6 @@
 "use client";
 
+import { PenLine } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
@@ -330,6 +331,7 @@ export function SignoffPanel({
           {action === "acknowledge" && !external ? <p className="form-helper">{text("Acknowledging confirms receipt only; it is not acceptance of quality, cost, time or liability.", "Bevestigen is alleen ontvangst; het is geen acceptatie van kwaliteit, kosten, tijd of aansprakelijkheid.")}</p> : null}
           <div className="record-form-actions">
             <button type="button" className="ui-button ui-button--primary ui-button--md" disabled={!ready || busy} onClick={submit}>
+              <PenLine size={15} aria-hidden="true" />
               {chosen ? word(signoffActionLabels[chosen.action]) : text("Record action", "Actie vastleggen")}
             </button>
           </div>

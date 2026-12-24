@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
   Upload,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -249,10 +250,10 @@ export function ProjectDocumentsHome({
   return (
     <section className="project-documents">
       <div className="project-documents-summary">
-        <div><h2>{text("Project document center", "Projectdocumentencentrum")}</h2><p>{text("Controlled project information", "Beheerde projectinformatie")}</p></div>
+        <div><h2>{text("Project document center", "Projectdocumentencentrum")}</h2></div>
         <div className="project-documents-actions">
           {canManageFiles ? <button className={`ui-button ui-button--secondary ui-button--md${intakeOpen ? " active" : ""}`} type="button" aria-expanded={intakeOpen} aria-controls="project-document-upload" onClick={() => setIntakeOpen((open) => !open)}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button> : null}
-          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New controlled record", "Nieuw beheerde registratie")}</button> : null}
+          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New formal document", "Nieuw formeel document")}</button> : null}
         </div>
       </div>
 
@@ -327,7 +328,7 @@ export function ProjectDocumentsHome({
             <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{text("No documents in this category yet", "Nog geen documenten in deze categorie")}</strong></div><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={view === "drawings" || view === "renders" ? openFiles : createDocument}><Plus size={14} /> {text("Add first item", "Voeg eerste item toe")}</button></div>
           )}
         </div>
-        {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}>{text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
+        {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
         {items.length ? <button className="project-document-footer" type="button" onClick={openCurrent}>{text("Open the document and its approval", "Open het document en de goedkeuring")} <ArrowRight size={14} /></button> : null}
       </div>
       )}
@@ -340,7 +341,7 @@ export function ProjectDocumentsHome({
             <div className="document-link-panel">
               <h4>{text("Link without copying", "Koppel zonder te kopiëren")}</h4>
               <label className="form-field"><span>{text("Folder", "Map")}</span><select value={linkFolderId} onChange={(event) => setLinkFolderId(event.target.value)}><option value="">{text("Keep current folder", "Huidige map behouden")}</option>{folders.map((folder) => <option value={folder.id} key={folder.id}>{folder.name}</option>)}</select></label>
-              <label className="form-field"><span>{text("Controlled record", "Beheerde registratie")}</span><select value={linkRecordId} onChange={(event) => setLinkRecordId(event.target.value)}><option value="">{text("No extra record link", "Geen extra registratiekoppeling")}</option>{controlled.map((record) => <option value={record.id} key={record.id}>{record.entry_number} · {record.title}</option>)}</select></label>
+              <label className="form-field"><span>{text("Linked record", "Gekoppeld record")}</span><select value={linkRecordId} onChange={(event) => setLinkRecordId(event.target.value)}><option value="">{text("No extra record link", "Geen extra registratiekoppeling")}</option>{controlled.map((record) => <option value={record.id} key={record.id}>{record.entry_number} · {record.title}</option>)}</select></label>
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (!linkFolderId && !linkRecordId)} onClick={() => void connectPreviewFile()}><Link2 size={15} /> {text("Apply links", "Koppelingen toepassen")}</button>
             </div>
           </div>

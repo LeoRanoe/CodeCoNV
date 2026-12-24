@@ -97,7 +97,6 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .checklist-question small {
@@ -224,7 +223,6 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .record-severity {
@@ -671,7 +669,6 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .readiness-summary-copy strong {
@@ -764,7 +761,6 @@
   color: var(--ink-600);
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
-  text-transform: uppercase;
 }
 
 .readiness-item-controls {

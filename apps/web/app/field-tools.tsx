@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Calculator, CheckCircle2, NotebookPen, Pencil, Save, ShieldCheck } from "lucide-react";
+import { Calculator, CheckCircle2, NotebookPen, Pencil, Save, ShieldCheck, Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { AgreementSignatureFields, agreementSignatureDetails, emptyAgreementSignature } from "@/app/agreement-signature";
@@ -175,7 +175,7 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
         status={editingNoteId ? text("Editing", "Bewerken") : text("New", "Nieuw")}
         busy={busy}
         className="field-tool-card note-tool-card"
-        headerAside={editingNoteId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setNote({ ...emptyNote }); setAgreement({ ...emptyAgreementSignature }); setDictated(false); setNoteSignature(null); setNoteLocationNodeId(""); setEditingNoteId(""); }}>{text("New note", "Nieuwe notitie")}</button> : null}
+        headerAside={editingNoteId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setNote({ ...emptyNote }); setAgreement({ ...emptyAgreementSignature }); setDictated(false); setNoteSignature(null); setNoteLocationNodeId(""); setEditingNoteId(""); }}><Plus size={15} aria-hidden="true" /> {text("New note", "Nieuwe notitie")}</button> : null}
       >
         <RecordFormSection number={1} title={text("Context and subject", "Context en onderwerp")}>
         <RecordBuildingsField id="note-buildings" buildings={buildings} value={noteBuildingIds} onChange={(next) => { setNoteBuildingIds(next); setNoteBuildingId(next[0] ?? noteBuildingId); setNoteLocationNodeId(""); }} />
@@ -191,7 +191,6 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
             <label className="form-field"><span>{text("Agreement status", "Status afspraak")}</span><select value={note.status} onChange={(event) => setNote({ ...note, status: event.target.value })}><option value="agreed">{text("Agreed", "Afgesproken")}</option><option value="open">{text("Open for confirmation", "Open voor bevestiging")}</option><option value="in_progress">{text("In progress", "In uitvoering")}</option><option value="completed">{text("Completed", "Afgerond")}</option></select></label>
           </div>
           <AgreementSignatureFields options={agreementPartyOptions} value={agreement} onChange={setAgreement} />
-          <div className="operation-alert"><CheckCircle2 size={17} /><div><strong>{text("Traceable agreement", "Traceerbare afspraak")}</strong></div></div>
         </div> : null}
         <label className="form-field"><span>{text("Text", "Tekst")}</span><textarea rows={7} value={note.body} onChange={(event) => setNote({ ...note, body: event.target.value })} /><DictateButton onText={(transcript) => { setNote((current) => ({ ...current, body: appendDictation(current.body, transcript) })); setDictated(true); }} /></label>
         {note.type !== "agreement" && editingNoteId ? <RecordSignatureField value={noteSignature} onChange={setNoteSignature} nameSuggestion={currentUserName} declaration={text("I confirm that this note reflects what I recorded on site.", "Ik bevestig dat deze notitie weergeeft wat ik op de bouwplaats heb vastgelegd.")} /> : null}

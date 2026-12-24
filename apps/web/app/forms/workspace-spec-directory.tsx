@@ -11,6 +11,7 @@ import type { SpecFormKey } from "@/lib/forms/spec-forms";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { buildRecordDirectory, recordKindTabs } from "@/lib/records/record-directory.mjs";
 import { markerReadings as readingsOf } from "@/lib/forms/technical-calc.mjs";
+import { roleName } from "@/lib/role-names";
 import { loadProjectPeople, type OperationSnapshot } from "@/lib/supabase/operations";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import type { SpecDocument, SpecRevision } from "@/app/forms/spec-directory";
@@ -68,10 +69,10 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
   const refreshDocuments = useCallback(() => { void refetchDocuments(); }, [refetchDocuments]);
   const people = useMemo(() => {
     const listed = peopleQuery.data ?? [];
-    if (listed.length) return listed;
+    if (listed.length) return listed.map((person) => ({ ...person, role: roleName(person.role, language) }));
     // A database without the people function still offers the company staff it knows.
     return companyEmployees.map((member) => ({ id: member.userId, name: member.displayName?.trim() || member.email, role: member.projectRoles.find((role) => role.projectId === projectId)?.roleName ?? "" }));
-  }, [companyEmployees, peopleQuery.data, projectId]);
+  }, [companyEmployees, language, peopleQuery.data, projectId]);
   const records = useMemo(() => buildRecordDirectory({ ...snapshot, buildings })
     .filter((entry) => ["finding", "ncr", "hse", "inspection", "register"].includes(entry.kind) && entry.code)
     .map((entry) => ({ id: entry.id, kind: entry.kind, registerType: entry.kind === "register" ? entry.subtitle : undefined, code: entry.code, title: entry.title, linkSpec: entry.linkSpec, linkedRefs: entry.linkedRefs, partyId: entry.partyId ?? null })), [buildings, snapshot]);

@@ -49,7 +49,6 @@
   font-weight: var(--weight-bold);
   grid-column: 1;
   letter-spacing: .06em;
-  text-transform: uppercase;
 }
 
 .workspace-current-module > h1 {

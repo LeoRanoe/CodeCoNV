@@ -27,6 +27,9 @@ import {
   ShieldCheck,
   ZoomIn,
   ZoomOut,
+  Trash2,
+  X,
+  RefreshCw,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BuildingChoiceField, BuildingMultiPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
@@ -675,7 +678,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
           ) : null}
           {captureForm.type === "panorama"
             ? <label className="form-field"><span>{text("360° image · every 360° camera export · JPEG, PNG, WebP or Insta360 .insp", "360°-beeld · elke 360°-camera-export · JPEG, PNG, WebP of Insta360 .insp")}</span><input type="file" accept={`image/jpeg,image/png,image/webp,${panoramaFileExtensions.join(",")}`} onChange={(event) => stageImage(event.currentTarget.files?.[0] ?? null, "panorama")} /></label>
-            : <div className="visual-review-actions"><button className="ui-button ui-button--secondary ui-button--md visual-retake-button" type="button" onClick={() => { cameraInputRef.current?.click(); }}><Camera size={16} /> {text("Retake photo", "Foto opnieuw maken")}</button><button className="ui-button ui-button--secondary ui-button--md visual-discard-button" type="button" onClick={discardCapture}>{text("Discard photo", "Foto verwijderen")}</button></div>}
+            : <div className="visual-review-actions"><button className="ui-button ui-button--secondary ui-button--md visual-retake-button" type="button" onClick={() => { cameraInputRef.current?.click(); }}><Camera size={16} /> {text("Retake photo", "Foto opnieuw maken")}</button><button className="ui-button ui-button--danger ui-button--md visual-discard-button" type="button" onClick={discardCapture}><Trash2 size={15} aria-hidden="true" /> {text("Discard photo", "Foto verwijderen")}</button></div>}
 
           {/* One text box, in the supervisor's own words. Everything else on this form is
               either a tap or something the app fills in by itself. */}
@@ -845,7 +848,7 @@ function PhotoAnnotationViewer({ imageUrl, title, annotations, pendingPoint, onP
     const point = normalizedImagePoint(clientX, clientY, bounds);
     onPoint({ mode: "photo", xRatio: point.x, yRatio: point.y });
   };
-  if (imageFailed) return <div className="visual-load-state error"><AlertTriangle size={21} /> {text("The secured photo could not be displayed. Reload the image and try again.", "De beveiligde foto kon niet worden weergegeven. Laad het beeld opnieuw en probeer nogmaals.")}</div>;
+  if (imageFailed) return <div className="visual-load-state error"><AlertTriangle size={21} /> {text("The photo could not be displayed. Reload the image and try again.", "De foto kon niet worden weergegeven. Laad het beeld opnieuw en probeer nogmaals.")}</div>;
   return (
     <div className="photo-annotation-stage">
       <div className="photo-annotation-canvas" role="button" tabIndex={0} aria-label={text("Photo. Click to mark an issue.", "Foto. Klik om een probleem te markeren.")} onClick={(event) => placeFromPointer(event.clientX, event.clientY, event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPoint({ mode: "photo", xRatio: 0.5, yRatio: 0.5 }); } }}>
@@ -1091,7 +1094,7 @@ export function PanoramaViewer({ imageUrl, annotations, pendingPoint, focusAnnot
   return <div className="panorama-stage" data-viewer-state={viewerState}>
     <div className="panorama-viewer" ref={containerRef} />
     {viewerState === "loading" ? <div className="panorama-status"><Loader2 className="spin" size={22} /> {text("Opening interactive 360° image…", "Interactief 360°-beeld openen…")}</div> : null}
-    {viewerState === "error" ? <div className="panorama-status error"><AlertTriangle size={22} /><span>{text("The 360° viewer could not start on this device.", "De 360°-viewer kon niet starten op dit apparaat.")}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>{text("Try again", "Opnieuw proberen")}</button></div> : null}
+    {viewerState === "error" ? <div className="panorama-status error"><AlertTriangle size={22} /><span>{text("The 360° viewer could not start on this device.", "De 360°-viewer kon niet starten op dit apparaat.")}</span><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setRetry((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button></div> : null}
     {viewerState === "ready" ? (
       <>
         <span className="panorama-heading" aria-live="off"><Compass size={13} /> {heading}° · {text("zoom", "zoom")} {zoomLevel}%</span>
@@ -1120,7 +1123,7 @@ function CaptureDetails({ capture, file, client }: { capture: VisualCapture; fil
   const capturedAt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(capture.captured_at));
   const run = (operation: Promise<unknown>) => {
     setFailed("");
-    void operation.catch(() => setFailed(text("The secured file could not be opened. Check the connection and try again.", "Het beveiligde bestand kon niet worden geopend. Controleer de verbinding en probeer opnieuw.")));
+    void operation.catch(() => setFailed(text("The file could not be opened. Check the connection and try again.", "Het bestand kon niet worden geopend. Controleer de verbinding en probeer opnieuw.")));
   };
   return (
     <section className="capture-details" aria-label={text("Details of this image", "Details van dit beeld")}>
@@ -1245,12 +1248,12 @@ function IssueForm({ point, capture, issue, setIssue, findings, annotations, exi
           onChange={setSignature}
         />
       )}
-      <div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={cancel}>{text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || issue.title.trim().length < 3 || issue.description.trim().length < 3} onClick={save}><AlertTriangle size={15} /> {existingFinding ? text("Link pointer to issue", "Koppel pointer aan issue") : text("Create finding", "Bevinding maken")}</button></div>
+      <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={cancel}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || issue.title.trim().length < 3 || issue.description.trim().length < 3} onClick={save}><AlertTriangle size={15} /> {existingFinding ? text("Link pointer to issue", "Koppel pointer aan issue") : text("Create finding", "Bevinding maken")}</button></div>
     </div>
   );
 }
 
 function AnnotationDetails({ annotation, finding }: { annotation: VisualAnnotation; finding: Finding }) {
   const { locale, text } = useLanguage();
-  return <div className="visual-annotation-details"><span className={`visual-severity-line ${annotation.severity}`} /><span className="record-number">{finding.finding_number} · {annotation.severity}</span><h2>{annotation.title}</h2><p>{annotation.description}</p><dl><div><dt>{text("Finding status", "Status bevinding")}</dt><dd>{statusText(finding.status, text)}</dd></div><div><dt>{text("Exact position", "Exacte positie")}</dt><dd>{annotation.coordinate_mode === "photo" ? `X ${Math.round(Number(annotation.x_ratio) * 100)}% · Y ${Math.round(Number(annotation.y_ratio) * 100)}%` : `${degrees(Number(annotation.yaw))} · ${degrees(Number(annotation.pitch))}`}</dd></div><div><dt>{text("Due", "Deadline")}</dt><dd>{finding.due_at ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(finding.due_at)) : "—"}</dd></div></dl><div className="operation-alert"><ShieldCheck size={18} /><div><strong>{text("Traceable link", "Traceerbare koppeling")}</strong></div></div></div>;
+  return <div className="visual-annotation-details"><span className={`visual-severity-line ${annotation.severity}`} /><span className="record-number">{finding.finding_number} · {annotation.severity}</span><h2>{annotation.title}</h2><p>{annotation.description}</p><dl><div><dt>{text("Finding status", "Status bevinding")}</dt><dd>{statusText(finding.status, text)}</dd></div><div><dt>{text("Exact position", "Exacte positie")}</dt><dd>{annotation.coordinate_mode === "photo" ? `X ${Math.round(Number(annotation.x_ratio) * 100)}% · Y ${Math.round(Number(annotation.y_ratio) * 100)}%` : `${degrees(Number(annotation.yaw))} · ${degrees(Number(annotation.pitch))}`}</dd></div><div><dt>{text("Due", "Deadline")}</dt><dd>{finding.due_at ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(finding.due_at)) : "—"}</dd></div></dl></div>;
 }

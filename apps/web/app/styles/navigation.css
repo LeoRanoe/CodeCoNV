@@ -202,7 +202,7 @@
   padding: var(--space-2) var(--space-3);
 }
 .draft-notice--restored svg { color: var(--ink-700); }
-.draft-notice .text-link { margin-inline-start: auto; min-height: var(--control-h-md); }
+.draft-notice .ui-button { margin-inline-start: auto; }
 
 /* Keyboard users jump past the sidebar to the content; the link shows only while it has focus. */
 .skip-link {

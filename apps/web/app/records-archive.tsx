@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, ChevronDown } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
@@ -84,9 +84,10 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
  * produced: submitted forms with their filters, the photo library, attachments, and one
  * record history across sign-offs, portal rounds, document revisions and verifications.
  */
-export function RecordsArchive({ client, projectId, data, buildings, photoLibrary, attachments, openRecord }: {
+export function RecordsArchive({ client, projectId, data, projectName, buildings, photoLibrary, attachments, openRecord }: {
   client: SupabaseClient;
   projectId: string;
+  projectName: string;
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
   photoLibrary: ReactNode;
@@ -225,7 +226,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
           </div>
         ) : <p className="record-list-empty">{text("No history yet.", "Nog geen historie.")}</p>}
         {historyQuery.data?.more && !historyQuery.isFetching ? (
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setHistoryDepth((depth) => depth + 300)}>{text("Load older history", "Oudere historie laden")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setHistoryDepth((depth) => depth + 300)}><ChevronDown size={15} aria-hidden="true" /> {text("Load older history", "Oudere historie laden")}</button>
         ) : null}
       </section>
     );
@@ -246,7 +247,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
             );
           })}
         </div>
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => setFolder("*")}>{text("All records", "Alle registraties")} ({directory.length})</button>
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => setFolder("*")}><ArrowLeft size={15} aria-hidden="true" /> {text("All records", "Alle registraties")} ({directory.length})</button>
       </section>
     );  } else {
     body = (
@@ -294,10 +295,10 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
           </div>
         ) : <p className="record-list-empty">{text("No record matches this selection.", "Geen registratie voldoet aan deze selectie.")}</p>}
         {fromServer && archiveQuery.hasNextPage ? (
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={archiveQuery.isFetchingNextPage} onClick={() => void archiveQuery.fetchNextPage()}>{text(`Show ${Math.min(pageSize, total - listed.length)} more`, `Toon ${Math.min(pageSize, total - listed.length)} meer`)}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={archiveQuery.isFetchingNextPage} onClick={() => void archiveQuery.fetchNextPage()}><ChevronDown size={15} aria-hidden="true" /> {text(`Show ${Math.min(pageSize, total - listed.length)} more`, `Toon ${Math.min(pageSize, total - listed.length)} meer`)}</button>
         ) : null}
         {!fromServer && results.length > shown ? (
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShown((count) => count + pageSize)}>{text(`Show ${Math.min(pageSize, results.length - shown)} more`, `Toon ${Math.min(pageSize, results.length - shown)} meer`)}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShown((count) => count + pageSize)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show ${Math.min(pageSize, results.length - shown)} more`, `Toon ${Math.min(pageSize, results.length - shown)} meer`)}</button>
         ) : null}
       </section>
     );
@@ -305,7 +306,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
 
   return (
     <section className="verification-workspace records-archive">
-      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1></div>
+      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{projectName}</p></div>
         {section === "forms" || section === "history" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Number, title, person or words", "Nummer, titel, persoon of woorden")} /></label> : null}
       </header>
       <SectionNav label={text("Records & Photos sections", "Onderdelen registraties & foto's")} items={[

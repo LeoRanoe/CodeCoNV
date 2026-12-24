@@ -1,6 +1,6 @@
 "use client";
 
-import { Edit3, Eye, Undo2 } from "lucide-react";
+import { Eye, Undo2, Pencil } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -67,8 +67,8 @@ export function RecordList({
         {!waiting && (open || row.onEdit || row.onWithdraw || row.actions) ? (
           <div className="record-row-actions">
             {open ? <button className="ui-button ui-button--secondary ui-button--sm record-row-open" type="button" onClick={(event) => { event.stopPropagation(); open(); }}><Eye size={14} /> {row.open?.label ?? text("View", "Bekijken")}</button> : null}
-            {row.onEdit ? <button className="ui-button ui-button--secondary ui-button--sm record-row-edit" type="button" onClick={(event) => { event.stopPropagation(); row.onEdit?.(); }}><Edit3 size={14} /> {row.editLabel ?? text("Edit", "Bewerken")}</button> : null}
-            {row.onWithdraw ? <button className="ui-button ui-button--quiet ui-button--sm record-row-withdraw" type="button" onClick={(event) => { event.stopPropagation(); row.onWithdraw?.(); }}><Undo2 size={14} /> {text("Withdraw", "Intrekken")}</button> : null}
+            {row.onEdit ? <button className="ui-button ui-button--secondary ui-button--sm record-row-edit" type="button" onClick={(event) => { event.stopPropagation(); row.onEdit?.(); }}><Pencil size={14} /> {row.editLabel ?? text("Edit", "Bewerken")}</button> : null}
+            {row.onWithdraw ? <button className="ui-button ui-button--danger ui-button--sm record-row-withdraw" type="button" onClick={(event) => { event.stopPropagation(); row.onWithdraw?.(); }}><Undo2 size={14} /> {text("Withdraw", "Intrekken")}</button> : null}
             {row.actions ? <div className="record-row-extra" onClick={(event) => event.stopPropagation()}>{row.actions}</div> : null}
           </div>
         ) : null}

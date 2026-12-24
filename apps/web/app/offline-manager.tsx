@@ -12,6 +12,7 @@ import {
   Trash2,
   WifiOff,
   X,
+  Square,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { askConfirm } from "@/app/ask-dialog";
@@ -294,7 +295,7 @@ export function OfflineManagerModal({
                   <li key={record.id}>
                     <b>{record.preview.title || text("Field record", "Veldregistratie")}</b>
                     <small>{record.lastError ? userFacingError(new Error(record.lastError), text) : text("waiting to be sent", "wacht op verzending")}</small>
-                    {record.lastError ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" disabled={sendingQueue} onClick={() => void removeRecord(record)} aria-label={`${text("Remove", "Verwijderen")}: ${record.preview.title || text("Field record", "Veldregistratie")}`}><Trash2 size={14} /> {text("Remove", "Verwijderen")}</button> : null}
+                    {record.lastError ? <button className="ui-button ui-button--danger ui-button--sm" type="button" disabled={sendingQueue} onClick={() => void removeRecord(record)} aria-label={`${text("Remove", "Verwijderen")}: ${record.preview.title || text("Field record", "Veldregistratie")}`}><Trash2 size={14} /> {text("Remove", "Verwijderen")}</button> : null}
                   </li>
                 ))}
               </ul>
@@ -343,14 +344,14 @@ export function OfflineManagerModal({
           {confirmingClear ? (
             <>
               <span className="offline-clear-warning">{text("Remove every downloaded project, file and unsent form draft from this device? Records, photos and drawing pins that are still waiting to be sent are kept and still sent.", "Alle opgehaalde projecten, bestanden en niet-verstuurde conceptformulieren van dit apparaat verwijderen? Registraties, foto’s en tekeningpinnen die nog wachten blijven staan en worden nog verstuurd.")}</span>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setConfirmingClear(false)}>{text("Cancel", "Annuleren")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setConfirmingClear(false)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
               <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={clearing} onClick={() => void removeOfflineCopy()}>{clearing ? <Loader2 className="spin" size={15} /> : <Trash2 size={15} />} {text("Remove", "Verwijderen")}</button>
             </>
           ) : (
             <>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || (!usage.files && !usage.snapshots && !summary)} onClick={() => setConfirmingClear(true)}><Trash2 size={15} /> {text("Remove offline copy", "Offline kopie verwijderen")}</button>
+              <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy || (!usage.files && !usage.snapshots && !summary)} onClick={() => setConfirmingClear(true)}><Trash2 size={15} /> {text("Remove offline copy", "Offline kopie verwijderen")}</button>
               {busy
-                ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => abortRef.current?.abort()}>{text("Stop", "Stoppen")}</button>
+                ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => abortRef.current?.abort()}><Square size={15} aria-hidden="true" /> {text("Stop", "Stoppen")}</button>
                 : <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={!isOnline} onClick={() => void start()}><CloudDownload size={15} /> {summary ? text("Update offline copy", "Offline kopie bijwerken") : text("Make everything available offline", "Alles offline beschikbaar maken")}</button>}
             </>
           )}

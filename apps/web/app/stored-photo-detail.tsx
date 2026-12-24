@@ -3,7 +3,7 @@
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { RecordReportExport } from "@/app/record-report-export";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, X } from "lucide-react";
+import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, X, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SpecFields } from "@/app/forms/spec-fields";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
@@ -249,6 +249,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
             <div className="media-detail-spec">
               <SpecFields form="photo" values={photoSpec} onChange={setPhotoSpec} text={text} language={language} heading={text("Photo classification", "Fotoclassificatie")} />
               <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !photoSpecChanged || photoSpecMissing.length > 0} onClick={savePhotoClassification}>
+                <Save size={15} aria-hidden="true" />
                 {text("Save classification", "Classificatie opslaan")}
               </button>
             </div>

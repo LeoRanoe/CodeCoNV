@@ -6,6 +6,7 @@ import { isOnSiteWorkforce } from "@/lib/forms/workforce.mjs";
 import { SectionNav } from "@/app/section-nav";
 
 import {
+  Trash2,
   AlertTriangle,
   Archive,
   ArrowLeft,
@@ -50,6 +51,18 @@ import {
   WifiOff,
   Wrench,
   X,
+  Ban,
+  Check,
+  ChevronsUpDown,
+  Eraser,
+  Eye,
+  Filter,
+  ListChecks,
+  PenLine,
+  TrendingUp,
+  Undo2,
+  UserPlus,
+  Pencil,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -1185,6 +1198,7 @@ export function OperationalWorkspace({
         <VerificationWorkspace
           client={client}
           projectId={projectId}
+          projectName={projectName}
           data={snapshot}
           actions={projectActions}
           buildings={buildings}
@@ -1226,6 +1240,7 @@ export function OperationalWorkspace({
         <RecordsArchive
           client={client}
           projectId={projectId}
+          projectName={projectName}
           data={snapshot}
           buildings={buildings}
           openRecord={(tab, recordId) => openProjectArea(tab as Parameters<typeof openProjectArea>[0], recordId)}
@@ -4479,8 +4494,8 @@ function ProjectOperations({
                 const record = data.registerEntries.find((item) => item.id === viewedRecord.id);
                 if (record) editRegister(record);
               }
-            }}><Wrench size={14} /> {text("Edit in form", "Bewerken in formulier")}</button> : null}
-            {viewedRecord.status !== "cancelled" && viewedRecord.kind !== "daily_work" && permissions.can("records.edit") ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => withdrawRecord(viewedRecord)}>{text("Withdraw", "Intrekken")}</button> : null}
+            }}><Pencil size={14} /> {text("Edit in form", "Bewerken in formulier")}</button> : null}
+            {viewedRecord.status !== "cancelled" && viewedRecord.kind !== "daily_work" && permissions.can("records.edit") ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => withdrawRecord(viewedRecord)}><Undo2 size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => closeViewedRecord()}><X size={14} /> {text("Close", "Sluiten")}</button>
           </div>
         </aside>
@@ -4550,9 +4565,9 @@ function ProjectOperations({
                     <button type="button" className="ui-button ui-button--secondary ui-button--md" disabled={!inspectionOpen(activeInspection) || answeredChecklistItems === activeTemplate.items.length} onClick={() => approveChecklistSection(activeTemplate.items)}>
                       <CheckCircle2 size={14} /> {text("Set all open to Pass", "Alle open punten akkoord")}
                     </button>
-                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}>{text("Show open only", "Alleen open")}</button>
-                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "fails"} onClick={() => setChecklistView(checklistView === "fails" ? "all" : "fails")}>{text("Show fails only", "Alleen niet akkoord")}</button>
-                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}>{checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}><Filter size={15} aria-hidden="true" /> {text("Show open only", "Alleen open")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "fails"} onClick={() => setChecklistView(checklistView === "fails" ? "all" : "fails")}><Filter size={15} aria-hidden="true" /> {text("Show fails only", "Alleen niet akkoord")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}><ChevronsUpDown size={15} aria-hidden="true" /> {checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
                   </div>
                   <div className="checklist-progress" aria-label={text("Checklist progress", "Checklistvoortgang")}>
                     <span><b>{answeredChecklistItems}</b> / {activeTemplate.items.length} {text("answered", "beantwoord")}{checklistFailCount ? <> · <em className="checklist-fail-count">{checklistFailCount} {text("Fail", "Niet akkoord")}</em></> : null}</span>
@@ -4670,7 +4685,7 @@ function ProjectOperations({
                 {inspectionStillNeeded.length ? <small className="confirm-needs"><strong>{text(`${inspectionStillNeeded.length} required left`, `Nog ${inspectionStillNeeded.length} verplicht`)}</strong>: {inspectionStillNeeded.join(" · ")}</small> : null}
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void leaveInspection()}><X size={14} /> {text("Cancel", "Annuleren")}</button>
                 <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { void leaveInspection(); return; } void saveInspectionProgress(activeInspection).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || inspectionStillNeeded.length > 0} onClick={inspectionSigning.request}>{busy ? <Loader2 className="spin" size={15} /> : <FileCheck2 size={15} />} {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || inspectionStillNeeded.length > 0} onClick={inspectionSigning.request}>{busy ? <Loader2 className="spin" size={15} /> : <PenLine size={15} />} {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>
               </div>
               {inspectionSigning.dialog}
             </RecordFormShell>
@@ -4772,7 +4787,7 @@ function ProjectOperations({
                   {inspectionDates.map((day) => <option value={day} key={day}>{day === todayKey ? text("Today · ", "Vandaag · ") : ""}{formatDate(`${day}T12:00:00-03:00`, locale)}</option>)}
                 </select>
               </label>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}>{text("Clear filters", "Wis filters")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={!inspectionFilterBuildingId && !inspectionFilterLocationNodeId && !inspectionFilterDate} onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button>
             </div>
           </div>
           {inspectionResumeError ? <p className="field-error" role="alert">{inspectionResumeError}</p> : null}
@@ -4830,8 +4845,8 @@ function ProjectOperations({
               {issueParkedDraft && findingAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
-                  <button className="text-link" type="button" onClick={() => { setFindingForm(issueParkedDraft); clearRecordDraft("issue", projectId); }}>{text("Put it back", "Terugzetten")}</button>
-                  <button className="text-link" type="button" onClick={() => clearRecordDraft("issue", projectId)}>{text("Throw it away", "Weggooien")}</button>
+                  <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setFindingForm(issueParkedDraft); clearRecordDraft("issue", projectId); }}><Undo2 size={14} aria-hidden="true" /> {text("Put it back", "Terugzetten")}</button>
+                  <button className="ui-button ui-button--danger ui-button--sm" type="button" onClick={() => clearRecordDraft("issue", projectId)}><Trash2 size={14} aria-hidden="true" /> {text("Throw it away", "Weggooien")}</button>
                 </p>
               ) : null}
 
@@ -4913,7 +4928,7 @@ function ProjectOperations({
               />
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(editingFindingId)} onClick={findingAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={Boolean(editingFindingId)} onClick={findingAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <StillNeeded items={[
                   exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !online && !findingPhotos.length ? text("a photo (you are offline)", "een foto (je bent offline)") : "",
@@ -4922,7 +4937,7 @@ function ProjectOperations({
                   findingForm.description.trim().length < 3 ? text("description", "omschrijving") : "",
                   ...findingSpecProblems,
                 ]} />
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || !findingForm.issueCategory || findingForm.title.trim().length < 3 || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><Send size={15} /> {!online ? text("Add to sync queue", "In synchronisatiewachtrij") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{findingSigning.dialog}
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || !findingForm.issueCategory || findingForm.title.trim().length < 3 || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><PenLine size={15} /> {!online ? text("Sign, send when online", "Ondertekenen, verzenden zodra online") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{findingSigning.dialog}
               </div>
             </div>
           ) : null}
@@ -5025,7 +5040,7 @@ function ProjectOperations({
                 findingForm.description.trim().length < 3 ? text("description", "omschrijving") : "",
                 ...findingSpecProblems,
               ]} />
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || findingForm.title.trim().length < 3 || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><AlertTriangle size={15} /> {!online ? text("Add to sync queue", "In synchronisatiewachtrij") : text("Raise & notify contractor", "Uitgeven & aannemer melden")}</button>{findingSigning.dialog}
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId) || (!online && !findingPhotos.length) || findingForm.title.trim().length < 3 || findingForm.description.trim().length < 3 || findingSpecProblems.length > 0} onClick={findingSigning.request}><PenLine size={15} /> {!online ? text("Sign, send when online", "Ondertekenen, verzenden zodra online") : text("Raise & notify contractor", "Uitgeven & aannemer melden")}</button>{findingSigning.dialog}
               </div>
             </div>
           ) : null}
@@ -5147,8 +5162,8 @@ function ProjectOperations({
               {hseParkedDraft && hseAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
-                  <button className="text-link" type="button" onClick={() => { setHseForm(hseParkedDraft); clearRecordDraft("hse", projectId); }}>{text("Put it back", "Terugzetten")}</button>
-                  <button className="text-link" type="button" onClick={() => clearRecordDraft("hse", projectId)}>{text("Throw it away", "Weggooien")}</button>
+                  <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setHseForm(hseParkedDraft); clearRecordDraft("hse", projectId); }}><Undo2 size={14} aria-hidden="true" /> {text("Put it back", "Terugzetten")}</button>
+                  <button className="ui-button ui-button--danger ui-button--sm" type="button" onClick={() => clearRecordDraft("hse", projectId)}><Trash2 size={14} aria-hidden="true" /> {text("Throw it away", "Weggooien")}</button>
                 </p>
               ) : null}
 
@@ -5233,7 +5248,7 @@ function ProjectOperations({
                   submit it. */}
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetHseForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(editingHseId)} onClick={hseAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={Boolean(editingHseId)} onClick={hseAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <StillNeeded items={[
                   exactLocationRequired && !hseLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !hseForm.issueCategory ? text("category", "categorie") : "",
@@ -5241,7 +5256,7 @@ function ProjectOperations({
                   hseForm.description.trim().length < 3 ? text("description", "omschrijving") : "",
                   ...hseSpecProblems,
                 ]} />
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !hseLocationNodeId) || !hseForm.issueCategory || hseForm.title.trim().length < 3 || hseForm.description.trim().length < 3 || hseSpecProblems.length > 0} onClick={hseSigning.request}><Send size={15} /> {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{hseSigning.dialog}
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !hseLocationNodeId) || !hseForm.issueCategory || hseForm.title.trim().length < 3 || hseForm.description.trim().length < 3 || hseSpecProblems.length > 0} onClick={hseSigning.request}><PenLine size={15} /> {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>{hseSigning.dialog}
               </div>
             </RecordFormShell>
           ) : null}
@@ -6003,8 +6018,8 @@ function ProjectOperations({
               })()}
               {/* Mockups 01-15: Cancel and Save draft beside the one primary button, as on the Issue and HSE forms. */}
               <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { leaveEditing(tab); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-              {!editingRegisterId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={registerAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button> : null}
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !registerLocationNodeId) || registerTitle.length < 3 || (sheetRegister ? sheetRegisterMissing.length > 0 : !controlledFormReady || !lessonFormReady || !delayReportFormReady) || registerSpecProblems.length > 0} onClick={registerSigning.request}><PackageCheck size={15} /> {/* Mockups 01-15 and Excel Form Steps: the sheet forms submit with "Sign, submit & notify"; a Technical Instruction is issued to the contractor. */}{sheetRegister ? (registerForm.type === "technical_instruction" ? text("Issue & notify contractor", "Uitgeven & aannemer melden") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")) : controlledRegister ? text("Create controlled document", "Maak beheerd document") : agreementRegister ? text("Save agreement", "Afspraak opslaan") : lessonsLearnedRegister ? text("Save lesson learned", "Geleerde les opslaan") : delayReportRegister ? text("Save delay report", "Vertragingsrapport opslaan") : text("Save register item", "Registeritem opslaan")}</button>{registerSigning.dialog}
+              {!editingRegisterId ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={registerAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button> : null}
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !registerLocationNodeId) || registerTitle.length < 3 || (sheetRegister ? sheetRegisterMissing.length > 0 : !controlledFormReady || !lessonFormReady || !delayReportFormReady) || registerSpecProblems.length > 0} onClick={registerSigning.request}>{!sheetRegister ? <Save size={15} /> : registerForm.type === "technical_instruction" ? <Send size={15} /> : <PenLine size={15} />} {/* Mockups 01-15 and Excel Form Steps: the sheet forms submit with "Sign, submit & notify"; a Technical Instruction is issued to the contractor. */}{sheetRegister ? (registerForm.type === "technical_instruction" ? text("Issue & notify contractor", "Uitgeven & aannemer melden") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")) : controlledRegister ? text("Create controlled document", "Maak beheerd document") : agreementRegister ? text("Save agreement", "Afspraak opslaan") : lessonsLearnedRegister ? text("Save lesson learned", "Geleerde les opslaan") : delayReportRegister ? text("Save delay report", "Vertragingsrapport opslaan") : text("Save register item", "Registeritem opslaan")}</button>{registerSigning.dialog}
               </div>
             </RecordFormShell>
           ) : null}
@@ -6019,7 +6034,7 @@ function ProjectOperations({
             <div className="boq-import-card">
               <div><span className="record-number">{text("BOQ import and progress", "BOQ-import en voortgang")}</span><h2>{text("Import BOQ", "BOQ importeren")}</h2><p>{text("CSV columns: code, description, quantity, unit, unit rate, contract value, progress %. One invalid row cancels the whole import.", "CSV-kolommen: code, omschrijving, hoeveelheid, eenheid, eenheidsprijs, contractwaarde, voortgang %. Eén ongeldige regel annuleert de hele import.")}</p></div>
               <BuildingPicker id="boq-building" buildings={buildings} value={boqBuildingId} onChange={setBoqBuildingId} />
-              <div className="boq-import-actions"><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={downloadBoqCsvTemplate}><Download size={15} /> {text("Download CSV template", "Download CSV-sjabloon")}</button><label className="ui-button ui-button--secondary ui-button--md file-button"><Upload size={15} /> {text("Choose BOQ file", "Kies BOQ-bestand")}<input type="file" accept="text/csv,.csv" hidden onChange={(event) => void inspectBoqFile(event.target.files?.[0] ?? null)} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !boqItems.length} onClick={() => void importBoq()}><PackageCheck size={15} /> {text("Import BOQ", "BOQ importeren")}</button></div>
+              <div className="boq-import-actions"><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={downloadBoqCsvTemplate}><Download size={15} /> {text("Download CSV template", "Download CSV-sjabloon")}</button><label className="ui-button ui-button--secondary ui-button--md file-button"><Upload size={15} /> {text("Choose BOQ file", "Kies BOQ-bestand")}<input type="file" accept="text/csv,.csv" className="sr-only" onChange={(event) => void inspectBoqFile(event.target.files?.[0] ?? null)} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !boqItems.length} onClick={() => void importBoq()}><PackageCheck size={15} /> {text("Import BOQ", "BOQ importeren")}</button></div>
               {boqFile ? <span className="boq-file-summary"><strong>{boqFile.name}</strong>{boqItems.length ? ` · ${boqItems.length} ${text("validated rows", "gevalideerde regels")}` : ""}</span> : null}
               {boqError ? <span className="field-error">{boqError}</span> : null}
               {boqItems.length ? <div className="boq-preview"><span>{text("First validated lines", "Eerste gevalideerde regels")}</span>{boqItems.slice(0, 5).map((item) => <div key={`${item.code}:${item.source_row}`}><strong>{item.code}</strong><span>{item.description}</span><small>{item.quantity ?? "-"} {item.unit} · {item.progress_percent}%</small></div>)}</div> : null}
@@ -6041,7 +6056,7 @@ function ProjectOperations({
               <div>
                 <strong>{text("Recording a contractor submission", "Aannemersindiening vastleggen")}</strong>
               </div>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openManagement}>{text("Back to Management", "Terug naar Management")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openManagement}><ArrowLeft size={15} aria-hidden="true" /> {text("Back to Management", "Terug naar Management")}</button>
             </div>
           ) : null}
           <SavedRecordsFold formOpen={showForm && !focusRecordId} count={data.registerEntries.filter((entry) => inRegisterList(entry) && entry.register_type !== "boq" && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type))).length} storageKey={`registers:${projectId}`}>
@@ -6110,7 +6125,7 @@ function ProjectOperations({
           {dailyWorkView !== "delays" ? (
             <div className="works-activity-record">
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openTask("registers", true, { registerType: dailyWorkView === "works_completed" ? "works_completed" : "works_ongoing" })}>
-                <ClipboardCheck size={15} /> {dailyWorkView === "works_completed" ? text("Add a completed-activity record (WC)", "Afgeronde activiteit vastleggen (WC)") : text("Add an activity record (WO)", "Activiteit vastleggen (WO)")}
+                <Plus size={15} /> {dailyWorkView === "works_completed" ? text("Add a completed-activity record (WC)", "Afgeronde activiteit vastleggen (WC)") : text("Add an activity record (WO)", "Activiteit vastleggen (WO)")}
               </button>
             </div>
           ) : null}
@@ -6192,7 +6207,7 @@ function ProjectOperations({
       ) : null}
       {tab === "files" && !photoFormOpen ? (
         <>
-          <div className="photo-library-new"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setPhotoFormOpen(true)}>{text("New photo record", "Nieuwe fotoregistratie")}</button></div>
+          <div className="photo-library-new"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setPhotoFormOpen(true)}><Plus size={15} aria-hidden="true" /> {text("New photo record", "Nieuwe fotoregistratie")}</button></div>
           <MediaLibraryWorkspace mode="photos" organizationId={organizationId} focusRecordId={focusRecordId} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} initialFiles={initialCameraFiles} onInitialFilesConsumed={onInitialCameraFilesConsumed} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} />
         </>
       ) : null}
@@ -6254,7 +6269,7 @@ function BoqProgressRegister({
                   setProgress(String(currentProgress));
                   setQuantity(latest?.quantity_completed == null ? "" : String(latest.quantity_completed));
                   setNote("");
-                }}>{text("Record progress", "Voortgang vastleggen")}</button>
+                }}><TrendingUp size={15} aria-hidden="true" /> {text("Record progress", "Voortgang vastleggen")}</button>
               </div>
               {active === entry.id ? (
                 <div className="inline-transition issue-progress-form">
@@ -6271,7 +6286,7 @@ function BoqProgressRegister({
                       note,
                     }),
                     text(`BOQ progress recorded.`, `BOQ-voortgang vastgelegd.`),
-                  ).then((okay) => { if (okay) { setActive(null); setNote(""); } })}>{text("Save dated progress", "Sla gedateerde voortgang op")}</button>
+                  ).then((okay) => { if (okay) { setActive(null); setNote(""); } })}><Save size={15} aria-hidden="true" /> {text("Save dated progress", "Sla gedateerde voortgang op")}</button>
                 </div>
               ) : null}
             </article>
@@ -6351,7 +6366,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
   if (!entries.length) return null;
   return (
     <section className="controlled-document-register">
-      <div className="controlled-document-register-heading"><div><span className="record-number">{text("Formal client documents", "Formele klantdocumenten")}</span><h2>RFI · RFA · WIR · TI · CO · ER</h2></div><span>{entries.length} {text("controlled records", "beheerde registraties")}</span></div>
+      <div className="controlled-document-register-heading"><div><span className="record-number">{text("Formal client documents", "Formele klantdocumenten")}</span><h2>RFI · RFA · WIR · TI · CO · ER</h2></div><span>{entries.length} {text("documents", "documenten")}</span></div>
       <div className="record-stack">
         {entries.map((entry) => {
           const details = entry.details ?? {};
@@ -6383,7 +6398,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
             <RecordReportExport client={client} projectId={projectId} recordId={entry.id} form={entry.register_type} />
             </MoreActions>
             {onOpenSignoff && (entry.register_type === "change_order" || entry.register_type === "technical_instruction") ? (
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}>{entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}><PenLine size={15} aria-hidden="true" /> {entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
             ) : null}
             {!["closed", "cancelled"].includes(entry.status) ? <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => { setActive(active === entry.id ? null : entry.id); const recipientAnswers = entry.register_type === "technical_instruction" || entry.register_type === "change_order"; setResponse({ decision: recipientAnswers ? "acknowledged" : "approved", comments: "", respondentName: recipientAnswers ? "" : currentUserName, respondentPosition: "", respondentCompany: recipientAnswers ? String(details.requested_to ?? "") : "CODECO N.V." }); setResponseSignature(null); }}><FileCheck2 size={15} /> {text("Record formal response", "Leg formeel antwoord vast")}</button> : null}</div>
             {historyActive === entry.id ? <section className="controlled-document-history">
@@ -6459,7 +6474,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
                   /> : null}
                   {responseSignature && sameAsIssuer ? <p className="field-error" role="alert">{text("The recipient cannot be the issuer of the document.", "De ontvanger kan niet de uitgever van het document zijn.")}</p> : null}
                   {responseSignature && response.respondentPosition.trim().length < 2 ? <p className="field-error" role="alert">{text("Fill in the position of the person signing.", "Vul de functie in van wie tekent.")}</p> : null}
-                  <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || response.respondentName.trim().length < 2 || response.comments.trim().length < 2 || (needsSignature && !responseSignature) || !signatureReady} onClick={() => void run(() => respondToControlledDocument(client, entry.id, { ...response, signatureImage: responseSignature?.image ?? null }), text(`${entry.entry_number} response stored in the audit trail.`, `Antwoord op ${entry.entry_number} in de auditgeschiedenis opgeslagen.`)).then((okay) => { if (okay) { setActive(null); setResponseSignature(null); } })}>{text("Confirm human response", "Bevestig menselijk antwoord")}</button>
+                  <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || response.respondentName.trim().length < 2 || response.comments.trim().length < 2 || (needsSignature && !responseSignature) || !signatureReady} onClick={() => void run(() => respondToControlledDocument(client, entry.id, { ...response, signatureImage: responseSignature?.image ?? null }), text(`${entry.entry_number} response stored in the audit trail.`, `Antwoord op ${entry.entry_number} in de auditgeschiedenis opgeslagen.`)).then((okay) => { if (okay) { setActive(null); setResponseSignature(null); } })}><Check size={15} aria-hidden="true" /> {text("Confirm response", "Antwoord bevestigen")}</button>
                 </>;
               })()}
             </div> : null}
@@ -6778,12 +6793,12 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
             <div className="finding-card-main"><span className={`record-severity ${finding.severity}`}>{severityText(finding.severity, text)}</span><div><span className="record-number">{finding.finding_number}{finding.finding_type === "ncr" ? " · NCR" : ""}</span><h3>{finding.title}</h3><p>{finding.description}</p>{issue.action_steps ? <p className="finding-required-action"><strong>{text("Required action:", "Vereiste actie:")}</strong> {issue.action_steps}</p> : null}{issue.immediate_actions?.length || issue.immediate_action_other ? <p className="finding-immediate-action"><strong>{text("Already done:", "Al gedaan:")}</strong> {[...(issue.immediate_actions ?? []).map((action) => optionText(immediateActionsTaken, action, text)), issue.immediate_action_other ?? ""].filter(Boolean).join(" · ")}</p> : null}<small>{[issue.issue_category, issue.root_cause ? `${text("cause", "oorzaak")}: ${optionText(recordRootCauses, issue.root_cause, text)}` : "", issue.responsible_person].filter(Boolean).join(" · ")}{[issue.issue_category, issue.root_cause, issue.responsible_person].some(Boolean) ? " · " : ""}{recordBuildingName}{recordLocation ? ` → ${recordLocation}` : ""} · Deadline {formatDate(finding.due_at, locale)}{latestProgress ? ` · ${text("progress", "voortgang")} ${latestProgress.progress_percent}% · ${codeText(latestProgress.disposition, text)}` : ""}{finding.verified_at ? ` · ${text("verified", "geverifieerd")} ${formatDate(finding.verified_at, locale)}` : ""}</small></div><span className={`task-status ui-status-badge ${finding.status === "closed" ? "ui-status-badge--green" : finding.severity === "critical" ? "red" : ""}`}>{statusLabels[finding.status] ?? finding.status}</span></div>
             <div className="finding-actions" hidden={waitingToBeSent}>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => viewRecord(finding)}><FileText size={16} /> {text("View record", "Registratie bekijken")}</button>
-              {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setCorrection(""); setVerificationSignature(null); }}>{nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
-              {finding.status === "ready_for_verification" && permissions.can("findings.verify") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "return" }); return; } setReturning(returning === finding.id ? null : finding.id); setReturnReason(""); }}>{text("Return for correction", "Terug voor correctie")}</button> : null}
+              {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setCorrection(""); setVerificationSignature(null); }}><ClipboardCheck size={15} aria-hidden="true" /> {nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
+              {finding.status === "ready_for_verification" && permissions.can("findings.verify") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "return" }); return; } setReturning(returning === finding.id ? null : finding.id); setReturnReason(""); }}><Undo2 size={15} aria-hidden="true" /> {text("Return for correction", "Terug voor correctie")}</button> : null}
 
               <MoreActions>
-                {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => editRecord(finding)}><Wrench size={16} /> {text("Edit", "Bewerken")}</button> : null}
-                {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => withdrawRecord(finding)}>{text("Withdraw", "Intrekken")}</button> : null}
+                {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => editRecord(finding)}><Pencil size={16} /> {text("Edit", "Bewerken")}</button> : null}
+                {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => withdrawRecord(finding)}><Undo2 size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
                 {visualAnnotation || permissions.can("files.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => linkVisual(finding)}><Camera size={16} /> {visualAnnotation ? text("View photo marker", "Bekijk fotomarker") : finding.finding_type === "ncr" ? text("Mark on photo", "Markeer op foto") : text("Mark on photo / 360°", "Markeer op foto / 360°")}</button> : null}
                 {drawingPin || permissions.can("files.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => linkDrawing(finding)}><MapPin size={16} /> {drawingPin ? text("View on drawing", "Bekijk op tekening") : text("Place on drawing", "Plaats op tekening")}</button> : null}
                 {permissions.can("findings.create") ? <button className="external-party-button" type="button" disabled={busy || creatingShareFor === finding.id} onClick={() => void createShare(finding)}>
@@ -6792,7 +6807,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                 </button> : null}
                 <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrPdf } = await import("@/lib/reports/ncr-pdf"); await downloadNcrPdf(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} onDownloadWord={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrDocx } = await import("@/lib/reports/ncr-docx"); await downloadNcrDocx(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} />
                 <RecordReportExport client={client} projectId={projectId} recordId={finding.id} form={finding.finding_type === "ncr" ? "ncr" : "issue"} />
-                {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}>{text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
+                {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}><TrendingUp size={15} aria-hidden="true" /> {text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
               </MoreActions>
             </div>
             {/* The three signed boxes of the client's NCR form, in the order of the form:
@@ -6868,15 +6883,15 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                     {revokeConfirmId === shared.id ? (
                       <div className="revoke-share-confirm">
                         <small>{text("The sent link stops immediately.", "De verstuurde link stopt direct.")}</small>
-                        <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRevokeConfirmId(null)}>{text("Cancel", "Annuleren")}</button>
+                        <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRevokeConfirmId(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                         <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy} onClick={() => void revoke(shared.id).then((okay) => {
                           if (!okay) return;
                           setRevokeConfirmId(null);
                           if (externalShare?.shareId === shared.id) setExternalShare(null);
-                        })}>{text("Confirm revoke", "Intrekken bevestigen")}</button>
+                        })}><Ban size={15} aria-hidden="true" /> {text("Confirm revoke", "Intrekken bevestigen")}</button>
                       </div>
                     ) : (
-                      <button className="revoke-share-button" type="button" onClick={() => setRevokeConfirmId(shared.id)}>{text("Revoke link", "Link intrekken")}</button>
+                      <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => setRevokeConfirmId(shared.id)}><Ban size={15} aria-hidden="true" /> {text("Revoke link", "Link intrekken")}</button>
                     )}
                   </div>
                 ))}
@@ -6897,7 +6912,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   <button className="whatsapp-button" type="button" onClick={() => openWhatsApp(externalMessage(finding, externalShare))}><MessageCircle size={17} /> {text("Open WhatsApp and send", "Open WhatsApp en stuur")}</button>
                   <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openSms(externalMessage(finding, externalShare))}><Smartphone size={16} /> {text("Send as SMS", "Als SMS sturen")}</button>
                   <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openEmail(externalMessage(finding, externalShare))}><Mail size={16} /> {text("Send as email", "Als e-mail sturen")}</button>
-                  <button className="revoke-share-button" type="button" onClick={() => setRevokeConfirmId(externalShare.shareId)}><X size={16} /> {text("Revoke link", "Link intrekken")}</button>
+                  <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => setRevokeConfirmId(externalShare.shareId)}><Ban size={15} aria-hidden="true" /> {text("Revoke link", "Link intrekken")}</button>
                 </div>
               </section>
             ) : null}
@@ -6905,7 +6920,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
               <div className="inline-transition issue-progress-form">
                 <div className="form-grid-2"><label className="form-field"><span>{text("Progress at this inspection", "Voortgang bij deze inspectie")}</span><input type="number" min="0" max="100" step="1" value={progressPercent} onChange={(event) => setProgressPercent(event.target.value)} /></label><label className="form-field"><span>{text("Disposition", "Beoordeling")}</span><select value={progressDisposition} onChange={(event) => setProgressDisposition(event.target.value as typeof progressDisposition)}><option value="validated">{text("Validated", "Gevalideerd")}</option><option value="to_be_corrected">{text("To be corrected", "Te corrigeren")}</option><option value="alternative_solution">{text("Alternative solution", "Alternatieve oplossing")}</option></select></label></div>
                 <label className="form-field"><span>{text("Inspection note", "Inspectienotitie")}</span><textarea rows={2} value={progressNote} onChange={(event) => setProgressNote(event.target.value)} /><DictateButton onText={(transcript) => setProgressNote((current) => appendDictation(current, transcript))} /></label>
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || Number(progressPercent) < 0 || Number(progressPercent) > 100 || progressNote.trim().length < 2} onClick={() => void recordProgress(finding, Number(progressPercent), progressDisposition, progressNote).then((okay) => { if (okay) { setProgressActive(null); setProgressNote(""); } })}>{text("Save dated progress point", "Sla gedateerd voortgangspunt op")}</button>
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || Number(progressPercent) < 0 || Number(progressPercent) > 100 || progressNote.trim().length < 2} onClick={() => void recordProgress(finding, Number(progressPercent), progressDisposition, progressNote).then((okay) => { if (okay) { setProgressActive(null); setProgressNote(""); } })}><Save size={15} aria-hidden="true" /> {text("Save dated progress point", "Sla gedateerd voortgangspunt op")}</button>
               </div>
             ) : null}
             {active === finding.id && nextStatus ? (
@@ -6968,14 +6983,14 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   qc_inspection_date: verification.inspectionDate,
                   qc_issue_resolved: verification.issueResolved,
                   qc_remarks: verification.remarks.trim(),
-                } : {}).then((okay) => { if (okay) { setActive(null); setNote(""); setMeasure(""); setCorrection(""); setVerificationSignature(null); setVerification({ ...emptyVerification }); } })}>{text("Confirm human status change", "Bevestig menselijke statuswijziging")}</button>
+                } : {}).then((okay) => { if (okay) { setActive(null); setNote(""); setMeasure(""); setCorrection(""); setVerificationSignature(null); setVerification({ ...emptyVerification }); } })}><Check size={15} aria-hidden="true" /> {text("Confirm new status", "Nieuwe status bevestigen")}</button>
               </div>
             ) : null}
             {returning === finding.id ? (
               <div className="inline-transition" role="group" aria-label={text("Return for correction", "Terug voor correctie")}>
                 <label className="form-field"><span>{text("What still has to be corrected", "Wat er nog gecorrigeerd moet worden")}</span><textarea rows={2} maxLength={1000} value={returnReason} onChange={(event) => setReturnReason(event.target.value)} placeholder={text("The contractor reads this and sees the issue open again.", "De aannemer leest dit en ziet de bevinding weer open.")} /><DictateButton onText={(transcript) => setReturnReason((current) => appendDictation(current, transcript))} /></label>
                 {returnReason.trim().length < 5 ? <small className="confirm-needs">{text("Still needed", "Nog nodig")}: {text("reason (5 characters)", "reden (5 tekens)")}</small> : null}
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || returnReason.trim().length < 5} onClick={() => void transition(finding, "reopened", returnReason.trim(), "", "", "", "").then((okay) => { if (okay) { setReturning(null); setReturnReason(""); } })}>{text("Send back for correction", "Stuur terug voor correctie")}</button>
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || returnReason.trim().length < 5} onClick={() => void transition(finding, "reopened", returnReason.trim(), "", "", "", "").then((okay) => { if (okay) { setReturning(null); setReturnReason(""); } })}><Undo2 size={15} aria-hidden="true" /> {text("Send back for correction", "Stuur terug voor correctie")}</button>
               </div>
             ) : null}
           </article>
@@ -7062,7 +7077,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
   const reportChoices: Array<{ id: string; title: string; sections: PeriodReportSection[] }> = [
     ...(data.settings?.report_sections?.length ? [{
       id: "project",
-      title: text("Configured client report", "Geconfigureerd klantrapport"),
+      title: text("Client report", "Klantrapport"),
       sections: data.settings.report_sections as PeriodReportSection[],
     }] : []),
     { id: "complete", title: text("Complete project report", "Compleet projectrapport"), sections: ["management", "workforce", "work", "quality", "hse", "actions", "logistics", "instructions", "commercial", "communications", "requests", "boq", "visual", "documents", "environment", "buildings"] },
@@ -7401,8 +7416,8 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             <legend>{text("Include in this report", "Opnemen in dit rapport")}</legend>
             {clientReportOptions.map((option) => <label key={option.id}><input type="checkbox" checked={includedClientOptions.includes(option.id)} onChange={() => toggleReportSection(option.id)} /><span>{option.label}</span></label>)}
             <div className="report-source-bulk">
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions(clientReportOptions.map((option) => option.id))}>{text("Select all", "Alles selecteren")}</button>
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions([])}>{text("Clear", "Wissen")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions(clientReportOptions.map((option) => option.id))}><ListChecks size={15} aria-hidden="true" /> {text("Select all", "Alles selecteren")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions([])}><Eraser size={15} aria-hidden="true" /> {text("Clear", "Wissen")}</button>
             </div>
           </fieldset>
           <fieldset className="report-source-checklist report-options" data-report-options>
@@ -7478,7 +7493,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
                 const { snapshot, extra } = await prepareReport(false);
                 const lines = (extra.structure?.groups ?? []).flatMap((group) => group.lines).map((line) => ({ code: line.code, title: line.title, status: line.status }));
                 setReportPreview({ counts: reportPreviewCounts(snapshot), lines: lines.slice(0, 200), total: lines.length });
-              }, text("Preview updated.", "Voorbeeld bijgewerkt."))}>{text("Preview", "Voorbeeld")}</button>
+              }, text("Preview updated.", "Voorbeeld bijgewerkt."))}><Eye size={15} aria-hidden="true" /> {text("Preview", "Voorbeeld")}</button>
             {reportPreview ? (
               <div className="report-preview-body" role="region" aria-label={text("Report preview", "Voorbeeld van het rapport")}>
                 <p className="form-helper">{text(`${reportPreview.total} records · ${period.start} – ${period.end}`, `${reportPreview.total} registraties · ${period.start} – ${period.end}`)}{reportFilterText ? ` · ${reportFilterText}` : ""}</p>
@@ -7526,7 +7541,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             {openedReport && ["draft", "in_progress", "returned"].includes(reportStatus) && reportPermissions.can("reports.edit") ? (
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void run(() => submitReportForReview(client, openedReport.id), text("The day report has been submitted for review.", "Het dagrapport is ter beoordeling ingediend."))}><ClipboardCheck size={15} /> {text("Submit for review", "Indienen ter beoordeling")}</button>
             ) : null}
-            {openedReport ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openDayReport("")}>{text("Back to today's report", "Terug naar het rapport van vandaag")}</button> : null}
+            {openedReport ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openDayReport("")}><ArrowLeft size={15} aria-hidden="true" /> {text("Back to today's report", "Terug naar het rapport van vandaag")}</button> : null}
             {/* The step the guidance names has to be one tap away from it. */}
             {!openedReport && reportId && openReportCheck && ["draft", "in_progress", "returned"].includes(reportStatus) ? (
               <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={openReportCheck}><ClipboardCheck size={15} /> {text("Check report", "Rapport controleren")}</button>
@@ -7534,9 +7549,9 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
           </div>
           {openedState?.error ? <p className="form-error" role="alert">{openedState.error}</p> : null}
           <section className="workflow-grid">
-            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}>{text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
+            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}><Undo2 size={15} aria-hidden="true" /> {text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
             <div className={`workflow-card ${workflowStep === 2 ? "current" : workflowStep > 2 ? "complete" : "locked"}`}><div className="workflow-icon"><FileCheck2 size={19} /></div><h2>2. {text("Signing declaration", "Ondertekenverklaring")}</h2><p>{text("Your name, project role and declaration are stored with the digital fingerprint of this version and cannot be changed or removed. The legal level of this signature is", "Je naam, projectrol en verklaring worden bewaard met de digitale vingerafdruk van deze versie en kunnen niet worden gewijzigd of verwijderd. Het juridische niveau van deze handtekening is")} <strong>{text("not yet laid down in the contract", "nog niet in het contract vastgelegd")}</strong>{text("; CODECO still has to decide this formally.", "; CODECO moet dit nog formeel kiezen.")}</p><label className="form-field"><span>{text("Sign as", "Onderteken als")}</span><select value={effectiveSignerRole} onChange={(event) => setSignerRole(event.target.value)}>{signingWorkflow.map((rule) => <option value={rule.role} key={rule.role}>{roleLabels[rule.role] ?? rule.role.replaceAll("_", " ")}{rule.required ? ` · ${text("required", "verplicht")}` : ""}</option>)}</select><small>{text(`${signedRequiredRoles.length} of ${requiredRoles.length} required signatures recorded. You can only sign in a role you hold.`, `${signedRequiredRoles.length} van ${requiredRoles.length} verplichte handtekeningen gezet. Je kunt alleen tekenen in een rol die je hebt.`)}</small></label><label className="form-field"><span>{text("Declaration", "Verklaring")}</span><textarea rows={3} value={declaration} onChange={(event) => setDeclaration(event.target.value)} /><DictateButton onText={(transcript) => setDeclaration((current) => appendDictation(current, transcript))} /></label>{/* The declaration is signed here and now, by hand, like every other document in the app. */}<SignatureField label={text("Sign this declaration", "Onderteken deze verklaring")} declaration={declaration} hint={text("The signature is stored with this version and cannot be changed.", "De handtekening wordt met deze versie bewaard en kan niet worden gewijzigd.")} nameSuggestion={currentUserName} value={reportSignature} onChange={setReportSignature} disabled={!canSign} disabledHint={text("You can only sign in a project role you actually hold.", "Je kunt alleen tekenen in een projectrol die je echt hebt.")} /><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canSign || declaration.trim().length < 10 || !reportSignature} onClick={() => void run(async () => { await signReport(client, reportId!, effectiveSignerRole, reportSignature?.name || currentUserName, declaration, reportSignature?.image ?? null); setReportSignature(null); }, text("Signing declaration immutably linked to the report version.", "Ondertekenverklaring onveranderbaar aan de rapportversie gekoppeld."))}><FileCheck2 size={15} /> {text("Record signed declaration", "Ondertekende verklaring vastleggen")}</button></div>
-            <div className={`workflow-card ${workflowStep === 3 ? "current" : "locked"}`}><div className="workflow-icon"><Users size={19} /></div><h2>3. {text("Distribution", "Distributie")}</h2><p>{text("Record only deliveries that took place.", "Leg alleen verzendingen vast die hebben plaatsgevonden.")}</p><label className="form-field"><span>{text("Recipient", "Ontvanger")}</span><input value={distribution.name} onChange={(event) => setDistribution({ ...distribution, name: event.target.value })} /></label><label className="form-field"><span>{text("Address / reference", "Adres / referentie")}</span><input value={distribution.address} onChange={(event) => setDistribution({ ...distribution, address: event.target.value })} /></label><label className="form-field"><span>{text("Channel", "Kanaal")}</span><select value={distribution.channel} onChange={(event) => setDistribution({ ...distribution, channel: event.target.value })}><option value="manual">{text("Manual transfer", "Handmatige overdracht")}</option><option value="email">{text("Email (sent externally)", "E-mail (extern verzonden)")}</option><option value="download">{text("Secure download", "Beveiligde download")}</option></select></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canDistribute || distribution.name.trim().length < 2 || distribution.address.trim().length < 3} onClick={() => void run(() => recordDistribution(client, reportId!, distribution.name, distribution.address, distribution.channel), text("Traceable distribution record added to the fixed version.", "Aantoonbare distributieregel aan de vastgezette versie toegevoegd."))}><FileText size={15} /> {text("Record distribution", "Distributie registreren")}</button></div>
+            <div className={`workflow-card ${workflowStep === 3 ? "current" : "locked"}`}><div className="workflow-icon"><Users size={19} /></div><h2>3. {text("Distribution", "Distributie")}</h2><p>{text("Record only deliveries that took place.", "Leg alleen verzendingen vast die hebben plaatsgevonden.")}</p><label className="form-field"><span>{text("Recipient", "Ontvanger")}</span><input value={distribution.name} onChange={(event) => setDistribution({ ...distribution, name: event.target.value })} /></label><label className="form-field"><span>{text("Address / reference", "Adres / referentie")}</span><input value={distribution.address} onChange={(event) => setDistribution({ ...distribution, address: event.target.value })} /></label><label className="form-field"><span>{text("Channel", "Kanaal")}</span><select value={distribution.channel} onChange={(event) => setDistribution({ ...distribution, channel: event.target.value })}><option value="manual">{text("Manual transfer", "Handmatige overdracht")}</option><option value="email">{text("Email (sent externally)", "E-mail (extern verzonden)")}</option><option value="download">{text("Secure download", "Beveiligde download")}</option></select></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canDistribute || distribution.name.trim().length < 2 || distribution.address.trim().length < 3} onClick={() => void run(() => recordDistribution(client, reportId!, distribution.name, distribution.address, distribution.channel), text("Noted who received this version.", "Genoteerd wie deze versie heeft ontvangen."))}><FileText size={15} /> {text("Record distribution", "Distributie registreren")}</button></div>
           </section>
         </>
       ) : null}
@@ -7625,7 +7640,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
   };
   return (
     <>
-      <header className="secondary-header ui-page-header"><div><h1>{section === "overview" ? text("Management overview", "Beheeroverzicht") : text("Administration and control", "Beheer en controle")}</h1><span className="ui-page-header__code">{projectName}</span></div><div className="management-header-actions">{canManageOrganization ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={openUserAdmin}><Users size={15} /> {text("Manage team", "Team beheren")}</button> : null}</div></header>
+      <header className="secondary-header ui-page-header"><div><h1>{section === "overview" ? text("Management overview", "Beheeroverzicht") : text("Management", "Beheer")}</h1><span className="ui-page-header__code">{projectName}</span></div><div className="management-header-actions">{canManageOrganization ? <button className={`ui-button ${section === "overview" ? "ui-button--primary" : "ui-button--secondary"} ui-button--md`} type="button" onClick={openUserAdmin}><Users size={15} /> {text("Manage team", "Team beheren")}</button> : null}</div></header>
       <SectionNav
         label={text("Management sections", "Beheeronderdelen")}
         items={([["overview", text("Overview", "Overzicht")], ["information", text("Project information", "Projectgegevens")], ["settings", text("Team & rules", "Team & regels")], ...(permissions.can("project.configure") ? [["specification", text("Workflows & lists", "Workflows & lijsten")]] as const : []), ...(permissions.can("portal.share") || canManageOrganization ? [["portals", text("Portals", "Portalen")]] as const : []), ...(permissions.can("project.configure") ? [["documents", text("Document settings", "Documentinstellingen")]] as const : []), ["structure", text("Project setup", "Projectinrichting")], ["templates", text("Quality standards", "Kwaliteitsstandaarden")], ["backup", text("Backup & continuity", "Back-up & continuïteit")]] as const).map(([id, label]) => ({ id, label, selected: section === id, onSelect: () => setSection(id) }))}
@@ -7639,10 +7654,10 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
       ) : null}
       {section === "overview" ? <section className="management-overview">
         <div className="management-kpis">
-          <button className={data.settings ? "healthy" : "attention"} type="button" onClick={() => setSection("settings")}><span>{text("Project configuration", "Projectconfiguratie")}</span><strong>{data.settings ? text("Active", "Actief") : text("Missing", "Ontbreekt")}</strong>{data.settings ? null : <small>{text("Project rules require configuration", "Projectregels moeten worden ingesteld")}</small>}</button>
-          <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span>{text("Critical and high issues", "Kritieke en hoge issues")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("issues still open", "issues nog open")}</small></button>
-          <button type="button" onClick={() => openProjectArea("inspections")}><span>{text("Open inspections", "Open inspecties")}</span><strong>{readsInspections ? activeInspections.length : "–"}</strong><small>{readsInspections ? data.inspections.length : "–"} {text("inspections recorded", "inspecties geregistreerd")}</small></button>
-          <button className={latestScheduledBackup ? "healthy" : "attention"} type="button" onClick={() => setSection("backup")}><span>{text("Latest backup", "Laatste back-up")}</span><strong>{latestScheduledBackup ? text("Checked", "Gecontroleerd") : text("Missing", "Ontbreekt")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at, locale) : text("No checked backup yet", "Nog geen gecontroleerde back-up")}</small></button>
+          <button className={data.settings ? "healthy" : "attention"} type="button" onClick={() => setSection("settings")}><span><Settings size={16} aria-hidden="true" /> {text("Project configuration", "Projectconfiguratie")}</span><strong>{data.settings ? text("Active", "Actief") : text("Missing", "Ontbreekt")}</strong>{data.settings ? null : <small>{text("Project rules require configuration", "Projectregels moeten worden ingesteld")}</small>}</button>
+          <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span><AlertTriangle size={16} aria-hidden="true" /> {text("Critical and high issues", "Kritieke en hoge issues")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("issues still open", "issues nog open")}</small></button>
+          <button type="button" onClick={() => openProjectArea("inspections")}><span><ClipboardCheck size={16} aria-hidden="true" /> {text("Open inspections", "Open inspecties")}</span><strong>{readsInspections ? activeInspections.length : "–"}</strong><small>{readsInspections ? data.inspections.length : "–"} {text("inspections recorded", "inspecties geregistreerd")}</small></button>
+          <button className={latestScheduledBackup ? "healthy" : "attention"} type="button" onClick={() => setSection("backup")}><span><DatabaseBackup size={16} aria-hidden="true" /> {text("Latest backup", "Laatste back-up")}</span><strong>{latestScheduledBackup ? text("Checked", "Gecontroleerd") : text("Missing", "Ontbreekt")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at, locale) : text("No checked backup yet", "Nog geen gecontroleerde back-up")}</small></button>
         </div>
         <div className="management-columns">
           <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Needs attention", "Vraagt aandacht")}</h2></header><div className="management-attention-list">{criticalFindings.length ? criticalFindings.slice(0, 4).map((item) => <button className="ui-list-row" type="button" key={item.id} onClick={() => openProjectArea("findings")}><span><strong>{item.title}</strong><small>{item.finding_number} · {statusText(item.status, text)}</small></span></button>) : <div className="management-clear"><CheckCircle2 size={18} /><span><strong>{text("No critical or high issues", "Geen kritieke of hoge issues")}</strong></span></div>}</div></article>
@@ -7653,7 +7668,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
           <div className="external-access-summary">
             <span><KeyRound size={17} /><strong>{text("With account", "Met account")}</strong><small>{text("Signs in to the portal; the role decides what they see and may do.", "Logt in op het portaal; de rol bepaalt wat zichtbaar is en mag.")}</small></span>
             <span><Link2 size={17} /><strong>{text("Without account", "Zonder account")}</strong><small>{text("Gets a link to one task. You can withdraw the link.", "Krijgt een link naar één taak. De link is in te trekken.")}</small></span>
-            <span><Archive size={17} /><strong>{externalSubmissions.length} {text("submissions", "indieningen")}</strong><small>{externalSubmissions.filter((entry) => !["approved", "closed", "cancelled"].includes(entry.status)).length} {text("require a decision", "vragen een besluit")}</small></span>
+            <span><Archive size={17} /><strong>{externalSubmissions.length} {externalSubmissions.length === 1 ? text("submission", "indiening") : text("submissions", "indieningen")}</strong><small>{externalSubmissions.filter((entry) => !["approved", "closed", "cancelled"].includes(entry.status)).length} {text("require a decision", "vragen een besluit")}</small></span>
           </div>
         </section>
           <section className="company-task-assignment ui-panel">
@@ -7677,7 +7692,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
                     return <article key={action.id}>
                       <div><span className={`priority-dot ${action.priority}`} /><span><strong>{action.title}</strong><small>{action.action_number} · {statusText(action.status, text)} · {text("Current", "Huidig")}: {employeeName(action.owner_user_id)}</small></span></div>
                       <label className="form-field"><span>{text("Responsible employee", "Verantwoordelijke medewerker")}</span><select value={selectedUserId} onChange={(event) => setAssignmentDrafts((current) => ({ ...current, [action.id]: event.target.value }))}><option value="">{text("Choose an employee", "Kies een medewerker")}</option>{companyEmployees.map((employee) => <option value={employee.userId} key={employee.userId}>{employee.displayName?.trim() || employee.email}</option>)}</select></label>
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !changed} onClick={() => void run(() => assignProjectAction(client, { actionId: action.id, ownerUserId: selectedUserId, note: "Assigned or reassigned by Management." }), text("Task assigned.", "Taak toegewezen.")).then((okay) => { if (okay) setAssignmentDrafts((current) => { const next = { ...current }; delete next[action.id]; return next; }); })}>{text("Assign", "Toewijzen")}</button>
+                      <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !changed} onClick={() => void run(() => assignProjectAction(client, { actionId: action.id, ownerUserId: selectedUserId, note: "Assigned or reassigned by Management." }), text("Task assigned.", "Taak toegewezen.")).then((okay) => { if (okay) setAssignmentDrafts((current) => { const next = { ...current }; delete next[action.id]; return next; }); })}><UserPlus size={15} aria-hidden="true" /> {text("Assign", "Toewijzen")}</button>
                     </article>;
                   })}
                   {!assignableActions.length ? <div className="empty-list-state"><CheckCircle2 size={20} /><strong>{text("No open project tasks", "Geen open projecttaken")}</strong></div> : null}
@@ -7686,7 +7701,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
             ) : <div className="operation-alert warning"><Users size={18} /><div><strong>{text("No assignable company employees", "Geen toewijsbare eigen medewerkers")}</strong><span>{text("Add an active employee first.", "Voeg eerst een actieve medewerker toe.")}</span></div></div>}
           </section>
           <ControlledDocumentList projectId={projectId} entries={externalSubmissions} buildings={buildings} locationNodes={data.locationNodes} busy={busy} currentUserName={text("Company / owner reviewer", "Reviewer bedrijf / eigenaar")} client={client} run={run} />
-        <div className="management-context"><div><span>{text("Current report", "Huidig rapport")}</span><strong>{statusText(reportStatus, text)}</strong></div><div><span>{text("Rooms and areas", "Ruimtes en zones")}</span><strong>{data.locationNodes.length}</strong></div><div><span>{text("Published checklists", "Gepubliceerde checklists")}</span><strong>{data.templates.filter((item) => item.status === "published").length}</strong></div><div><span>{text("Controlled files", "Beheerde bestanden")}</span><strong>{data.files.length}</strong></div></div>
+        <div className="management-context"><div><span>{text("Current report", "Huidig rapport")}</span><strong>{statusText(reportStatus, text)}</strong></div><div><span>{text("Rooms and areas", "Ruimtes en zones")}</span><strong>{data.locationNodes.length}</strong></div><div><span>{text("Published checklists", "Gepubliceerde checklists")}</span><strong>{data.templates.filter((item) => item.status === "published").length}</strong></div><div><span>{text("Files", "Bestanden")}</span><strong>{data.files.length}</strong></div></div>
       </section> : null}
       {section === "information" ? <><ProjectInformationPanel key={projectId} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><CompanyRegister key={`companies-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("project.configure")} /><PurchaseOrderRegister key={`orders-${projectId}`} client={client} projectId={projectId} canEdit={permissions.can("records.create")} /></> : null}
       {section === "specification" && permissions.can("project.configure") ? (
@@ -7698,7 +7713,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
             {canManageOrganization ? <button className="module-card" type="button" onClick={openUserAdmin}><span className="module-card-icon"><Users size={19} /></span><h2>{text("Users and access", "Gebruikers en toegang")}</h2><p>{text("Only administrators can create accounts and assign roles.", "Alleen beheerders kunnen accounts aanmaken en rollen toewijzen.")}</p></button> : null}
             <MfaSecurityCard client={client} />
             <div className="operation-form">
-              <div className="operation-form-heading"><div><span className="record-number">{text("Client-controlled configuration", "Klantbeheerbare configuratie")}</span><h2>{text("Project rules", "Projectregels")}</h2></div><span className={`task-status ui-status-badge ${data.settings?.configuration_status === "active" ? "ui-status-badge--green" : ""}`}>{data.settings?.configuration_status ?? "setup"}</span></div>
+              <div className="operation-form-heading"><div><h2>{text("Project rules", "Projectregels")}</h2></div><span className={`task-status ui-status-badge ${data.settings?.configuration_status === "active" ? "ui-status-badge--green" : ""}`}>{data.settings?.configuration_status ?? "setup"}</span></div>
               <div className="form-grid-2">
                 <label className="form-field"><span>{text("Report prefix", "Rapportprefix")}</span><input value={settings.reportPrefix} onChange={(event) => setSettings({ ...settings, reportPrefix: event.target.value.toUpperCase() })} /></label>
                 <label className="form-field"><span>{text("Default language", "Standaardtaal")}</span><select value={settings.defaultLanguage} onChange={(event) => setSettings({ ...settings, defaultLanguage: event.target.value })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>
@@ -7769,12 +7784,12 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
                 report_footer: settings.reportFooter.trim() || null,
                 modules: settings.modules,
                 configuration_status: "active",
-              }), text("All client-controlled project rules were stored centrally.", "Alle klantbeheerbare projectregels zijn centraal opgeslagen."))}><Settings size={15} /> {text("Save all project parameters", "Sla alle projectparameters op")}</button>
+              }), text("Project rules saved.", "Projectregels opgeslagen."))}><Save size={15} /> {text("Save all project parameters", "Sla alle projectparameters op")}</button>
             </div>
           </div>
         </section>
       ) : null}
-      {section === "structure" ? <section className="operation-panel"><div className="admin-card-grid"><div className="operation-form"><h2>{text("Location tree", "Locatieboom")} · {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</h2><BuildingPicker id="structure-building" buildings={buildings} value={structureBuildingId} onChange={setStructureBuildingId} /><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={location.type} onChange={(event) => setLocation({ ...location, type: event.target.value })}><option value="zone">{text("Zone", "Zone")}</option><option value="floor">{text("Floor", "Verdieping")}</option><option value="room">{text("Room", "Ruimte")}</option><option value="element">{text("Element", "Element")}</option><option value="work_package">{text("Work package", "Werkpakket")}</option></select></label><label className="form-field"><span>Code</span><input value={location.code} onChange={(event) => setLocation({ ...location, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} /></label><label className="form-field"><span>{text("Parent location", "Bovenliggende locatie")}</span><select value={location.parentId} onChange={(event) => setLocation({ ...location, parentId: event.target.value })}><option value="">{text("Directly under", "Direct onder")} {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</option>{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <option value={node.id} key={node.id}>{node.code} · {node.name}</option>)}</select></label><label className="form-field"><span>{text("Notes", "Toelichting")}</span><input value={location.description} onChange={(event) => setLocation({ ...location, description: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || location.code.trim().length < 1 || location.name.trim().length < 2} onClick={() => void run(() => createLocationNode(client, { organizationId, projectId, buildingId: structureBuildingId, parentId: location.parentId, type: location.type, code: location.code, name: location.name, description: location.description }), text("Location added.", "Locatie toegevoegd.")).then((okay) => { if (okay) setLocation({ type: "zone", code: "", name: "", parentId: "", description: "" }); })}><Plus size={15} /> {text("Add location", "Locatie toevoegen")}</button><div className="compact-register">{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <span key={node.id}><strong>{node.code}</strong> {node.name} · {typeText(node.node_type, text)}</span>)}</div></div><div className="operation-form"><h2>{text("Project parties", "Projectpartijen")}</h2><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={party.type} onChange={(event) => setParty({ ...party, type: event.target.value })}><option value="client">{text("Client", "Opdrachtgever")}</option><option value="supervisor">Supervisor</option><option value="contractor">{text("Contractor", "Aannemer")}</option><option value="subcontractor">{text("Subcontractor", "Onderaannemer")}</option><option value="supplier">{text("Supplier", "Leverancier")}</option><option value="consultant">{text("Consultant", "Adviseur")}</option><option value="other">{text("Other", "Overig")}</option></select></label><label className="form-field"><span>Code</span><input value={party.code} onChange={(event) => setParty({ ...party, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={party.name} onChange={(event) => setParty({ ...party, name: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || party.code.trim().length < 1 || party.name.trim().length < 2} onClick={() => void run(() => createProjectParty(client, { organizationId, projectId, code: party.code, name: party.name, type: party.type }), text("Project party added.", "Projectpartij toegevoegd.")).then((okay) => { if (okay) setParty({ type: "contractor", code: "", name: "" }); })}><Users size={15} /> {text("Add party", "Partij toevoegen")}</button><div className="compact-register">{parties.map((item) => <span key={item.id}><strong>{item.name}</strong> {partyTypeText(item.type, text)}</span>)}</div></div></div></section> : null}
+      {section === "structure" ? <section className="operation-panel"><div className="admin-card-grid"><div className="operation-form"><h2>{text("Location tree", "Locatieboom")} · {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</h2><BuildingPicker id="structure-building" buildings={buildings} value={structureBuildingId} onChange={setStructureBuildingId} /><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={location.type} onChange={(event) => setLocation({ ...location, type: event.target.value })}><option value="zone">{text("Zone", "Zone")}</option><option value="floor">{text("Floor", "Verdieping")}</option><option value="room">{text("Room", "Ruimte")}</option><option value="element">{text("Element", "Element")}</option><option value="work_package">{text("Work package", "Werkpakket")}</option></select></label><label className="form-field"><span>Code</span><input value={location.code} onChange={(event) => setLocation({ ...location, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} /></label><label className="form-field"><span>{text("Parent location", "Bovenliggende locatie")}</span><select value={location.parentId} onChange={(event) => setLocation({ ...location, parentId: event.target.value })}><option value="">{text("Directly under", "Direct onder")} {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</option>{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <option value={node.id} key={node.id}>{node.code} · {node.name}</option>)}</select></label><label className="form-field"><span>{text("Notes", "Toelichting")}</span><input value={location.description} onChange={(event) => setLocation({ ...location, description: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || location.code.trim().length < 1 || location.name.trim().length < 2} onClick={() => void run(() => createLocationNode(client, { organizationId, projectId, buildingId: structureBuildingId, parentId: location.parentId, type: location.type, code: location.code, name: location.name, description: location.description }), text("Location added.", "Locatie toegevoegd.")).then((okay) => { if (okay) setLocation({ type: "zone", code: "", name: "", parentId: "", description: "" }); })}><Plus size={15} /> {text("Add location", "Locatie toevoegen")}</button><div className="compact-register">{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <span key={node.id}><strong>{node.code}</strong> {node.name} · {typeText(node.node_type, text)}</span>)}</div></div><div className="operation-form"><h2>{text("Project parties", "Projectpartijen")}</h2><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={party.type} onChange={(event) => setParty({ ...party, type: event.target.value })}><option value="client">{text("Client", "Opdrachtgever")}</option><option value="supervisor">Supervisor</option><option value="contractor">{text("Contractor", "Aannemer")}</option><option value="subcontractor">{text("Subcontractor", "Onderaannemer")}</option><option value="supplier">{text("Supplier", "Leverancier")}</option><option value="consultant">{text("Consultant", "Adviseur")}</option><option value="other">{text("Other", "Overig")}</option></select></label><label className="form-field"><span>Code</span><input value={party.code} onChange={(event) => setParty({ ...party, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={party.name} onChange={(event) => setParty({ ...party, name: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || party.code.trim().length < 1 || party.name.trim().length < 2} onClick={() => void run(() => createProjectParty(client, { organizationId, projectId, code: party.code, name: party.name, type: party.type }), text("Project party added.", "Projectpartij toegevoegd.")).then((okay) => { if (okay) setParty({ type: "contractor", code: "", name: "" }); })}><Plus size={15} /> {text("Add party", "Partij toevoegen")}</button><div className="compact-register">{parties.map((item) => <span key={item.id}><strong>{item.name}</strong> {partyTypeText(item.type, text)}</span>)}</div></div></div></section> : null}
       {section === "templates" ? (
         <section className="operation-panel checklist-management">
           <div className="checklist-library-header">
@@ -7877,7 +7892,7 @@ function ReadinessItem({ item, editable, busy, run, client }: { item: Production
       <div className="readiness-item-controls">
         <label className="form-field"><span>Status</span><select value={status} disabled={!editable || busy} onChange={(event) => setStatus(event.target.value as ProductionReadinessItem["status"])}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         <label className="form-field readiness-evidence"><span>{text("Evidence reference", "Bewijsreferentie")}{requiresEvidence ? text(" · required", " · verplicht") : ""}</span><textarea rows={2} maxLength={1000} value={evidence} disabled={!editable || busy} onChange={(event) => setEvidence(event.target.value)} placeholder={text("For example ticket CODECO-42 · checked 18-07-2026 by administrator", "Bijv. ticket CODECO-42 · gecontroleerd 18-07-2026 door beheerder")} />{editable && !busy ? <DictateButton onText={(transcript) => setEvidence((current) => appendDictation(current, transcript))} /> : null}</label>
-        <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={!editable || busy || unchanged || (requiresEvidence && evidence.trim().length < 5)} onClick={() => void run(() => updateProductionReadiness(client, item.id, status, evidence), text(`${item.code} updated centrally and recorded in the audit log.`, `${item.code} centraal bijgewerkt en in het auditlog vastgelegd.`))}><ShieldCheck size={15} /> {text("Save status", "Status opslaan")}</button>
+        <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={!editable || busy || unchanged || (requiresEvidence && evidence.trim().length < 5)} onClick={() => void run(() => updateProductionReadiness(client, item.id, status, evidence), text(`${item.code} updated centrally and recorded in the audit log.`, `${item.code} centraal bijgewerkt en in het auditlog vastgelegd.`))}><Save size={15} /> {text("Save status", "Status opslaan")}</button>
       </div>
     </article>
   );
@@ -7939,7 +7954,7 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
       {error ? <span className="inline-error">{error}</span> : null}
       {message ? <span className="inline-success">{message}</span> : null}
       {!verified && !qrCode ? <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={loading} onClick={() => void enroll()}>{loading ? <Loader2 className="spin" size={15} /> : <KeyRound size={15} />} {text("Set up authenticator", "Authenticator instellen")}</button> : null}
-      {qrCode ? <div className="mfa-enroll"><NextImage src={qrCode} alt={text("QR code for CODECO two-step verification", "QR-code voor CODECO tweestapsverificatie")} width={150} height={150} unoptimized /><div><span>{text("Scan with your authenticator app or use this key:", "Scan met je authenticator-app of gebruik deze sleutel:")}</span><code>{secret}</code><label className="form-field"><span>{text("6-digit code", "6-cijferige code")}</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={loading || code.length !== 6} onClick={() => void verify()}>{text("Confirm authenticator", "Bevestig authenticator")}</button></div></div> : null}
+      {qrCode ? <div className="mfa-enroll"><NextImage src={qrCode} alt={text("QR code for CODECO two-step verification", "QR-code voor CODECO tweestapsverificatie")} width={150} height={150} unoptimized /><div><span>{text("Scan with your authenticator app or use this key:", "Scan met je authenticator-app of gebruik deze sleutel:")}</span><code>{secret}</code><label className="form-field"><span>{text("6-digit code", "6-cijferige code")}</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={loading || code.length !== 6} onClick={() => void verify()}><Check size={15} aria-hidden="true" /> {text("Confirm authenticator", "Bevestig authenticator")}</button></div></div> : null}
     </div>
   );
 }

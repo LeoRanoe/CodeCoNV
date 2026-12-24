@@ -10,6 +10,7 @@ import {
   Trash2,
   Undo2,
   X,
+  Eraser,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/app/ask-dialog";
@@ -500,7 +501,7 @@ export function PhotoMarkupPad({
               <input type="range" min={2} max={12} step={1} value={penWidth} onChange={(event) => setPenWidth(Number(event.target.value))} aria-label={text("Line thickness", "Lijndikte")} />
             </label>
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={undo} disabled={!history.length}><Undo2 size={15} /> {text("Undo", "Ongedaan maken")}</button>
-            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={clearAll} disabled={empty}><Trash2 size={15} /> {text("Clear", "Wissen")}</button>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={clearAll} disabled={empty}><Eraser size={15} /> {text("Clear", "Wissen")}</button>
           </div>
           </div>
           <div
@@ -699,7 +700,7 @@ export function PhotoMarkupPad({
         </div>
 
         <footer className="modal-actions">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || empty} onClick={() => void flatten()}>
             {busy ? <Loader2 className="spin" size={15} /> : <Check size={15} />}
             {busy ? text("Saving markings…", "Markeringen opslaan…") : text("Save markings on the photo", "Markeringen op de foto opslaan")}

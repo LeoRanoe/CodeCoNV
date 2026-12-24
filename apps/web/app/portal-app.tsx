@@ -336,6 +336,12 @@ export function PortalApp({
         </div>
       </header>}
       <Main id={preview ? undefined : "main-content"} tabIndex={preview ? undefined : -1} className="portal-main">
+        {preview ? (
+          <header className="secondary-header ui-page-header"><div>
+            <h1>{mode === "contractor" ? text("Contractor Portal", "Aannemersportaal") : text("Client Portal", "Opdrachtgeversportaal")}</h1>
+            <p>{projectName}</p>
+          </div></header>
+        ) : null}
         {viewAs ? (
           <div className="portal-view-as" role="status">
             <label className="form-field"><span>{text("View as", "Bekijk als")}</span>
@@ -1043,7 +1049,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                   </div>
                 ) : null}
                 <div className="portal-response-actions">
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setStep(""); setError(""); }}>{text("Cancel", "Annuleren")}</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setStep(""); setError(""); }}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                   <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <Send size={15} />} {stepLabel(step)}</button>
                 </div>
               </div>
