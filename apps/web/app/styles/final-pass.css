@@ -2129,7 +2129,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* Figures side by side are kept apart by their columns. */
 :root :is(
   .overview-metrics.overview-metrics.overview-metrics > *, .form-auto-bar.form-auto-bar.form-auto-bar > *,
-  .portal-stats.portal-stats > *, .management-kpis.management-kpis > button.ui-stat, .management-context.management-context > div
+  .portal-stats.portal-stats > *, .management-kpis.management-kpis > button.ui-stat, .management-context.management-context > div,
+  .external-submission-center .external-access-summary.external-access-summary > *
 ) { border-color: transparent; }
 :root .action-center-summary.action-center-summary > button:not(.active),
 :root .management-overview .management-kpis.management-kpis > button { box-shadow: none; }

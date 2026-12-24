@@ -20,7 +20,7 @@ After the release, the deployment, the version address, the sign-in page and the
 
 ## What the second release changes
 
-Buttons that differ now look different: every button with words has an icon, a page has at most one orange main button, and removing is always red. Panels have one clear title, and jargon is replaced by plain words. On a phone the record number fits on one line. The database does not change.
+Buttons that differ now look different: every button with words has an icon, a page has at most one orange main button, and removing is always red. Panels have one clear title, and jargon is replaced by plain words. Panels, titles and figures no longer have lines around them; a line only separates the rows of a list or outlines a field or button. The database does not change.
 
 Proof for each item is in [the progress file](january-progress.md).
 
