@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, Lock, MapPin, X } from "lucide-react";
+import { AlertTriangle, Lock, MapPin, X, Pencil } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { DrawingLocationPicker, drawingLocationLabel, type DrawingLocation } from "@/app/drawing-location-picker";
@@ -37,6 +37,7 @@ export function PlaceFromDrawing({ building, level, disabled, onChange }: { buil
         </div>
       ))}
       <button className="ui-button ui-button--quiet ui-button--md location-from-drawing-change" type="button" disabled={disabled} onClick={onChange}>
+        <Pencil size={15} aria-hidden="true" />
         {text("Change building or level", "Gebouw of niveau wijzigen")}
       </button>
     </div>
@@ -151,7 +152,7 @@ export function LocationBlock({
           {drawings.length ? (
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => setPicking(true)}><MapPin size={14} /> {value ? text("Change on drawing", "Wijzigen op tekening") : text("Open the drawing", "Tekening openen")}</button>
           ) : null}
-          {value ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><X size={14} /> {value.area?.length ? text("Remove the area", "Gebied verwijderen") : text("Remove the pin", "Pin verwijderen")}</button> : null}
+          {value ? <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><X size={14} /> {value.area?.length ? text("Remove the area", "Gebied verwijderen") : text("Remove the pin", "Pin verwijderen")}</button> : null}
           {others ? (
             <label className="location-block-all">
               <input type="checkbox" checked={showAll} disabled={disabled} onChange={(event) => setShowAll(event.target.checked)} /> {text("Show other revisions", "Andere revisies tonen")}

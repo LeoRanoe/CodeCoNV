@@ -1,5 +1,6 @@
 "use client";
 
+import { Save } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useState } from "react";
 import { SpecFields } from "@/app/forms/spec-fields";
@@ -26,6 +27,7 @@ export function InspectionSpecEditor({ client, inspectionId, values, busy, run }
     <div className="media-detail-spec">
       <SpecFields form="inspection" values={draft} onChange={setDraft} text={text} language={language} heading={text("Classification and links", "Classificatie en koppelingen")} />
       <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !changed} onClick={() => void run(() => updateInspectionSpec(client, inspectionId, cleanSpecValues("inspection", draft)), text("Inspection classification saved.", "Classificatie van de inspectie opgeslagen."))}>
+        <Save size={15} aria-hidden="true" />
         {text("Save classification", "Classificatie opslaan")}
       </button>
     </div>

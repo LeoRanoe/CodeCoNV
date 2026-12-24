@@ -18,6 +18,7 @@ import {
   Search,
   ShieldAlert,
   UserRound,
+  Eraser,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
@@ -389,7 +390,7 @@ export function ProjectActionCenter({
                 {contractorOptions.map((option) => <option value={option.id} key={option.id}>{option.name} ({option.count})</option>)}
               </select>
             </label> : null}
-            {filtersActive ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={resetFilters} data-action-reset>{text("Reset filters", "Filters herstellen")}</button> : null}
+            {filtersActive ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={resetFilters} data-action-reset><Eraser size={15} aria-hidden="true" /> {text("Reset filters", "Filters herstellen")}</button> : null}
             <label className="action-center-search"><Search size={15} /><span className="sr-only">{text("Search action center", "Doorzoek actiecentrum")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search reference, title or person", "Zoek referentie, titel of persoon")} /></label>
           </div>
 
@@ -409,7 +410,7 @@ export function ProjectActionCenter({
                 <span className={`document-status ${isSettledStatus(item.status) ? "approved" : ""}`}>{statusText(item.status, text)}</span>
                 <ArrowRight size={15} />
               </button>
-            )) : <div className="action-center-empty"><Filter size={24} /><div><strong>{view === "mine" ? text("Nothing is waiting for you", "Er wacht niets op jou") : !items.length ? text("No follow-up in this project yet", "Nog geen opvolging in dit project") : view === "deadlines" && deadlineFilter === "overdue" ? text("Nothing is overdue", "Niets is te laat") : text("No records match this view", "Geen registraties in deze weergave")}</strong></div>{items.length ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { resetFilters(); setWorkFilter("all"); setDeadlineFilter("all"); }}>{text("Clear filters", "Wis filters")}</button> : null}</div>}
+            )) : <div className="action-center-empty"><Filter size={24} /><div><strong>{view === "mine" ? text("Nothing is waiting for you", "Er wacht niets op jou") : !items.length ? text("No follow-up in this project yet", "Nog geen opvolging in dit project") : view === "deadlines" && deadlineFilter === "overdue" ? text("Nothing is overdue", "Niets is te laat") : text("No records match this view", "Geen registraties in deze weergave")}</strong></div>{items.length ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFilters(); setWorkFilter("all"); setDeadlineFilter("all"); }}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}</div>}
           </div>
         </div>
 

@@ -427,7 +427,7 @@ test("implements the late client document set as controlled forms and shared rep
   assert.doesNotMatch(workspace, /Client B1 issue catalog/);
   assert.match(workspace, /Record inspection progress/);
   assert.match(workspace, /Create controlled document/);
-  assert.match(workspace, /Confirm human response/);
+  assert.match(workspace, /Confirm response/);
   assert.match(operations, /respond_to_controlled_project_document/);
   assert.match(operations, /record_finding_progress/);
   assert.match(operations, /build_client_period_report_snapshot/);

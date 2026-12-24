@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2, ListChecks, Save, BookOpen, FileText, History } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoadError } from "@/app/load-error";
@@ -392,12 +392,12 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
             <label className="form-field"><span>{text("Material group (optional)", "Materiaalgroep (optioneel)")}</span>
               <input value={materialGroup} maxLength={120} onChange={(event) => setMaterialGroup(event.target.value)} />
               {requirementList ? (
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={loadRequirementList} data-requirement-list>{text(`Load the requirement list (version ${requirementList.version}, ${requirementList.rows.length} rows)`, `Eisenlijst laden (versie ${requirementList.version}, ${requirementList.rows.length} rijen)`)}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={loadRequirementList} data-requirement-list><ListChecks size={15} aria-hidden="true" /> {text(`Load the requirement list (version ${requirementList.version}, ${requirementList.rows.length} rows)`, `Eisenlijst laden (versie ${requirementList.version}, ${requirementList.rows.length} rijen)`)}</button>
               ) : null}
             </label>
             <label className="form-field"><span>{text("Section / clause", "Artikel / paragraaf")}</span>
               <input value={clause} maxLength={240} placeholder={text("e.g. Bestek § 4.3 Beton", "bv. Bestek § 4.3 Beton")} onChange={(event) => setClause(event.target.value)} />
-              {suggestedClause && !clause ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setClause(suggestedClause)}>{text(`Use last clause: ${suggestedClause}`, `Laatst gebruikt: ${suggestedClause}`)}</button> : null}
+              {suggestedClause && !clause ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setClause(suggestedClause)}><History size={15} aria-hidden="true" /> {text(`Use last clause: ${suggestedClause}`, `Laatst gebruikt: ${suggestedClause}`)}</button> : null}
             </label>
           </div>
           </section>
@@ -408,8 +408,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
           {subject && source ? (
             <>
             <div className="compliance-pane-switch" role="group" aria-label={text("Document shown", "Getoond document")}>
-              <button type="button" className={`ui-button ui-button--${shownPane === "submittal" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "submittal"} onClick={() => setShownPane("submittal")}>{text("Submittal", "Inzending")}</button>
-              <button type="button" className={`ui-button ui-button--${shownPane === "bestek" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "bestek"} onClick={() => setShownPane("bestek")}>{text("Source (bestek)", "Bron (bestek)")}</button>
+              <button type="button" className={`ui-button ui-button--${shownPane === "submittal" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "submittal"} onClick={() => setShownPane("submittal")}><FileText size={15} aria-hidden="true" /> {text("Submittal", "Inzending")}</button>
+              <button type="button" className={`ui-button ui-button--${shownPane === "bestek" ? "secondary" : "quiet"} ui-button--md`} aria-pressed={shownPane === "bestek"} onClick={() => setShownPane("bestek")}><BookOpen size={15} aria-hidden="true" /> {text("Source (bestek)", "Bron (bestek)")}</button>
             </div>
             {[subject, requirement].some((file) => isSuperseded(file)) ? <p className="field-warning" role="status">{text("A document in this check has been superseded by a newer revision. Check against the current revision unless you mean to use this one.", "Een document in deze controle is vervangen door een nieuwere revisie. Controleer tegen de actuele revisie, tenzij je dit document bewust gebruikt.")}</p> : null}
             <div className="compliance-viewer" data-compliance-viewer data-shown={shownPane}>
@@ -420,6 +420,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
           ) : null}
           <div className="compliance-assistant">
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !subject || !requirement} onClick={() => void suggestRows()} data-compliance-assistant>
+              <ListChecks size={15} aria-hidden="true" />
               {text("Propose rows from the documents", "Rijen voorstellen uit de documenten")}
             </button>
             {assistantMessage ? <p className="form-hint" role="status">{assistantMessage}</p> : <p className="form-hint">{sourceKind === "boq" ? text("Proposing rows needs a source document; with a BOQ item, type the rows yourself.", "Rijen voorstellen vraagt een brondocument; bij een BOQ-item vul je de rijen zelf in.") : text("The assistant reads figures with a unit (for example min. 500 MPa) and proposes a row for each. It only proposes; you decide.", "De assistent leest getallen met eenheid (bijvoorbeeld min. 500 MPa) en stelt per eis een rij voor. Hij stelt alleen voor; jij beslist.")}</p>}
@@ -444,7 +445,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
             ))}
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setRows((current) => [...current, emptyRow()])}><Plus size={14} /> {text("Add row", "Rij toevoegen")}</button>
             {materialGroup.trim().length >= 2 ? (
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy || rowProblem} onClick={() => void saveRequirementList()}>{text("Save these requirements as the list for this material group", "Deze eisen bewaren als lijst voor deze materiaalgroep")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy || rowProblem} onClick={() => void saveRequirementList()}><Save size={15} aria-hidden="true" /> {text("Save these requirements as the list for this material group", "Deze eisen bewaren als lijst voor deze materiaalgroep")}</button>
             ) : null}
           </div>
 

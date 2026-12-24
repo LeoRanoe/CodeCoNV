@@ -27,6 +27,8 @@ import {
   ShieldCheck,
   ZoomIn,
   ZoomOut,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BuildingChoiceField, BuildingMultiPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
@@ -675,7 +677,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
           ) : null}
           {captureForm.type === "panorama"
             ? <label className="form-field"><span>{text("360° image · every 360° camera export · JPEG, PNG, WebP or Insta360 .insp", "360°-beeld · elke 360°-camera-export · JPEG, PNG, WebP of Insta360 .insp")}</span><input type="file" accept={`image/jpeg,image/png,image/webp,${panoramaFileExtensions.join(",")}`} onChange={(event) => stageImage(event.currentTarget.files?.[0] ?? null, "panorama")} /></label>
-            : <div className="visual-review-actions"><button className="ui-button ui-button--secondary ui-button--md visual-retake-button" type="button" onClick={() => { cameraInputRef.current?.click(); }}><Camera size={16} /> {text("Retake photo", "Foto opnieuw maken")}</button><button className="ui-button ui-button--secondary ui-button--md visual-discard-button" type="button" onClick={discardCapture}>{text("Discard photo", "Foto verwijderen")}</button></div>}
+            : <div className="visual-review-actions"><button className="ui-button ui-button--secondary ui-button--md visual-retake-button" type="button" onClick={() => { cameraInputRef.current?.click(); }}><Camera size={16} /> {text("Retake photo", "Foto opnieuw maken")}</button><button className="ui-button ui-button--danger ui-button--md visual-discard-button" type="button" onClick={discardCapture}><Trash2 size={15} aria-hidden="true" /> {text("Discard photo", "Foto verwijderen")}</button></div>}
 
           {/* One text box, in the supervisor's own words. Everything else on this form is
               either a tap or something the app fills in by itself. */}
@@ -1245,7 +1247,7 @@ function IssueForm({ point, capture, issue, setIssue, findings, annotations, exi
           onChange={setSignature}
         />
       )}
-      <div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={cancel}>{text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || issue.title.trim().length < 3 || issue.description.trim().length < 3} onClick={save}><AlertTriangle size={15} /> {existingFinding ? text("Link pointer to issue", "Koppel pointer aan issue") : text("Create finding", "Bevinding maken")}</button></div>
+      <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={cancel}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || issue.title.trim().length < 3 || issue.description.trim().length < 3} onClick={save}><AlertTriangle size={15} /> {existingFinding ? text("Link pointer to issue", "Koppel pointer aan issue") : text("Create finding", "Bevinding maken")}</button></div>
     </div>
   );
 }

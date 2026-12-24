@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import ts from "typescript";
 
 const app = new URL("../app/", import.meta.url).pathname.replace(/^\/(?:[A-Za-z]:)/, (value) => value.slice(1));
 const targets = { colors: 40, sizes: 6, weights: 3, radii: 3, shadows: 1, breakpoints: 3 };
@@ -72,4 +73,43 @@ test("app CSS has no blur or unsupported font weight", () => {
 test("TSX has no inline colours and every custom property is defined", () => {
   assert.equal(inlineColours, 0);
   assert.deepEqual(undefinedProperties, []);
+});
+
+// Every standard button with its first English words, its look and whether it has an icon of its own.
+const buttons = files(app, ".tsx").flatMap((file) => {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found = [];
+  const visit = (node) => {
+    if (ts.isJsxElement(node) && ["button", "label", "a", "Link"].includes(node.openingElement.tagName.getText(source))) {
+      const className = node.openingElement.attributes.properties.find((item) => item.name?.getText(source) === "className")?.getText(source) ?? "";
+      if (/ui-button--/.test(className)) {
+        let icon = false;
+        let label = "";
+        const look = (child) => {
+          const name = (ts.isJsxSelfClosingElement(child) || ts.isJsxOpeningElement(child)) ? child.tagName.getText(source) : "";
+          if (/^[A-Z]/.test(name) && name !== "Loader2" || ts.isIdentifier(child) && /icons?$/i.test(child.text)) icon = true;
+          if (!label && ts.isCallExpression(child) && child.expression.getText(source) === "text" && /^["`]/.test(child.arguments[0]?.getText(source) ?? "")) label = child.arguments[0].getText(source).slice(1, -1);
+          ts.forEachChild(child, look);
+        };
+        node.children.forEach(look);
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        if (label) found.push({ at: `${file.slice(app.length)}:${line}`, label, icon, look: /ui-button--(primary|secondary|quiet|danger)/.exec(className)?.[1] });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+});
+
+test("every button with words has an icon", () => {
+  // Choices, not actions: a period, a kind of account, the first photo of an empty day.
+  const choices = /^(Today|Contractor|No photos yet)/;
+  assert.ok(buttons.length > 200, `only ${buttons.length} buttons read`);
+  assert.deepEqual(buttons.filter((button) => !button.icon && !choices.test(button.label)).map((button) => `${button.at} ${button.label}`), []);
+});
+
+test("the same action looks the same: taking away is red, cancelling and clearing are quiet", () => {
+  const wrong = buttons.filter(({ label, look }) => look && (/^(Remove|Delete|Discard|Withdraw|Revoke|Suspend)/.test(label) ? look !== "danger" : /^(Cancel|Clear)/.test(label) && look !== "quiet"));
+  assert.deepEqual(wrong.map((button) => `${button.at} ${button.label} (${button.look})`), []);
 });

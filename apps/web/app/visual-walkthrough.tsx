@@ -224,7 +224,7 @@ export function VisualWalkthrough({ audience, canManage, onNavigate, onSkip }: {
             ))}
           </ul>
         </section>
-        {onSkip ? <div className="walk-controls"><button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}>{text("Skip the tour", "Sla de rondleiding over")}</button></div> : null}
+        {onSkip ? <div className="walk-controls"><button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}><X size={15} aria-hidden="true" /> {text("Skip the tour", "Sla de rondleiding over")}</button></div> : null}
       </div>
     );
   }
@@ -267,7 +267,7 @@ export function VisualWalkthrough({ audience, canManage, onNavigate, onSkip }: {
           ? <button type="button" className="ui-button ui-button--secondary ui-button--md" onClick={() => go(1)}>{text("Next step", "Volgende stap")}<ArrowRight size={16} aria-hidden="true" /></button>
           : null}
         <button type="button" className="ui-button ui-button--primary ui-button--md" data-guide-open={item.id} onClick={() => onNavigate(item.target)}>{text("Open in app", "Open in app")}<ArrowRight size={16} aria-hidden="true" /></button>
-        {onSkip ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}>{text("Skip the tour", "Sla de rondleiding over")}</button> : null}
+        {onSkip ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={onSkip}><X size={15} aria-hidden="true" /> {text("Skip the tour", "Sla de rondleiding over")}</button> : null}
       </div>
     </div>
   );

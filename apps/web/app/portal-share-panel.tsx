@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Download, Loader2, Send, Share2, X } from "lucide-react";
+import { AlertTriangle, Check, Download, Loader2, Send, Share2, X, Undo2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -117,7 +117,7 @@ export function PortalSharePanel({
     <section className="portal-share-panel" aria-label={text("Contractor and client portal", "Aannemers- en opdrachtgeversportaal")}>
       <div className="portal-share-head">
         <h3><Share2 size={15} /> {text("Portals", "Portalen")}</h3>
-        {canShare && !formOpen ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setFormOpen(true)}>{text("Assign or share", "Toewijzen of delen")}</button> : null}
+        {canShare && !formOpen ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setFormOpen(true)}><Share2 size={15} aria-hidden="true" /> {text("Assign or share", "Toewijzen of delen")}</button> : null}
       </div>
       {sharesQuery.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : null}
       {snapshot?.shares.length ? (
@@ -242,7 +242,7 @@ function ShareForm({ client, projectId, recordType, recordId, recordTitle, parti
       {audience === "contractor" && requested === "propose" ? <p className="portal-note">{text("A contractor proposal is not authorisation to proceed.", "Een voorstel van de aannemer is geen opdracht om uit te voeren.")}</p> : null}
       {error ? <p className="field-warning" role="alert">{error}</p> : null}
       <div className="portal-response-actions">
-        <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+        <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
         <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !party} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <Send size={15} />} {audience === "client" ? text("Route to client", "Naar opdrachtgever sturen") : text("Assign to contractor", "Aan aannemer toewijzen")}</button>
       </div>
     </div>
@@ -303,7 +303,7 @@ function DocumentReleases({ client, share, snapshot, canRelease, changed }: {
           {released.map((revision) => (
             <li key={revision.release_id}>
               <span>{text("Revision", "Revisie")} {revision.revision} · {documentStatusLabel(revision.review_status, language)} · {formatDate(revision.released_at, locale)}</span>
-              {canRelease && withdrawing !== revision.release_id ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setWithdrawing(revision.release_id); setReason(""); }}>{text("Withdraw", "Intrekken")}</button> : null}
+              {canRelease && withdrawing !== revision.release_id ? <button className="ui-button ui-button--danger ui-button--sm" type="button" onClick={() => { setWithdrawing(revision.release_id); setReason(""); }}><Undo2 size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
             </li>
           ))}
         </ul>
@@ -312,8 +312,8 @@ function DocumentReleases({ client, share, snapshot, canRelease, changed }: {
         <div className="portal-response-form">
           <label className="form-field"><span>{text("Reason for withdrawal", "Reden van intrekken")}</span><textarea value={reason} rows={2} onChange={(event) => setReason(event.target.value)} /></label>
           <div className="portal-response-actions">
-            <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => setWithdrawing("")}>{text("Cancel", "Annuleren")}</button>
-            <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || reason.trim().length < 3} onClick={() => void run(() => withdrawDocumentRelease(client, { releaseId: withdrawing, reason }))}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Withdraw release", "Vrijgave intrekken")}</button>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setWithdrawing("")}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
+            <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy || reason.trim().length < 3} onClick={() => void run(() => withdrawDocumentRelease(client, { releaseId: withdrawing, reason }))}>{busy ? <Loader2 className="spin" size={15} /> : <Undo2 size={15} aria-hidden="true" />} {text("Withdraw release", "Vrijgave intrekken")}</button>
           </div>
         </div>
       ) : null}
@@ -436,7 +436,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed }:
               </label>
               <div className="portal-response-actions">
                 <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setStep("")}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--primary ui-button--sm" type="button" disabled={busy} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={14} /> : null} {stepLabel(step)}</button>
+                <button className="ui-button ui-button--primary ui-button--sm" type="button" disabled={busy} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={14} /> : <Check size={14} aria-hidden="true" />} {stepLabel(step)}</button>
               </div>
             </div>
           ) : null}
@@ -679,7 +679,7 @@ export function PublishToClient({
           <label className="form-field"><span>{text("Note for the client", "Notitie voor de opdrachtgever")}</span><textarea rows={2} maxLength={4000} value={note} onChange={(event) => setNote(event.target.value)} /></label>
           <p className="portal-note">{text("The client sees this PDF only. Publishing the same type and period again issues a new version.", "De opdrachtgever ziet alleen deze PDF. Opnieuw publiceren voor hetzelfde type en dezelfde periode geeft een nieuwe versie.")}</p>
           <div className="portal-response-actions">
-            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setOpen(false)}>{text("Cancel", "Annuleren")}</button>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setOpen(false)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
             <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !party} onClick={() => void publish()}>{busy ? <Loader2 className="spin" size={15} /> : <Send size={15} />} {text("Publish", "Publiceren")}</button>
           </div>
         </div>

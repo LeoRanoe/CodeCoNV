@@ -15,6 +15,7 @@ import {
   ShieldQuestion,
   Upload,
   X,
+  ClipboardCheck,
 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
@@ -392,8 +393,8 @@ export function RapidVerifyHome({ projectName, projectFiles = [], client, projec
   return (
     <div className="rapid-verify-home">
       {only ? null : <div className="rapid-verify-switch" role="tablist" aria-label={text("Rapid Verify", "Rapid Verify")}>
-        <button className={`ui-button ui-button--${view === "sources" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "sources"} onClick={() => setView("sources")}>{text("Search project documents", "Zoeken in projectdocumenten")}</button>
-        <button className={`ui-button ui-button--${view === "compliance" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "compliance"} onClick={() => setView("compliance")}>{text("Start spec compliance check", "Bestekcontrole starten")}</button>
+        <button className={`ui-button ui-button--${view === "sources" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "sources"} onClick={() => setView("sources")}><Search size={15} aria-hidden="true" /> {text("Search project documents", "Zoeken in projectdocumenten")}</button>
+        <button className={`ui-button ui-button--${view === "compliance" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "compliance"} onClick={() => setView("compliance")}><ClipboardCheck size={15} aria-hidden="true" /> {text("Start spec compliance check", "Bestekcontrole starten")}</button>
       </div>}
       {view === "sources"
         ? <RapidVerifyWorkspace projectId={projectId} projectName={projectName} projectFiles={projectFiles} client={client} />

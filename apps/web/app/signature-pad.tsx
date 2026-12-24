@@ -241,7 +241,7 @@ export function SignaturePad({
         </div>
 
         <footer className="modal-actions">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           {skipLabel && onSkip ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={onSkip}>{skipLabel}</button> : null}
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={empty || name.trim().length < 2} onClick={confirm}><PenLine size={15} /> {confirmLabel ?? text("Sign the document", "Onderteken het document")}</button>
         </footer>
@@ -319,7 +319,7 @@ export function SignatureField({
           <img src={value!.image} alt={text(`Signature of ${value!.name}`, `Handtekening van ${value!.name}`)} />
           {locked ? null : <div className="signature-field-actions">
             <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={disabled} onClick={() => setSigning(true)}><PenLine size={14} /> {text("Sign again", "Opnieuw tekenen")}</button>
-            <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><Eraser size={14} /> {text("Remove", "Verwijderen")}</button>
+            <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={disabled} onClick={() => onChange(null)}><Eraser size={14} /> {text("Remove", "Verwijderen")}</button>
           </div>}
         </div>
       ) : (

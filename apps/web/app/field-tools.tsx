@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Calculator, CheckCircle2, NotebookPen, Pencil, Save, ShieldCheck } from "lucide-react";
+import { Calculator, CheckCircle2, NotebookPen, Pencil, Save, ShieldCheck, Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { AgreementSignatureFields, agreementSignatureDetails, emptyAgreementSignature } from "@/app/agreement-signature";
@@ -175,7 +175,7 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
         status={editingNoteId ? text("Editing", "Bewerken") : text("New", "Nieuw")}
         busy={busy}
         className="field-tool-card note-tool-card"
-        headerAside={editingNoteId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setNote({ ...emptyNote }); setAgreement({ ...emptyAgreementSignature }); setDictated(false); setNoteSignature(null); setNoteLocationNodeId(""); setEditingNoteId(""); }}>{text("New note", "Nieuwe notitie")}</button> : null}
+        headerAside={editingNoteId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setNote({ ...emptyNote }); setAgreement({ ...emptyAgreementSignature }); setDictated(false); setNoteSignature(null); setNoteLocationNodeId(""); setEditingNoteId(""); }}><Plus size={15} aria-hidden="true" /> {text("New note", "Nieuwe notitie")}</button> : null}
       >
         <RecordFormSection number={1} title={text("Context and subject", "Context en onderwerp")}>
         <RecordBuildingsField id="note-buildings" buildings={buildings} value={noteBuildingIds} onChange={(next) => { setNoteBuildingIds(next); setNoteBuildingId(next[0] ?? noteBuildingId); setNoteLocationNodeId(""); }} />

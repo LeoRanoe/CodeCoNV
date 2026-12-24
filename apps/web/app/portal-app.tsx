@@ -1049,7 +1049,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                   </div>
                 ) : null}
                 <div className="portal-response-actions">
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setStep(""); setError(""); }}>{text("Cancel", "Annuleren")}</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setStep(""); setError(""); }}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                   <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <Send size={15} />} {stepLabel(step)}</button>
                 </div>
               </div>

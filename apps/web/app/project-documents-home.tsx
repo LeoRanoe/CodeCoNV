@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
   Upload,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -327,7 +328,7 @@ export function ProjectDocumentsHome({
             <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{text("No documents in this category yet", "Nog geen documenten in deze categorie")}</strong></div><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={view === "drawings" || view === "renders" ? openFiles : createDocument}><Plus size={14} /> {text("Add first item", "Voeg eerste item toe")}</button></div>
           )}
         </div>
-        {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}>{text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
+        {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
         {items.length ? <button className="project-document-footer" type="button" onClick={openCurrent}>{text("Open the document and its approval", "Open het document en de goedkeuring")} <ArrowRight size={14} /></button> : null}
       </div>
       )}

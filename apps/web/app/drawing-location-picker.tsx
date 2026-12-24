@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { useLanguage } from "@/lib/i18n";
@@ -144,7 +144,7 @@ export function DrawingLocationPicker({
   const modeBar = activeDrawing ? (
     <div className="drawing-location-mode" role="group" aria-label={text("Pin or area", "Pin of gebied")}>
       <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "pin"} onClick={() => switchMode("pin")}><MapPin size={14} /> {text("Pin", "Pin")}</button>
-      <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "area"} onClick={() => switchMode("area")}>{text("Area", "Gebied")}</button>
+      <button type="button" className="ui-button ui-button--secondary ui-button--md" aria-pressed={mode === "area"} onClick={() => switchMode("area")}><Square size={15} aria-hidden="true" /> {text("Area", "Gebied")}</button>
       {mode === "area" ? (
         <>
           <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea(area.slice(0, -1))}><Undo2 size={14} /> {text("Undo point", "Punt terug")}</button>
@@ -289,7 +289,7 @@ export function DrawingLocationPicker({
         </div>
 
         <footer className="modal-actions">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           {activeDrawing ? <button
             className="ui-button ui-button--primary ui-button--md"
             type="button"

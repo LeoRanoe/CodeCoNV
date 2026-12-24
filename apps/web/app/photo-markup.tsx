@@ -699,7 +699,7 @@ export function PhotoMarkupPad({
         </div>
 
         <footer className="modal-actions">
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || empty} onClick={() => void flatten()}>
             {busy ? <Loader2 className="spin" size={15} /> : <Check size={15} />}
             {busy ? text("Saving markings…", "Markeringen opslaan…") : text("Save markings on the photo", "Markeringen op de foto opslaan")}

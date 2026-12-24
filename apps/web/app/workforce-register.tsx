@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Loader2, Plus, Save, Users, X } from "lucide-react";
+import { Copy, Loader2, Plus, Save, Users, X, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { type HandwrittenSignature } from "@/app/signature-pad";
@@ -458,7 +458,7 @@ export function WorkforceForm({
       headerAside={draftState === "restored" ? (
         <span className="daily-log-draft" role="status">
           {text("Unsaved count restored", "Niet-opgeslagen telling hersteld")}
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={discardDraft}>{text("Discard draft", "Concept weggooien")}</button>
+          <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={discardDraft}><Trash2 size={15} aria-hidden="true" /> {text("Discard draft", "Concept weggooien")}</button>
         </span>
       ) : null}
     >

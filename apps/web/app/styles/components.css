@@ -29,21 +29,25 @@
   color: var(--text);
 }
 
+/* An extra action: a soft fill, so it never reads as loose text. */
 .ui-button--quiet {
-  background: transparent;
+  background: var(--ink-100);
   color: var(--text);
 }
 
+/* Takes something away: red words and a red icon everywhere. Only the question that confirms it has a red outline. */
 .ui-button--danger {
   background: var(--paper);
-  border-color: var(--red);
+  border-color: var(--ink-500);
   color: var(--red);
 }
 
 .ui-button--secondary:hover,
 .ui-button--quiet:hover { background: var(--ink-50); }
 
-.ui-button--danger:hover { background: var(--red-soft); }
+.ui-button--danger:hover { background: var(--red-soft); border-color: var(--red); }
+.ask-dialog .ui-button--danger { border-color: var(--red); }
+.ui-button > svg { flex: none; }
 
 .ui-button:disabled { cursor: not-allowed; }
 .ui-button--primary:disabled {

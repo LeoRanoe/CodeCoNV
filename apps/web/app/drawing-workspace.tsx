@@ -25,6 +25,8 @@ import {
   ArrowUpRight,
   ZoomIn,
   ZoomOut,
+  Check,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BuildingMultiPicker, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
@@ -772,7 +774,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                       : text("Nothing is saved until you confirm.", "Er wordt niets opgeslagen tot je bevestigt.")}</span>
                   </div>
                 </div>
-                <div className="button-row"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void placePin(point)}><MapPin size={15} /> {text("Confirm pin", "Pin bevestigen")}</button><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPoint(null)}>{text("Cancel", "Annuleren")}</button></div>
+                <div className="button-row"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void placePin(point)}><MapPin size={15} /> {text("Confirm pin", "Pin bevestigen")}</button><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPoint(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button></div>
               </div>
             ) : point ? (
               /* A spot on the drawing is usable on its own: write the issue here, or hang
@@ -804,7 +806,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                     />
                     <div className="button-row">
                       <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || spotIssue.title.trim().length < 3} onClick={() => void createIssueAtPoint(point)}><MapPin size={15} /> {text("Record and pin it", "Vastleggen en pinnen")}</button>
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPoint(null)}>{text("Cancel", "Annuleren")}</button>
+                      <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPoint(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                     </div>
                   </>
                 ) : (
@@ -818,7 +820,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                     </label>
                     <div className="button-row">
                       <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !spotRecord} onClick={() => void linkRecordToPoint(point)}><MapPin size={15} /> {text("Place pin", "Pin plaatsen")}</button>
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPoint(null)}>{text("Cancel", "Annuleren")}</button>
+                      <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPoint(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                     </div>
                   </>
                 )}
@@ -1311,13 +1313,13 @@ function DrawingPinDetails({ pin, onOpen, onDelete }: { pin: DrawingPin; onOpen:
             <strong>{text("Remove this pin from the drawing?", "Deze pin van de tekening verwijderen?")}</strong>
             <span>{text("The audit trail is retained.", "Het auditspoor blijft behouden.")}</span>
             <div className="button-row">
-              <button className="ui-button ui-button--secondary ui-button--md ui-button--danger" type="button" onClick={() => { setConfirmingRemoval(false); onDelete(); }}>{text("Remove pin", "Pin verwijderen")}</button>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" autoFocus onClick={() => setConfirmingRemoval(false)}>{text("Keep pin", "Pin behouden")}</button>
+              <button className="ui-button ui-button--danger ui-button--md ui-button--danger" type="button" onClick={() => { setConfirmingRemoval(false); onDelete(); }}><Trash2 size={15} aria-hidden="true" /> {text("Remove pin", "Pin verwijderen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" autoFocus onClick={() => setConfirmingRemoval(false)}><Check size={15} aria-hidden="true" /> {text("Keep pin", "Pin behouden")}</button>
             </div>
           </div>
         </div>
       ) : (
-        <button className="ui-button ui-button--secondary ui-button--md ui-button--danger" type="button" disabled={pin.id.startsWith("pending:")} onClick={() => setConfirmingRemoval(true)}><Trash2 size={15} /> {text("Remove pin", "Pin verwijderen")}</button>
+        <button className="ui-button ui-button--danger ui-button--md ui-button--danger" type="button" disabled={pin.id.startsWith("pending:")} onClick={() => setConfirmingRemoval(true)}><Trash2 size={15} /> {text("Remove pin", "Pin verwijderen")}</button>
       )}
       <div className="operation-alert"><Link2 size={18} /><div><strong>{text("Traceable project link", "Traceerbare projectkoppeling")}</strong></div></div>
     </div>

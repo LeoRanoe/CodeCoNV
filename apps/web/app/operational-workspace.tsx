@@ -50,6 +50,17 @@ import {
   WifiOff,
   Wrench,
   X,
+  Ban,
+  Check,
+  ChevronsUpDown,
+  Eraser,
+  Eye,
+  Filter,
+  ListChecks,
+  PenLine,
+  TrendingUp,
+  Undo2,
+  UserPlus,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -4482,7 +4493,7 @@ function ProjectOperations({
                 if (record) editRegister(record);
               }
             }}><Wrench size={14} /> {text("Edit in form", "Bewerken in formulier")}</button> : null}
-            {viewedRecord.status !== "cancelled" && viewedRecord.kind !== "daily_work" && permissions.can("records.edit") ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => withdrawRecord(viewedRecord)}>{text("Withdraw", "Intrekken")}</button> : null}
+            {viewedRecord.status !== "cancelled" && viewedRecord.kind !== "daily_work" && permissions.can("records.edit") ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => withdrawRecord(viewedRecord)}><Undo2 size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => closeViewedRecord()}><X size={14} /> {text("Close", "Sluiten")}</button>
           </div>
         </aside>
@@ -4552,9 +4563,9 @@ function ProjectOperations({
                     <button type="button" className="ui-button ui-button--secondary ui-button--md" disabled={!inspectionOpen(activeInspection) || answeredChecklistItems === activeTemplate.items.length} onClick={() => approveChecklistSection(activeTemplate.items)}>
                       <CheckCircle2 size={14} /> {text("Set all open to Pass", "Alle open punten akkoord")}
                     </button>
-                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}>{text("Show open only", "Alleen open")}</button>
-                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "fails"} onClick={() => setChecklistView(checklistView === "fails" ? "all" : "fails")}>{text("Show fails only", "Alleen niet akkoord")}</button>
-                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}>{checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}><Filter size={15} aria-hidden="true" /> {text("Show open only", "Alleen open")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "fails"} onClick={() => setChecklistView(checklistView === "fails" ? "all" : "fails")}><Filter size={15} aria-hidden="true" /> {text("Show fails only", "Alleen niet akkoord")}</button>
+                    <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}><ChevronsUpDown size={15} aria-hidden="true" /> {checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
                   </div>
                   <div className="checklist-progress" aria-label={text("Checklist progress", "Checklistvoortgang")}>
                     <span><b>{answeredChecklistItems}</b> / {activeTemplate.items.length} {text("answered", "beantwoord")}{checklistFailCount ? <> · <em className="checklist-fail-count">{checklistFailCount} {text("Fail", "Niet akkoord")}</em></> : null}</span>
@@ -4774,7 +4785,7 @@ function ProjectOperations({
                   {inspectionDates.map((day) => <option value={day} key={day}>{day === todayKey ? text("Today · ", "Vandaag · ") : ""}{formatDate(`${day}T12:00:00-03:00`, locale)}</option>)}
                 </select>
               </label>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!inspectionFilterBuildingId && !inspectionFilterLocationNodeId && !inspectionFilterDate} onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}>{text("Clear filters", "Wis filters")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={!inspectionFilterBuildingId && !inspectionFilterLocationNodeId && !inspectionFilterDate} onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button>
             </div>
           </div>
           {inspectionResumeError ? <p className="field-error" role="alert">{inspectionResumeError}</p> : null}
@@ -6043,7 +6054,7 @@ function ProjectOperations({
               <div>
                 <strong>{text("Recording a contractor submission", "Aannemersindiening vastleggen")}</strong>
               </div>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openManagement}>{text("Back to Management", "Terug naar Management")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openManagement}><ArrowLeft size={15} aria-hidden="true" /> {text("Back to Management", "Terug naar Management")}</button>
             </div>
           ) : null}
           <SavedRecordsFold formOpen={showForm && !focusRecordId} count={data.registerEntries.filter((entry) => inRegisterList(entry) && entry.register_type !== "boq" && (externalSubmissionIntent || !externalSubmissionRegisterTypes.includes(entry.register_type))).length} storageKey={`registers:${projectId}`}>
@@ -6194,7 +6205,7 @@ function ProjectOperations({
       ) : null}
       {tab === "files" && !photoFormOpen ? (
         <>
-          <div className="photo-library-new"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setPhotoFormOpen(true)}>{text("New photo record", "Nieuwe fotoregistratie")}</button></div>
+          <div className="photo-library-new"><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setPhotoFormOpen(true)}><Plus size={15} aria-hidden="true" /> {text("New photo record", "Nieuwe fotoregistratie")}</button></div>
           <MediaLibraryWorkspace mode="photos" organizationId={organizationId} focusRecordId={focusRecordId} markPhotoIssue={(fileId) => { setVisualFileId(fileId); switchTab("visual"); }} data={data} projectId={projectId} buildingId={buildingId} buildingName={buildingName} buildings={buildings} reportId={reportId} client={client} busy={busy} run={run} initialFiles={initialCameraFiles} onInitialFilesConsumed={onInitialCameraFilesConsumed} open360Upload={() => { setVisual360Intent(true); setTab("visual"); }} />
         </>
       ) : null}
@@ -6256,7 +6267,7 @@ function BoqProgressRegister({
                   setProgress(String(currentProgress));
                   setQuantity(latest?.quantity_completed == null ? "" : String(latest.quantity_completed));
                   setNote("");
-                }}>{text("Record progress", "Voortgang vastleggen")}</button>
+                }}><TrendingUp size={15} aria-hidden="true" /> {text("Record progress", "Voortgang vastleggen")}</button>
               </div>
               {active === entry.id ? (
                 <div className="inline-transition issue-progress-form">
@@ -6273,7 +6284,7 @@ function BoqProgressRegister({
                       note,
                     }),
                     text(`BOQ progress recorded.`, `BOQ-voortgang vastgelegd.`),
-                  ).then((okay) => { if (okay) { setActive(null); setNote(""); } })}>{text("Save dated progress", "Sla gedateerde voortgang op")}</button>
+                  ).then((okay) => { if (okay) { setActive(null); setNote(""); } })}><Save size={15} aria-hidden="true" /> {text("Save dated progress", "Sla gedateerde voortgang op")}</button>
                 </div>
               ) : null}
             </article>
@@ -6385,7 +6396,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
             <RecordReportExport client={client} projectId={projectId} recordId={entry.id} form={entry.register_type} />
             </MoreActions>
             {onOpenSignoff && (entry.register_type === "change_order" || entry.register_type === "technical_instruction") ? (
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}>{entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onOpenSignoff(entry)}><PenLine size={15} aria-hidden="true" /> {entry.register_type === "change_order" ? text("Sign-off & approval", "Ondertekening en goedkeuring") : text("Sign-off", "Ondertekening")}</button>
             ) : null}
             {!["closed", "cancelled"].includes(entry.status) ? <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => { setActive(active === entry.id ? null : entry.id); const recipientAnswers = entry.register_type === "technical_instruction" || entry.register_type === "change_order"; setResponse({ decision: recipientAnswers ? "acknowledged" : "approved", comments: "", respondentName: recipientAnswers ? "" : currentUserName, respondentPosition: "", respondentCompany: recipientAnswers ? String(details.requested_to ?? "") : "CODECO N.V." }); setResponseSignature(null); }}><FileCheck2 size={15} /> {text("Record formal response", "Leg formeel antwoord vast")}</button> : null}</div>
             {historyActive === entry.id ? <section className="controlled-document-history">
@@ -6461,7 +6472,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
                   /> : null}
                   {responseSignature && sameAsIssuer ? <p className="field-error" role="alert">{text("The recipient cannot be the issuer of the document.", "De ontvanger kan niet de uitgever van het document zijn.")}</p> : null}
                   {responseSignature && response.respondentPosition.trim().length < 2 ? <p className="field-error" role="alert">{text("Fill in the position of the person signing.", "Vul de functie in van wie tekent.")}</p> : null}
-                  <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || response.respondentName.trim().length < 2 || response.comments.trim().length < 2 || (needsSignature && !responseSignature) || !signatureReady} onClick={() => void run(() => respondToControlledDocument(client, entry.id, { ...response, signatureImage: responseSignature?.image ?? null }), text(`${entry.entry_number} response stored in the audit trail.`, `Antwoord op ${entry.entry_number} in de auditgeschiedenis opgeslagen.`)).then((okay) => { if (okay) { setActive(null); setResponseSignature(null); } })}>{text("Confirm human response", "Bevestig menselijk antwoord")}</button>
+                  <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || response.respondentName.trim().length < 2 || response.comments.trim().length < 2 || (needsSignature && !responseSignature) || !signatureReady} onClick={() => void run(() => respondToControlledDocument(client, entry.id, { ...response, signatureImage: responseSignature?.image ?? null }), text(`${entry.entry_number} response stored in the audit trail.`, `Antwoord op ${entry.entry_number} in de auditgeschiedenis opgeslagen.`)).then((okay) => { if (okay) { setActive(null); setResponseSignature(null); } })}><Check size={15} aria-hidden="true" /> {text("Confirm response", "Antwoord bevestigen")}</button>
                 </>;
               })()}
             </div> : null}
@@ -6780,12 +6791,12 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
             <div className="finding-card-main"><span className={`record-severity ${finding.severity}`}>{severityText(finding.severity, text)}</span><div><span className="record-number">{finding.finding_number}{finding.finding_type === "ncr" ? " · NCR" : ""}</span><h3>{finding.title}</h3><p>{finding.description}</p>{issue.action_steps ? <p className="finding-required-action"><strong>{text("Required action:", "Vereiste actie:")}</strong> {issue.action_steps}</p> : null}{issue.immediate_actions?.length || issue.immediate_action_other ? <p className="finding-immediate-action"><strong>{text("Already done:", "Al gedaan:")}</strong> {[...(issue.immediate_actions ?? []).map((action) => optionText(immediateActionsTaken, action, text)), issue.immediate_action_other ?? ""].filter(Boolean).join(" · ")}</p> : null}<small>{[issue.issue_category, issue.root_cause ? `${text("cause", "oorzaak")}: ${optionText(recordRootCauses, issue.root_cause, text)}` : "", issue.responsible_person].filter(Boolean).join(" · ")}{[issue.issue_category, issue.root_cause, issue.responsible_person].some(Boolean) ? " · " : ""}{recordBuildingName}{recordLocation ? ` → ${recordLocation}` : ""} · Deadline {formatDate(finding.due_at, locale)}{latestProgress ? ` · ${text("progress", "voortgang")} ${latestProgress.progress_percent}% · ${codeText(latestProgress.disposition, text)}` : ""}{finding.verified_at ? ` · ${text("verified", "geverifieerd")} ${formatDate(finding.verified_at, locale)}` : ""}</small></div><span className={`task-status ui-status-badge ${finding.status === "closed" ? "ui-status-badge--green" : finding.severity === "critical" ? "red" : ""}`}>{statusLabels[finding.status] ?? finding.status}</span></div>
             <div className="finding-actions" hidden={waitingToBeSent}>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => viewRecord(finding)}><FileText size={16} /> {text("View record", "Registratie bekijken")}</button>
-              {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setCorrection(""); setVerificationSignature(null); }}>{nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
-              {finding.status === "ready_for_verification" && permissions.can("findings.verify") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "return" }); return; } setReturning(returning === finding.id ? null : finding.id); setReturnReason(""); }}>{text("Return for correction", "Terug voor correctie")}</button> : null}
+              {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setCorrection(""); setVerificationSignature(null); }}><ClipboardCheck size={15} aria-hidden="true" /> {nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
+              {finding.status === "ready_for_verification" && permissions.can("findings.verify") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "return" }); return; } setReturning(returning === finding.id ? null : finding.id); setReturnReason(""); }}><Undo2 size={15} aria-hidden="true" /> {text("Return for correction", "Terug voor correctie")}</button> : null}
 
               <MoreActions>
                 {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => editRecord(finding)}><Wrench size={16} /> {text("Edit", "Bewerken")}</button> : null}
-                {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => withdrawRecord(finding)}>{text("Withdraw", "Intrekken")}</button> : null}
+                {finding.status !== "cancelled" && permissions.can("records.edit") ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => withdrawRecord(finding)}><Undo2 size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
                 {visualAnnotation || permissions.can("files.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => linkVisual(finding)}><Camera size={16} /> {visualAnnotation ? text("View photo marker", "Bekijk fotomarker") : finding.finding_type === "ncr" ? text("Mark on photo", "Markeer op foto") : text("Mark on photo / 360°", "Markeer op foto / 360°")}</button> : null}
                 {drawingPin || permissions.can("files.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => linkDrawing(finding)}><MapPin size={16} /> {drawingPin ? text("View on drawing", "Bekijk op tekening") : text("Place on drawing", "Plaats op tekening")}</button> : null}
                 {permissions.can("findings.create") ? <button className="external-party-button" type="button" disabled={busy || creatingShareFor === finding.id} onClick={() => void createShare(finding)}>
@@ -6794,7 +6805,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                 </button> : null}
                 <ReportDownloadButtons disabled={busy} onDownloadPdf={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrPdf } = await import("@/lib/reports/ncr-pdf"); await downloadNcrPdf(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} onDownloadWord={async () => { const signoffHistory = await recordHistory(client, projectId, finding.id, language); const { downloadNcrDocx } = await import("@/lib/reports/ncr-docx"); await downloadNcrDocx(finding, latestProgress, { ...ncrContext(finding, recordBuildingName), signoffHistory }); }} />
                 <RecordReportExport client={client} projectId={projectId} recordId={finding.id} form={finding.finding_type === "ncr" ? "ncr" : "issue"} />
-                {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}>{text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
+                {!["closed", "cancelled", "rejected"].includes(finding.status) && permissions.can("findings.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setProgressActive(progressActive === finding.id ? null : finding.id); setProgressPercent(String(latestProgress?.progress_percent ?? 0)); setProgressDisposition(latestProgress?.disposition ?? issue.disposition ?? "to_be_corrected"); }}><TrendingUp size={15} aria-hidden="true" /> {text("Record inspection progress", "Inspectievoortgang vastleggen")}</button> : null}
               </MoreActions>
             </div>
             {/* The three signed boxes of the client's NCR form, in the order of the form:
@@ -6870,12 +6881,12 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                     {revokeConfirmId === shared.id ? (
                       <div className="revoke-share-confirm">
                         <small>{text("The sent link stops immediately.", "De verstuurde link stopt direct.")}</small>
-                        <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRevokeConfirmId(null)}>{text("Cancel", "Annuleren")}</button>
+                        <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRevokeConfirmId(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
                         <button className="ui-button ui-button--danger ui-button--md" type="button" disabled={busy} onClick={() => void revoke(shared.id).then((okay) => {
                           if (!okay) return;
                           setRevokeConfirmId(null);
                           if (externalShare?.shareId === shared.id) setExternalShare(null);
-                        })}>{text("Confirm revoke", "Intrekken bevestigen")}</button>
+                        })}><Ban size={15} aria-hidden="true" /> {text("Confirm revoke", "Intrekken bevestigen")}</button>
                       </div>
                     ) : (
                       <button className="revoke-share-button" type="button" onClick={() => setRevokeConfirmId(shared.id)}>{text("Revoke link", "Link intrekken")}</button>
@@ -6907,7 +6918,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
               <div className="inline-transition issue-progress-form">
                 <div className="form-grid-2"><label className="form-field"><span>{text("Progress at this inspection", "Voortgang bij deze inspectie")}</span><input type="number" min="0" max="100" step="1" value={progressPercent} onChange={(event) => setProgressPercent(event.target.value)} /></label><label className="form-field"><span>{text("Disposition", "Beoordeling")}</span><select value={progressDisposition} onChange={(event) => setProgressDisposition(event.target.value as typeof progressDisposition)}><option value="validated">{text("Validated", "Gevalideerd")}</option><option value="to_be_corrected">{text("To be corrected", "Te corrigeren")}</option><option value="alternative_solution">{text("Alternative solution", "Alternatieve oplossing")}</option></select></label></div>
                 <label className="form-field"><span>{text("Inspection note", "Inspectienotitie")}</span><textarea rows={2} value={progressNote} onChange={(event) => setProgressNote(event.target.value)} /><DictateButton onText={(transcript) => setProgressNote((current) => appendDictation(current, transcript))} /></label>
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || Number(progressPercent) < 0 || Number(progressPercent) > 100 || progressNote.trim().length < 2} onClick={() => void recordProgress(finding, Number(progressPercent), progressDisposition, progressNote).then((okay) => { if (okay) { setProgressActive(null); setProgressNote(""); } })}>{text("Save dated progress point", "Sla gedateerd voortgangspunt op")}</button>
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || Number(progressPercent) < 0 || Number(progressPercent) > 100 || progressNote.trim().length < 2} onClick={() => void recordProgress(finding, Number(progressPercent), progressDisposition, progressNote).then((okay) => { if (okay) { setProgressActive(null); setProgressNote(""); } })}><Save size={15} aria-hidden="true" /> {text("Save dated progress point", "Sla gedateerd voortgangspunt op")}</button>
               </div>
             ) : null}
             {active === finding.id && nextStatus ? (
@@ -6970,14 +6981,14 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   qc_inspection_date: verification.inspectionDate,
                   qc_issue_resolved: verification.issueResolved,
                   qc_remarks: verification.remarks.trim(),
-                } : {}).then((okay) => { if (okay) { setActive(null); setNote(""); setMeasure(""); setCorrection(""); setVerificationSignature(null); setVerification({ ...emptyVerification }); } })}>{text("Confirm human status change", "Bevestig menselijke statuswijziging")}</button>
+                } : {}).then((okay) => { if (okay) { setActive(null); setNote(""); setMeasure(""); setCorrection(""); setVerificationSignature(null); setVerification({ ...emptyVerification }); } })}><Check size={15} aria-hidden="true" /> {text("Confirm new status", "Nieuwe status bevestigen")}</button>
               </div>
             ) : null}
             {returning === finding.id ? (
               <div className="inline-transition" role="group" aria-label={text("Return for correction", "Terug voor correctie")}>
                 <label className="form-field"><span>{text("What still has to be corrected", "Wat er nog gecorrigeerd moet worden")}</span><textarea rows={2} maxLength={1000} value={returnReason} onChange={(event) => setReturnReason(event.target.value)} placeholder={text("The contractor reads this and sees the issue open again.", "De aannemer leest dit en ziet de bevinding weer open.")} /><DictateButton onText={(transcript) => setReturnReason((current) => appendDictation(current, transcript))} /></label>
                 {returnReason.trim().length < 5 ? <small className="confirm-needs">{text("Still needed", "Nog nodig")}: {text("reason (5 characters)", "reden (5 tekens)")}</small> : null}
-                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || returnReason.trim().length < 5} onClick={() => void transition(finding, "reopened", returnReason.trim(), "", "", "", "").then((okay) => { if (okay) { setReturning(null); setReturnReason(""); } })}>{text("Send back for correction", "Stuur terug voor correctie")}</button>
+                <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || returnReason.trim().length < 5} onClick={() => void transition(finding, "reopened", returnReason.trim(), "", "", "", "").then((okay) => { if (okay) { setReturning(null); setReturnReason(""); } })}><Undo2 size={15} aria-hidden="true" /> {text("Send back for correction", "Stuur terug voor correctie")}</button>
               </div>
             ) : null}
           </article>
@@ -7403,8 +7414,8 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             <legend>{text("Include in this report", "Opnemen in dit rapport")}</legend>
             {clientReportOptions.map((option) => <label key={option.id}><input type="checkbox" checked={includedClientOptions.includes(option.id)} onChange={() => toggleReportSection(option.id)} /><span>{option.label}</span></label>)}
             <div className="report-source-bulk">
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions(clientReportOptions.map((option) => option.id))}>{text("Select all", "Alles selecteren")}</button>
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions([])}>{text("Clear", "Wissen")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions(clientReportOptions.map((option) => option.id))}><ListChecks size={15} aria-hidden="true" /> {text("Select all", "Alles selecteren")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setIncludedClientOptions([])}><Eraser size={15} aria-hidden="true" /> {text("Clear", "Wissen")}</button>
             </div>
           </fieldset>
           <fieldset className="report-source-checklist report-options" data-report-options>
@@ -7480,7 +7491,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
                 const { snapshot, extra } = await prepareReport(false);
                 const lines = (extra.structure?.groups ?? []).flatMap((group) => group.lines).map((line) => ({ code: line.code, title: line.title, status: line.status }));
                 setReportPreview({ counts: reportPreviewCounts(snapshot), lines: lines.slice(0, 200), total: lines.length });
-              }, text("Preview updated.", "Voorbeeld bijgewerkt."))}>{text("Preview", "Voorbeeld")}</button>
+              }, text("Preview updated.", "Voorbeeld bijgewerkt."))}><Eye size={15} aria-hidden="true" /> {text("Preview", "Voorbeeld")}</button>
             {reportPreview ? (
               <div className="report-preview-body" role="region" aria-label={text("Report preview", "Voorbeeld van het rapport")}>
                 <p className="form-helper">{text(`${reportPreview.total} records · ${period.start} – ${period.end}`, `${reportPreview.total} registraties · ${period.start} – ${period.end}`)}{reportFilterText ? ` · ${reportFilterText}` : ""}</p>
@@ -7528,7 +7539,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             {openedReport && ["draft", "in_progress", "returned"].includes(reportStatus) && reportPermissions.can("reports.edit") ? (
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void run(() => submitReportForReview(client, openedReport.id), text("The day report has been submitted for review.", "Het dagrapport is ter beoordeling ingediend."))}><ClipboardCheck size={15} /> {text("Submit for review", "Indienen ter beoordeling")}</button>
             ) : null}
-            {openedReport ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openDayReport("")}>{text("Back to today's report", "Terug naar het rapport van vandaag")}</button> : null}
+            {openedReport ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openDayReport("")}><ArrowLeft size={15} aria-hidden="true" /> {text("Back to today's report", "Terug naar het rapport van vandaag")}</button> : null}
             {/* The step the guidance names has to be one tap away from it. */}
             {!openedReport && reportId && openReportCheck && ["draft", "in_progress", "returned"].includes(reportStatus) ? (
               <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={openReportCheck}><ClipboardCheck size={15} /> {text("Check report", "Rapport controleren")}</button>
@@ -7536,7 +7547,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
           </div>
           {openedState?.error ? <p className="form-error" role="alert">{openedState.error}</p> : null}
           <section className="workflow-grid">
-            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}>{text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
+            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}><Undo2 size={15} aria-hidden="true" /> {text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
             <div className={`workflow-card ${workflowStep === 2 ? "current" : workflowStep > 2 ? "complete" : "locked"}`}><div className="workflow-icon"><FileCheck2 size={19} /></div><h2>2. {text("Signing declaration", "Ondertekenverklaring")}</h2><p>{text("Your name, project role and declaration are stored with the digital fingerprint of this version and cannot be changed or removed. The legal level of this signature is", "Je naam, projectrol en verklaring worden bewaard met de digitale vingerafdruk van deze versie en kunnen niet worden gewijzigd of verwijderd. Het juridische niveau van deze handtekening is")} <strong>{text("not yet laid down in the contract", "nog niet in het contract vastgelegd")}</strong>{text("; CODECO still has to decide this formally.", "; CODECO moet dit nog formeel kiezen.")}</p><label className="form-field"><span>{text("Sign as", "Onderteken als")}</span><select value={effectiveSignerRole} onChange={(event) => setSignerRole(event.target.value)}>{signingWorkflow.map((rule) => <option value={rule.role} key={rule.role}>{roleLabels[rule.role] ?? rule.role.replaceAll("_", " ")}{rule.required ? ` · ${text("required", "verplicht")}` : ""}</option>)}</select><small>{text(`${signedRequiredRoles.length} of ${requiredRoles.length} required signatures recorded. You can only sign in a role you hold.`, `${signedRequiredRoles.length} van ${requiredRoles.length} verplichte handtekeningen gezet. Je kunt alleen tekenen in een rol die je hebt.`)}</small></label><label className="form-field"><span>{text("Declaration", "Verklaring")}</span><textarea rows={3} value={declaration} onChange={(event) => setDeclaration(event.target.value)} /><DictateButton onText={(transcript) => setDeclaration((current) => appendDictation(current, transcript))} /></label>{/* The declaration is signed here and now, by hand, like every other document in the app. */}<SignatureField label={text("Sign this declaration", "Onderteken deze verklaring")} declaration={declaration} hint={text("The signature is stored with this version and cannot be changed.", "De handtekening wordt met deze versie bewaard en kan niet worden gewijzigd.")} nameSuggestion={currentUserName} value={reportSignature} onChange={setReportSignature} disabled={!canSign} disabledHint={text("You can only sign in a project role you actually hold.", "Je kunt alleen tekenen in een projectrol die je echt hebt.")} /><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canSign || declaration.trim().length < 10 || !reportSignature} onClick={() => void run(async () => { await signReport(client, reportId!, effectiveSignerRole, reportSignature?.name || currentUserName, declaration, reportSignature?.image ?? null); setReportSignature(null); }, text("Signing declaration immutably linked to the report version.", "Ondertekenverklaring onveranderbaar aan de rapportversie gekoppeld."))}><FileCheck2 size={15} /> {text("Record signed declaration", "Ondertekende verklaring vastleggen")}</button></div>
             <div className={`workflow-card ${workflowStep === 3 ? "current" : "locked"}`}><div className="workflow-icon"><Users size={19} /></div><h2>3. {text("Distribution", "Distributie")}</h2><p>{text("Record only deliveries that took place.", "Leg alleen verzendingen vast die hebben plaatsgevonden.")}</p><label className="form-field"><span>{text("Recipient", "Ontvanger")}</span><input value={distribution.name} onChange={(event) => setDistribution({ ...distribution, name: event.target.value })} /></label><label className="form-field"><span>{text("Address / reference", "Adres / referentie")}</span><input value={distribution.address} onChange={(event) => setDistribution({ ...distribution, address: event.target.value })} /></label><label className="form-field"><span>{text("Channel", "Kanaal")}</span><select value={distribution.channel} onChange={(event) => setDistribution({ ...distribution, channel: event.target.value })}><option value="manual">{text("Manual transfer", "Handmatige overdracht")}</option><option value="email">{text("Email (sent externally)", "E-mail (extern verzonden)")}</option><option value="download">{text("Secure download", "Beveiligde download")}</option></select></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canDistribute || distribution.name.trim().length < 2 || distribution.address.trim().length < 3} onClick={() => void run(() => recordDistribution(client, reportId!, distribution.name, distribution.address, distribution.channel), text("Traceable distribution record added to the fixed version.", "Aantoonbare distributieregel aan de vastgezette versie toegevoegd."))}><FileText size={15} /> {text("Record distribution", "Distributie registreren")}</button></div>
           </section>
@@ -7679,7 +7690,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
                     return <article key={action.id}>
                       <div><span className={`priority-dot ${action.priority}`} /><span><strong>{action.title}</strong><small>{action.action_number} · {statusText(action.status, text)} · {text("Current", "Huidig")}: {employeeName(action.owner_user_id)}</small></span></div>
                       <label className="form-field"><span>{text("Responsible employee", "Verantwoordelijke medewerker")}</span><select value={selectedUserId} onChange={(event) => setAssignmentDrafts((current) => ({ ...current, [action.id]: event.target.value }))}><option value="">{text("Choose an employee", "Kies een medewerker")}</option>{companyEmployees.map((employee) => <option value={employee.userId} key={employee.userId}>{employee.displayName?.trim() || employee.email}</option>)}</select></label>
-                      <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !changed} onClick={() => void run(() => assignProjectAction(client, { actionId: action.id, ownerUserId: selectedUserId, note: "Assigned or reassigned by Management." }), text("Task assigned.", "Taak toegewezen.")).then((okay) => { if (okay) setAssignmentDrafts((current) => { const next = { ...current }; delete next[action.id]; return next; }); })}>{text("Assign", "Toewijzen")}</button>
+                      <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !changed} onClick={() => void run(() => assignProjectAction(client, { actionId: action.id, ownerUserId: selectedUserId, note: "Assigned or reassigned by Management." }), text("Task assigned.", "Taak toegewezen.")).then((okay) => { if (okay) setAssignmentDrafts((current) => { const next = { ...current }; delete next[action.id]; return next; }); })}><UserPlus size={15} aria-hidden="true" /> {text("Assign", "Toewijzen")}</button>
                     </article>;
                   })}
                   {!assignableActions.length ? <div className="empty-list-state"><CheckCircle2 size={20} /><strong>{text("No open project tasks", "Geen open projecttaken")}</strong></div> : null}
@@ -7941,7 +7952,7 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
       {error ? <span className="inline-error">{error}</span> : null}
       {message ? <span className="inline-success">{message}</span> : null}
       {!verified && !qrCode ? <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={loading} onClick={() => void enroll()}>{loading ? <Loader2 className="spin" size={15} /> : <KeyRound size={15} />} {text("Set up authenticator", "Authenticator instellen")}</button> : null}
-      {qrCode ? <div className="mfa-enroll"><NextImage src={qrCode} alt={text("QR code for CODECO two-step verification", "QR-code voor CODECO tweestapsverificatie")} width={150} height={150} unoptimized /><div><span>{text("Scan with your authenticator app or use this key:", "Scan met je authenticator-app of gebruik deze sleutel:")}</span><code>{secret}</code><label className="form-field"><span>{text("6-digit code", "6-cijferige code")}</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={loading || code.length !== 6} onClick={() => void verify()}>{text("Confirm authenticator", "Bevestig authenticator")}</button></div></div> : null}
+      {qrCode ? <div className="mfa-enroll"><NextImage src={qrCode} alt={text("QR code for CODECO two-step verification", "QR-code voor CODECO tweestapsverificatie")} width={150} height={150} unoptimized /><div><span>{text("Scan with your authenticator app or use this key:", "Scan met je authenticator-app of gebruik deze sleutel:")}</span><code>{secret}</code><label className="form-field"><span>{text("6-digit code", "6-cijferige code")}</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={loading || code.length !== 6} onClick={() => void verify()}><Check size={15} aria-hidden="true" /> {text("Confirm authenticator", "Bevestig authenticator")}</button></div></div> : null}
     </div>
   );
 }

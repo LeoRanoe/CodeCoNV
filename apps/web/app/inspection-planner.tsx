@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Loader2 } from "lucide-react";
+import { CalendarClock, Loader2, CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { Inspection } from "@/lib/supabase/operations";
@@ -83,7 +83,7 @@ export function PlannedInspections({ inspections, executors, busy, nameOf, onRes
                   </select>
                 </label>
               </div>
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" disabled={busy || !changed || !edit.when || !edit.executor} aria-label={`${text("Reschedule", "Verplaatsen")} ${inspection.inspection_number}`} onClick={() => void onReschedule(inspection.id, fromProjectInput(edit.when), edit.executor)}>{text("Reschedule", "Verplaatsen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" disabled={busy || !changed || !edit.when || !edit.executor} aria-label={`${text("Reschedule", "Verplaatsen")} ${inspection.inspection_number}`} onClick={() => void onReschedule(inspection.id, fromProjectInput(edit.when), edit.executor)}><CalendarDays size={15} aria-hidden="true" /> {text("Reschedule", "Verplaatsen")}</button>
             </li>
           );
         })}

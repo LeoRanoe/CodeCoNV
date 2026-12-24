@@ -20,7 +20,7 @@ body { background: var(--canvas); color: var(--text); }
 .ui-button--primary:not(:disabled):hover { border-color: var(--signal-dark); }
 .ui-button--secondary { border-color: var(--ink-500); border-width: 1px; }
 .ui-button--secondary:hover { background: var(--ink-50); border-color: var(--ink-700); }
-.ui-button--quiet:hover { background: var(--ink-100); }
+.ui-button--quiet:hover { background: var(--ink-200); }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 select,

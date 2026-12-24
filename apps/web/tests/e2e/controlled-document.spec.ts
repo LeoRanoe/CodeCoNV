@@ -82,7 +82,7 @@ test("an RFI is recorded, answered by a named respondent and keeps its response"
 
   // Formal response by a named respondent.
   await card.getByRole("button", { name: "Record formal response" }).click();
-  const confirm = card.getByRole("button", { name: "Confirm human response" });
+  const confirm = card.getByRole("button", { name: "Confirm response" });
   await expect(confirm).toBeDisabled();
   await card.locator("label.form-field").filter({ hasText: "Decision / response code" }).locator("select").selectOption("approved_with_comments");
   await card.locator("label.form-field").filter({ hasText: "Position" }).locator("input").fill("Lead supervisor");

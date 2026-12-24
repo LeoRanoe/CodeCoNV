@@ -446,7 +446,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
         </section>
         {error ? <p className="field-warning" role="alert">{error}</p> : null}
         <div className="portal-response-actions">
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <History size={15} />} {text("Record verification", "Verificatie vastleggen")}</button>
         </div>
       </aside>

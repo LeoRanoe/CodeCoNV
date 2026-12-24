@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Download, ExternalLink, FileText, Folder, FolderPlus, Grid3X3, HardDrive, Image as ImageIcon, Link2, List, Loader2, Maximize2, Pencil, RefreshCw, ScanLine, SlidersHorizontal, Trash2, Upload } from "lucide-react";
+import { Camera, Download, ExternalLink, FileText, Folder, FolderPlus, Grid3X3, HardDrive, Image as ImageIcon, Link2, List, Loader2, Maximize2, Pencil, RefreshCw, ScanLine, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -937,7 +937,7 @@ export function MediaLibraryWorkspace({
               <DictateButton onText={(transcript) => setPhotoDescription((current) => appendDictation(current, transcript))} />
             </label>
             <div className="media-capture-review-actions">
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setPendingCapture([]); setPhotoDescription(""); setStackTitle(""); void writeDraft(() => clearFormDraft(libraryDraftKey)); }}>{text("Discard", "Verwijderen")}</button>
+              <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => { setPendingCapture([]); setPhotoDescription(""); setStackTitle(""); void writeDraft(() => clearFormDraft(libraryDraftKey)); }}><Trash2 size={15} aria-hidden="true" /> {text("Discard", "Verwijderen")}</button>
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePendingCapture()}><Upload size={15} /> {pendingCapture.length > 1 ? keepAsStack ? text("Save photo stack", "Fotostapel opslaan") : text(`Save ${pendingCapture.length} photos`, `${pendingCapture.length} foto's opslaan`) : text("Save with date", "Opslaan met datum")}</button>
             </div>
           </div>
@@ -967,7 +967,7 @@ export function MediaLibraryWorkspace({
           <label><span>{text("Link to record", "Koppel aan registratie")}</span><select value={recordTarget} onChange={(event) => setRecordTarget(event.target.value)}><option value="">{text("Choose a record", "Kies een registratie")}</option>{recordTargets.map((target) => <option value={target.value} key={target.value}>{target.label}</option>)}</select></label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!recordTarget || !organizationId} onClick={() => void linkSelected()}><Link2 size={15} /> {text("Link", "Koppelen")}</button>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => selectedFiles.forEach((file) => transfer(downloadProjectFile(client, file.id, file.original_name)))}><Download size={15} /> {text("Download", "Downloaden")}</button>
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
+          <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
         </div> : null}
       </div> : null}
       {!assetsMode && selectedFiles.length ? (
@@ -986,8 +986,8 @@ export function MediaLibraryWorkspace({
             </>
           ) : null}
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={selectedFiles.length < 2} onClick={() => void stackSelectedPhotos()}><ImageIcon size={15} /> {text("Make one stack", "Maak één stapel")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setSelectedIds([]); setRecordTarget(""); }}>{text("Cancel selection", "Selectie stoppen")}</button>
+          <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setSelectedIds([]); setRecordTarget(""); }}><X size={15} aria-hidden="true" /> {text("Cancel selection", "Selectie stoppen")}</button>
         </div>
       ) : null}
       {fieldNotice && queue.length ? <div className="operation-alert warning" role="status"><HardDrive size={17} /> {fieldNotice}</div> : null}
