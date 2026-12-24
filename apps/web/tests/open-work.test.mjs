@@ -59,6 +59,7 @@ test("only registers somebody has to act on belong on the worklist", () => {
   assert.equal(isWorklistRegister({ register_type: "rfi", due_at: null }), true);
   assert.equal(isWorklistRegister({ register_type: "agreement", due_at: "2026-11-01T00:00:00Z" }), true);
   assert.equal(isWorklistRegister({ register_type: "agreement", due_at: null }), false);
+  assert.equal(isWorklistRegister({ register_type: "agreement", due_at: "2026-11-01T00:00:00Z", details: { spec: { follow_up_action_id: "a1" } } }), false);
 });
 
 test("the overview reads project-wide counts, never the day's timeline", async () => {

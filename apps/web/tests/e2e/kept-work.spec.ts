@@ -52,7 +52,8 @@ test("answers on an open checklist survive a reload", async ({ page }) => {
   await page.getByRole("button", { name: "Start checklist" }).click();
   const first = page.locator(".checklist-question").first();
   // The supplied questions are stored in Dutch and read in English here.
-  await expect(first.locator("legend")).toHaveText(/^(Is|Are|Does|Have) /);
+  await expect(first.locator("legend")).toHaveText(/[a-z]/);
+  await expect(first.locator("legend")).not.toHaveText(/\b(het|de|een|is er|zijn|wordt|volgens)\b/i);
   await first.getByRole("radio").first().check({ force: true });
   await expect(page.getByText(/saved on this device/i).first()).toBeVisible();
   const inspection = ok(await project.client.from("inspections").select("id").eq("project_id", project.id).single()) as { id: string };
@@ -75,7 +76,7 @@ test("a loose file can be removed from the library, a file on a record cannot", 
   }).select("id").single()) as { id: string }).id;
   const loose = await place("loose.pdf");
   const used = await place("used.pdf");
-  ok(await admin.from("file_links").insert({ organization_id: project.organizationId, project_id: project.id, file_id: used, record_type: "finding", record_id: project.id, relationship: "evidence", created_by: project.userId }).select("id"));
+  ok(await project.client.from("file_links").insert({ organization_id: project.organizationId, project_id: project.id, file_id: used, record_type: "finding", record_id: project.id, relationship: "evidence", created_by: project.userId }).select("id"));
 
   await signIn(page, project.name);
   await page.goto(`/supervisie?project=${project.id}&nav=project&tab=assets`);

@@ -32,6 +32,7 @@ import {
   isSettledStatus,
   nextStepFor,
 } from "@/lib/actions/action-center.mjs";
+import { isWorklistRegister } from "@/lib/actions/open-work.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 import { reportDateInSuriname, type ProjectParty } from "@/lib/supabase/data";
 import { statusText, typeText, priorityText } from "@/lib/status-labels";
@@ -182,9 +183,7 @@ export function ProjectActionCenter({
     // Everything with a deadline belongs on a deadline page: contractor submissions as
     // well as the controlled documents CODECO issues itself.
     const registers: UnifiedItem[] = data.registerEntries
-      // An agreement whose follow-up became an action of its own is already in the list, with its owner.
-      .filter((entry) => !actions.some((action) => action.id === (entry.details.spec as { follow_up_action_id?: string } | undefined)?.follow_up_action_id))
-      .filter((entry) => entry.due_at || ["wcr", "rfi", "rfa", "inspection_request", "punch_list"].includes(entry.register_type))
+      .filter(isWorklistRegister)
       .map((entry) => ({
         id: entry.id,
         source: "register",
