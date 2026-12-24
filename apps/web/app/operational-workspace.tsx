@@ -4774,7 +4774,7 @@ function ProjectOperations({
                   {inspectionDates.map((day) => <option value={day} key={day}>{day === todayKey ? text("Today · ", "Vandaag · ") : ""}{formatDate(`${day}T12:00:00-03:00`, locale)}</option>)}
                 </select>
               </label>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}>{text("Clear filters", "Wis filters")}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!inspectionFilterBuildingId && !inspectionFilterLocationNodeId && !inspectionFilterDate} onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}>{text("Clear filters", "Wis filters")}</button>
             </div>
           </div>
           {inspectionResumeError ? <p className="field-error" role="alert">{inspectionResumeError}</p> : null}

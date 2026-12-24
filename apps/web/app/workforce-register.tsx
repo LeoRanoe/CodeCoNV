@@ -156,7 +156,7 @@ export function WorkforceRegister({
               <input type="number" inputMode="numeric" min={0} max={999} step={1} value={row.count ? String(row.count) : ""} placeholder="0"
                 onChange={(event) => change(index, { count: Math.max(0, Math.min(999, Math.round(Number(event.target.value) || 0))) })} />
             </label>
-            <button className="workforce-row-remove" type="button" onClick={() => remove(index)} aria-label={text(`Remove row ${line}`, `Verwijder rij ${line}`)}><X size={14} /></button>
+            <button className="workforce-row-remove" type="button" disabled={list.length === 1 && !row.discipline && !row.partyId && !row.count} onClick={() => remove(index)} aria-label={text(`Remove row ${line}`, `Verwijder rij ${line}`)}><X size={14} /></button>
           </div>
         );
       })}
