@@ -166,6 +166,7 @@ import { externalShareUrl } from "@/lib/external-share/token.mjs";
 import type { ProjectStartAnswers } from "@/lib/forms/daily-report";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { DraftNotice } from "@/app/forms/draft-notice";
+import { clearFormDraft, loadFormDraft } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { TimeField } from "@/app/time-field";
 import { useLanguage } from "@/lib/i18n";
@@ -882,6 +883,8 @@ function isAutomaticWeatherItem(item: ChecklistItem) {
 /** Mockup 09: the cells of the inspection's cards, each with its width out of 12. */
 const inspectionClassificationGrid = [["inspection_type", 6], ["inspection_category", 6], ["discipline", 6], ["related_record", 6], ["drawing_reference", 6]] as const;
 const inspectionResultGrid = [["inspection_result", 12]] as const;
+/** What a re-inspection takes over from the inspection that was rejected. */
+const reinspectionKeys = /^(inspection_type|inspection_category|discipline|related_record|drawing_reference|exact_location|responsible_contractor)/;
 const inspectionFindingsGrid = [["finding_types", 12], ["findings", 6], ["corrective_action", 6], ["responsible_contractor", 4], ["reinspection_date", 4], ["ncr_reference", 4]] as const;
 
 export function OperationalWorkspace({
@@ -2768,7 +2771,9 @@ function ProjectOperations({
       inspectionAutosave.clear();
       savedInspectionProgress.current = null;
       setActiveInspection(created);
-      setInspectionSpec(((created as Inspection).spec ?? {}) as SpecValues);
+      // The contractor of a re-inspection is asked only once there are findings; it is kept until then.
+      const contractor = Object.fromEntries(Object.entries(inspectionStartSpec).filter(([key]) => key.startsWith("responsible_contractor")));
+      setInspectionSpec({ ...contractor, ...((created as Inspection).spec ?? {}) } as SpecValues);
       // The signature, witness and photos of the previous inspection never carry over.
       setInspectionSignature(null);
       setInspectionWitness({ ...emptyContractorSignature });
@@ -2846,6 +2851,36 @@ function ProjectOperations({
         "Eerdere antwoorden konden niet worden geladen. Vul de controlepunten opnieuw in vóór afronden.",
       ));
     }
+  };
+
+  /**
+   * A2: a rejected inspection is carried out again. The start card opens with the same checklist, location and
+   * classification; the answers, result, photos and signatures are made anew.
+   */
+  const prepareReinspection = async (inspection: Inspection) => {
+    if (!inspectionTemplates.some((template) => template.id === inspection.template_id)) {
+      setInspectionResumeError(text(
+        "The checklist of this inspection is no longer published for this project.",
+        "De checklist van deze inspectie is niet meer gepubliceerd voor dit project.",
+      ));
+      return;
+    }
+    if (activeInspection && !leaveInspection()) return;
+    const draftId = `form:inspection-start:${projectId}`;
+    if (await loadFormDraft(draftId) && !window.confirm(text("Replace the inspection you were preparing?", "De inspectie vervangen die je aan het voorbereiden was?"))) return;
+    inspectionAutosave.discard();
+    await clearFormDraft(draftId);
+    setInspectionResumeError("");
+    setViewedRecord(null);
+    setInspectionTitle("");
+    setInspectionTemplateId(inspection.template_id);
+    setInspectionBuildingId(inspection.building_id);
+    setInspectionBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
+    setInspectionLocationNodeId(inspection.location_node_id ?? "");
+    setInspectionDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "inspection", inspection.id));
+    setInspectionStartSpec(Object.fromEntries(Object.entries((inspection.spec ?? {}) as SpecValues).filter(([key]) => reinspectionKeys.test(key))));
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const installRecommendedAnchorPackage = () => run(
@@ -4746,7 +4781,10 @@ function ProjectOperations({
             onOpen: () => viewInspection(inspection),
             onEdit: inspection.status !== "cancelled" ? () => { void resumeInspection(inspection); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined,
             editLabel: inspection.status === "in_progress" || inspection.status === "planned" ? text("Fill in checklist", "Checklist invullen") : undefined,
-            actions: inspection.status !== "planned" ? <RecordReportExport client={client} projectId={projectId} recordId={inspection.id} form="inspection" /> : undefined,
+            actions: inspection.status !== "planned" ? <>
+              {["failed", "ready_for_reinspection"].includes(inspection.status) && permissions.can("inspections.manage") ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void prepareReinspection(inspection)}><RotateCcw size={14} /> {text("Start re-inspection", "Herkeuring starten")}</button> : null}
+              <RecordReportExport client={client} projectId={projectId} recordId={inspection.id} form="inspection" />
+            </> : undefined,
             onWithdraw: inspection.status !== "cancelled" ? () => withdrawRecord({ kind: "inspection", id: inspection.id, code: inspection.inspection_number, title: inspection.title, status: inspection.status, meta: recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids) }) : undefined,
           }))} />
         </section>

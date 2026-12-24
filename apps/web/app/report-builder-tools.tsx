@@ -297,7 +297,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
               return (
                 <li key={delivery.id} data-delivery-status={delivery.status}>
                   <strong>{schedule?.name ?? text("Schedule", "Planning")}</strong>
-                  <span>{delivery.report_schedule_runs ? `${delivery.report_schedule_runs.period_start}${delivery.report_schedule_runs.period_end !== delivery.report_schedule_runs.period_start ? ` – ${delivery.report_schedule_runs.period_end}` : ""} · ` : ""}{delivery.recipient_email ?? "–"} · {deliveryStatus(delivery.status)}{delivery.status === "failed" ? ` (${delivery.attempts}×)` : ""}</span>
+                  <span>{delivery.report_schedule_runs ? `${delivery.report_schedule_runs.period_start}${delivery.report_schedule_runs.period_end !== delivery.report_schedule_runs.period_start ? ` – ${delivery.report_schedule_runs.period_end}` : ""} · ` : ""}{delivery.recipient_email ?? "–"} · {deliveryStatus(delivery.status)}{delivery.status === "failed" ? ` (${delivery.attempts}×)${delivery.attempts < 3 ? ` · ${text("tried again automatically with the next run", "wordt met de volgende ronde automatisch opnieuw geprobeerd")}` : ""}` : ""}</span>
                   {delivery.status === "sent" && schedule?.publish_to_client ? <small>{text("Check this report, then publish it to the Client Portal.", "Controleer dit rapport en publiceer het daarna in het Client Portal.")}</small> : null}
                   {delivery.failure_reason && delivery.status !== "sent" ? <small>{delivery.failure_reason}</small> : null}
                   {canEdit && (delivery.status === "failed" || delivery.status === "waiting") ? (

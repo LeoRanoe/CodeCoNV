@@ -9,6 +9,6 @@ export function notificationRecordScreen(project, sourceType, record, portal = f
   const nav = sourceType === "portal_share" && !portal ? "meer"
     : sourceType === "action" ? "acties"
     : sourceType === "report" ? "rapporten"
-    : portal ? "vandaag" : "project";
+    : portal || sourceType === "day_report" ? "vandaag" : "project";
   return { project, nav, tab, record, modal: null, menu: false };
 }

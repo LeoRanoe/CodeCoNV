@@ -39,10 +39,25 @@ test("G05 a delivery that cannot be built is recorded as failed with its reason 
     claim_report_deliveries: () => ({ data: [{ id: "d1", recipient_email: "pm@example.test" }], error: null }),
     scheduled_report_snapshot_v12: () => ({ data: null, error: { message: "The recipient has no active access" } }),
   });
-  const result = await processReportDeliveries(admin, { env: { REPORT_CONVERTER_URL: "http://127.0.0.1:1" }, send: async () => assert.fail("not mailed") });
+  const result = await processReportDeliveries(admin, { env: { REPORT_CONVERTER_URL: "http://127.0.0.1:1" }, retryAfter: 0, send: async () => assert.fail("not mailed") });
   assert.deepEqual(result, { reportsSent: 0, reportsFailed: 1, reportsWaiting: 0 });
   const finish = admin.calls.find(([name]) => name === "finish_report_delivery");
   assert.deepEqual(finish[1], { p_delivery_id: "d1", p_sent: false, p_failure: "The recipient has no active access" });
+});
+
+test("A5 a failed delivery is tried once more in the same run, and is counted once", async () => {
+  let claims = 0;
+  const failing = fakeAdmin({
+    claim_report_deliveries: () => { claims += 1; return { data: [{ id: "d1", recipient_email: "pm@example.test" }], error: null }; },
+    scheduled_report_snapshot_v12: () => ({ data: null, error: { message: "Connection reset" } }),
+  });
+  const options = { env: { REPORT_CONVERTER_URL: "http://127.0.0.1:1" }, retryAfter: 0, send: async () => assert.fail("not mailed") };
+  assert.equal((await processReportDeliveries(failing, options)).reportsFailed, 1);
+  assert.equal(claims, 2);
+  claims = 0;
+  const empty = fakeAdmin({ claim_report_deliveries: () => { claims += 1; return { data: [], error: null }; } });
+  await processReportDeliveries(empty, options);
+  assert.equal(claims, 1, "nothing failed, no second round");
 });
 
 test("G05 the template's sections, photo limit, language, anonymising and forms are the scheduled report's options", () => {
