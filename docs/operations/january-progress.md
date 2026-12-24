@@ -120,7 +120,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Item | Status | Result and proof |
 |---|---|---|
 | Visual dashboard, from real records only | DONE | Two charts under the figures: people on site in 14 days and open work by priority, both read from the project's own records. In block 2 |
-| One look on every screen | OPEN | |
+| One look on every screen | OPEN | 24 December: the look of every button, heading, stamp, empty list and message measured on 25 screens. One primary, one secondary and one quiet button; forms and lists share one style. Two things were different and are fixed in block 3: sixteen questions ("Remove?", "Why is this withdrawn?") used the window of the browser, with the site address and buttons in the language of the browser, and now use the window of the app; the weather note was the only round stamp. Still to go live |
 | Clear words, one language at a time | OPEN | Blocks 2 and 3: statuses, messages, help and hints in the chosen language, one Dutch word per meaning. HSE and Photos count the same in Workspace and in Records & Photos. Still to go live |
 | Public website | OPEN | Written in block 3: plain headings, readable type, the real engineering images and search data in the language of the page. Looked at on a laptop, tablet and phone; still to go through the full check and go live |
 
@@ -133,7 +133,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | A3 No made-up answers at the start of the day | DONE | 24 December: `day-report-lifecycle` opens an empty start form on an unused day and must fill it in. Goes live with release 2 |
 | A4 Nightly check | DONE | Built with migration 202612240001; database test 065: finds each kind of fault and stays silent when there is none |
 | A5 Failed report delivery tries again | DONE | `report-v12-scheduled-run`: a failed delivery is tried once more in the same run |
-| A6 Screen tests on every change | OPEN | CI has a second job, "Screens and forms". Its first run is on [release 2](https://github.com/LeoRanoe/CodeCoNV/pull/54) |
+| A6 Screen tests on every change | OPEN | CI has a second job, "Screens and forms". Its first run on [release 2](https://github.com/LeoRanoe/CodeCoNV/pull/54), 24 December, failed on 7 tests. None was a fault of the app: the project in CI had no floors, so the approved list "Level / floor" was missing, and the overlap check counted records that a scrolling list hides. Both corrected; second run started 05:11 |
 | A7 Daily summary per contractor | WAITING FOR OWNER | |
 | A8 Weekly report as a draft | WAITING FOR OWNER | |
 | A9 Files in the backup | WAITING FOR OWNER | |

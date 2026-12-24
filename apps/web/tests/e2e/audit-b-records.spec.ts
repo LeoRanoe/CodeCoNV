@@ -115,6 +115,9 @@ test("withdrawing a record asks for the reason in the app's own window", async (
   const question = page.getByRole("dialog", { name: /^Withdraw .+\?$/ });
   await ask();
   await expect(question.getByRole("textbox")).toBeFocused();
+  // The buttons once stuck to the edge of the window.
+  const [frame, back] = await Promise.all([question.boundingBox(), question.getByRole("button", { name: "Cancel" }).boundingBox()]);
+  expect(back!.x - frame!.x).toBeGreaterThan(12);
   await expect(question.getByRole("button", { name: "Withdraw", exact: true })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
