@@ -6,6 +6,7 @@ import { isOnSiteWorkforce } from "@/lib/forms/workforce.mjs";
 import { SectionNav } from "@/app/section-nav";
 
 import {
+  Trash2,
   AlertTriangle,
   Archive,
   ArrowLeft,
@@ -4843,8 +4844,8 @@ function ProjectOperations({
               {issueParkedDraft && findingAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
-                  <button className="text-link" type="button" onClick={() => { setFindingForm(issueParkedDraft); clearRecordDraft("issue", projectId); }}>{text("Put it back", "Terugzetten")}</button>
-                  <button className="text-link" type="button" onClick={() => clearRecordDraft("issue", projectId)}>{text("Throw it away", "Weggooien")}</button>
+                  <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setFindingForm(issueParkedDraft); clearRecordDraft("issue", projectId); }}><Undo2 size={14} aria-hidden="true" /> {text("Put it back", "Terugzetten")}</button>
+                  <button className="ui-button ui-button--danger ui-button--sm" type="button" onClick={() => clearRecordDraft("issue", projectId)}><Trash2 size={14} aria-hidden="true" /> {text("Throw it away", "Weggooien")}</button>
                 </p>
               ) : null}
 
@@ -5160,8 +5161,8 @@ function ProjectOperations({
               {hseParkedDraft && hseAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
-                  <button className="text-link" type="button" onClick={() => { setHseForm(hseParkedDraft); clearRecordDraft("hse", projectId); }}>{text("Put it back", "Terugzetten")}</button>
-                  <button className="text-link" type="button" onClick={() => clearRecordDraft("hse", projectId)}>{text("Throw it away", "Weggooien")}</button>
+                  <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setHseForm(hseParkedDraft); clearRecordDraft("hse", projectId); }}><Undo2 size={14} aria-hidden="true" /> {text("Put it back", "Terugzetten")}</button>
+                  <button className="ui-button ui-button--danger ui-button--sm" type="button" onClick={() => clearRecordDraft("hse", projectId)}><Trash2 size={14} aria-hidden="true" /> {text("Throw it away", "Weggooien")}</button>
                 </p>
               ) : null}
 
@@ -6889,7 +6890,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                         })}><Ban size={15} aria-hidden="true" /> {text("Confirm revoke", "Intrekken bevestigen")}</button>
                       </div>
                     ) : (
-                      <button className="revoke-share-button" type="button" onClick={() => setRevokeConfirmId(shared.id)}>{text("Revoke link", "Link intrekken")}</button>
+                      <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => setRevokeConfirmId(shared.id)}><Ban size={15} aria-hidden="true" /> {text("Revoke link", "Link intrekken")}</button>
                     )}
                   </div>
                 ))}
@@ -6910,7 +6911,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                   <button className="whatsapp-button" type="button" onClick={() => openWhatsApp(externalMessage(finding, externalShare))}><MessageCircle size={17} /> {text("Open WhatsApp and send", "Open WhatsApp en stuur")}</button>
                   <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openSms(externalMessage(finding, externalShare))}><Smartphone size={16} /> {text("Send as SMS", "Als SMS sturen")}</button>
                   <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openEmail(externalMessage(finding, externalShare))}><Mail size={16} /> {text("Send as email", "Als e-mail sturen")}</button>
-                  <button className="revoke-share-button" type="button" onClick={() => setRevokeConfirmId(externalShare.shareId)}><X size={16} /> {text("Revoke link", "Link intrekken")}</button>
+                  <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => setRevokeConfirmId(externalShare.shareId)}><Ban size={15} aria-hidden="true" /> {text("Revoke link", "Link intrekken")}</button>
                 </div>
               </section>
             ) : null}
