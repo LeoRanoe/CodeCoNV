@@ -4626,7 +4626,7 @@ function ProjectOperations({
                     {inspectionPhotoError ? <p className="field-error" role="alert">{inspectionPhotoError}</p> : null}
                   </div>
                 </SheetCard>
-                <SheetCard number={5} title={text("Sign-off / review workflow", "Ondertekening / beoordelingsproces")} hint={<>INSPECTION-WITNESS-SUPERVISION · {text("Workflow status", "Workflowstatus")}: <strong>{text("In progress", "In uitvoering")}</strong> · AUTO</>}>
+                <SheetCard number={5} title={text("Sign-off / review workflow", "Ondertekening / beoordelingsproces")} hint={<>INSPECTION-WITNESS-SUPERVISION · {text("Workflow status", "Workflowstatus")}: <strong>{activeInspectionStatus}</strong> · AUTO</>}>
                   <p className="sheet-workflow">
                     <span><span className="sheet-role sheet-role--supervision">{text("Supervision", "Supervisie")}</span> {text("records & signs result", "legt het resultaat vast en tekent")}<span aria-hidden="true"> →</span></span>
                     <span><span className="sheet-role sheet-role--other">{text("Contractor", "Aannemer")}</span> {text("acknowledges attendance / reacts", "bevestigt aanwezigheid / reageert")}<span aria-hidden="true"> →</span></span>
