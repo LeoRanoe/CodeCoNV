@@ -135,7 +135,12 @@ const measure = (page: Page, touch: boolean) => page.evaluate((touchScreen) => {
   const fixed = Array.from(document.querySelectorAll<HTMLElement>("body *")).filter((element) => getComputedStyle(element).position === "fixed" && visible(element) && !element.closest("nextjs-portal") && !element.closest("[role=dialog], [role=alertdialog]") && !element.classList.contains("skip-link"));
   for (const bar of fixed) {
     const barRect = bar.getBoundingClientRect();
-    const covered = interactive.filter((element) => !bar.contains(element) && getComputedStyle(element).position !== "fixed" && element.getBoundingClientRect().bottom > barRect.top && element.getBoundingClientRect().top < barRect.bottom && element.getBoundingClientRect().right > barRect.left && element.getBoundingClientRect().left < barRect.right);
+    // Only the part that can be seen counts: what a scrolling list hides is reached by scrolling that list.
+    const covered = interactive.filter((element) => {
+      const rect = seen(element);
+      return !bar.contains(element) && getComputedStyle(element).position !== "fixed" && rect.width > 0 && rect.height > 0
+        && rect.bottom > barRect.top && rect.top < barRect.bottom && rect.right > barRect.left && rect.left < barRect.right;
+    });
     for (const element of covered) found.push({ kind: "covered-by-fixed", detail: `${label(element)} under ${label(bar)}` });
   }
   window.scrollTo({ top: 0, behavior: "instant" });

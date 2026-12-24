@@ -125,9 +125,11 @@ jobs:
         working-directory: apps/web
         env:
           CODECO_E2E_FAKE_BLOB: "1"
-        # In order of name: audit-b-portal-and-drawing registers the drawing that form-layout needs.
+        # form-layout needs the project the layout was approved on: v5-location-block adds its floors first, and
+        # audit-b-portal-and-drawing, earlier by name, registers the drawing.
         run: |
           eval "$(node tests/e2e/fake-blob/make-fixtures.mjs "$RUNNER_TEMP/fixtures")"
+          npx playwright test v5-location-block --project=desktop-office
           npx playwright test audit-a audit-b draft-after-save form-layout photo-queue-failure media-and-sharing ui-stability-audit v5-location v5-photo-record --project=desktop-office
       - name: Capture UI audit screens
         if: always() && matrix.set == 'flows' && steps.seed.outcome == 'success'
