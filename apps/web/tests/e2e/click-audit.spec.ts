@@ -207,6 +207,8 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
       });
       pressed.push(label);
       await settle(page);
+      // The app's own question ("Are you sure?") is an answer to the press as well. It is always declined.
+      if (await page.locator(".ask-dialog").count()) { events.count += 1; await page.keyboard.press("Escape"); await settle(page); }
       await collect(label);
       const changes = await footprint(page);
       if (page.url() === before.url && changes === before.changes && events.count === before.events && !target.current) findings.push({ kind: "does nothing", path: label, detail: "" });

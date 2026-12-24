@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { useLanguage } from "@/lib/i18n";
 import { userFacingError } from "@/lib/user-facing-error";
 import { useBackToClose } from "@/lib/navigation/app-history";
@@ -119,10 +120,12 @@ export function OfflineManagerModal({
   const removeRecord = async (record: OfflineRecord) => {
     const photos = waitingUploads.filter((upload) => upload.recordLink?.recordId === record.id || upload.findingGroup?.pendingRecordId === record.id);
     const title = record.preview.title || text("Field record", "Veldregistratie");
-    if (!window.confirm(text(
-      `Remove "${title}"${photos.length ? ` and its ${photos.length} photo(s)` : ""} from this device? It has not been sent and cannot be restored.`,
-      `"${title}"${photos.length ? ` en de ${photos.length} bijbehorende foto('s)` : ""} van dit apparaat verwijderen? De registratie is niet verstuurd en kan niet worden hersteld.`,
-    ))) return;
+    if (!await askConfirm({
+      title: text(`Remove "${title}"${photos.length ? ` and its ${photos.length} photo(s)` : ""} from this device?`, `"${title}"${photos.length ? ` en de ${photos.length} bijbehorende foto('s)` : ""} van dit apparaat verwijderen?`),
+      note: text("It has not been sent and cannot be restored.", "De registratie is niet verstuurd en kan niet worden hersteld."),
+      action: text("Remove", "Verwijderen"),
+      danger: true,
+    })) return;
     setError("");
     setNotice("");
     try {

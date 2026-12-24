@@ -68,8 +68,10 @@ test("audit 3: a new inspection does not get the signature of the previous one",
   await signoff.getByRole("button", { name: "Sign now" }).first().click();
   await draw(page);
   await expect(signoff.locator(".signature-field.signed")).toHaveCount(1);
-  page.on("dialog", (dialog) => void dialog.accept());
   await page.locator("main").getByRole("button", { name: "Cancel", exact: true }).last().click();
+  const leave = page.getByRole("alertdialog", { name: "Leave this inspection?" }).getByRole("button", { name: "Leave", exact: true });
+  await leave.or(page.locator(".workspace-module-create, .inspection-form")).first().waitFor();
+  if (await leave.isVisible()) await leave.click();
   await begin();
   await expect(signoff.locator(".signature-field").first()).toBeVisible();
   await expect(signoff.locator(".signature-field.signed")).toHaveCount(0);

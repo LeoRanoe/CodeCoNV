@@ -98,6 +98,34 @@ test("audit 28: saving an edit does not move the deadline", async ({ page }) => 
   expect((await hseRow(title)).due_at).toBe(before.due_at);
 });
 
+test("withdrawing a record asks for the reason in the app's own window", async ({ page }) => {
+  const title = `Withdraw ${Date.now().toString(36)}`;
+  await signIn(page);
+  await createRecord(page, "hse", title);
+  await page.reload();
+  await openTile(page, "hse");
+  await openSavedRecords(page);
+  const row = page.locator(".record-row, article").filter({ hasText: title }).last();
+  const status = async () => (await (await api()).from("hse_events").select("status").eq("title", title).single()).data?.status;
+  const ask = async () => {
+    const button = row.getByRole("button", { name: "Withdraw", exact: true });
+    if (!(await button.isVisible())) await row.locator("summary, [aria-haspopup]").last().click();
+    await button.click();
+  };
+  const question = page.getByRole("dialog", { name: /^Withdraw .+\?$/ });
+  await ask();
+  await expect(question.getByRole("textbox")).toBeFocused();
+  await expect(question.getByRole("button", { name: "Withdraw", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  expect(await status()).not.toBe("cancelled");
+  await ask();
+  await question.getByRole("textbox").fill("Recorded twice.");
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect.poll(status).toBe("cancelled");
+});
+
 function queuedUploads(page: Page) {
   return page.evaluate(() => new Promise<Array<{ recordLink?: { recordType: string } }>>((resolve, reject) => {
     const open = indexedDB.open("codeco-field-v1");
@@ -173,7 +201,9 @@ test("audit 46: a refused offline record can be removed from the device", async 
   await context.setOffline(false);
   const remove = page.getByRole("button", { name: `Remove: ${title}` });
   await expect(remove).toBeVisible({ timeout: 60_000 });
-  page.once("dialog", (confirm) => void confirm.accept());
   await remove.click();
+  const question = page.getByRole("alertdialog", { name: `Remove "${title}" from this device?` });
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await question.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("dialog").getByText(title)).toHaveCount(0);
 });

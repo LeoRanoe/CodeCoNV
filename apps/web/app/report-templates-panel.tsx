@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Download, Eye, FileArchive, FileText, Loader2, Send, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import JSZip from "jszip";
+import { askText } from "@/app/ask-dialog";
 import { DocumentPreview } from "@/app/document-preview";
 import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
@@ -261,9 +262,9 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
     if (result.error) setError(userFacingError(result.error, text)); else { setMessage(text("The edited Word file is attached to this issue (not the official version).", "Het aangepaste Word-bestand is bij deze uitgave gevoegd (niet de officiële versie).")); await loadIssues(); }
   };
   const withdraw = async (issue: Issue) => {
-    const reason = window.prompt(text("Reason for withdrawing this issue", "Reden om deze uitgave in te trekken"));
-    if (!reason || reason.trim().length < 3) return;
-    const result = await client.rpc("withdraw_report_issue", { p_issue_id: issue.id, p_reason: reason.trim() });
+    const [reason] = await askText({ title: text("Withdraw this report issue?", "Deze rapportuitgave intrekken?"), action: text("Withdraw", "Intrekken"), danger: true, fields: [{ label: text("Reason for withdrawing this issue", "Reden om deze uitgave in te trekken"), minimum: 3 }] }) ?? [];
+    if (!reason) return;
+    const result = await client.rpc("withdraw_report_issue", { p_issue_id: issue.id, p_reason: reason });
     if (result.error) setError(userFacingError(result.error, text)); else await loadIssues();
   };
 
@@ -308,11 +309,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
 
   const saveTemplate = async () => {
-    const name = window.prompt(text("Template name", "Naam van het sjabloon"), type.label);
-    if (!name || name.trim().length < 2) return;
+    const [name] = await askText({ title: text("Save as template", "Opslaan als sjabloon"), action: text("Save", "Opslaan"), fields: [{ label: text("Template name", "Naam van het sjabloon"), value: type.label, minimum: 2 }] }) ?? [];
+    if (!name) return;
     // G05/G07: the template keeps everything the scheduled report needs to be the same report as this one.
     const settings = { reportChoice: type.id, forms: forms ?? [], preset: type.period ?? "custom", label: type.label, filter: filters, photoMode, v12: { sections, maxPhotosPerRecord, language, anonymize, ...(forms ? { forms } : {}) } };
-    const result = await client.from("report_templates").insert({ project_id: projectId, name: name.trim(), settings });
+    const result = await client.from("report_templates").insert({ project_id: projectId, name, settings });
     if (result.error) setError(userFacingError(result.error, text)); else setMessage(text("Template saved; plan it under Schedules.", "Sjabloon opgeslagen; plan het in onder Inplannen."));
   };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, askText } from "@/app/ask-dialog";
 import { isOnSiteWorkforce } from "@/lib/forms/workforce.mjs";
 
 import { SectionNav } from "@/app/section-nav";
@@ -2175,11 +2176,11 @@ function ProjectOperations({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const viewRegister = (entry: RegisterEntry) => setViewedRecord(registerRecord(entry));
-  const withdrawRecord = (record: ViewedWorkspaceRecord) => {
+  const withdrawRecord = async (record: ViewedWorkspaceRecord) => {
     // A day closeout is corrected in the day log, never withdrawn: the day report stands on it.
     const kind = record.kind;
     if (kind === "daily_work") return;
-    const reason = window.prompt(text("Why is this record being withdrawn?", "Waarom wordt deze registratie ingetrokken?"), "");
+    const [reason] = await askText({ title: text(`Withdraw ${record.code}?`, `${record.code} intrekken?`), note: text("The record and its history are kept.", "De registratie en de historie blijven bewaard."), action: text("Withdraw", "Intrekken"), danger: true, fields: [{ label: text("Why is this record being withdrawn?", "Waarom wordt deze registratie ingetrokken?"), minimum: 5 }] }) ?? [];
     if (!reason) return;
     void run(() => withdrawWorkspaceRecord(client, kind, record.id, reason), text(`${record.code} withdrawn. History kept.`, `${record.code} ingetrokken. Historie bewaard.`)).then((okay) => {
       if (okay && viewedRecord?.id === record.id) closeViewedRecord();
@@ -2870,9 +2871,9 @@ function ProjectOperations({
       ));
       return;
     }
-    if (activeInspection && !leaveInspection()) return;
+    if (activeInspection && !await leaveInspection()) return;
     const draftId = `form:inspection-start:${projectId}`;
-    if (await loadFormDraft(draftId) && !window.confirm(text("Replace the inspection you were preparing?", "De inspectie vervangen die je aan het voorbereiden was?"))) return;
+    if (await loadFormDraft(draftId) && !await askConfirm({ title: text("Replace the inspection you were preparing?", "De inspectie vervangen die je aan het voorbereiden was?"), action: text("Replace", "Vervangen"), danger: true })) return;
     inspectionAutosave.discard();
     await clearFormDraft(draftId);
     setInspectionResumeError("");
@@ -2999,9 +3000,9 @@ function ProjectOperations({
     savedInspectionProgress.current ??= inspectionProgress;
   }, [activeInspection, inspectionProgress]);
   /** Leaves the open checklist; asks first when something on it is not stored. */
-  const leaveInspection = () => {
+  const leaveInspection = async () => {
     if (activeInspection && (inspectionPhotos.length || inspectionProgress !== savedInspectionProgress.current)
-      && !window.confirm(text("Leave this inspection? What you filled in since the last save is lost.", "Deze inspectie verlaten? Wat je sinds de laatste keer opslaan hebt ingevuld, gaat verloren."))) return false;
+      && !await askConfirm({ title: text("Leave this inspection?", "Deze inspectie verlaten?"), note: text("What you filled in since the last save is lost.", "Wat je sinds de laatste keer opslaan hebt ingevuld, gaat verloren."), action: text("Leave", "Verlaten"), danger: true })) return false;
     setActiveInspection(null);
     setInspectionPhotos([]);
     return true;
@@ -4376,7 +4377,7 @@ function ProjectOperations({
         <>
           <div className={`workspace-section-controls${(showForm || tab === "workforce") && tab !== "documents" ? " workspace-section-controls--form" : ""}`}>
             {/* Project Documents is a main menu (Word 2), not a Workspace form: it has no way "back" to the Workspace (OPUS-F13). */}
-            {tab !== "documents" ? <button className="workspace-back-button" type="button" onClick={() => { if (leaveInspection()) switchTab("home"); }}><ArrowLeft size={17} aria-hidden="true" /> <span className="workspace-back-label">{text("Workspace", "Werkruimte")}</span></button> : null}
+            {tab !== "documents" ? <button className="workspace-back-button" type="button" onClick={() => void leaveInspection().then((left) => { if (left) switchTab("home"); })}><ArrowLeft size={17} aria-hidden="true" /> <span className="workspace-back-label">{text("Workspace", "Werkruimte")}</span></button> : null}
             <div className="workspace-current-module" aria-live="polite">
               <span>{projectName}</span>
               {/* The module's own title: a heading, so it is announced and navigable. */}
@@ -4667,8 +4668,8 @@ function ProjectOperations({
               </section>
               <div className="record-form-actions checklist-sticky-actions">
                 {inspectionStillNeeded.length ? <small className="confirm-needs"><strong>{text(`${inspectionStillNeeded.length} required left`, `Nog ${inspectionStillNeeded.length} verplicht`)}</strong>: {inspectionStillNeeded.join(" · ")}</small> : null}
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => { leaveInspection(); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { leaveInspection(); return; } void saveInspectionProgress(activeInspection).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void leaveInspection()}><X size={14} /> {text("Cancel", "Annuleren")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { void leaveInspection(); return; } void saveInspectionProgress(activeInspection).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || inspectionStillNeeded.length > 0} onClick={inspectionSigning.request}>{busy ? <Loader2 className="spin" size={15} /> : <FileCheck2 size={15} />} {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>
               </div>
               {inspectionSigning.dialog}

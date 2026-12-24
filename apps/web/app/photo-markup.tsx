@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
 import { useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
@@ -456,7 +457,8 @@ export function PhotoMarkupPad({
     <ModalLayer>
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target !== event.currentTarget) return;
-      if (empty || window.confirm(text("Discard the new marks on this photo?", "De nieuwe markeringen op deze foto weggooien?"))) close();
+      if (empty) { close(); return; }
+      void askConfirm({ title: text("Discard the new marks on this photo?", "De nieuwe markeringen op deze foto weggooien?"), action: text("Discard marks", "Markeringen weggooien"), danger: true }).then((discard) => { if (discard) close(); });
     }}>
       <section className="modal photo-markup-modal" role="dialog" aria-modal="true" aria-labelledby="photo-markup-title">
         <header className="modal-header">

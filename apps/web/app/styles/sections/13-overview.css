@@ -370,7 +370,7 @@
 .overview-weather small { display: block; }
 .overview-weather strong { color: var(--ink-900); font-size: var(--text-xl); }
 .overview-weather small { color: var(--ink-600); font-size: var(--text-xs); }
-.overview-weather-status { align-items: center; background: var(--canvas); border-radius: var(--radius-pill); color: var(--ink-700); display: flex; font-size: var(--text-xs); gap: var(--space-1); padding: 6px var(--space-2); }
+.overview-weather-status { align-items: center; background: var(--canvas); border-radius: var(--radius-sm); color: var(--ink-700); display: flex; font-size: var(--text-xs); gap: var(--space-1); padding: 6px var(--space-2); }
 .overview-site-meta { align-items: center; color: var(--ink-600); display: flex; font-size: var(--text-xs); justify-content: space-between; margin-top: 9px; }
 .overview-site-meta span { align-items: center; display: flex; gap: 5px; }
 .overview-site-meta strong { color: var(--ink-900); }

@@ -622,6 +622,16 @@ test("tracks product-plan and CODECO compliance explicitly", async () => {
   assert.match(clientProfile, /projectspecifieke inspectie- en kwaliteitschecklists/i);
 });
 
+test("asks every question in the app's own window, never in the browser's", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const folder = new URL("../app/", import.meta.url);
+  const files = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith(".tsx"));
+  assert.ok(files.length > 50);
+  for (const name of files) {
+    assert.doesNotMatch(await readFile(new URL(name.replaceAll("\\", "/"), folder), "utf8"), /window\.(confirm|prompt|alert)\(/, name);
+  }
+});
+
 test("implements the customer video workflows without external accounts", async () => {
   const [app, dailyLog, operations, offlineQueue, storageGateway, storageUploadRoute, media, sharePage, shareActions, responseRoute, uploadRoute, migration] = await Promise.all([
     readFile(new URL("../app/codeco-supervision-app.tsx", import.meta.url), "utf8"),
@@ -663,7 +673,7 @@ test("implements the customer video workflows without external accounts", async 
   assert.match(storageUploadRoute, /existing\.storage_provider === "vercel_blob"/);
   assert.match(storageUploadRoute, /allowOverwrite: repeatedReservation/);
   assert.match(media, /flaky connection must never prevent the local evidence copy/);
-  assert.match(media, /Remove this unsynchronized field file/);
+  assert.match(media, /askConfirm\(\{ title: text\(`Remove \$\{upload\.fileName\} from this device\?`/);
   assert.match(app, /Photo added\. Describe it and save\./);
   assert.match(app, /syncOfflineUploads/);
   assert.match(sharePage, /ExternalShareActions/);
