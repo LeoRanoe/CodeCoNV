@@ -159,6 +159,8 @@ jobs:
           eval "$(node tests/e2e/fake-blob/make-fixtures.mjs "$RUNNER_TEMP/fixtures")"
           npx playwright test v5-location-block --project=desktop-office
           npx playwright test audit-a audit-b draft-after-save form-layout photo-queue-failure media-and-sharing ui-stability-audit v5-location v5-photo-record --project=desktop-office
+          # Partly skipped in the other set, which has no file store.
+          npx playwright test word-17-journeys project-information-disciplines popup-stacking --project=desktop-office
       - name: Press every button
         if: matrix.set == 'clicks'
         working-directory: apps/web
