@@ -92,6 +92,8 @@ test("a loose file can be removed from the library, a file on a record cannot", 
   await remove("loose.pdf");
   await expect.poll(() => status(loose)).toBe("deleted");
   await expect(page.getByRole("button", { name: "Open the details of loose.pdf" })).toHaveCount(0);
+  // It has no stored content, so an offline copy made by a later test would rightly report a file it cannot fetch.
+  ok(await admin.from("files").update({ status: "deleted", deleted_at: new Date().toISOString(), deleted_by: project.userId }).eq("id", used).select("id").single());
 });
 
 /** The code an authenticator app shows for this secret (RFC 6238). */

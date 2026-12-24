@@ -78,7 +78,8 @@ test("Management keeps the project's lists and workflow settings", async ({ page
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
   await signIn(page);
   await openModule(page, "Management");
-  // With Portals and Document settings the bar may fold into its menu.
+  // With Portals and Document settings the bar may fold into its menu; which of the two is known once the screen is there.
+  await page.locator("#main-content").locator("[role='tablist'], button[aria-haspopup='true']").first().waitFor({ timeout: 60_000 });
   if (!(await page.getByRole("tab", { name: "Workflows & lists" }).isVisible().catch(() => false))) await page.locator("#main-content button[aria-haspopup='true']").first().click();
   await page.getByRole("tab", { name: "Workflows & lists" }).click();
   const panel = page.getByRole("region", { name: "Specification settings" });
