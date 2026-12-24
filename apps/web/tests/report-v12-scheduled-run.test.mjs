@@ -103,3 +103,11 @@ test("the manual report route reads at most the database's 367 days, also withou
   assert.equal(reportHistoryStart("2026-06-01", "2026-11-16", "2026-11-22"), "2026-06-01");
   assert.equal(reportHistoryStart("2026-11-01", "2026-11-16", "2026-11-22"), "2026-09-15");
 });
+
+test("the header and footer of the project rules reach the report; a company line set for the reports goes first", async () => {
+  const { projectReportSettings } = await import("../lib/reports/v12/server.mjs");
+  assert.deepEqual(projectReportSettings({ report_template_settings: { language: "nl" }, report_header: "Lot 2", report_footer: "CODECO N.V." }),
+    { language: "nl", headerText: "Lot 2", companyLine: "CODECO N.V." });
+  assert.equal(projectReportSettings({ report_template_settings: { companyLine: "Own line" }, report_footer: "CODECO N.V." }).companyLine, "Own line");
+  assert.deepEqual(projectReportSettings(null), { headerText: "", companyLine: "" });
+});

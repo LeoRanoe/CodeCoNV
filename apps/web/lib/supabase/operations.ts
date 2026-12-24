@@ -4,7 +4,7 @@ import { constructionDisciplines } from "@/lib/forms/disciplines";
 import { anchorChecklistLibrary, legacyAnchorPrompts } from "@/lib/checklists/anchor-library";
 import { normalizeExternalShareToken } from "@/lib/external-share/token.mjs";
 import { schemaFeatureMissing } from "@/lib/supabase/schema-compatibility.mjs";
-import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { pageAll, pageAllIn } from "@/lib/supabase/page-all.mjs";
 import { todayOnSite } from "@/lib/reports/day-overview";
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import type { SpecConfiguration } from "@/lib/forms/spec-forms";
@@ -835,7 +835,7 @@ export async function loadProjectOperations(
   [templateResult, libraryResult, compatibleInspectionResult, findingResult, findingProgressResult, compatibleHseResult, compatibleRegisterResult, compatibleBoqProgressResult, compatibleFileResult, compatibleSettingsResult, compatibleBackupResult, locationResult, readinessResult, compatibleVisualCaptureResult, compatibleVisualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, compatibleDayReportResult].forEach((result) => fail(result.error));
   const templateRows = (templateResult.data ?? []) as Omit<ChecklistTemplate, "items">[];
   const itemResult = templateRows.length
-    ? await client.from("checklist_items").select("id,template_id,section,prompt,response_type,required,sort_order,unit,minimum_value,maximum_value,failure_severity,guidance").in("template_id", templateRows.map((template) => template.id)).order("sort_order")
+    ? await pageAllIn(templateRows.map((template) => template.id), (ids, from, to) => client.from("checklist_items").select("id,template_id,section,prompt,response_type,required,sort_order,unit,minimum_value,maximum_value,failure_severity,guidance").in("template_id", ids).order("sort_order").order("id").range(from, to))
     : { data: [], error: null };
   fail(itemResult.error);
 

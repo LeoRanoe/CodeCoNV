@@ -407,7 +407,8 @@ export function WorkforceForm({
       ? current
       : [...current, { ...row, count: 0, spec: undefined }], rows);
     setRows(merged);
-    setCopyNote(text(`Disciplines and contractors of ${previousDay.reportDate} taken over; enter today's numbers.`, `Disciplines en aannemers van ${previousDay.reportDate} overgenomen; vul de aantallen van vandaag in.`));
+    const previousDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${previousDay.reportDate}T12:00:00Z`));
+    setCopyNote(text(`Disciplines and contractors of ${previousDate} taken over; enter today's numbers.`, `Disciplines en aannemers van ${previousDate} overgenomen; vul de aantallen van vandaag in.`));
   };
 
   const confirm = async () => {

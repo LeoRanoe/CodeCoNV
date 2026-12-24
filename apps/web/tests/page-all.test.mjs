@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 
 // The helper is plain ESM, so the test loads the real thing.
-const { pageAll } = await import("../lib/supabase/page-all.mjs");
+const { pageAll, pageAllIn } = await import("../lib/supabase/page-all.mjs");
 
 /** A table of `total` rows behind an API that never returns more than `cap` rows per request. */
 function table(total, cap = 1000) {
@@ -58,4 +58,19 @@ test("no list the app shows is cut at a fixed small row count any more", async (
   const loader = source.slice(source.indexOf("export async function loadProjectOperations"), source.indexOf("const registerWithoutSignatureResult"));
   assert.doesNotMatch(loader, /\.limit\((100|250|500|1000|2000|5000)\)/);
   assert.match(loader, /pageAll\(\(from, to\) => client\.from\("findings"\)/);
+});
+
+test("asks for a long list of ids in parts, and reads every part to its end", async () => {
+  const ids = Array.from({ length: 320 }, (_, index) => `id-${index}`);
+  const asked = [];
+  const result = await pageAllIn(ids, async (part, from, to) => {
+    asked.push(part.length);
+    const rows = part.flatMap((id) => Array.from({ length: 10 }, (_, index) => ({ id, index })));
+    return { data: rows.slice(from, to + 1), error: null };
+  });
+  assert.equal(result.data.length, 3200);
+  assert.ok(Math.max(...asked) <= 150);
+  assert.deepEqual(await pageAllIn([], async () => assert.fail("no ids, no request")), { data: [], error: null });
+  const refused = { message: "denied" };
+  assert.deepEqual(await pageAllIn(ids, async (part) => ({ data: null, error: part[0] === "id-150" ? refused : null })), { data: null, error: refused });
 });

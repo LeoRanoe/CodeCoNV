@@ -364,7 +364,7 @@ function buildModel(input) {
       period: { ...period, label: periodLabel }, record: record ? { id: record.id, recordId: record.recordId, form: record.form, title: record.title, status: record.status, version: record.version, link: recordLink(ctx, record) } : null,
       reportNumber: type.id === "daily" ? `DSR-${period.start.replace(/-/g, "")}` : recordReport ? record.recordId : "",
       title: recordReport ? `${typeName} ${record.recordId}` : typeName,
-      headerRight: [input.project.name, typeName, recordReport ? record.recordId : periodLabel].join(" · "),
+      headerRight: [settings.headerText, input.project.name, typeName, recordReport ? record.recordId : periodLabel].filter(Boolean).join(" · "),
       version, issueDate: options.issueDate ?? today, generatedAt, generatedLabel: formatDateTime(generatedAt), cutoff, cutoffLabel: formatDate(cutoff),
       filters: describeFilters(options.filters), language,
       preparedBy: options.preparedBy?.name ? { ...options.preparedBy, name: anon.name(options.preparedBy.name, anonRole(options.preparedBy.role || "Supervisor")) } : null,

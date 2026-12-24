@@ -124,7 +124,7 @@ async function sendOfflineRecord(client: SupabaseClient, record: OfflineRecord) 
   return created.id;
 }
 
-export type OfflineRecordSyncResult = { synced: number; failed: number; paused: boolean };
+export type OfflineRecordSyncResult = { synced: number; failed: number; paused: boolean; /** Records sent whose pin on the drawing the server refused. */ unpinned?: number };
 
 const projectLocks = new Map<string, Promise<OfflineRecordSyncResult>>();
 
@@ -133,14 +133,16 @@ async function syncUnlocked(client: SupabaseClient, projectId: string): Promise<
   const records = await listOfflineRecords(projectId);
   let synced = 0;
   let failed = 0;
+  let unpinned = 0;
   for (const record of records) {
     try {
       const realId = await sendOfflineRecord(client, record);
       if (record.pin?.location) {
         await saveRecordDrawingPin(client, { ...record.pin, recordId: realId, pins: [] }).catch((error) => {
           // Both writes carry a key, so a lost connection sends the two again without a second record.
-          // shortcut: a pin the server refuses (the drawing was replaced) is dropped; report it when that turns out to happen.
           if (isConnectionFailure(error)) throw error;
+          // Refused, for instance because the drawing was replaced: the record is kept and the user is told.
+          unpinned += 1;
         });
       }
       // The photos that were attached to this record still carry its local id.
@@ -158,7 +160,7 @@ async function syncUnlocked(client: SupabaseClient, projectId: string): Promise<
       if (isConnectionFailure(error)) break;
     }
   }
-  return { synced, failed, paused: false };
+  return { synced, failed, paused: false, unpinned };
 }
 
 /** One run per project at a time, so a reconnect and a manual retry cannot both send. */

@@ -89,7 +89,7 @@ export async function buildServerReport(client, request) {
   const project = fail(await client.from("projects").select("id,code,name,client_name,start_date,organization_id").eq("id", request.projectId).maybeSingle());
   if (!project) throw new Error("REPORT_PROJECT_NOT_AVAILABLE");
   const settingsRow = fail(await client.from("project_settings").select("report_template_settings,report_header,report_footer").eq("project_id", request.projectId).maybeSingle());
-  const settings = settingsRow?.report_template_settings ?? {};
+  const settings = projectReportSettings(settingsRow);
   const parties = fail(await client.from("parties").select("id,name,party_type,active").eq("project_id", request.projectId)) ?? [];
 
   // History window: from the project start (open items, days since LTI, previous period), never later than a year back.
@@ -164,6 +164,12 @@ export async function buildServerReport(client, request) {
     for (const row of rows) photoFiles.set(String(row.id), row);
   }
   return { model, snapshot, signoffs, settings, project, library, permissions, drawingFiles, photoFiles, anonymized: Boolean(options.anonymize) };
+}
+
+/** The report settings with the header and footer of the project rules; a company line set for the reports goes first. */
+export function projectReportSettings(row) {
+  const settings = row?.report_template_settings ?? {};
+  return { ...settings, headerText: row?.report_header ?? "", companyLine: settings.companyLine || row?.report_footer || "" };
 }
 
 /** The caller's permission codes on the project (public.my_project_permissions). */

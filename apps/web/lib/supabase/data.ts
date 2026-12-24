@@ -145,6 +145,8 @@ export type ProjectNotification = {
 
 export type ProjectDaySnapshot = {
   report: Record<string, unknown> | null;
+  /** For the number shown before the report exists. */
+  reportPrefix?: string;
   startChecks: Array<Record<string, unknown>>;
   closeouts: Array<Record<string, unknown>>;
   registrations: Array<Record<string, unknown>>;
@@ -555,23 +557,24 @@ export async function loadProjectDay(
   // V5-02: the Workforce Record ID (<PROJECT>-WF-<YYYY>-<NNNN>) lives on the day report; older databases lack it.
   const reportQuery = (columns: string) => client.from("day_reports").select(columns).eq("project_id", projectId).eq("report_date", reportDate).maybeSingle();
   const reportColumns = "id,organization_id,project_id,report_date,report_number,status,completeness_percent,created_at,updated_at";
-  const [firstReportResult, partyResult, actionResult] = await Promise.all([
+  const [firstReportResult, partyResult, actionResult, prefixResult] = await Promise.all([
     reportQuery(`${reportColumns},workforce_number`),
     client.from("parties").select("id,name,party_type").eq("project_id", projectId).eq("active", true).order("name"),
-    client
+    pageAll((from, to) => client
       .from("actions")
       .select("id,action_number,title,description,due_at,priority,status,building_id,location_node_id,owner_user_id,owner_party_id,closure_reason,created_at,updated_at,action_category,source_type")
       .eq("project_id", projectId)
-      .order("due_at", { ascending: true, nullsFirst: false })
-      .limit(1000),
+      .order("due_at", { ascending: true, nullsFirst: false }).order("id").range(from, to)),
+    client.from("project_settings").select("report_prefix").eq("project_id", projectId).maybeSingle(),
   ]);
+  // Only the number shown before a report exists depends on it; the server numbers the report itself.
+  const reportPrefix = String(prefixResult.data?.report_prefix || "DR");
   const compatibleActionResult = schemaColumnMissing(actionResult.error, "location_node_id") || schemaColumnMissing(actionResult.error, "action_category")
-    ? await client
+    ? await pageAll((from, to) => client
         .from("actions")
         .select("id,action_number,title,description,due_at,priority,status,building_id,owner_user_id,owner_party_id,closure_reason,created_at,updated_at")
         .eq("project_id", projectId)
-        .order("due_at", { ascending: true, nullsFirst: false })
-        .limit(1000)
+        .order("due_at", { ascending: true, nullsFirst: false }).order("id").range(from, to))
     : actionResult;
   const reportResult = schemaColumnMissing(firstReportResult.error, "workforce_number") ? await reportQuery(reportColumns) : firstReportResult;
   fail(reportResult.error);
@@ -581,14 +584,12 @@ export async function loadProjectDay(
     ...action,
     location_node_id: "location_node_id" in action ? action.location_node_id : null,
   })) as ProjectAction[];
-  const actionIds = actionRows.map((action) => action.id);
-  const actionUpdateResult = actionIds.length
-    ? await client
+  const actionUpdateResult = actionRows.length
+    ? await pageAll((from, to) => client
         .from("action_updates")
         .select("id,action_id,update_type,message,from_status,to_status,created_by,created_at")
-        .in("action_id", actionIds)
-        .order("created_at", { ascending: false })
-        .limit(250)
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false }).order("id").range(from, to))
     : { data: [], error: null };
   fail(actionUpdateResult.error);
 
@@ -596,6 +597,7 @@ export async function loadProjectDay(
   if (!report) {
     return {
       report: null,
+      reportPrefix,
       startChecks: [],
       closeouts: [],
       registrations: [],
@@ -1382,14 +1384,13 @@ export async function loadProjectLocations(client: SupabaseClient, projectId: st
  * snapshot the workspace loads.
  */
 export async function loadProjectDrawings(client: SupabaseClient, projectId: string): Promise<ProjectDrawingOption[]> {
-  const result = await client
+  const result = await pageAll((from, to) => client
     .from("files")
     .select("id,building_id,original_name,created_at")
     .eq("project_id", projectId)
     .eq("category", "drawing")
     .eq("status", "available")
-    .order("created_at", { ascending: false })
-    .limit(200);
+    .order("created_at", { ascending: false }).order("id").range(from, to));
   fail(result.error);
   return (result.data as Array<{ id: string; building_id: string | null; original_name: string }> ?? [])
     .map((file) => ({ id: file.id, name: file.original_name, buildingId: file.building_id }));

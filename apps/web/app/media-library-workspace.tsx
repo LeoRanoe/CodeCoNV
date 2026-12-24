@@ -612,7 +612,7 @@ export function MediaLibraryWorkspace({
       const leftExact = normalizedQuery && normalizeRecordCode(left.code) === normalizedQuery ? 0 : 1;
       const rightExact = normalizedQuery && normalizeRecordCode(right.code) === normalizedQuery ? 0 : 1;
       return leftExact - rightExact || right.date.localeCompare(left.date);
-    }).slice(0, 250);
+    });
   }, [assetDateFrom, assetDateTo, assetKind, assetQuery, assetStatus, data.dayReports, data.findings, data.hseEvents, data.inspections, data.registerEntries, libraryBuildingId, locale]);
 
   const transfer = (operation: Promise<unknown>) => {
@@ -997,8 +997,8 @@ export function MediaLibraryWorkspace({
 
 
       {assetsMode && assetRecords.length ? <section className="asset-record-library" aria-label={text("Project reports and forms", "Projectrapporten en formulieren")}>
-        <header><div><strong>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")}</strong></div><b>{assetRecords.length}</b></header>
-        <div className="asset-record-grid">{assetRecords.map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.title}</strong><small>{statusText(record.status, text)} · {recordDay(record.date)}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
+        <header><div><strong>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")}</strong></div><b>{assetRecords.length > 250 ? text(`250 of ${assetRecords.length}, search for older ones`, `250 van ${assetRecords.length}, zoek voor oudere`) : assetRecords.length}</b></header>
+        <div className="asset-record-grid">{assetRecords.slice(0, 250).map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.kind === "report" ? text("Day report", "Dagrapport") : record.title}</strong><small>{statusText(record.status, text)} · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${recordDay(record.date)}T12:00:00Z`))}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
       </section> : null}
 
       {/* The pictures stand under the day they were taken, newest day first: that is the

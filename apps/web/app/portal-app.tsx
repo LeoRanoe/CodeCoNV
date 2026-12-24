@@ -37,6 +37,7 @@ import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { PortalGuide } from "@/app/visual-walkthrough";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
+import { notificationTitle } from "@/lib/notification-text.mjs";
 import { formDraftKey } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { downloadProjectFile, loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
@@ -176,11 +177,17 @@ export function PortalApp({
     refetchInterval: 60_000,
   });
 
-  const snapshot = snapshotQuery.data;
+  const loadedSnapshot = snapshotQuery.data;
   const viewAsPartyId = viewAs?.partyId ?? "";
   // The same rows the organisation's own account is allowed to read: its own shares (a contractor) or the
   // shares published to the client side. Without a chosen organisation every share of the audience shows.
-  const shares = useMemo(() => (snapshot?.shares ?? []).filter((share) => !viewAsPartyId || (share.audience === mode && (mode === "client" || share.party_id === viewAsPartyId))), [snapshot, viewAsPartyId, mode]);
+  const snapshot = useMemo(() => {
+    if (!loadedSnapshot || !viewAsPartyId) return loadedSnapshot;
+    const own = loadedSnapshot.shares.filter((share) => share.audience === mode && (mode === "client" || share.party_id === viewAsPartyId));
+    const ids = new Set(own.map((share) => share.id));
+    return { ...loadedSnapshot, shares: own, events: loadedSnapshot.events.filter((event) => ids.has(event.share_id)) };
+  }, [loadedSnapshot, viewAsPartyId, mode]);
+  const shares = useMemo(() => snapshot?.shares ?? [], [snapshot]);
   const context = viewAs ? undefined : contextQuery.data;
   const rights = readOnly ? { respond: false, review: false, approve: false } : { respond: Boolean(context?.can_respond), review: Boolean(context?.can_review), approve: Boolean(context?.can_approve) };
   const buildingName = (id: string | null) => buildings.find((building) => building.id === id)?.name ?? "";
@@ -253,7 +260,7 @@ export function PortalApp({
     } else if (section === "responses") {
       body = (
         <>
-          <ContractorResponses client={client} projectId={projectId} snapshot={snapshot!} openShare={setOpenShareId} />
+          <ContractorResponses client={client} projectId={projectId} snapshot={snapshot!} partyId={viewAsPartyId} openShare={setOpenShareId} />
         </>
       );
     } else if (section === "pending") {
@@ -639,13 +646,15 @@ function PhotoGrid({ client, shares, snapshot, open }: { client: SupabaseClient;
   );
 }
 
-function ContractorResponses({ client, projectId, snapshot, openShare }: { client: SupabaseClient; projectId: string; snapshot: PortalSnapshot; openShare: (id: string) => void }) {
+function ContractorResponses({ client, projectId, snapshot, partyId, openShare }: { client: SupabaseClient; projectId: string; snapshot: PortalSnapshot; /** Set when CODECO looks along with one contractor. */ partyId: string; openShare: (id: string) => void }) {
   const { language, locale, text } = useLanguage();
   const submissions = useQuery({
-    queryKey: ["portal-own-submissions", projectId],
+    queryKey: ["portal-own-submissions", projectId, partyId],
     queryFn: async () => {
-      const result = await client.from("project_register_entries").select("id,register_type,entry_number,title,status,occurred_at,created_at").eq("project_id", projectId)
-        .in("register_type", ["wcr", "rfi", "rfa", "inspection_request"]).order("created_at", { ascending: false }).limit(200);
+      let query = client.from("project_register_entries").select("id,register_type,entry_number,title,status,occurred_at,created_at").eq("project_id", projectId)
+        .in("register_type", ["wcr", "rfi", "rfa", "inspection_request"]);
+      if (partyId) query = query.eq("responsible_party_id", partyId);
+      const result = await query.order("created_at", { ascending: false }).limit(200);
       if (result.error) throw result.error;
       return result.data ?? [];
     },
@@ -753,7 +762,7 @@ function PortalHistory({ client, snapshot, notifications, failed, open, refresh 
                 if (!item.read_at) void client.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", item.id).then(refresh);
                 if (item.source_id && shareById.has(item.source_id)) open(item.source_id);
               }}>
-                <span className="portal-row-main"><span className="ui-list-row__title">{item.title}</span><span className="ui-list-row__meta">{formatDate(item.created_at, locale, true)}</span></span>
+                <span className="portal-row-main"><span className="ui-list-row__title">{notificationTitle(item.title, text)}</span><span className="ui-list-row__meta">{formatDate(item.created_at, locale, true)}</span></span>
                 {item.read_at ? null : <span className="ui-status-badge ui-status-badge--blue">{text("New", "Nieuw")}</span>}
               </button>
             ))}

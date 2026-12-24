@@ -60,8 +60,8 @@ test("answers on an open checklist survive a reload", async ({ page }) => {
   expect(ok(await project.client.from("inspection_responses").select("id").eq("inspection_id", inspection.id))).toHaveLength(0);
 
   await page.goto(`/supervisie?project=${project.id}&nav=project&tab=inspections&record=${inspection.id}`);
-  await page.locator(".checklist-question").first().or(page.getByRole("button", { name: /Continue|Resume/ })).first().waitFor();
-  const resume = page.getByRole("button", { name: /Continue|Resume/ }).first();
+  await page.locator(".checklist-question").first().or(page.getByRole("button", { name: "Edit in form" })).first().waitFor();
+  const resume = page.getByRole("button", { name: "Edit in form" }).first();
   if (await resume.isVisible()) await resume.click();
   await expect(first.getByRole("radio").first()).toBeChecked();
 });

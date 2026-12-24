@@ -15,7 +15,8 @@ begin
     or coalesce(current_setting('app.signoff_write', true), '') = 'on' then
     return new;
   end if;
-  foreach v_key in array array['inspection_result', 'findings', 'accepted_by', 'accepted_on'] loop
+  -- Who accepted it and when is not compared: inspections_spec_guard already puts the recorded name and date back.
+  foreach v_key in array array['inspection_result', 'findings'] loop
     if (new.spec ->> v_key) is distinct from (old.spec ->> v_key) then
       raise exception 'A completed inspection keeps its result' using errcode = '23514';
     end if;
@@ -25,8 +26,9 @@ end;
 $$;
 revoke all on function app_private.keep_completed_inspection_result() from public, anon, authenticated;
 
-drop trigger if exists inspections_keep_result on public.inspections;
-create trigger inspections_keep_result before update of spec on public.inspections
+-- Triggers fire in name order: this one looks at the record after inspections_spec_guard.
+drop trigger if exists inspections_zz_keep_result on public.inspections;
+create trigger inspections_zz_keep_result before update of spec on public.inspections
   for each row execute function app_private.keep_completed_inspection_result();
 
 create or replace function public.record_signoff_action(

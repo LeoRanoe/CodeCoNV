@@ -540,6 +540,7 @@ export function CodecoSupervisionApp() {
           ]);
         }
         if (records?.synced) setToast(text(`${records.synced} record(s) sent.`, `${records.synced} registratie(s) verzonden.`));
+        if (records?.unpinned) setToast(text(`${records.unpinned} pin(s) could not be placed on the drawing. Open the record and place the pin again.`, `${records.unpinned} pin(s) konden niet op de tekening worden geplaatst. Open de registratie en plaats de pin opnieuw.`), "error");
         if (records?.failed && !retry) setToast(text(
           `${records.failed} record(s) not sent. They are still on this device. Open the connection status and tap Send now.`,
           `${records.failed} registratie(s) niet verzonden. Ze staan nog op dit apparaat. Open de verbindingsstatus en tik op Nu verzenden.`,
@@ -932,7 +933,7 @@ export function CodecoSupervisionApp() {
     () => (dayQuery.data?.attendance ?? []).filter((row) => isOnSiteWorkforce(typeof row.entry_type === "string" ? row.entry_type : null, row.spec)).reduce((total, row) => total + Number(row.headcount ?? 0), 0),
     [dayQuery.data],
   );
-  const reportNumber = String(dayQuery.data?.report?.report_number ?? `DR-${reportDate.replaceAll("-", "")}`);
+  const reportNumber = String(dayQuery.data?.report?.report_number ?? `${dayQuery.data?.reportPrefix ?? "DR"}-${reportDate.replaceAll("-", "")}`);
   /**
    * The actions of today, with the ones that are still waiting on this device in front of
    * them. An action written without a connection has to be visible in the action centre,

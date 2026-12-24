@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { BuildingMultiPicker, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import {
@@ -54,6 +55,7 @@ import {
 import { useLanguage } from "@/lib/i18n";
 import { readableFileLabel } from "@/lib/media/photo-library.mjs";
 import {
+  discardDrawingPinMutation,
   listDrawingPinMutations,
   saveDrawingPinOnlineOrQueue,
   syncDrawingPinMutations,
@@ -156,6 +158,8 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const [localPins, setLocalPins] = useState<DrawingPin[]>([]);
   const [queueError, setQueueError] = useState("");
   const [queuedMutations, setQueuedMutations] = useState<DrawingPinMutation[]>([]);
+  const [queueRound, setQueueRound] = useState(0);
+  const refusedMutation = queuedMutations.find((mutation) => mutation.lastError);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -290,7 +294,24 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     window.addEventListener("online", synchronize);
     synchronize();
     return () => { active = false; window.removeEventListener("online", synchronize); };
-  }, [client, projectId, text]);
+  }, [client, projectId, queueRound, text]);
+
+  const discardRefused = async (mutation: DrawingPinMutation) => {
+    if (!await askConfirm({
+      title: text("Remove this pin change from this device?", "Deze pinwijziging van dit apparaat verwijderen?"),
+      note: text("It has not been sent and cannot be restored. The record itself stays.", "De wijziging is niet verstuurd en kan niet worden hersteld. De registratie zelf blijft bestaan."),
+      action: text("Remove", "Verwijderen"),
+      danger: true,
+    })) return;
+    try {
+      await discardDrawingPinMutation(mutation.id);
+      setLocalPins((current) => current.filter((pin) => pin.id !== `pending:${mutation.id}`));
+      setQueuedMutations((current) => current.filter((item) => item.id !== mutation.id));
+      setQueueRound((round) => round + 1);
+    } catch {
+      setQueueError(text("The pin change could not be removed. Try again.", "De pinwijziging kon niet worden verwijderd. Probeer het opnieuw."));
+    }
+  };
 
   const surfaceRef = useRef<HTMLDivElement>(null);
   /** The buttons zoom around the middle of the drawing. */
@@ -608,6 +629,11 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   return (
     <section className="drawing-workspace-shell">
       {queueError ? <p className="operation-alert error" role="alert">{queueError}</p> : null}
+      {refusedMutation ? <div className="operation-alert error" role="alert">
+        <AlertTriangle size={17} aria-hidden="true" />
+        <span>{text("A pin change was refused, and later ones wait for it: ", "Een pinwijziging is geweigerd en de latere wachten erop: ")}{userFacingError(refusedMutation.lastError, text)}</span>
+        <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => void discardRefused(refusedMutation)}><Trash2 size={16} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
+      </div> : null}
       <div className="visual-toolbar">
         <div>
           <h2>{text("Drawings and pins", "Tekeningen en pins")}</h2>

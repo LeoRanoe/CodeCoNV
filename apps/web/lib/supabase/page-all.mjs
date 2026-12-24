@@ -36,3 +36,19 @@ export async function pageAll(query, ceiling = 20_000, size = pageSize) {
   // pretending the list is complete.
   return { data: rows, error: null, truncated: true };
 }
+
+/**
+ * Every row that belongs to a list of ids. The ids travel in the address of the request, so a few hundred of
+ * them make it too long to be answered: they are asked for in parts. Sort the result when the order matters
+ * across ids; within one id it is the order of the query.
+ *
+ * @param {string[]} ids
+ * @param {(part: string[], from: number, to: number) => PromiseLike<Page>} query
+ * @returns {Promise<{ data: any[] | null, error: import("@supabase/supabase-js").PostgrestError | null }>}
+ */
+export async function pageAllIn(ids, query, size = 150) {
+  const parts = Array.from({ length: Math.ceil(ids.length / size) }, (_, index) => ids.slice(index * size, (index + 1) * size));
+  const results = await Promise.all(parts.map((part) => pageAll((from, to) => query(part, from, to), 100_000)));
+  const failed = results.find((result) => result.error);
+  return failed ? { data: null, error: failed.error } : { data: results.flatMap((result) => result.data ?? []), error: null };
+}

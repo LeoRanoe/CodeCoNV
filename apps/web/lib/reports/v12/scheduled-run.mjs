@@ -8,6 +8,7 @@
 import { buildScheduledReportV12, scheduledHistoryStart } from "./scheduled.mjs";
 import { converterUrl } from "./convert.mjs";
 import { projectDayOf } from "./format.mjs";
+import { projectReportSettings } from "./server.mjs";
 
 export const waitingForConverter = "Waiting for the document conversion service (PDF and Word); the report is sent as soon as it is available.";
 
@@ -19,10 +20,12 @@ export const waitingForConverter = "Waiting for the document conversion service 
 export async function deliverScheduledReport(admin, delivery, { send, readFileBytes, env = process.env, now = new Date() }) {
   try {
     if (!delivery.recipient_email) throw new Error("The recipient has no e-mail address.");
-    const head = await admin.from("report_schedule_deliveries").select("run_id, report_schedule_runs(period_start, period_end, project_id, projects(start_date))").eq("id", delivery.id).maybeSingle();
+    const head = await admin.from("report_schedule_deliveries").select("run_id, report_schedule_runs(period_start, period_end, project_id, projects(start_date, project_settings(report_template_settings, report_header, report_footer)))").eq("id", delivery.id).maybeSingle();
     const run = head.data?.report_schedule_runs;
     const payload = await admin.rpc("scheduled_report_snapshot_v12", { p_delivery_id: delivery.id, p_history_start: scheduledHistoryStart(run?.period_start ?? projectDayOf(now.toISOString()), run?.projects?.start_date ?? "", run?.period_end ?? run?.period_start ?? projectDayOf(now.toISOString())) });
     if (payload.error) throw new Error(payload.error.message);
+    const settingsRow = [run?.projects?.project_settings ?? []].flat()[0];
+    if (settingsRow && payload.data?.project) payload.data.project.report_settings = projectReportSettings(settingsRow);
     const report = await buildScheduledReportV12(payload.data, { env, now, readFileBytes });
     await send({
       to: delivery.recipient_email,
