@@ -31,7 +31,7 @@ export function RecordReportExport({ client, projectId, recordId, form }: { clie
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
   const run = async (kind: "export" | "data") => {
-    if (typeof navigator !== "undefined" && !navigator.onLine) { setError("Rapport wordt gemaakt zodra er verbinding is"); return; }
+    if (typeof navigator !== "undefined" && !navigator.onLine) { setError(text("Exporting needs a connection. Try again when you are online.", "Exporteren heeft verbinding nodig. Probeer het opnieuw als je online bent.")); return; }
     setBusy(kind);
     setError("");
     try {

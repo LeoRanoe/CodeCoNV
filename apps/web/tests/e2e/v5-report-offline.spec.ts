@@ -51,7 +51,7 @@ test("G06 an offline report request survives a failure and a reload and is made 
   // Offline: the request waits on the device.
   await context.setOffline(true);
   await panel.locator("[data-report-pdf]").click();
-  await expect(panel.getByText("Rapport wordt gemaakt zodra er verbinding is").first()).toBeVisible();
+  await expect(panel.getByText("The report is made as soon as there is a connection").first()).toBeVisible();
   await expect(panel.locator("[data-report-queue]")).toHaveAttribute("data-report-queue", "1");
   const queued = await page.evaluate(() => Object.entries(localStorage).filter(([name]) => name.startsWith("codeco.report-v12.queue.v2:")).map(([name, value]) => ({ name, items: JSON.parse(value) })));
   expect(queued).toHaveLength(1);

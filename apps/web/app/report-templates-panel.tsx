@@ -224,7 +224,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       enqueueReport(localStorage, { userId, projectId, label, body: { ...body, ...extra } });
       setQueued(readQueue(localStorage, queueKey(userId, projectId)));
       setError("");
-      setMessage("Rapport wordt gemaakt zodra er verbinding is");
+      setMessage(text("The report is made as soon as there is a connection", "Rapport wordt gemaakt zodra er verbinding is"));
       return;
     }
     setBusy(label);
@@ -322,7 +322,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   return (
     <section className="ui-panel report-templates-v12" data-report-templates-v12 aria-label={text("Report templates", "Rapportsjablonen")}>
       <div className="period-report-copy"><h2>{text("Word and PDF report", "Rapport in Word en PDF")}</h2></div>
-      {!online ? <p className="form-helper" role="status">Rapport wordt gemaakt zodra er verbinding is</p> : null}
+      {!online ? <p className="form-helper" role="status">{text("The report is made as soon as there is a connection", "Rapport wordt gemaakt zodra er verbinding is")}</p> : null}
       {queued.length ? (
         <div className="report-offline-queue" data-report-queue={queued.length}>
           <strong>{text(`${queued.length} report request(s) waiting on this device`, `${queued.length} rapportverzoek(en) wachten op dit apparaat`)}</strong>
