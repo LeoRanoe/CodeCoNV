@@ -199,7 +199,6 @@ button.prompt-source:hover > svg { color: var(--green); }
   .ui-button--primary,
   .ui-button--secondary,
   .ui-button--quiet,
-  .back-button,
   .check-field,
   .answer-options label,
   .record-action-check,
@@ -211,8 +210,7 @@ button.prompt-source:hover > svg { color: var(--green); }
   }
 
   /* A ten-pixel word on a button is not a label a phone can read. */
-  .ui-button--quiet,
-  .back-button {
+  .ui-button--quiet {
     font-size: var(--text-xs);
   }
 
@@ -220,8 +218,7 @@ button.prompt-source:hover > svg { color: var(--green); }
      they are sized outright. */
   .modal-close,
   .record-back-button,
-  .record-field-clear,
-  .daily-log-photo-remove {
+  .record-field-clear {
     width: 44px;
     height: 44px;
   }

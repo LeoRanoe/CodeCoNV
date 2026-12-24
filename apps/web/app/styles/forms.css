@@ -69,16 +69,6 @@
   color: var(--muted);
 }
 
-.workforce-section-icon {
-  background: transparent;
-  color: var(--muted);
-}
-
-.workforce-section-count > strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
 .workforce-add {
   background: transparent;
   border: 1px solid var(--border);
@@ -89,38 +79,6 @@
   border-block-end: 1px solid var(--border);
   border-radius: 0;
   padding-inline: 0;
-}
-
-.workforce-totals > div {
-  background: transparent;
-  border-block-start: 1px solid var(--border);
-  border-radius: 0;
-}
-
-.workforce-totals h4 {
-  color: var(--text);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.daily-log-block {
-  border: 0;
-  border-block-start: 1px solid var(--border);
-  border-radius: 0;
-  padding: var(--space-4) 0;
-}
-
-.daily-log-block.weather {
-  background: transparent;
-  border-color: var(--border);
-}
-
-.daily-log-block h3 {
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 @media (max-width: 640px) {

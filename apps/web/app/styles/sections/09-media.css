@@ -610,7 +610,6 @@
     justify-content: center;
   }
 
-  .visual-type-picker,
   .visual-workspace-grid {
     grid-template-columns: 1fr;
   }
@@ -867,8 +866,6 @@
 .ui-button--primary.portfolio-cta:hover {
   box-shadow: none;
   transform: translateY(-1px);
-}
-@media (max-width: 640px) {
 }
 .push-activation { align-items: center; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius-md); display: grid; gap: 10px; grid-template-columns: auto 1fr auto; padding: var(--space-3); }
 .push-activation.active { background: var(--green-soft); border-color: var(--ink-600); color: var(--green); }

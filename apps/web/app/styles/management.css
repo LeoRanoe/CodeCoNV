@@ -1,33 +1,3 @@
-/* Management reads as a ruled register with separate, flat work sections. */
-.admin-tabs.ui-tabs {
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: initial;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  padding: 0;
-}
-
-.admin-tabs.ui-tabs > button,
-.admin-tabs.ui-tabs > button.active {
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: initial;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-  padding: var(--space-2) var(--space-1);
-}
-
-.admin-tabs.ui-tabs > button[aria-selected="true"] {
-  border-bottom-color: var(--signal);
-  color: var(--text);
-  font-weight: var(--weight-semibold);
-}
-
 .management-kpis {
   border-bottom: 1px solid var(--border);
   border-top: 1px solid var(--border);
@@ -117,24 +87,7 @@
   box-shadow: none;
 }
 
-.access-card .eyebrow {
-  display: none;
-}
-
-.auth-tabs button.active {
-  color: var(--text);
-  box-shadow: none;
-}
-
 @media (max-width: 640px) {
-  .admin-tabs.ui-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .admin-tabs.ui-tabs > button {
-    flex: 0 0 auto;
-  }
 
   .management-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));

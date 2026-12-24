@@ -52,14 +52,10 @@
 .project-selection-card .selection-copy { align-items: flex-start; display: grid; gap: var(--space-1); }
 .project-selection-card .selection-copy strong { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-semibold); margin: 0; }
 .project-selection-card .selection-copy small { color: var(--muted); font-size: var(--text-sm); margin: 0; }
-.project-selection-card .selection-icon { background: transparent; color: var(--ink-700); height: auto; width: auto; }
 
 .project-selection-card .selection-meta { color: var(--muted); gap: var(--space-3); }
 .project-selection-card .selection-meta span { background: transparent; border-radius: initial; color: var(--muted); font-size: var(--text-sm); padding: 0; }
 .project-selection-card .selection-action { color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-
-.project-selection-card .project-register-metrics { display: none; }
-.project-selection-card .selection-progress { display: none; }
 
 @media (max-width: 640px) {
   .project-selection-grid .project-selection-card,

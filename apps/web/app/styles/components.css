@@ -113,11 +113,9 @@
 .ui-status-badge--blue { background: var(--blue-soft); color: var(--blue); }
 
 /* Labels above headings read as plain text, not tracked capitals. */
-.eyebrow,
 .record-number,
 .company-logo-context,
 .overview-panel-heading span:first-child,
-.workspace-command-intro > div:first-child > span,
 .workspace-current-module > span,
 .workspace-launcher-toolbar > div:first-child > span,
 .prompt-library-group > h3,

@@ -50,8 +50,8 @@ for (const [name, limit] of Object.entries(targets)) {
   });
 }
 
-test("only the photo legibility scrim uses a gradient", () => {
-  assert.equal(matches(css, /(?:linear|radial)-gradient\s*\(/g), 1);
+test("the app CSS uses no gradient", () => {
+  assert.equal(matches(css, /(?:linear|radial)-gradient\s*\(/g), 0);
   assert.equal(gradients, 0);
 });
 

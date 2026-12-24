@@ -255,7 +255,6 @@
   gap: 9px;
   padding: 11px;
 }
-.ncr-signature-position { max-width: 320px; }
 
 .quick-issue-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .quick-issue-presets button {

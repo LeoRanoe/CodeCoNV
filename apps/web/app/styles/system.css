@@ -107,11 +107,9 @@ input[type="radio"] { accent-color: var(--green); }
 
 .ui-page-header h1,
 .secondary-header h1,
-.action-center-hero h1,
-.workspace-header h1 { color: var(--ink-950); letter-spacing: -.01em; }
+.action-center-hero h1 { color: var(--ink-950); letter-spacing: -.01em; }
 .secondary-header,
-.action-center-hero,
-.workspace-header.home {
+.action-center-hero {
   background: transparent;
   border: 0;
   box-shadow: none;

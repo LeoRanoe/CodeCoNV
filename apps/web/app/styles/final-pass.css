@@ -93,7 +93,6 @@
 
 .main-content { padding: var(--page-pad-top) var(--page-pad-x) calc(72px + var(--mobile-nav-height)); }
 .secondary-header,
-.workspace-header,
 .action-center-hero { padding-top: 0; padding-bottom: 0; margin-bottom: var(--space-5); min-height: 0; }
 .secondary-header h1,
 .action-center-hero h1 { font-size: var(--text-2xl); line-height: 1.2; }
@@ -272,17 +271,9 @@
 .sectioned-record-context > div > small { color: var(--ink-600); font-size: var(--text-xs); }
 .sectioned-record-context > div > strong { font-size: var(--text-sm); }
 .sectioned-record-context > div > span { color: var(--ink-600); font-size: var(--text-xs); }
-
-.sectioned-record-context + .sectioned-record-columns { border-top: 0; margin-top: 0; padding-top: 0; }
-.sectioned-record-columns { gap: var(--space-6) var(--space-7); }
-.sectioned-record-column { display: grid; gap: var(--space-6); align-content: start; }
 .record-section { display: grid; gap: var(--space-3); }
 .record-section + .record-section { border-top: 1px solid var(--line); padding-top: var(--space-5); }
 .record-section > h3 { font-size: var(--text-lg); margin: 0; }
-@container (max-width: 980px) {
-  .sectioned-record-columns { grid-template-columns: minmax(0, 1fr); }
-  .sectioned-record-column + .sectioned-record-column { border-top: 1px solid var(--line); padding-top: var(--space-5); }
-}
 
 .record-form-sections { display: grid; gap: var(--space-6); }
 .record-form-section { display: grid; gap: var(--space-4); }
@@ -424,7 +415,6 @@
 
 .operation-form > .operation-form-heading,
 .record-form-shell > .record-form-heading { margin: 0; min-height: 0; }
-.sectioned-record-columns { border-top: 0; }
 .record-form-sections .building-multi-picker,
 .sectioned-record-form .building-multi-picker { max-width: none; width: 100%; }
 
@@ -495,7 +485,6 @@
 @media (max-width: 640px) { .action-type-chips > button.empty:not(.active) { display: none; } }
 .action-type-chips { overflow: visible; }
 /* The first section starts right under the line of facts; it needs no second rule. */
-.sectioned-record-column:first-child > .record-section:first-child { border-top: 0; padding-top: 0; }
 .workspace-support-strip { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); }
 .workspace-support-strip > * { margin: 0; }
 /* The frame count and the Open hint each have their own corner. */
@@ -585,9 +574,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 
 /* Responsible party, then the name, one below the other. */
 .record-responsible-fields { display: grid; gap: var(--space-3); }
-
-/* The NCR's escalation box lines up with the date beside it. */
-.ncr-escalation-field { align-content: end; min-height: 100%; }
 
 /* Lessons learned: four numbered questions, one below the other. */
 .numbered-question-list { display: grid; gap: var(--space-4); }
@@ -750,7 +736,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .spec-choice { align-items: flex-start; display: flex; gap: var(--space-2); min-height: 44px; }
 .spec-choice input { flex: none; height: 20px; margin-top: 2px; width: 20px; }
 .spec-other { margin-top: var(--space-3); }
-.spec-prompts { color: var(--muted); font-size: var(--text-sm); margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 
 .signoff-state { display: grid; gap: var(--space-3) var(--space-5); grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin: 0 0 var(--space-3); }
 .signoff-state dt { color: var(--muted); font-size: var(--text-sm); }
@@ -768,8 +753,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .signoff-outcome-log dt { color: var(--muted); }
 .signoff-outcome-log dt::after { content: ":"; }
 .signoff-outcome-log dd { margin: 0; overflow-wrap: anywhere; }
-.workforce-row-spec { display: flex; flex-direction: column; gap: var(--space-2); grid-column: 1 / -1; order: 10; }
-.workforce-row-spec select { min-height: 44px; min-width: 0; width: 100%; }
 .record-spec-facts { display: grid; gap: var(--space-2) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin: var(--space-3) 0; }
 .record-spec-facts dt { color: var(--muted); font-size: var(--text-sm); }
 .record-spec-facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -848,20 +831,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .register-line > label:nth-child(3) { grid-column: auto; }
 .register-line .register-line-remove,
 .workforce-add .workforce-add-button { grid-column: auto; justify-self: start; }
-.sectioned-record-columns { align-items: stretch; display: flex; flex-direction: column; }
-.sectioned-record-columns .sectioned-record-column { display: contents; }
-.sectioned-record-columns .record-order-1 { order: 1; }
-.sectioned-record-columns .record-order-2 { order: 2; }
-.sectioned-record-columns .record-order-3 { order: 3; }
-.sectioned-record-columns .record-order-4 { order: 4; }
-.sectioned-record-columns .record-order-5 { order: 5; }
-.sectioned-record-columns .record-order-6 { order: 6; }
-.sectioned-record-columns .record-order-7 { order: 7; }
-.sectioned-record-columns .record-order-8 { order: 8; }
-.sectioned-record-columns .record-order-9 { order: 9; }
-.sectioned-record-columns .record-order-10 { order: 10; }
-.sectioned-record-columns .record-order-11 { order: 11; }
-.sectioned-record-columns .record-order-12 { order: 12; }
 
 /* The microphone a free-text field gets while it has the focus (dictation-layer.tsx). */
 .dictation-layer { position: fixed; z-index: 40; }
@@ -1409,9 +1378,6 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .workforce-sheet .workforce-total { background: var(--green-soft); border-radius: var(--radius-md); justify-content: flex-end; padding: var(--space-3) var(--space-4); }
 .workforce-sheet .workforce-total > span:first-child { color: var(--ink-900); font-size: var(--text-md); }
 .workforce-sheet .workforce-total > strong { color: var(--ink-950); font-size: var(--text-2xl); }
-.workforce-sheet .workforce-deviation-list { display: grid; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
-.workforce-sheet .workforce-deviation-list li { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-sm); }
-.workforce-sheet .workforce-deviation-list svg { color: var(--signal-dark); }
 .workforce-remarks textarea { field-sizing: content; min-height: var(--control-h-md); }
 .workforce-visitors > summary { cursor: pointer; font-size: var(--text-sm); font-weight: var(--weight-semibold); min-height: var(--control-h-md); padding-block: var(--space-2); }
 .workforce-visitor-row { align-items: center; border-bottom: 1px solid var(--line); display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr) auto auto; padding: var(--space-2) 0; }

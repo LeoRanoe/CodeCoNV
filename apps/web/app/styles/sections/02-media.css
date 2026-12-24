@@ -1030,18 +1030,6 @@ textarea:focus-visible {
   font-weight: var(--weight-bold);
 }
 
-/* The icon belongs next to the project name, not floating on its own above the card. */
-.selection-icon {
-  display: inline-grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--signal-soft);
-  color: var(--signal-dark);
-  vertical-align: middle;
-}
-
 .project-code {
   padding: 5px var(--space-2);
   border-radius: var(--radius-pill);

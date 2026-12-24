@@ -1,8 +1,5 @@
 .sketch-open-button { justify-content: center; justify-self: stretch; min-height: 44px; }
 
-@media (max-width: 640px) {
-}
-
 /* Sketching by hand: a white sheet, a pen and one way out — as a photo. */
 .sketch-modal { display: grid; gap: 14px; max-width: 720px; }
 .sketch-toolbar {
@@ -182,28 +179,10 @@
 }
 .photo-markup-stage.marker img, .photo-markup-stage.text img { cursor: crosshair; }
 .photo-markup-stage.pen img, .photo-markup-stage.arrow img, .photo-markup-stage.box img { cursor: cell; }
-.photo-markup-marker, .photo-markup-label { cursor: grab; touch-action: none; }
-.photo-markup-marker:active, .photo-markup-label:active { cursor: grabbing; }
+.photo-markup-marker { cursor: grab; touch-action: none; }
+.photo-markup-marker:active { cursor: grabbing; }
 
 /* A text label is placed the moment the tool is chosen and dragged where it belongs. */
-.photo-markup-label {
-  background: var(--markup-tone, var(--signal));
-  border-radius: var(--radius-control);
-  box-shadow: none;
-  color: var(--paper);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  max-width: 82%;
-  overflow: hidden;
-  padding: 6px 9px;
-  position: absolute;
-  text-overflow: ellipsis;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-  z-index: 2;
-}
-.photo-markup-label.empty { opacity: .75; }
-.photo-markup-label.active { box-shadow: none; }
 .photo-markup-overlay { inset: 0; pointer-events: none; position: absolute; }
 .photo-markup-marker {
   align-items: center;
@@ -392,7 +371,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.project-start-form > .building-picker-field,
-.daily-questions-body > .building-picker-field {
+.project-start-form > .building-picker-field {
   margin-bottom: 18px;
 }

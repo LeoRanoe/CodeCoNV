@@ -417,9 +417,6 @@
   .project-document-filters input,
   .project-document-filters select { min-height: 44px; min-width: 0; width: 100%; }
 
-  /* A module group is a list of modules; two lists side by side on a phone is neither. */
-  .workspace-module-groups { grid-template-columns: minmax(0, 1fr); }
-
   /* The document tabs read in order and there are six of them: scroll, do not wrap. */
   .project-document-tabs {
     display: flex;
@@ -434,9 +431,6 @@
     min-width: 145px;
     scroll-snap-align: start;
   }
-
-  /* Three daily-work tabs in two columns leaves one stranded; let them size themselves. */
-  .daily-work-tabs { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
   /* The drawing's own chrome: five tools, a colour, a line width and a seven-colour
      legend stacked into five rows before the drawing itself began. On a phone the tools
