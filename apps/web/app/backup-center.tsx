@@ -140,6 +140,9 @@ export function BackupCenter({
 
   const visibleRuns = historyFilter === "all" ? runs : runs.filter((item) => item.run_type === historyFilter);
 
+  // A copy that is not ready after an hour was broken off, for example by closing the window. The line would say "Exporting" for ever.
+  const interrupted = (item: { status: string; created_at: string }) => ["exporting", "uploading"].includes(item.status) && (hoursSince(item.created_at) ?? 0) > 1;
+
   const statusLabel = (status: string) => ({
     verified: text("Verified", "Geverifieerd"),
     dry_run_passed: text("Restore test passed", "Hersteltest geslaagd"),
@@ -317,7 +320,7 @@ export function BackupCenter({
                       <strong>{formatMoment(item.verified_at ?? item.created_at, locale)}</strong>
                       <small>{typeLabel(item.run_type)} · {item.project_id ? text("one project", "één project") : text("whole organization", "hele organisatie")}</small>
                     </span>
-                    <span className={`backup-history-status ${item.status}`}>{statusLabel(item.status)}</span>
+                    <span className={`backup-history-status ${item.status}`}>{interrupted(item) ? text("Not finished", "Niet voltooid") : statusLabel(item.status)}</span>
                     <span className="backup-history-size">{humanSize(item.size_bytes)}</span>
                     {item.retention_tier ? <span className="backup-history-tier">{item.retention_tier}</span> : null}
                     <ChevronDown className={open ? "open" : ""} size={15} />

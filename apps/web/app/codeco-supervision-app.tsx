@@ -1,5 +1,6 @@
 "use client";
 
+import { notificationBody, notificationTitle } from "@/lib/notification-text.mjs";
 import { isOnSiteWorkforce } from "@/lib/forms/workforce.mjs";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -3360,7 +3361,7 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
               openSource(notification);
             }}>
               <span className="notification-row-icon">{notification.notification_type.includes("overdue") || notification.notification_type.includes("critical") ? <AlertTriangle size={17} /> : <Bell size={17} />}</span>
-              <span><strong>{notificationTitle(notification.title, text)}</strong><span>{notification.body}</span><small>{notification.due_at ? `${text("Deadline", "Deadline")} ` : ""}{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(notification.due_at ?? notification.created_at))}</small></span>
+              <span><strong>{notificationTitle(notification.title, text)}</strong><span>{notificationBody(notification.body ?? "", text)}</span><small>{notification.due_at ? `${text("Deadline", "Deadline")} ` : ""}{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(notification.due_at ?? notification.created_at))}</small></span>
               {!notification.read_at ? <i aria-label={text("Unread", "Ongelezen")} /> : null}
             </button>
           ))}
@@ -3595,51 +3596,6 @@ async function notificationSourceType(client: SupabaseClient | null, sourceType:
   if (sourceType !== "signoff" || !client) return sourceType;
   const { data } = await client.from("record_signoff_events").select("record_kind").eq("record_id", recordId).limit(1).maybeSingle();
   return data?.record_kind === "hse_event" ? "hse" : data?.record_kind ?? sourceType;
-}
-
-/**
- * The database writes a notification's title in Dutch when it creates it ("Actie nadert
- * deadline: ACT-2026-0003"). The interface says it in the language it is set to; a title it
- * does not know stays as stored.
- */
-function notificationTitle(stored: string, text: (english: string, dutch: string) => string) {
-  const exact: Record<string, string> = {
-    "Dagrapport wacht op review": text("Daily report waiting for review", "Dagrapport wacht op beoordeling"),
-    "Automatische back-up mislukt": text("Automatic backup failed", "Automatische back-up mislukt"),
-  };
-  if (exact[stored]) return exact[stored];
-  const prefixes: Array<[string, string]> = [
-    ["Urgente HSE-melding ", text("Urgent HSE report ", "Urgente HSE-melding ")],
-    ["Actie verlopen: ", text("Action overdue: ", "Actie verlopen: ")],
-    ["Actie nadert deadline: ", text("Action due soon: ", "Actie nadert deadline: ")],
-    ["Bevinding nadert deadline: ", text("Finding due soon: ", "Bevinding nadert deadline: ")],
-    ["Kritieke bevinding ", text("Critical finding ", "Kritieke bevinding ")],
-    ["Actie aan jou toegewezen: ", text("Action assigned to you: ", "Actie aan jou toegewezen: ")],
-    ["Issue aan jou toegewezen: ", text("Issue assigned to you: ", "Issue aan jou toegewezen: ")],
-    ["Inspectie ingepland: ", text("Inspection planned: ", "Inspectie ingepland: ")],
-    ["Inspectie bijgewerkt: ", text("Inspection updated: ", "Inspectie bijgewerkt: ")],
-    ["Wijzigingsopdracht wacht op goedkeuring: ", text("Change order waiting for approval: ", "Wijzigingsopdracht wacht op goedkeuring: ")],
-    ["Report sent: ", text("Report sent: ", "Rapport verzonden: ")],
-    ["Document status: ", text("Document status: ", "Documentstatus: ")],
-    ["Day not finished: ", text("Day not finished: ", "Dag niet afgerond: ")],
-    ["Extern werk gereed voor verificatie", text("Outside work ready for verification", "Extern werk gereed voor verificatie")],
-    ["Extern probleem teruggemeld", text("Problem reported from outside", "Extern probleem teruggemeld")],
-    ["Portal acknowledge: ", text("Portal, acknowledged: ", "Portaal, bevestigd: ")],
-    ["Portal comment: ", text("Portal, comment: ", "Portaal, opmerking: ")],
-    ["Portal mark complete: ", text("Portal, reported complete: ", "Portaal, gereedgemeld: ")],
-    ["Portal respond: ", text("Portal, answered: ", "Portaal, beantwoord: ")],
-    ["Portal resubmit: ", text("Portal, answered again: ", "Portaal, opnieuw beantwoord: ")],
-    ["Portal submit evidence: ", text("Portal, evidence added: ", "Portaal, bewijs toegevoegd: ")],
-    ["Portal request clarification: ", text("Portal, question: ", "Portaal, vraag: ")],
-    ["Portal item overdue", text("Portal item overdue", "Portaalitem te laat")],
-    ["Portal item due soon", text("Portal item due soon", "Portaalitem bijna aan de beurt")],
-    ["Portal answer waiting for review", text("Portal answer waiting for review", "Portaalantwoord wacht op beoordeling")],
-    ["Portal update", text("Portal update", "Portaal bijgewerkt")],
-    ["Portal approve: ", text("Portal, approved: ", "Portaal, goedgekeurd: ")],
-    ["Portal reject: ", text("Portal, rejected: ", "Portaal, afgekeurd: ")],
-  ];
-  for (const [dutch, shown] of prefixes) if (stored.startsWith(dutch)) return shown + stored.slice(dutch.length);
-  return stored;
 }
 
 function ActionCreateModal({

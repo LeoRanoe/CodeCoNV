@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { localApi, ok, openTile, ownProject, requireFixture, signIn } from "./audit-a-helpers";
+import { openSection } from "./section-nav";
 import { fillSpecFields } from "./spec-fill";
 
 /** Review of 24 December 2026: what is typed or signed stays, and what is switched on does something. */
@@ -135,4 +136,20 @@ test("with two-step verification on, the password alone does not open the app", 
   } finally {
     await admin.auth.admin.deleteUser(created.data.user!.id);
   }
+});
+
+test("a backup on request is downloaded and ends as verified", async ({ page }) => {
+  const project = await ownProject();
+  await signIn(page, project.name);
+  await page.goto(`/supervisie?project=${project.id}&nav=meer`);
+  await openSection(page, /Backup & continuity/);
+  const button = page.getByRole("button", { name: "Download verified backup" });
+  await expect(button).toBeEnabled();
+  const download = page.waitForEvent("download");
+  await button.click();
+  expect((await download).suggestedFilename()).toMatch(/^codeco-project-backup-.*\.json$/);
+  await expect(page.locator(".backup-result", { hasText: "Downloaded backup" })).toBeVisible();
+  const run = ok(await project.client.from("backup_runs").select("status,sha256").eq("project_id", project.id).single()) as { status: string; sha256: string };
+  expect(run.status).toBe("verified");
+  expect(run.sha256).toMatch(/^[a-f0-9]{64}$/);
 });

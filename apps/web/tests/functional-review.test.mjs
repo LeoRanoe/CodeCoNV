@@ -3,6 +3,7 @@ import test from "node:test";
 import { changeOrderSummary } from "../lib/forms/change-order.ts";
 import { durationText } from "../lib/forms/duration-text.mjs";
 import { specFacts } from "../lib/forms/spec-forms.ts";
+import { notificationBody, notificationTitle } from "../lib/notification-text.mjs";
 import { buildFormLog } from "../lib/records/form-logs.mjs";
 
 const en = (english) => english;
@@ -33,4 +34,13 @@ test("the photo log names who took the photo", () => {
 test("a date and time on a record reads as a date", () => {
   const facts = specFacts("issue", { identified_at: "2026-12-24T17:29" }, "en");
   assert.equal(facts[0]?.[1], "24 Dec 2026, 17:29");
+});
+
+test("a notification reads in the language of the screen", () => {
+  assert.equal(notificationTitle("Client portal: new item E2E-001-AGR-2026-0004", nl), "Portaal opdrachtgever: nieuw item E2E-001-AGR-2026-0004");
+  assert.equal(notificationTitle("Actie verlopen: ACT-2026-0005", en), "Action overdue: ACT-2026-0005");
+  assert.equal(notificationBody("Sign in to the portal to open it.", nl), "Log in op het portaal om het te openen.");
+  assert.equal(notificationBody("Aannemer Een answered in the contractor portal.", nl), "Aannemer Een heeft geantwoord in het portaal van de aannemer.");
+  assert.equal(notificationBody("Extra drainage wacht op goedkeuring van de Project Manager.", en), "Extra drainage is waiting for approval by the Project Manager.");
+  assert.equal(notificationBody("Finish and clean work area", nl), "Finish and clean work area");
 });
