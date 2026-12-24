@@ -282,7 +282,7 @@ function actionDeadlineFromToday(days: number) {
   return `${deadline.getUTCFullYear()}-${String(deadline.getUTCMonth() + 1).padStart(2, "0")}-${String(deadline.getUTCDate()).padStart(2, "0")}T16:00`;
 }
 
-function currentDateLabel(locale = "en-US", date = new Date()) {
+function currentDateLabel(locale = "en-GB", date = new Date()) {
   const value = new Intl.DateTimeFormat(locale, {
     weekday: "long",
     day: "numeric",

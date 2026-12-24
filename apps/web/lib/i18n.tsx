@@ -7,7 +7,7 @@ export type AppLanguage = "en" | "nl";
 
 type LanguageContextValue = {
   language: AppLanguage;
-  locale: "en-US-u-hc-h23" | "nl-NL";
+  locale: "en-GB" | "nl-NL";
   setLanguage: (language: AppLanguage) => void;
   text: (english: string, dutch: string) => string;
 };
@@ -52,7 +52,7 @@ export function LanguageProvider({ children, fixed }: { children: React.ReactNod
   const value = useMemo<LanguageContextValue>(() => ({
     language,
     // The site, the forms and the reports all write 14:30, so English does too.
-    locale: language === "en" ? "en-US-u-hc-h23" : "nl-NL",
+    locale: language === "en" ? "en-GB" : "nl-NL",
     setLanguage: (nextLanguage) => {
       window.localStorage.setItem(chosenLanguageKey, nextLanguage);
       window.localStorage.setItem("codeco-language", nextLanguage);

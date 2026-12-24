@@ -243,7 +243,7 @@ test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions
   await panel.locator("[data-report-issue]").getByRole("button", { name: "Issue version (Word + PDF)" }).click();
   await expect(panel.getByRole("status")).toContainText(/issued as version \d+/i, { timeout: 180_000 });
   const issued = panel.locator("[data-report-issues] tbody tr").first();
-  await expect(issued).toContainText("Monthly Progress Report");
+  await expect(issued).toContainText("Maandrapport voortgang");
   const [word] = await Promise.all([page.waitForEvent("download"), issued.getByRole("button", { name: "Word", exact: true }).click()]);
   const frozen = await saved(word, "issued-monthly.docx");
   const tmp = join(evidence, "edited-monthly.docx");

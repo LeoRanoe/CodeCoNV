@@ -3753,3 +3753,11 @@ test("QA L9/L26: the technical instruction answers follow the language; the poli
   const policy = await readFile(new URL("../../../docs/product/taalbeleid.md", import.meta.url), "utf8");
   assert.match(policy, /Workforce, Issues, Punchlist, Project Docs/);
 });
+
+test("a date reads day, month, year on every English screen", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const i18n = await readFile(new URL("../lib/i18n.tsx", import.meta.url), "utf8");
+  // 03/04 means the third of April in Suriname; the American order would say March.
+  assert.doesNotMatch(i18n, /en-US/);
+  assert.match(i18n, /language === "en" \? "en-GB" : "nl-NL"/);
+});
