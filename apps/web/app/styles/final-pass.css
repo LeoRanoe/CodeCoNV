@@ -1376,6 +1376,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 @media (max-width: 640px) {
   .form-auto-bar:has(.form-auto-bar-input) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-auto-bar-item[data-auto-bar-item="event-at"]:has(.form-auto-bar-input) { border-left: 0; border-top: 1px solid var(--ink-300); grid-column: 1 / -1; grid-row: 2; }
+  /* The number is alone on its row then, so it gets the whole row instead of breaking in two. */
+  .form-auto-bar:has(.form-auto-bar-input) > .form-auto-bar-item:first-child:not([data-auto-bar-item="event-at"]) { grid-column: 1 / -1; }
   .form-auto-bar:has(.form-auto-bar-input) > .form-auto-bar-item:nth-child(n + 3) { grid-row: 3; }
   .form-auto-bar:has(.form-auto-bar-input) > .form-auto-bar-item:nth-child(3) { border-left: 0; }
 }
@@ -2008,7 +2010,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 
 @media (max-width: 640px) {
   /* The save bar stays in view on a phone, so it takes as little of the form as its buttons need. */
-  .record-form-actions { padding-block: var(--space-2); row-gap: var(--space-1); }
+  /* The room below keeps the last button clear of the photo button of the menu. */
+  .record-form-actions { padding-block: var(--space-2) var(--space-5); row-gap: var(--space-1); }
 }
 
 /* Overview charts: flat bars in ink, red only for what is late or critical, and every figure written beside its bar. */
