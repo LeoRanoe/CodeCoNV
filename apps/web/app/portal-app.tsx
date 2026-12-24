@@ -336,6 +336,12 @@ export function PortalApp({
         </div>
       </header>}
       <Main id={preview ? undefined : "main-content"} tabIndex={preview ? undefined : -1} className="portal-main">
+        {preview ? (
+          <header className="secondary-header ui-page-header"><div>
+            <h1>{mode === "contractor" ? text("Contractor Portal", "Aannemersportaal") : text("Client Portal", "Opdrachtgeversportaal")}</h1>
+            <p>{projectName}</p>
+          </div></header>
+        ) : null}
         {viewAs ? (
           <div className="portal-view-as" role="status">
             <label className="form-field"><span>{text("View as", "Bekijk als")}</span>

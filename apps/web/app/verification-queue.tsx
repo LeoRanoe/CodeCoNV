@@ -98,6 +98,7 @@ export function RecordVerifications({ client, projectId, recordType, recordId }:
 export function VerificationWorkspace({
   client,
   projectId,
+  projectName,
   data,
   actions,
   buildings,
@@ -108,6 +109,7 @@ export function VerificationWorkspace({
 }: {
   client: SupabaseClient;
   projectId: string;
+  projectName: string;
   data: OperationSnapshot;
   actions: Array<{ id: string; title: string; action_number: string; status: string; due_at: string | null; source_type?: string | null; source_id?: string | null }>;
   buildings: Array<{ id: string; name: string }>;
@@ -253,7 +255,7 @@ export function VerificationWorkspace({
   return (
     <section className="verification-workspace">
       {/* The source check carries its own "Rapid Verify" heading. */}
-      <header className="secondary-header ui-page-header">{section !== "specs" ? <div><h1>Rapid Verify</h1></div> : null}
+      <header className="secondary-header ui-page-header">{section !== "specs" ? <div><h1>Rapid Verify</h1><p>{projectName}</p></div> : null}
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
       <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))} />

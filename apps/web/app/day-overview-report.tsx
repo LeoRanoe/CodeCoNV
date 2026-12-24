@@ -377,7 +377,7 @@ export function DayOverviewReport({
       <header className="day-overview-header">
         <div>
           <h2>{dayLabel}</h2>
-          <p>{text(`${projectName} · ${overview.total} records from Workspace`, `${projectName} · ${overview.total} registraties uit Workspace`)}</p>
+          <p>{text(`${projectName} · ${overview.total} ${overview.total === 1 ? "record" : "records"} from Workspace`, `${projectName} · ${overview.total} ${overview.total === 1 ? "registratie" : "registraties"} uit Werkruimte`)}</p>
         </div>
         <div className="day-overview-day-picker">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(shiftDay(day, -1))} aria-label={text("Previous day", "Vorige dag")}><ChevronLeft size={16} /></button>

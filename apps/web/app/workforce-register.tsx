@@ -591,7 +591,7 @@ export function WorkforceForm({
           <div className="record-form-actions">
             {stillNeeded.length ? <small className="confirm-needs"><strong>{text(`${stillNeeded.length} required left`, `Nog ${stillNeeded.length} verplicht`)}</strong>: {stillNeeded.join(" · ")} · {text("auto-saved", "automatisch bewaard")}</small> : null}
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-            {readOnly ? null : <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={saveDraftNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>}
+            {readOnly ? null : <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={saveDraftNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>}
             {readOnly ? null : (
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || saving || stillNeeded.length > 0} onClick={signing.request}>
                 {busy || saving ? <Loader2 className="spin" size={15} /> : <Save size={15} />} {filledBuildings.length > 1

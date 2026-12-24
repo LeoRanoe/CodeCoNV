@@ -589,10 +589,10 @@ export function ClientDashboard({
           <article className={`overview-panel overview-priority-panel${queueReady ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
             <header className="overview-panel-heading">
               <div className="overview-panel-title"><ListChecks size={18} aria-hidden="true" /><h2>{text("Priority queue", "Prioriteitenlijst")}</h2></div>
-              {queueReady ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
+              {queueReady && openWork.open ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
             </header>
             <div className="overview-progress">
-              <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady ? `${completion}%` : "–"}</strong></div>
+              <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady && actions.length ? `${completion}%` : "–"}</strong></div>
               <span><i style={{ width: `${completion}%` }} /></span>
               <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : text("Loading…", "Laden…")}</small>
             </div>

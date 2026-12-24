@@ -84,9 +84,10 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
  * produced: submitted forms with their filters, the photo library, attachments, and one
  * record history across sign-offs, portal rounds, document revisions and verifications.
  */
-export function RecordsArchive({ client, projectId, data, buildings, photoLibrary, attachments, openRecord }: {
+export function RecordsArchive({ client, projectId, data, projectName, buildings, photoLibrary, attachments, openRecord }: {
   client: SupabaseClient;
   projectId: string;
+  projectName: string;
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
   photoLibrary: ReactNode;
@@ -305,7 +306,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
 
   return (
     <section className="verification-workspace records-archive">
-      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1></div>
+      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{projectName}</p></div>
         {section === "forms" || section === "history" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Number, title, person or words", "Nummer, titel, persoon of woorden")} /></label> : null}
       </header>
       <SectionNav label={text("Records & Photos sections", "Onderdelen registraties & foto's")} items={[

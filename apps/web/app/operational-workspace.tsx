@@ -1185,6 +1185,7 @@ export function OperationalWorkspace({
         <VerificationWorkspace
           client={client}
           projectId={projectId}
+          projectName={projectName}
           data={snapshot}
           actions={projectActions}
           buildings={buildings}
@@ -1226,6 +1227,7 @@ export function OperationalWorkspace({
         <RecordsArchive
           client={client}
           projectId={projectId}
+          projectName={projectName}
           data={snapshot}
           buildings={buildings}
           openRecord={(tab, recordId) => openProjectArea(tab as Parameters<typeof openProjectArea>[0], recordId)}
@@ -4913,7 +4915,7 @@ function ProjectOperations({
               />
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(editingFindingId)} onClick={findingAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={Boolean(editingFindingId)} onClick={findingAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <StillNeeded items={[
                   exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !online && !findingPhotos.length ? text("a photo (you are offline)", "een foto (je bent offline)") : "",
@@ -5233,7 +5235,7 @@ function ProjectOperations({
                   submit it. */}
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetHseForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(editingHseId)} onClick={hseAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={Boolean(editingHseId)} onClick={hseAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <StillNeeded items={[
                   exactLocationRequired && !hseLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !hseForm.issueCategory ? text("category", "categorie") : "",
@@ -6003,7 +6005,7 @@ function ProjectOperations({
               })()}
               {/* Mockups 01-15: Cancel and Save draft beside the one primary button, as on the Issue and HSE forms. */}
               <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { leaveEditing(tab); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-              {!editingRegisterId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={registerAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button> : null}
+              {!editingRegisterId ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={registerAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button> : null}
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !registerLocationNodeId) || registerTitle.length < 3 || (sheetRegister ? sheetRegisterMissing.length > 0 : !controlledFormReady || !lessonFormReady || !delayReportFormReady) || registerSpecProblems.length > 0} onClick={registerSigning.request}><PackageCheck size={15} /> {/* Mockups 01-15 and Excel Form Steps: the sheet forms submit with "Sign, submit & notify"; a Technical Instruction is issued to the contractor. */}{sheetRegister ? (registerForm.type === "technical_instruction" ? text("Issue & notify contractor", "Uitgeven & aannemer melden") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")) : controlledRegister ? text("Create controlled document", "Maak beheerd document") : agreementRegister ? text("Save agreement", "Afspraak opslaan") : lessonsLearnedRegister ? text("Save lesson learned", "Geleerde les opslaan") : delayReportRegister ? text("Save delay report", "Vertragingsrapport opslaan") : text("Save register item", "Registeritem opslaan")}</button>{registerSigning.dialog}
               </div>
             </RecordFormShell>

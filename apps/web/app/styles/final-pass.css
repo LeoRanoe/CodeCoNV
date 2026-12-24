@@ -2025,3 +2025,45 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .chart-rows__bar i[data-late] { background: var(--red); }
 .chart-rows small { color: var(--muted); font-size: var(--text-sm); }
 .chart-rows small b { color: var(--red); }
+
+/* ---- One frame 24-12-2026: every page starts on the same two edges, under the same kind of title ---- */
+.action-center-hero.action-center-hero,
+.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) { border-block-end: 2px solid var(--ink-900); border-radius: 0; padding: 0 0 var(--space-3); }
+/* Supervision's view of a portal stands in the page, which already has its margins. */
+.main-content .portal-shell { min-height: 0; }
+.main-content .portal-main { max-width: none; padding: 0; }
+/* Issues and NCR stood in a second white sheet around their cards; no form does now. */
+.operation-form.wide.sectioned-record-form:has(.form-auto-bar) { background: transparent; border-color: transparent; }
+/* What the system filled in reads from the left, with "Auto" directly behind its name. */
+.form-auto-bar-item,
+.form-auto-bar-item .form-auto-correct { text-align: start; }
+.form-auto-bar-item > small { display: block; }
+.form-auto-bar-item .form-auto-tag::before { content: "\00a0 "; }
+/* The number of a tile stands on the line of its name. */
+.workspace-launcher-grid .workspace-launcher-tile .workspace-launcher-count.workspace-launcher-count { align-self: center; line-height: 1; }
+/* Which buildings a document covers is a fact, not a warning. */
+.controlled-document-badge.controlled-document-badge { background: var(--ink-50); border: 1px solid var(--ink-300); border-radius: var(--radius-control); color: var(--ink-800); }
+/* The bar at the foot of a form: room at its ends, and on a phone from edge to edge. */
+.record-form-actions.record-form-actions { padding-inline: var(--space-4); }
+@media (max-width: 640px) {
+  .operation-form.wide.sectioned-record-form:has(.form-auto-bar) { overflow: visible; }
+  .ui-page-header > .document-register-search.document-register-search { flex: 0 0 auto; }
+  .sectioned-record-form :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) {
+    --to-edge: calc(var(--page-pad-x) + var(--space-6) + 1px);
+    margin-inline: calc(-1 * var(--to-edge));
+    padding-inline: var(--to-edge);
+  }
+}
+/* Title first, the project under it, and the search box at the far end: the same head on every page. */
+.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module { border: 0; padding: 0; }
+.workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module > span { grid-row: 2; }
+.ui-page-header > .document-register-search { flex: 0 1 420px; }
+/* The module tiles of Records & Photos stand on the same edges as those of the Workspace. */
+.records-folders.ui-panel { border: 0; padding: 0; }
+.records-archive > .section-nav { margin-bottom: 0; }
+/* Follow-up per form: its rows of choices need the room the logbooks have. */
+.auto-actions { display: grid; gap: var(--space-4); }
+.auto-action-views { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* The connection is a state, so it is a stamp like every other state. */
+.connectivity-pill.connectivity-pill { background: transparent; border: 1px solid currentcolor; border-radius: var(--radius-control); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0; padding: 3px var(--space-2); text-transform: none; }
+.record-sync-chip.record-sync-chip:not(.offline) { background: transparent; }

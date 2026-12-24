@@ -1,14 +1,18 @@
 # January release report
 
-State: draft of 24 December. The releases are not live yet and the complete test suite still has to run. Until both are done, the app is not ready.
+State: draft of 24 December. The release is not live yet and the complete test suite still has to run. Until both are done, the app is not ready.
 
-## What the three releases contain
+## What the release contains
 
-| Release | Content | Database |
-|---|---|---|
-| 1 | The work up to 23 December, taking over an account with a PIN, and the corrections from the audit | 202612230001, 202612230002, 202612230003 |
-| 2 | Charts on the Overview, one look for buttons and status stamps, one Dutch word per meaning, a reminder for an unfinished day, a nightly check of the data | 202612240001 |
-| 3 | The public website, the last wording, and every question in a window of the app instead of the browser | None |
+The work was planned as three releases. The owner asked for one, so everything goes live together in https://github.com/LeoRanoe/CodeCoNV/pull/55.
+
+- **Accounts and records.** A PIN can no longer be attached to the account of someone who signs in with an email address. Once a day report is approved, the day log behind it changes only after the report is opened for a new version.
+- **Overview.** Charts made only from the records of the project, next to the figures they explain.
+- **One look and one language.** Buttons, status stamps, lists and messages are the same on every screen. English screens are English and Dutch screens are Dutch, with one word per meaning.
+- **Automation.** A reminder for a day that was not finished, and a nightly check of the data.
+- **Public website.** Plain headings, readable type, and only facts and pictures that were already there.
+
+The database gets four migrations: 202612230001, 202612230002, 202612230003 and 202612240001.
 
 None of the migrations deletes or overwrites existing records. The forms keep the layout the client approved: a test compares every form with it on a phone, a tablet and a laptop.
 
