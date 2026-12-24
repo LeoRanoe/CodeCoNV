@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { codeText, optionText, priorityText, recordStatusLabels, recordTypeLabels, severityText, statusText, typeText } from "../lib/status-labels.ts";
+import { codeText, optionText, priorityText, recordStatusLabels, recordTypeLabels, severityText, signoffStatusText, statusText, stepText, typeText } from "../lib/status-labels.ts";
 
 const nl = (_english, dutch) => dutch;
 const en = (english) => english;
@@ -62,5 +62,18 @@ test("no screen prints a stored status, type, priority or severity code directly
     assert.ok(!/\.(status|register_type|finding_type|event_type|node_type|linked_record_type|root_cause)\.replaceAll\("_", " "\)/.test(source), `${name} prints a stored code with the underscores removed`);
     // viewedRecord is the already-translated view of a record, not the stored row.
     assert.ok(!/>\{(?!viewedRecord\.)[a-zA-Z]+\.(priority|severity|status)\}</.test(source),`${name} prints a stored priority, severity or status as it is stored`);
+  }
+});
+
+test("the sign-off status and every history step are written in the chosen language", () => {
+  assert.equal(signoffStatusText("Returned for Correction", nl), "Teruggestuurd ter correctie");
+  assert.equal(signoffStatusText("Returned for Correction", en), "Returned for Correction");
+  assert.equal(signoffStatusText("Not submitted", nl), "Niet ingediend");
+  assert.equal(signoffStatusText(null, nl), "—");
+  // The actions the database accepts in the sign-off, portal, document and verification histories.
+  for (const code of ["submit", "acknowledge", "review", "approve", "accept", "reject", "return", "respond", "resubmit", "verify", "close", "withdraw", "reopen", "witness",
+    "assign", "publish", "comment", "submit_evidence", "mark_complete", "request_clarification", "supersede", "add_files", "download", "release", "withdraw_release",
+    "register", "revision", "status", "update", "link", "unlink", "share", "reinstate", "pass", "fail", "partial", "further_action"]) {
+    assert.notEqual(stepText(code, nl).toLowerCase(), code.replaceAll("_", " "), `step ${code} has no Dutch label`);
   }
 });

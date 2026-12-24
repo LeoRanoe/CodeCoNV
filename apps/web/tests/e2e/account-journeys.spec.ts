@@ -27,7 +27,7 @@ async function account(roleCode: string) {
   const login = { email: `journey-${roleCode.replaceAll("_", "-")}-${Date.now().toString(36)}@codeco.test`, password: newPassword() };
   const made = await service().auth.admin.createUser({ ...login, email_confirm: true });
   if (made.error) throw made.error;
-  ok({ data: true, error: (await client.rpc("provision_internal_user", { p_organization_id: project.organization_id, p_user_id: made.data.user.id, p_display_name: `Journey ${roleCode}`, p_role_code: roleCode, p_project_id: project.id })).error });
+  ok({ data: true, error: (await client.rpc("provision_internal_user", { p_organization_id: project.organization_id, p_user_id: made.data.user.id, p_display_name: `Journey ${roleCode}`, p_role_code: roleCode, ...(roleCode === "organization_admin" ? {} : { p_project_id: project.id }) })).error });
   return login;
 }
 
@@ -61,16 +61,18 @@ async function noErrorShown(page: Page, where: string) {
 }
 
 async function signOut(page: Page) {
-  await page.getByRole("button", { name: /Sign out/ }).first().click();
+  // The app reloads itself once the session is gone.
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: /Sign out/ }).first().click()]);
   await expect(page.getByRole("button", { name: "Sign in securely" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Sign in securely" })).toBeVisible();
 }
 
 const own = { email: process.env.CODECO_E2E_EMAIL!, password: process.env.CODECO_E2E_PASSWORD! };
-const staff = [["organisation admin", null], ["project manager", "project_manager"], ["supervisor", "supervisor"]] as const;
+const staff = [["organisation admin", "organization_admin"], ["project manager", "project_manager"], ["supervisor", "supervisor"]] as const;
 for (const [name, role] of staff) test(`${name}: signs in, opens every module and signs out`, async ({ page }) => {
-  const login = role ? await account(role) : own;
+  // An account of its own: signing out ends every session of that account, also that of a test running beside this one.
+  const login = await account(role);
   const found = faults(page);
   await openSignIn(page);
   await enterWithEmail(page, login);

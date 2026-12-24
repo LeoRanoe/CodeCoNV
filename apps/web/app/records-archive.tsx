@@ -11,14 +11,14 @@ import { SectionNav } from "@/app/section-nav";
 import { workspaceFolders } from "@/lib/records/workspace-folders";
 import { useLanguage } from "@/lib/i18n";
 import { buildRecordDirectory, filterRecordDirectory, recordKindTabs } from "@/lib/records/record-directory.mjs";
-import { statusText, typeText } from "@/lib/status-labels";
+import { signoffStatusText, statusText, stepText, typeText } from "@/lib/status-labels";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 
 type DirectoryEntry = { id: string; kind: string; tab: string; code: string; title: string; subtitle: string; date?: string; status?: string; buildingIds?: string[]; subtype?: string; partyId?: string | null; responsible?: string; facets?: { discipline?: string } | null };
 /** One row of public.search_project_archive (F04/F11). */
 type ArchiveRow = { kind: string; form_type: string; record_id: string; code: string; title: string; status: string; at: string | null; building_ids: string[] | null; total_count: number };
-type HistoryRow = { id: string; at: string; source: string; code: string; action: string; actor: string; detail: string };
+type HistoryRow = { id: string; at: string; source: string; code: string; action: string; actor: string; change?: Array<string | null>; detail: string };
 
 const formKinds = ["ncr", "finding", "inspection", "hse", "register", "workforce", "report", "daily_work", "delay"];
 const pageSize = 100;
@@ -48,20 +48,20 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
     ...((signoff.data ?? []) as Array<Record<string, string | null>>).map((row) => ({
       // F04: the sign-off names the record by its number, not by its kind.
       id: `s:${row.id}`, at: String(row.created_at), source: "signoff", code: codes.get(String(row.record_id)) || String(row.record_kind ?? ""), action: String(row.action ?? ""),
-      actor: [row.actor_name, row.actor_role].filter(Boolean).join(" · "), detail: [row.previous_status && row.new_status ? `${row.previous_status} → ${row.new_status}` : "", row.comments ?? ""].filter(Boolean).join(" · "),
+      actor: [row.actor_name, row.actor_role].filter(Boolean).join(" · "), change: row.previous_status && row.new_status ? [row.previous_status, row.new_status] : undefined, detail: row.comments ?? "",
     })),
     ...((portal.data ?? []) as Array<Record<string, unknown>>).map((row) => {
       const share = one(row.portal_shares as { record_code: string | null; title: string } | Array<{ record_code: string | null; title: string }>);
       return {
         id: `p:${row.id}`, at: String(row.created_at), source: "portal", code: share?.record_code ?? share?.title ?? "", action: String(row.action),
-        actor: [row.actor_name, row.actor_side].filter(Boolean).join(" · "), detail: [row.previous_status && row.resulting_status && row.previous_status !== row.resulting_status ? `${row.previous_status} → ${row.resulting_status}` : "", row.comment ?? ""].filter(Boolean).join(" · "),
+        actor: [row.actor_name, row.actor_side].filter(Boolean).join(" · "), change: row.previous_status && row.resulting_status && row.previous_status !== row.resulting_status ? [String(row.previous_status), String(row.resulting_status)] : undefined, detail: String(row.comment ?? ""),
       };
     }),
     ...((documents.data ?? []) as Array<Record<string, unknown>>).map((row) => {
       const document = one(row.project_documents as { document_number: string | null; title: string } | Array<{ document_number: string | null; title: string }>);
       return {
         id: `d:${row.id}`, at: String(row.created_at), source: "document", code: document?.document_number ?? document?.title ?? "", action: String(row.action),
-        actor: names.get(String(row.actor_user_id)) ?? "", detail: [row.from_status || row.to_status ? `${row.from_status ?? ""} → ${row.to_status ?? ""}` : "", row.comment ?? ""].filter(Boolean).join(" · "),
+        actor: names.get(String(row.actor_user_id)) ?? "", change: row.from_status || row.to_status ? [row.from_status, row.to_status] as Array<string | null> : undefined, detail: String(row.comment ?? ""),
       };
     }),
     ...((verifications.data ?? []) as Array<Record<string, string | null>>).map((row) => ({
@@ -192,7 +192,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
   const codes = useMemo(() => new Map(directory.filter((entry) => entry.code).map((entry) => [entry.id, entry.code])), [directory]);
   const statuses = [...new Set(directory.map((entry) => entry.status).filter(Boolean))].sort() as string[];
   const historyQuery = useQuery({ queryKey: ["record-history", projectId, historyDepth], queryFn: () => loadHistory(client, projectId, historyDepth, codes), enabled: section === "history" });
-  const history = (historyQuery.data?.rows ?? []).filter((row) => (!historySource || row.source === historySource) && (!query.trim() || `${row.code} ${row.detail} ${row.actor}`.toLowerCase().includes(query.trim().toLowerCase())));
+  const history = (historyQuery.data?.rows ?? []).map((row) => ({ ...row, detail: [row.change?.map((status) => signoffStatusText(status, text)).join(" → "), row.detail].filter(Boolean).join(" · ") })).filter((row) => (!historySource || row.source === historySource) && (!query.trim() || `${row.code} ${row.detail} ${row.actor}`.toLowerCase().includes(query.trim().toLowerCase())));
   const kindLabel = (value: string): string => value.startsWith("register:") ? typeText(value.slice(9), text)
     : value === "hse:incident" ? text("HSE incident", "HSE-incident") : value === "hse:observation" ? text("HSE observation", "HSE-observatie") : ({ workforce: text("Workforce", "Workforce"), ncr: "NCR", finding: text("Issue", "Issue"), inspection: text("Inspection", "Inspectie"), hse: "HSE", register: text("Register form", "Registerformulier"), report: text("Day report", "Dagrapport"), daily_work: text("Works / day log", "Werk / daglog"), delay: text("Delay", "Vertraging") } as Record<string, string>)[value] ?? value;
   const sourceLabel = (value: string) => ({ signoff: text("Sign-off", "Ondertekening"), portal: text("Portal", "Portaal"), document: text("Document", "Document"), verification: text("Verification", "Verificatie") } as Record<string, string>)[value] ?? value;
@@ -219,7 +219,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
             <table className="portal-table">
               <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Kind", "Soort")}</th><th>{text("Record", "Registratie")}</th><th>{text("Step", "Stap")}</th><th>{text("By", "Door")}</th><th>{text("Detail", "Detail")}</th></tr></thead>
               <tbody>{history.map((row) => (
-                <tr key={row.id}><td>{new Date(row.at).toLocaleString(locale, { timeZone: "America/Paramaribo" })}</td><td>{sourceLabel(row.source)}</td><td>{row.code}</td><td>{row.action.replaceAll("_", " ")}</td><td>{row.actor}</td><td>{row.detail}</td></tr>
+                <tr key={row.id}><td>{new Date(row.at).toLocaleString(locale, { timeZone: "America/Paramaribo" })}</td><td>{sourceLabel(row.source)}</td><td>{row.code}</td><td>{stepText(row.action, text)}</td><td>{row.actor}</td><td>{row.detail}</td></tr>
               ))}</tbody>
             </table>
           </div>

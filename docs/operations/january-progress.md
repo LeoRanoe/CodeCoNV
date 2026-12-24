@@ -27,7 +27,7 @@ Release 1 is on branch `release/january-1`. The final check on an empty database
 | New action: the required "Responsible party" stayed empty when the form opened before the parties had loaded | DONE | The default follows when they arrive. New test in `offline-create-and-sync`. The test passes, 24 December 01:03 |
 | Form Logs: the export wrote a date differently from the screen | DONE | Both write "24 Dec 2026, 00:04". Found by EIND-03 in the final check of 24 December. EIND-03 passes, 24 December 01:03 |
 | "That project is not available to this account" stood in green | DONE | It is red now, like the other refusals. The colour is the one of the other refusals, 24 December 01:03 |
-| Drawings: pins for HSE and form records had no colour | OPEN | Each has its own colour now. To see on the new build |
+| Drawings: pins for HSE and form records had no colour | DONE | Each has its own colour, in the legend and on the pins; seen on phone, tablet and laptop, 24 December |
 | Remove the temporary test `zz-look.spec.ts` and the worktree `D:/CodeCoNV-baseline` | OPEN | The temporary tests are gone, 23 December. The worktree stays until the final check, which reads the approved layout from it |
 | Offline test on a production build | DONE | `offline-records.spec.ts` and `offline-create-and-sync.spec.ts` pass on the production build, 23 December 20:00 |
 | `eslint` error (`leaveEditing`) | DONE | No errors in the changed files |
@@ -94,14 +94,14 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 
 | Item | Status | Result and proof |
 |---|---|---|
-| Organisation admin, start to finish | OPEN | |
-| Project manager, start to finish | OPEN | |
-| Supervisor, start to finish | OPEN | |
-| Contractor with email | OPEN | |
-| Client with email | OPEN | |
-| Contractor with PIN | OPEN | |
-| Client with PIN | OPEN | |
-| Password recovery | OPEN | |
+| Organisation admin, start to finish | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every module it is offered without an error or a failed server call, signs out |
+| Project manager, start to finish | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every module it is offered without an error or a failed server call, signs out |
+| Supervisor, start to finish | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every module it is offered without an error or a failed server call, signs out |
+| Contractor with email | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every portal section it is offered without an error or a failed server call, signs out |
+| Client with email | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every portal section it is offered without an error or a failed server call, signs out |
+| Contractor with PIN | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every portal section it is offered without an error or a failed server call, signs out. `pin-sign-in`: a wrong PIN is refused, and a PIN never opens an email account |
+| Client with PIN | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every portal section it is offered without an error or a failed server call, signs out. `pin-sign-in`: a wrong PIN is refused, and a PIN never opens an email account |
+| Password recovery | DONE | `account-journeys`: request, mail in the local mailbox, new password, old password refused, used link refused |
 | Every form, start to finish | OPEN | |
 | Offline and back online | OPEN | |
 
@@ -128,11 +128,11 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 
 | Item | Status | Result and proof |
 |---|---|---|
-| A1 Reminder for an unfinished day | OPEN | |
+| A1 Reminder for an unfinished day | DONE | Built with migration 202612240001; database test 065: one reminder per day, in the app only, and nobody else can send it |
 | A2 Re-inspection after a failed inspection | OPEN | |
 | A3 No made-up answers at the start of the day | OPEN | Written: the form starts empty. Prove it on screen |
-| A4 Nightly check | OPEN | |
-| A5 Failed report delivery tries again | OPEN | |
+| A4 Nightly check | DONE | Built with migration 202612240001; database test 065: finds each kind of fault and stays silent when there is none |
+| A5 Failed report delivery tries again | DONE | `report-v12-scheduled-run`: a failed delivery is tried once more in the same run |
 | A6 Screen tests on every change | OPEN | |
 | A7 Daily summary per contractor | WAITING FOR OWNER | |
 | A8 Weekly report as a draft | WAITING FOR OWNER | |

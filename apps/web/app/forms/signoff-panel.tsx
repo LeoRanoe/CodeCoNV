@@ -23,6 +23,7 @@ import {
   type SignoffEvent,
   type SignoffRecordKind,
 } from "@/lib/forms/signoff";
+import { signoffStatusText } from "@/lib/status-labels";
 import { userFacingError } from "@/lib/user-facing-error";
 
 type Text = (en: string, nl: string) => string;
@@ -177,7 +178,7 @@ export function SignoffPanel({
     <section className="record-section signoff-panel" aria-label={text("Sign-off and review", "Ondertekening en beoordeling")} data-workflow-profile={profile.code}>
       <h3>{text("Sign-off and review", "Ondertekening en beoordeling")} · {word(profile.label)}</h3>
       <dl className="signoff-state">
-        <div><dt>{text("Workflow status", "Workflowstatus")}</dt><dd data-signoff-status>{state.status}</dd></div>
+        <div><dt>{text("Workflow status", "Workflowstatus")}</dt><dd data-signoff-status>{signoffStatusText(state.status, text)}</dd></div>
         <div><dt>{text("Round", "Ronde")}</dt><dd>{state.round}</dd></div>
         <div><dt>{text("Current stage", "Huidige stap")}</dt><dd>{state.stage ? `${state.stage.number} · ${word(state.stage.label)}` : text("Complete", "Afgerond")}</dd></div>
         <div><dt>{text("Waiting for", "Wacht op")}</dt><dd>{state.closed ? "—" : typeof state.pending === "string" ? state.pending : state.pending ? word(state.pending) : "—"}</dd></div>
@@ -192,7 +193,7 @@ export function SignoffPanel({
             <li key={event.id}>
               <strong>{word(signoffActionLabels[event.action])}</strong>
               <span> · {event.actor_name}{event.actor_organization ? ` (${event.actor_organization})` : ""} · {event.actor_role}{event.stage_role && event.stage_role !== event.actor_role && event.attestation_method === "account" ? ` · ${text("as", "als")} ${event.stage_role}` : ""}</span>
-              <span className="signoff-meta"> · {text("round", "ronde")} {event.round_number} · {when(event.created_at)} · {event.previous_status ?? "—"} → {event.new_status}</span>
+              <span className="signoff-meta"> · {text("round", "ronde")} {event.round_number} · {when(event.created_at)} · {signoffStatusText(event.previous_status, text)} → {signoffStatusText(event.new_status, text)}</span>
               {event.attestation_method === "external_representative" ? <span className="signoff-meta"> · {text("signed on this device by an external representative", "op dit apparaat getekend door een externe vertegenwoordiger")}</span> : null}
               {event.attestation_method === "signed_document" ? <span className="signoff-meta"> · {text("signed document uploaded", "ondertekend document geüpload")}</span> : null}
               {event.action === "reopen" && event.actor_role === "Editor" ? <span className="signoff-meta"> · {text("new version: edited after submission", "nieuwe versie: gewijzigd na indienen")}</span> : null}

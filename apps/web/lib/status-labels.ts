@@ -235,8 +235,71 @@ const decisionLabels: Labels = {
 
 const anyCodeLabels: Labels = { ...recordTypeLabels, ...priorityLabels, ...decisionLabels, ...recordStatusLabels };
 
+/** Sign-off statuses, which the database stores as English words ("Returned for Correction"). */
+const signoffStatusLabels: Labels = {
+  not_submitted: { en: "Not submitted", nl: "Niet ingediend" },
+  submitted: { en: "Submitted", nl: "Ingediend" },
+  acknowledged: { en: "Acknowledged", nl: "Bevestigd ontvangen" },
+  under_review: { en: "Under Review", nl: "In beoordeling" },
+  approved: { en: "Approved", nl: "Goedgekeurd" },
+  accepted: { en: "Accepted", nl: "Geaccepteerd" },
+  rejected: { en: "Rejected", nl: "Afgekeurd" },
+  returned_for_correction: { en: "Returned for Correction", nl: "Teruggestuurd ter correctie" },
+  responded: { en: "Responded", nl: "Beantwoord" },
+  resubmitted: { en: "Resubmitted", nl: "Opnieuw ingediend" },
+  verified: { en: "Verified", nl: "Geverifieerd" },
+  closed: { en: "Closed", nl: "Gesloten" },
+  withdrawn: { en: "Withdrawn", nl: "Ingetrokken" },
+  reopened: { en: "Reopened", nl: "Heropend" },
+};
+
+/** What someone did, as the histories store it. */
+const stepLabels: Labels = {
+  submit: { en: "Submit", nl: "Indienen" },
+  acknowledge: { en: "Acknowledge receipt", nl: "Ontvangst bevestigen" },
+  review: { en: "Review", nl: "Beoordelen" },
+  approve: { en: "Approve", nl: "Goedkeuren" },
+  accept: { en: "Accept", nl: "Accepteren" },
+  reject: { en: "Reject", nl: "Afkeuren" },
+  return: { en: "Return for correction", nl: "Terugsturen ter correctie" },
+  respond: { en: "Respond", nl: "Reageren" },
+  resubmit: { en: "Resubmit", nl: "Opnieuw indienen" },
+  verify: { en: "Verify", nl: "Verifiëren" },
+  close: { en: "Close", nl: "Sluiten" },
+  withdraw: { en: "Withdraw", nl: "Intrekken" },
+  reopen: { en: "Reopen", nl: "Heropenen" },
+  witness: { en: "Witness", nl: "Getuige" },
+  assign: { en: "Assign", nl: "Toewijzen" },
+  publish: { en: "Publish", nl: "Publiceren" },
+  comment: { en: "Comment", nl: "Opmerking" },
+  submit_evidence: { en: "Submit evidence", nl: "Bewijs indienen" },
+  mark_complete: { en: "Mark complete", nl: "Gereed melden" },
+  request_clarification: { en: "Ask for clarification", nl: "Verduidelijking vragen" },
+  supersede: { en: "Replace", nl: "Vervangen" },
+  add_files: { en: "Add files", nl: "Bestanden toevoegen" },
+  download: { en: "Download", nl: "Downloaden" },
+  release: { en: "Release", nl: "Vrijgeven" },
+  withdraw_release: { en: "Withdraw release", nl: "Vrijgave intrekken" },
+  register: { en: "Register", nl: "Registreren" },
+  revision: { en: "New revision", nl: "Nieuwe revisie" },
+  status: { en: "Change status", nl: "Status wijzigen" },
+  update: { en: "Edit", nl: "Wijzigen" },
+  link: { en: "Link record", nl: "Registratie koppelen" },
+  unlink: { en: "Unlink record", nl: "Registratie loskoppelen" },
+  share: { en: "Share", nl: "Delen" },
+  reinstate: { en: "Reinstate", nl: "Weer geldig maken" },
+  pass: { en: "Passed", nl: "Goedgekeurd" },
+  fail: { en: "Failed", nl: "Afgekeurd" },
+  partial: { en: "Partly passed", nl: "Gedeeltelijk goedgekeurd" },
+  further_action: { en: "Further action needed", nl: "Verdere actie nodig" },
+};
+
 /** For a code whose vocabulary is not known at the call site (a decision, a subtitle). */
 export const codeText = (code: string | null | undefined, text: Translate) => translated(anyCodeLabels, code, text);
+
+/** A sign-off status in the words of the interface language. */
+export const signoffStatusText = (status: string | null | undefined, text: Translate) => status ? translated({ ...anyCodeLabels, ...signoffStatusLabels }, status.toLowerCase().replaceAll(" ", "_"), text) : "—";
+export const stepText = (code: string | null | undefined, text: Translate) => translated(stepLabels, code, text);
 
 /** The words of a ticked option (a root cause, an action taken) instead of its stored id. */
 export function optionText(options: ReadonlyArray<{ id: string; en: string; nl: string }>, id: string | null | undefined, text: Translate) {

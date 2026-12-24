@@ -52,15 +52,28 @@ where project.code = 'REM-001';
 insert into public.files (organization_id, project_id, original_name, mime_type, size_bytes, status, category, storage_object_key, sha256, created_by, created_at)
 select organization_id, id, 'los.jpg', 'image/jpeg', 10, 'available', 'photo', 'test/reminder/los.jpg', repeat('a', 64), '00000000-0000-0000-0000-0000000065a1', now() - interval '3 hours'
 from public.projects where code = 'REM-001';
+-- An upload that never finished, and a report that failed three times.
+insert into public.files (organization_id, project_id, original_name, mime_type, size_bytes, status, category, created_by, created_at)
+select organization_id, id, 'half.jpg', 'image/jpeg', 10, 'uploading', 'photo', '00000000-0000-0000-0000-0000000065a1', now() - interval '3 hours'
+from public.projects where code = 'REM-001';
+with schedule as (
+  insert into public.report_schedules (organization_id, project_id, name, frequency)
+  select organization_id, id, 'Weekdays', 'workdays' from public.projects where code = 'REM-001' returning id, organization_id, project_id
+), run as (
+  insert into public.report_schedule_runs (organization_id, project_id, schedule_id, due_at, period_start, period_end)
+  select organization_id, project_id, id, now() - interval '3 hours', current_date, current_date from schedule returning id, organization_id, project_id
+)
+insert into public.report_schedule_deliveries (organization_id, project_id, run_id, recipient_user_id, status, attempts, created_at, updated_at)
+select organization_id, project_id, id, '00000000-0000-0000-0000-0000000065a1', 'failed', 3, now() - interval '3 hours', now() - interval '3 hours' from run;
 delete from public.notifications;
 
 set local role service_role;
 select is(public.run_nightly_check(), 1, 'the person who manages the backups gets one message');
-select is((select body from public.notifications where dedupe_key like 'nightly-check:%'), 'Duplicate records: 1 · Photos without a record: 1', 'the message counts what went wrong');
+select is((select body from public.notifications where dedupe_key like 'nightly-check:%'), 'Duplicate records: 1 · Photos without a record: 1 · Unfinished uploads: 1 · Reports not sent: 1', 'the message counts what went wrong');
 select is(public.run_nightly_check(), 0, 'one message a day');
 reset role;
 select is((select count(*)::integer from public.findings), 3, 'the check changes no records');
-select is((select count(*)::integer from public.files), 1, 'the check removes no files');
+select is((select count(*)::integer from public.files), 2, 'the check removes no files');
 
 select * from finish();
 rollback;

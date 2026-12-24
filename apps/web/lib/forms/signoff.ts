@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { signoffStatusText } from "../status-labels.ts";
 import { pageAll } from "../supabase/page-all.mjs";
 
 /**
@@ -416,6 +417,7 @@ export function outcomeSummary(details: SignoffEvent["details"], language: "en" 
 
 /** One line per event for printed reports: action, who (organisation, role), round, time, status change, comments. */
 export function signoffHistoryLines(events: SignoffEvent[], language: "en" | "nl" = "en") {
+  const text = (en: string, nl: string) => (language === "nl" ? nl : en);
   const when = (value: string) => new Intl.DateTimeFormat(language === "nl" ? "nl-NL" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(value));
   return events.map((event) => ({
     action: signoffActionLabels[event.action]?.[language] ?? event.action,
@@ -423,7 +425,7 @@ export function signoffHistoryLines(events: SignoffEvent[], language: "en" | "nl
     role: event.actor_role,
     round: event.round_number,
     at: when(event.created_at),
-    status: `${event.previous_status ?? "—"} → ${event.new_status}`,
+    status: `${signoffStatusText(event.previous_status, text)} → ${signoffStatusText(event.new_status, text)}`,
     comments: [outcomeSummary(event.details, language), event.comments ?? ""].filter(Boolean).join(". "),
     attestation: event.attestation_method === "account"
       ? ""
