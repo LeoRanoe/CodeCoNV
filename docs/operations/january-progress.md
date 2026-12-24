@@ -4,7 +4,7 @@ The loop updates this file after every item. Statuses: `OPEN`, `DONE`, `BLOCKED`
 
 ## State on 24 December
 
-Release 1 is on branch `release/january-1`. The final check on an empty database and a production build passed, 24 December 01:03. Blocks 2 (dashboard and portals) and 3 (public website) are on their own branches and wait for release 1.
+Release 1 is on branch `release/january-1`. The final check on an empty database and a production build passed, 24 December 01:03, and so did every check on GitHub. It waits for the backup of 24 December, around 07:47. Blocks 2 (dashboard, one look, words and automation) and 3 (public website and the last words) are on their own branches and follow after it.
 
 ## Start here
 
@@ -111,18 +111,18 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 |---|---|---|
 | Module icons from ChatGPT | DONE | 15 icons in `apps/web/public/illustrations/modules/` |
 | Status stamps, corners, borders, one orange button in Create report | OPEN | Written; look at them on the new build |
-| Every screen at phone, tablet and laptop size | OPEN | |
+| Every screen at phone, tablet and laptop size | DONE | `ui-stability-audit` and `responsive-audit` on the block 2 build, 24 December: no overlap, cut-off text or sideways scrolling. Most Dutch screens were also looked at by eye, each in one to three of the sizes |
 | Portals, sign-in, error pages, public website | OPEN | |
-| Remove old style rules | OPEN | |
+| Remove old style rules | DONE | 338 rules for names that no longer exist are gone (block 2). Four checks that looked for such names now check the parts that replaced them |
 
 ## Added by the owner on 23 December
 
 | Item | Status | Result and proof |
 |---|---|---|
-| Visual dashboard, from real records only | OPEN | |
+| Visual dashboard, from real records only | DONE | Two charts under the figures: people on site in 14 days and open work by priority, both read from the project's own records. In block 2 |
 | One look on every screen | OPEN | |
-| Clear words, one language at a time | OPEN | |
-| Public website | OPEN | |
+| Clear words, one language at a time | OPEN | Blocks 2 and 3: statuses, messages, help and hints in the chosen language, one Dutch word per meaning. HSE and Photos count the same in Workspace and in Records & Photos. Still to go live |
+| Public website | OPEN | Written in block 3: plain headings, readable type, the real engineering images and search data in the language of the page. Looked at on a laptop, tablet and phone; still to go through the full check and go live |
 
 ## Automation
 
@@ -158,6 +158,8 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 - Clearing a restored Photos draft in one tap needs an extra button on the form.
 - On a laptop the buttons "Photo library" (Photos) and "Discard draft" (Workforce) cannot be seen, in the approved version either. May they be shown at the top right of the form, as on a tablet and a phone?
 - Some Form Logs, such as Inspections, show two filters called "Discipline" that look at the same value. May the second one be removed?
+
+- PDF files of the new report templates need a converter service (`REPORT_CONVERTER_URL`). It runs on this computer; whether production has one cannot be seen from here. Without it Word and Excel work, and a PDF says the service is not available. Hosting it costs money.
 
 ## Decided by the owner
 
