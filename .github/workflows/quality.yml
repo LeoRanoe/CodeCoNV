@@ -107,7 +107,8 @@ jobs:
       - name: Keep the Supabase ports free
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start local Supabase from an empty database
-        run: npx --yes supabase@2.109.1 start -x studio,imgproxy,edge-runtime,functions,analytics,vector,inbucket,realtime
+        # The click-through reports every error in the page, so there the live connection must answer.
+        run: npx --yes supabase@2.109.1 start -x studio,imgproxy,edge-runtime,functions,analytics,vector,inbucket${{ matrix.set != 'clicks' && ',realtime' || '' }}
       - name: Seed local fixture accounts and point the app at the local stack
         id: seed
         run: |
@@ -172,7 +173,12 @@ jobs:
         working-directory: apps/web
         env:
           CODECO_E2E_FAKE_BLOB: "1"
-        run: npx playwright test report-templates-v12 --project=desktop-office --trace off
+        # The server starts first, with the script that writes down every address it connects to.
+        run: |
+          export NET_AUDIT_LOG="$RUNNER_TEMP/net-audit.jsonl"
+          NODE_OPTIONS="--require=$PWD/scripts/net-audit.cjs" npm run start:e2e:blob > "$RUNNER_TEMP/server.log" 2>&1 &
+          timeout 180 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:3000/supervisie; do sleep 2; done' || { tail -30 "$RUNNER_TEMP/server.log"; exit 1; }
+          CODECO_E2E_REUSE_SERVER=1 npx playwright test report-templates-v12 --project=desktop-office --trace off
       - name: Capture UI audit screens
         if: always() && matrix.set == 'flows' && steps.seed.outcome == 'success'
         working-directory: apps/web
