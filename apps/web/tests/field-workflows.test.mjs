@@ -482,7 +482,7 @@ test("refreshes expiring API bearer tokens and preserves every field image local
   assert.match(sharePage, /normalizeExternalShareToken/);
   assert.match(sharePage, /ExternalSourceImage/);
   assert.match(guide, /Stuur naar een externe partij zonder account/);
-  assert.match(guide, /vernieuwt de app een aflopende beveiligde sessie automatisch/);
+  assert.match(guide, /De app houdt je tijdens het werk vanzelf aangemeld/);
 });
 
 test("enforces project configuration, exact locations and auditable BOQ progress", async () => {

@@ -445,7 +445,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         },
         {
           title: text("Signing in again", "Opnieuw aanmelden"),
-          copy: text("If the app asks you to sign in again, do that. Work that is waiting stays on this device.", "Vraagt de app om opnieuw aan te melden, doe dat dan. Werk dat nog wacht blijft op dit apparaat staan."),
+          copy: text("The app keeps you signed in by itself while you work. If it does ask you to sign in again, do that; work that is waiting stays on this device.", "De app houdt je tijdens het werk vanzelf aangemeld. Vraagt hij toch om opnieuw aan te melden, doe dat dan; werk dat nog wacht blijft op dit apparaat staan."),
         },
       ],
     },
