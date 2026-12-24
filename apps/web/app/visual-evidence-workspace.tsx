@@ -57,6 +57,7 @@ import {
 } from "@/lib/supabase/operations";
 import type { ProjectParty } from "@/lib/supabase/data";
 import { statusText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type VisualPoint =
   | { mode: "photo"; xRatio: number; yRatio: number }
@@ -530,7 +531,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
       setShowUpload(false);
     }
     } catch (caught) {
-      setFileError(caught instanceof Error ? caught.message : text("Image upload failed. Try again.", "Upload mislukt. Probeer opnieuw."));
+      setFileError(userFacingError(caught, text, text("Image upload failed. Try again.", "Upload mislukt. Probeer opnieuw.")));
     } finally { uploadingRef.current = false; }
 
   };
@@ -656,6 +657,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
           {markingPhoto && file ? (
             <PhotoMarkupPad
               file={file}
+              markedBefore={photoMarkerCount}
               context={{
                 buildings: buildings.map((building) => ({ id: building.id, label: building.name })),
                 defaultBuildingId: captureBuildingId,
@@ -821,7 +823,7 @@ function VisualViewer({ capture, file, annotations, pendingPoint, focusAnnotatio
       if (active) setImageUrl(url);
       else URL.revokeObjectURL(url);
     }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : text("Image could not be loaded.", "Afbeelding kon niet worden geladen."));
+      if (active) setError(userFacingError(caught, text, text("Image could not be loaded.", "Afbeelding kon niet worden geladen.")));
     });
     return () => {
       active = false;

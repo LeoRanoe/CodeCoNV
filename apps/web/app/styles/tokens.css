@@ -16,7 +16,7 @@
   --ink-50: #f2f6f7;
   --ink-025: #f9fbfb;
   --paper: #ffffff;
-  --canvas: #f4f7f6;
+  --canvas: #f3f5f7;
   --signal: #f07400;
   /* Orange as text on --signal-soft, and as the fill under white text: 5:1 (#cf6300 gave 3.5:1). */
   --signal-dark: #a64f00;
@@ -61,8 +61,8 @@
   --weight-normal: 400;
   --weight-semibold: 600;
   --weight-bold: 700;
-  --radius-sm: 8px;
-  --radius-md: 14px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
   --radius-lg: var(--radius-md);
   --radius-xs: var(--radius-sm);
   --radius-control: var(--radius-sm);
@@ -72,6 +72,9 @@
   --shadow-overlay: 0 16px 48px rgb(20 21 26 / 20%);
   --shadow-sm: none;
   --shadow-lg: var(--shadow-overlay);
+  /* Hairlines between the cells of a ruled sheet, and the mark under the chosen cell. */
+  --rule-cell: 1px 0 0 var(--line), 0 1px 0 var(--line);
+  --rule-chosen: inset 0 -3px 0 var(--signal);
 
   --space-1: 4px;
   --space-2: 8px;

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { pageAll } from "../supabase/page-all.mjs";
 
 /**
  * The Sign-off Workflow sheet of the client's specification: one append-only event per
@@ -383,9 +384,10 @@ export async function loadSignoffHistory(client: SupabaseClient, projectId: stri
   if (ids && !ids.length) return history;
   const chunks = ids ? Array.from({ length: Math.ceil(ids.length / 150) }, (_, index) => ids.slice(index * 150, index * 150 + 150)) : [null];
   for (const chunk of chunks) {
-    let query = client.from("record_signoff_events").select(signoffColumns).eq("project_id", projectId);
-    if (chunk) query = query.in("record_id", chunk);
-    const result = await query.order("sequence_number", { ascending: true }).limit(5000);
+    const result = await pageAll((from, to) => {
+      const query = client.from("record_signoff_events").select(signoffColumns).eq("project_id", projectId);
+      return (chunk ? query.in("record_id", chunk) : query).order("sequence_number", { ascending: true }).order("id").range(from, to);
+    }, 100_000);
     if (result.error) {
       if (/record_signoff_events|sequence_number/.test(result.error.message)) return history;
       throw new Error(result.error.message);

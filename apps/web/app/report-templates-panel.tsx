@@ -11,6 +11,7 @@ import { reportTypes, reportTypeById, defaultPeriodFor } from "@/lib/reports/v12
 import { reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
 import { optionForms } from "@/lib/reports/v12/form-selection.mjs";
 import { enqueueReport, flushReportQueue, queueKey, queuedOutputs, readQueue, type QueuedReport } from "@/lib/reports/v12/offline-queue.mjs";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /**
  * Rapportsjablonen v1.2 §2: the report builder for the fixed Word/PDF templates. Type → default period, sections and
@@ -61,7 +62,7 @@ async function fileToOwnText(file: File) {
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-export function ReportTemplatesPanel({ client, projectId, today, filters, forms, records, clientParties, canIssue, canPublish, initialType, initialRecordId }: {
+export function ReportTemplatesPanel({ client, projectId, today, filters, forms, records, clientParties, canEdit, canPublish, menuType }: {
   client: SupabaseClient;
   projectId: string;
   today: string;
@@ -70,16 +71,17 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   forms?: string[];
   records: ReportRecordOption[];
   clientParties: Array<{ id: string; name: string }>;
-  canIssue: boolean;
+  /** Issuing a version and saving a template write to the project; making and downloading a report does not. */
+  canEdit: boolean;
   canPublish: boolean;
-  initialType?: string;
-  initialRecordId?: string;
+  /** Daily, Weekly or Monthly report in the menu; a new choice there switches the type and keeps what was typed. */
+  menuType: string;
 }) {
-  const { text } = useLanguage();
-  const [typeId, setTypeId] = useState(initialType ?? "daily");
+  const { text, locale } = useLanguage();
+  const [typeId, setTypeId] = useState(menuType);
   const type = reportTypeById(typeId) ?? reportTypes[0];
   const [period, setPeriod] = useState(() => defaultPeriodFor(type, today));
-  const [recordId, setRecordId] = useState(initialRecordId ?? "");
+  const [recordId, setRecordId] = useState("");
   const [sections, setSections] = useState<string[]>(type.sections.map((section) => section.id));
   const [photoMode, setPhotoMode] = useState<string>(type.photoLimit.mode === "large" ? "large" : type.photoLimit.mode === "none" ? "none" : "thumbnails");
   const [maxPhotosPerRecord, setMaxPhotosPerRecord] = useState<number>(type.photoLimit.perRecord || 6);
@@ -122,6 +124,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
     setRecordId("");
     setSummary(null);
   };
+  const [shownMenuType, setShownMenuType] = useState(menuType);
+  if (shownMenuType !== menuType) {
+    setShownMenuType(menuType);
+    if (typeId !== menuType) chooseType(menuType);
+  }
   const typeRecords = useMemo(() => records.filter((record) => type.record && (type.form === "any" || record.form === type.form)), [records, type]);
 
   const request = useCallback((output: string, extra: Record<string, unknown> = {}) => ({
@@ -167,10 +174,15 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
     if (!response.ok) throw new Error(text("The file could not be downloaded.", "Het bestand kon niet worden gedownload."));
     save(await response.blob(), name);
   }, [client, text]);
+  const downloadIssued = (fileId: string, name: string) => {
+    setError("");
+    void downloadStored(fileId, name).catch((failure) => setError(userFacingError(failure, text)));
+  };
 
   /** §10 Wachtrij: follow a background job until it is ready (or failed), then hand over its files. */
   const follow = useCallback(async (jobId: string, body: Record<string, unknown>): Promise<{ status: "done" | "failed"; error?: string }> => {
     const started = Date.now();
+    let misses = 0;
     for (;;) {
       const row = await client.from("report_generation_jobs").select("status,result,failure_reason").eq("id", jobId).maybeSingle();
       const job = row.data as { status: string; result: { files?: Array<{ id: string; name: string }>; issue?: { version: number }; warning?: string } | null; failure_reason: string | null } | null;
@@ -182,6 +194,20 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
         return { status: "done" };
       }
       if (job?.status === "failed") { const reason = job.failure_reason ?? text("The report failed.", "Het rapport is mislukt."); setError(reason); setRetryBody(body); setMessage(""); return { status: "failed", error: reason }; }
+      // Trying again asks for the same job, so a report that is ready by then is handed over and never made twice.
+      misses = job ? 0 : misses + 1;
+      if (misses >= 5) {
+        setRetryBody(body);
+        throw new Error(text("The status of the report could not be read. Try again.", "De status van het rapport kon niet worden gelezen. Probeer het opnieuw."));
+      }
+      // The server stops a job after 5 minutes; from then on the same request may be claimed again.
+      if (Date.now() - started > 330_000) {
+        const reason = text("The report was not ready after 5 minutes. Try again.", "Het rapport was na 5 minuten niet klaar. Probeer het opnieuw.");
+        setError(reason);
+        setRetryBody(body);
+        setMessage("");
+        return { status: "failed", error: reason };
+      }
       setMessage(text(`The report is being made in the background (${Math.round((Date.now() - started) / 1000)} s). You can keep working.`, `Het rapport wordt op de achtergrond gemaakt (${Math.round((Date.now() - started) / 1000)} s). Je kunt doorwerken.`));
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
@@ -214,7 +240,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       else save(await response.blob(), fileName(response, `report.${output}`));
       setMessage(warning ? warning : queued ? text("The queued report is ready.", "Het wachtende rapport is klaar.") : text("Ready.", "Klaar."));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(userFacingError(failure, text));
       setMessage("");
     } finally {
       setBusy("");
@@ -224,7 +250,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   const retry = async () => {
     if (!retryBody) return;
     setError("");
-    try { const response = await call(retryBody); const payload = await response.json(); await follow(payload.job.id, retryBody); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    try { const response = await call(retryBody); const payload = await response.json(); await follow(payload.job.id, retryBody); } catch (failure) { setError(userFacingError(failure, text)); setMessage(""); }
   };
   const attachEdited = async (issue: Issue, file: File | undefined) => {
     if (!file) return;
@@ -232,13 +258,13 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
     let binary = "";
     for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
     const result = await client.rpc("attach_edited_word", { p_issue_id: issue.id, p_file_name: file.name, p_docx_base64: btoa(binary), p_note: null });
-    if (result.error) setError(result.error.message); else { setMessage(text("The edited Word file is attached to this issue (not the official version).", "Het aangepaste Word-bestand is bij deze uitgave gevoegd (niet de officiële versie).")); await loadIssues(); }
+    if (result.error) setError(userFacingError(result.error, text)); else { setMessage(text("The edited Word file is attached to this issue (not the official version).", "Het aangepaste Word-bestand is bij deze uitgave gevoegd (niet de officiële versie).")); await loadIssues(); }
   };
   const withdraw = async (issue: Issue) => {
     const reason = window.prompt(text("Reason for withdrawing this issue", "Reden om deze uitgave in te trekken"));
     if (!reason || reason.trim().length < 3) return;
     const result = await client.rpc("withdraw_report_issue", { p_issue_id: issue.id, p_reason: reason.trim() });
-    if (result.error) setError(result.error.message); else await loadIssues();
+    if (result.error) setError(userFacingError(result.error, text)); else await loadIssues();
   };
 
   /** G06: works through this account's queue for this project; an item leaves it only once its file was handed over. */
@@ -278,7 +304,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
   const upload = (setter: (value: string) => void) => async (file: File | undefined) => {
     if (!file) return;
-    try { setter((await fileToOwnText(file)).slice(0, 10_000)); } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    try { setter((await fileToOwnText(file)).slice(0, 10_000)); } catch (failure) { setError(userFacingError(failure, text)); }
   };
 
   const saveTemplate = async () => {
@@ -287,9 +313,10 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
     // G05/G07: the template keeps everything the scheduled report needs to be the same report as this one.
     const settings = { reportChoice: type.id, forms: forms ?? [], preset: type.period ?? "custom", label: type.label, filter: filters, photoMode, v12: { sections, maxPhotosPerRecord, language, anonymize, ...(forms ? { forms } : {}) } };
     const result = await client.from("report_templates").insert({ project_id: projectId, name: name.trim(), settings });
-    if (result.error) setError(result.error.message); else setMessage(text("Template saved; plan it under Schedules.", "Sjabloon opgeslagen; plan het in onder Inplannen."));
+    if (result.error) setError(userFacingError(result.error, text)); else setMessage(text("Template saved; plan it under Schedules.", "Sjabloon opgeslagen; plan het in onder Inplannen."));
   };
 
+  const issueStatus: Record<string, string> = { issued: text("Issued", "Uitgegeven"), superseded: text("Superseded", "Vervangen"), withdrawn: text("Withdrawn", "Ingetrokken") };
   const ready = type.record ? Boolean(recordId) : Boolean(period.start && period.end && period.end >= period.start);
   const disabled = Boolean(busy) || !ready;
   return (
@@ -302,7 +329,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           <ul>
             {queued.map((item) => (
               <li key={item.id} data-report-queued={item.body.output}>
-                <span>{String(item.body.type)} · {String(item.body.output).toUpperCase()} · {new Date(item.queuedAt).toLocaleString("nl-NL", { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })}{item.jobId ? ` · ${text("being made", "wordt gemaakt")}` : ""}</span>
+                <span>{String(item.body.type)} · {String(item.body.output).toUpperCase()} · {new Date(item.queuedAt).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })}{item.jobId ? ` · ${text("being made", "wordt gemaakt")}` : ""}</span>
                 {item.lastError ? <small>{item.lastError}</small> : null}
               </li>
             ))}
@@ -392,13 +419,13 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("pdf", "pdf")} data-report-pdf><Download size={15} />{text("Download PDF", "PDF downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("xlsx", "xlsx")} data-report-excel><Download size={15} />{text("Download Excel", "Excel downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Export data for summary")}</button>
-        <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}>{text("Save as template", "Opslaan als sjabloon")}</button>
+        {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}>{text("Save as template", "Opslaan als sjabloon")}</button> : null}
       </div>
       <div className="form-grid-2">
         <label><input type="checkbox" checked={withoutPhotos} onChange={(event) => setWithoutPhotos(event.target.checked)} /> {text("Data package without photos", "Datapakket zonder foto's")}</label>
         <label><input type="checkbox" checked={anonymize} onChange={(event) => setAnonymize(event.target.checked)} /> {text("Anonymise names (role + number)", "Namen anonimiseren (rol + nummer)")}</label>
       </div>
-      {canIssue ? (
+      {canEdit ? (
         <div className="report-templates-actions" data-report-issue>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}>{text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
           {canPublish && clientParties.length ? (
@@ -422,14 +449,14 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
             <thead><tr><th>{text("Report", "Rapport")}</th><th>{text("Version", "Versie")}</th><th>{text("Status", "Status")}</th><th>{text("Issued", "Uitgegeven")}</th><th>{text("Files", "Bestanden")}</th></tr></thead>
             <tbody>{issues.map((issue) => (
               <tr key={issue.id} data-issue-version={issue.version}>
-                <td>{issue.title}</td><td>v{issue.version}</td><td>{issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "klantportaal")}` : ""}</td>
-                <td>{new Date(issue.issued_at).toLocaleString()} · {issue.issued_by_name ?? ""}</td>
+                <td>{issue.title}</td><td>v{issue.version}</td><td>{issueStatus[issue.status] ?? issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "klantportaal")}` : ""}</td>
+                <td>{new Date(issue.issued_at).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })} · {issue.issued_by_name ?? ""}</td>
                 <td>
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadStored(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}>PDF</button>
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadStored(issue.docx_file_id, `v${issue.version}.docx`)} title={`SHA-256 ${issue.docx_sha256}`}>Word</button>
-                  {issue.edited_word ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadStored(issue.edited_word!.file_id, issue.edited_word!.original_name)}>{text("Edited Word (not official)", "Aangepast Word (niet officieel)")}</button> : null}
-                  {canIssue && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md">{text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" hidden onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
-                  {canIssue && issue.status !== "withdrawn" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void withdraw(issue)}>{text("Withdraw", "Intrekken")}</button> : null}
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}>PDF</button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.docx_file_id, `v${issue.version}.docx`)} title={`SHA-256 ${issue.docx_sha256}`}>Word</button>
+                  {issue.edited_word ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.edited_word!.file_id, issue.edited_word!.original_name)}>{text("Edited Word (not official)", "Aangepast Word (niet officieel)")}</button> : null}
+                  {canEdit && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md">{text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" hidden onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
+                  {canEdit && issue.status !== "withdrawn" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void withdraw(issue)}>{text("Withdraw", "Intrekken")}</button> : null}
                 </td>
               </tr>
             ))}</tbody>

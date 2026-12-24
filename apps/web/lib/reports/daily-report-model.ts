@@ -124,7 +124,8 @@ export function buildDailyReportModel(records: ReportRecords): DailyReportModel 
   const parties = (type: string) => rows(records.parties).filter((party) => party.party_type === type).map((party) => text(party.name));
   const starts = rows(records.start_checks);
   const closeouts = rows(records.closeouts);
-  const attendance = rows(records.attendance);
+  // 0 is a line taken off the workforce form.
+  const attendance = rows(records.attendance).filter((entry) => Number(entry.headcount) !== 0);
   const inspections = rows(records.inspections);
   const findings = rows(records.findings).filter((row) => row.status !== "cancelled");
   const hse = rows(records.hse_events).filter((row) => row.status !== "cancelled");

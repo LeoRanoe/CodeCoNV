@@ -23,6 +23,7 @@ import {
   type SignoffEvent,
   type SignoffRecordKind,
 } from "@/lib/forms/signoff";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type Text = (en: string, nl: string) => string;
 
@@ -89,7 +90,7 @@ export function SignoffPanel({
       onChanged?.(next);
       setError("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setLoaded(true);
     }
@@ -99,7 +100,7 @@ export function SignoffPanel({
     let cancelled = false;
     loadSignoffEvents(client, recordKind, recordId)
       .then((next) => { if (!cancelled) { setEvents(next); setLoaded(true); } })
-      .catch((caught) => { if (!cancelled) { setError(caught instanceof Error ? caught.message : String(caught)); setLoaded(true); } });
+      .catch((caught) => { if (!cancelled) { setError(userFacingError(caught, text)); setLoaded(true); } });
     return () => { cancelled = true; };
   }, [client, recordKind, recordId]);
 
@@ -166,7 +167,7 @@ export function SignoffPanel({
       setExternalOrganization("");
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusy(false);
     }

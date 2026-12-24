@@ -17,6 +17,7 @@ import type { ProjectParty } from "@/lib/supabase/data";
 import { createRegisterEntry, updateRegisterRecord, type OperationSnapshot } from "@/lib/supabase/operations";
 import { calculateExpression } from "@/lib/field-tools/calculator.mjs";
 import { typeText, partyTypeText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 
 function numeric(value: string) {
   const result = Number(value.replace(",", "."));
@@ -163,7 +164,7 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
   const runExpression = () => {
     setCalculatorError("");
     try { setExpressionResult(new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(calculateExpression(expression))); }
-    catch (caught) { setExpressionResult(""); setCalculatorError(caught instanceof Error ? caught.message : "Ongeldige berekening."); }
+    catch (caught) { setExpressionResult(""); setCalculatorError(userFacingError(caught, text)); }
   };
 
   return (

@@ -98,9 +98,12 @@ export function isConnectionFailure(error: unknown) {
   return connectionFailure(error, typeof navigator === "undefined" || navigator.onLine);
 }
 
+/** One key per registration, the same for the first attempt and for every replay from the queue. */
+const recordKey = (kind: OfflineRecordKind, localId: string) => `offline-${kind}:${localId}`;
+
 /** The create call behind each kind, with an idempotency key that survives a retry. */
 async function sendOfflineRecord(client: SupabaseClient, record: OfflineRecord) {
-  const idempotencyKey = `offline-${record.kind}:${record.id}`;
+  const idempotencyKey = recordKey(record.kind, record.id);
   if (record.kind === "finding") {
     const created = await createFinding(client, { ...(record.input as Parameters<typeof createFinding>[1]), idempotencyKey });
     return created.id;
@@ -168,8 +171,8 @@ export async function saveRecordOnlineOrQueue<T extends { id: string }>(
     projectId: string;
     input: Record<string, unknown>;
     preview: OfflineRecord["preview"];
-    /** The call that would have been made with a connection. */
-    send: () => Promise<T>;
+    /** The create call. It must pass the key on: a connection that drops after the server saved would otherwise replay a second record. */
+    send: (idempotencyKey: string) => Promise<T>;
   },
 ): Promise<{ id: string; queued: boolean; record: T | null }> {
   const localId = newPendingRecordId();
@@ -179,7 +182,7 @@ export async function saveRecordOnlineOrQueue<T extends { id: string }>(
   };
   if (typeof navigator !== "undefined" && !navigator.onLine) return queue();
   try {
-    const created = await options.send();
+    const created = await options.send(recordKey(options.kind, localId));
     return { id: created.id, queued: false, record: created };
   } catch (error) {
     if (!isConnectionFailure(error)) throw error;

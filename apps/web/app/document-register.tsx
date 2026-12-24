@@ -4,6 +4,7 @@ import { AlertTriangle, Download, Eye, FileUp, Link2, Loader2, Plus, Search, X }
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
+import { LoadError } from "@/app/load-error";
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { useLanguage } from "@/lib/i18n";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
@@ -29,6 +30,7 @@ import {
 import { saveSpecConfiguration, type OperationSnapshot } from "@/lib/supabase/operations";
 import { projectList, type SpecConfiguration } from "@/lib/forms/spec-forms";
 import { parseGridLabels, type DrawingGrid } from "@/lib/forms/drawing-grid.mjs";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type Party = { id: string; name: string; type: string };
 type Building = { id: string; name: string };
@@ -52,6 +54,14 @@ const toneClass: Record<string, string> = {
   blue: "ui-status-badge ui-status-badge--blue",
   neutral: "ui-status-badge portal-badge-neutral",
 };
+
+/** Two refusals of the register name what to do; the rest is described by its category. */
+function registerError(error: unknown, text: (english: string, dutch: string) => string) {
+  const message = String((error as { message?: unknown } | null)?.message ?? "");
+  if (message.startsWith("This revision already exists")) return text("This revision mark already exists. Enter the next one.", "Deze revisie bestaat al. Vul de volgende in.");
+  if (message.startsWith("A superseded revision keeps its status")) return text("The status of a superseded revision cannot be changed.", "De status van een vervangen revisie kan niet worden gewijzigd.");
+  return userFacingError(error, text);
+}
 
 function StatusBadge({ status, language }: { status: string; language: "en" | "nl" }) {
   const meta = statusMeta(status);
@@ -220,7 +230,7 @@ export function DocumentRegister({
             </label>
           </div>
           {query.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={15} /> {text("Loading…", "Laden…")}</p> : query.isError ? (
-            <p className="field-warning" role="alert">{text("The register could not be loaded.", "Het register kon niet worden geladen.")}</p>
+            <LoadError message={text("The register could not be loaded.", "Het register kon niet worden geladen.")} retry={() => void query.refetch()} />
           ) : filtered.length ? (
             <div className="portal-table-wrap">
               <table className="portal-table document-register-table">
@@ -334,7 +344,7 @@ function RegisterDocumentDialog({ client, projectId, folders, parties, buildings
       }
       done(String(result.data));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String((caught as { message?: string })?.message ?? caught));
+      setError(registerError(caught, text));
     } finally {
       setBusy(false); setProgress(null);
     }
@@ -398,7 +408,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   const canSetLevel = permissions.can("documents.manage");
   const setDrawingLevel = async (levelId: string) => {
     const result = await client.rpc("set_document_level", { p_document_id: row.document.id, p_level_node_id: levelId || null });
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(registerError(result.error, text)); return; }
     changed();
   };
   useBackToClose(true, close);
@@ -420,7 +430,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
     setBusy(true); setError("");
     const result = await client.rpc("set_document_grid", { p_document_id: row.document.id, p_grid: clear ? null : { columns, rows, left: bound(grid.left), top: bound(grid.top), right: bound(grid.right), bottom: bound(grid.bottom) } });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(registerError(result.error, text)); return; }
     setMode("");
     changed();
   };
@@ -432,7 +442,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   const [issueDate, setIssueDate] = useState("");
   const [transmittal, setTransmittal] = useState("");
   const [notes, setNotes] = useState("");
-  const [newStatus, setNewStatus] = useState("approved");
+  const [newStatus, setNewStatus] = useState("");
   const [comment, setComment] = useState("");
   const [linkRecord, setLinkRecord] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
@@ -456,7 +466,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   const run = async (operation: () => Promise<void>) => {
     setBusy(true); setError("");
     try { await operation(); setMode(""); setComment(""); refreshAll(); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : String((caught as { message?: string })?.message ?? caught)); }
+    catch (caught) { setError(registerError(caught, text)); }
     finally { setBusy(false); setProgress(null); }
   };
   const uploadRevision = (file: File) => run(async () => {
@@ -476,9 +486,11 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   });
   const setStatus = () => run(async () => {
     if (!reviewTarget) return;
+    if (!newStatus) throw new Error(text("Choose the new status.", "Kies de nieuwe status."));
     if (statusesNeedingReason.includes(newStatus) && comment.trim().length < 3) throw new Error(text("A reason is required.", "Een reden is verplicht."));
     const result = await client.rpc("set_project_document_revision_status", { p_revision_id: reviewTarget.id, p_status: newStatus, p_comment: comment });
     if (result.error) throw result.error;
+    setNewStatus("");
   });
   const recordOptions = [
     ...data.findings.map((item) => ({ key: `finding:${item.id}`, type: "finding", id: item.id, code: item.finding_number, title: item.title })),
@@ -513,8 +525,8 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               <small>{fileNames.get(row.current.file_id) ?? ""}{row.current.issue_date ? ` · ${day(row.current.issue_date, locale)}` : ""}{row.current.transmittal_ref ? ` · ${row.current.transmittal_ref}` : ""}</small>
             </div>
             <div className="document-current-actions">
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(String(caught?.message ?? caught)))}><Eye size={14} /> {text("Open", "Openen")}</button>
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(String(caught?.message ?? caught)))}><Download size={14} /> {text("Download", "Downloaden")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(userFacingError(caught, text)))}><Eye size={14} /> {text("Open", "Openen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(userFacingError(caught, text)))}><Download size={14} /> {text("Download", "Downloaden")}</button>
             </div>
           </div>
         ) : null}
@@ -530,7 +542,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               <small>{fileNames.get(row.pending.file_id) ?? ""}{row.pending.issue_date ? ` · ${day(row.pending.issue_date, locale)}` : ""}{row.pending.transmittal_ref ? ` · ${row.pending.transmittal_ref}` : ""}</small>
             </div>
             <div className="document-current-actions">
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.pending!.file_id, fileNames.get(row.pending!.file_id) ?? "document").catch((caught) => setError(String(caught?.message ?? caught)))}><Eye size={14} /> {text("Open", "Openen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.pending!.file_id, fileNames.get(row.pending!.file_id) ?? "document").catch((caught) => setError(userFacingError(caught, text)))}><Eye size={14} /> {text("Open", "Openen")}</button>
             </div>
           </div>
         ) : null}
@@ -613,7 +625,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
         {mode === "status" ? (
           <div className="portal-response-form">
             <label className="form-field"><span>{text("New status for revision", "Nieuwe status voor revisie")} {reviewTarget?.revision}</span>
-              <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>{reviewChoices.map((id) => <option key={id} value={id}>{statusMeta(id)[language]}</option>)}</select>
+              <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}><option value="">{text("Choose…", "Kies…")}</option>{reviewChoices.map((id) => <option key={id} value={id}>{statusMeta(id)[language]}</option>)}</select>
             </label>
             <label className="form-field"><span>{statusesNeedingReason.includes(newStatus) ? text("Reason (required)", "Reden (verplicht)") : text("Review comment", "Opmerking beoordeling")}</span><textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
             <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void setStatus()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save status", "Status opslaan")}</button></div>
@@ -641,7 +653,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
                     <td><StatusBadge status={item.review_status} language={language} />{item.superseded_by ? <small className="portal-cell-meta">{text("by", "door")} {row.history.find((other) => other.id === item.superseded_by)?.revision ?? ""}</small> : null}</td>
                     <td>{day(item.uploaded_at, locale)}<small className="portal-cell-meta">{names.get(item.uploaded_by) ?? ""}</small></td>
                     <td>{item.reviewed_at ? <>{day(item.reviewed_at, locale)}<small className="portal-cell-meta">{names.get(item.reviewed_by ?? "") ?? ""}{item.review_comment ? ` · ${item.review_comment}` : ""}</small></> : "–"}</td>
-                    <td><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, item.file_id, fileNames.get(item.file_id) ?? `revision-${item.revision}`).catch((caught) => setError(String(caught?.message ?? caught)))}><Download size={14} /> <span className="sr-only">{text("Download revision", "Revisie downloaden")} {item.revision}</span></button></td>
+                    <td><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, item.file_id, fileNames.get(item.file_id) ?? `revision-${item.revision}`).catch((caught) => setError(userFacingError(caught, text)))}><Download size={14} /> <span className="sr-only">{text("Download revision", "Revisie downloaden")} {item.revision}</span></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -732,7 +744,7 @@ export function DocumentSettings({ client, projectId, configuration }: {
       setMessage(text("Document settings saved.", "Documentinstellingen opgeslagen."));
       void queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusy(false);
     }

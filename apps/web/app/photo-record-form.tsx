@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Images, Loader2, Save, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import type { DrawingLocation } from "@/app/drawing-location-picker";
 import { AttachmentButtons } from "@/app/forms/attachment-buttons";
@@ -17,18 +17,22 @@ import { LocationPicker } from "@/app/location-picker";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
 import { readPhotoCaptureTime } from "@/lib/images/exif-direction.mjs";
-import { photoAccept } from "@/lib/images/normalize-image";
+import { photoAccept, photoRefusalMessage, prepareCameraPhotos, untouchedSourceOf } from "@/lib/images/normalize-image";
 import { useLanguage } from "@/lib/i18n";
-import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
-import { prepareEvidencePhoto, queueOfflineUpload } from "@/lib/offline/upload-queue";
+import { clearFormDraft } from "@/lib/offline/form-drafts";
+import { fingerprintOriginal, listOfflineUploads, prepareEvidencePhoto, queueOfflineUpload } from "@/lib/offline/upload-queue";
+import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import type { FileRecord, LocationNode } from "@/lib/supabase/operations";
 
-type PhotoDraft = { title: string; caption: string; spec: SpecValues; takenAt: string; drawing: DrawingLocation | null; buildingIds: string[]; nodeId: string; files: File[] };
-type QueuedPhoto = { file: File; url: string; capturedAt: string | null };
-
-/** START HERE row 30: photos are images; at most 20 MB per file (or less when the project says so). */
-const imageTypes = /^image\/(jpeg|png|webp|gif|heic|heif|avif)$/i;
-const imageNames = /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i;
+/** `untouched`: the HEIC/GIF/AVIF bytes when `file` is the JPEG made from them. */
+type DraftPhoto = { file: File; untouched?: File; capturedAt: string | null };
+type QueuedPhoto = DraftPhoto & { url: string };
+type PhotoDraft = {
+  title: string; caption: string; spec: SpecValues; takenAt: string; takenAtTouched?: boolean; drawing: DrawingLocation | null; buildingIds: string[]; nodeId: string;
+  photos?: DraftPhoto[];
+  /** Drafts written before the capture time was kept with each photo. */
+  files?: File[];
+};
 
 const localInput = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", "T");
 const fromLocalInput = (value: string) => new Date(`${value}:00-03:00`).toISOString();
@@ -40,8 +44,15 @@ const fromLocalInput = (value: string) => new Date(`${value}:00-03:00`).toISOStr
  * 3 Location (the shared Location block) and 4 Sign-off (the taker confirms with their account; final on save, no
  * reviewer). Each photo becomes its own PH record (<PROJECT>-PH-<YYYY>-<NNNN>, numbered by the database) with the
  * original file kept. The photo library stays one tap away for browsing, 360° and the other media functions.
+ *
+ * A saved or discarded form is replaced by a new one, so the next photos start empty with an autosave of their own.
  */
-export function PhotoRecordForm({
+export function PhotoRecordForm(props: Omit<ComponentProps<typeof PhotoRecordSheet>, "startNew">) {
+  const [round, setRound] = useState(0);
+  return <PhotoRecordSheet key={round} {...props} startNew={() => setRound((current) => current + 1)} />;
+}
+
+function PhotoRecordSheet({
   client,
   projectId,
   organizationId,
@@ -58,6 +69,7 @@ export function PhotoRecordForm({
   syncNow,
   close,
   openLibrary,
+  startNew,
 }: {
   client: SupabaseClient;
   projectId: string;
@@ -76,6 +88,7 @@ export function PhotoRecordForm({
   syncNow: () => Promise<unknown>;
   close: () => void;
   openLibrary: () => void;
+  startNew: () => void;
 }) {
   const { text, language } = useLanguage();
   const draftKey = `photo-record:${projectId}`;
@@ -92,38 +105,39 @@ export function PhotoRecordForm({
   const [nodeId, setNodeId] = useState("");
   /** Mockup 01: the maker signs by hand ("Taken by · Sign now"); the signature is kept with every photo record. */
   const [signature, setSignature] = useState<HandwrittenSignature | null>(null);
-  const [draftState, setDraftState] = useState<"" | "restored" | "saved">("");
-  const restored = useRef(false);
+  const [restored, setRestored] = useState(false);
+  /** Photos already in the device queue: a second tap on Save after a failure does not file them again. */
+  const queuedFiles = useRef(new Map<File, string>());
   const buildingId = buildingIds[0] ?? defaultBuildingId;
   const limitMb = Math.min(20, maxFileSizeMb || 20);
 
-  // A draft (fields and the photos themselves) comes back when the form opens again on this device.
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    void loadFormDraft<PhotoDraft>(draftKey).then((draft) => {
-      if (!draft?.value) return;
-      const value = draft.value;
-      setTitle(value.title); setCaption(value.caption); setSpec(value.spec ?? {}); setTakenAt(value.takenAt); setTakenAtTouched(true);
-      setDrawing(value.drawing); setBuildingIds(value.buildingIds?.length ? value.buildingIds : buildingIds); setNodeId(value.nodeId ?? "");
-      setPhotos((value.files ?? []).map((file) => ({ file, url: URL.createObjectURL(file), capturedAt: null })));
-      setDraftState("restored");
-    });
-    // The draft is read once, when the form opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey]);
+  // The fields and the photos themselves are kept on this device while the form is filled in, and come back when it opens again.
+  const autosave = useFormAutosave<PhotoDraft>({
+    id: draftKey,
+    value: { title, caption, spec, takenAt, takenAtTouched, drawing, buildingIds, nodeId, photos: photos.map(({ file, untouched, capturedAt }) => ({ file, untouched, capturedAt })) },
+    restore: (value) => {
+      const saved = value.photos ?? (value.files ?? []).map((file) => ({ file, capturedAt: null }));
+      setTitle(value.title); setCaption(value.caption); setSpec(value.spec ?? {}); setTakenAt(value.takenAt); setTakenAtTouched(value.takenAtTouched ?? true);
+      setDrawing(value.drawing); if (value.buildingIds?.length) setBuildingIds(value.buildingIds); setNodeId(value.nodeId ?? "");
+      setPhotos(saved.map((photo) => ({ ...photo, url: URL.createObjectURL(photo.file) })));
+      setRestored(true);
+    },
+  });
+  const finish = async () => {
+    autosave.clear();
+    // The next form reads the draft when it opens, so this one has to be gone first.
+    await clearFormDraft(draftKey);
+    startNew();
+  };
   useEffect(() => () => { for (const photo of photos) URL.revokeObjectURL(photo.url); }, [photos]);
 
   const addFiles = async (list: FileList) => {
-    const accepted: QueuedPhoto[] = [];
-    const refused: string[] = [];
-    for (const file of Array.from(list)) {
-      if (!imageTypes.test(file.type) && !imageNames.test(file.name)) { refused.push(text(`${file.name}: not a photo`, `${file.name}: geen foto`)); continue; }
-      if (file.size > limitMb * 1024 * 1024) { refused.push(text(`${file.name}: larger than ${limitMb} MB`, `${file.name}: groter dan ${limitMb} MB`)); continue; }
-      if (!file.size) { refused.push(text(`${file.name}: the file is empty`, `${file.name}: het bestand is leeg`)); continue; }
-      accepted.push({ file, url: URL.createObjectURL(file), capturedAt: await readPhotoCaptureTime(file) });
-    }
-    setFileError(refused.join(" · "));
+    const { photos: usable, refused } = await prepareCameraPhotos(list, limitMb * 1024 * 1024);
+    const accepted: QueuedPhoto[] = await Promise.all(usable.map(async (file) => {
+      const untouched = untouchedSourceOf(file);
+      return { file, untouched, url: URL.createObjectURL(file), capturedAt: await readPhotoCaptureTime(untouched ?? file) };
+    }));
+    setFileError(photoRefusalMessage(refused, text, limitMb));
     if (!accepted.length) return;
     setPhotos((current) => [...current, ...accepted]);
     // Row 10: the photo date/time is the capture time from the photo (EXIF), else now; a correction by hand is kept.
@@ -153,15 +167,12 @@ export function PhotoRecordForm({
     signature ? "" : text("Sign-off", "Ondertekening"),
   ].filter(Boolean);
 
-  const saveDraft = async () => {
-    await saveFormDraft<PhotoDraft>(draftKey, { title, caption, spec, takenAt, drawing, buildingIds, nodeId, files: photos.map((photo) => photo.file) });
-    setDraftState("saved");
-  };
-
-  const relatedLink = (): { recordType: "inspection" | "hse" | "register_entry"; recordId: string } | null => {
+  const relatedLink = (): { recordType: "finding" | "inspection" | "hse" | "register_entry"; recordId: string } | null => {
     const ref = String(spec.related_record_ref ?? "");
     const [kind, id] = ref.split(":");
     if (!id) return null;
+    // An NCR is a finding of its own type.
+    if (kind === "finding" || kind === "ncr") return { recordType: "finding", recordId: id };
     if (kind === "inspection") return { recordType: "inspection", recordId: id };
     if (kind === "hse") return { recordType: "hse", recordId: id };
     if (kind === "register") return { recordType: "register_entry", recordId: id };
@@ -173,10 +184,12 @@ export function PhotoRecordForm({
     const stored = cleanSpecValues("photo", spec);
     const link = relatedLink();
     const signedAt = new Date().toISOString();
+    let keptOnDevice = false;
     const okay = await run(async () => {
       for (const photo of photos) {
+        if (queuedFiles.current.has(photo.file)) continue;
         const prepared = prepareEvidencePhoto(photo.file);
-        await queueOfflineUpload({
+        const queued = await queueOfflineUpload({
           projectId,
           buildingId,
           reportId,
@@ -192,10 +205,11 @@ export function PhotoRecordForm({
           locationNodeId: nodeId || null,
           // Row 10: each photo keeps its own EXIF capture time; the form's (corrected) time is used when it has none.
           capturedAt: photo.capturedAt && !takenAtTouched ? photo.capturedAt : takenAt,
-          originalSize: photo.file.size,
+          originalSize: (photo.untouched ?? photo.file).size,
           queuedSize: prepared.blob.size,
           compressed: prepared.compressed,
-          sourcePhoto: photo.file,
+          original: await fingerprintOriginal(photo.untouched ?? photo.file),
+          sourcePhoto: photo.untouched,
           spec: {
             ...stored,
             // PHOTO-LOG-SUPERVISION: the taker signs by hand and confirms; final on save, no reviewer.
@@ -211,13 +225,19 @@ export function PhotoRecordForm({
           drawingPin: drawing ? { fileId: drawing.fileId, pageNumber: drawing.pageNumber, xRatio: drawing.xRatio, yRatio: drawing.yRatio, ...(drawing.area?.length ? { area: drawing.area } : {}) } : null,
           recordLink: link ? { organizationId, ...link, relationship: "evidence" } : null,
         });
+        queuedFiles.current.set(photo.file, queued.id);
       }
-      if (typeof navigator === "undefined" || navigator.onLine) await syncNow();
-    }, text(`${photos.length} photo(s) saved as photo records.`, `${photos.length} foto('s) opgeslagen als fotoregistraties.`));
-    if (okay) {
-      await clearFormDraft(draftKey);
-      setPhotos([]); setTitle(""); setCaption(""); setSpec({}); setDrawing(null); setSignature(null); setTakenAtTouched(false); setTakenAt(new Date().toISOString()); setDraftState("");
-    }
+      // The photos are in the device queue from here on. A send that does not go through leaves them there;
+      // it must not keep the form filled, because saving again filed the same photos a second time.
+      if (navigator.onLine) await syncNow().catch(() => undefined);
+      const queuedIds = [...queuedFiles.current.values()];
+      keptOnDevice = (await listOfflineUploads(projectId).catch(() => [])).some((item) => queuedIds.includes(item.id));
+    }, () => !keptOnDevice
+      ? text(`${photos.length} photo(s) saved as photo records.`, `${photos.length} foto('s) opgeslagen als fotoregistraties.`)
+      : navigator.onLine
+        ? text("Not uploaded yet. The photos are kept on this device and are sent again later.", "Nog niet geüpload. De foto's blijven op dit apparaat en worden later opnieuw verstuurd.")
+        : text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent."));
+    if (okay) await finish();
   };
 
   return (
@@ -228,7 +248,7 @@ export function PhotoRecordForm({
       className="wide sectioned-record-form photo-record-form"
       headerAside={(
         <>
-          {draftState === "restored" ? <span className="daily-log-draft" role="status">{text("Draft restored", "Concept hersteld")}</span> : null}
+          {restored ? <span className="daily-log-draft" role="status">{text("Draft restored", "Concept hersteld")}</span> : null}
           <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openLibrary}><Images size={15} /> {text("Photo library", "Fotobibliotheek")}</button>
         </>
       )}
@@ -326,10 +346,10 @@ export function PhotoRecordForm({
             {stillNeeded.length
               ? text(`${stillNeeded.length} required left: ${stillNeeded.join(" · ")}`, `${stillNeeded.length} verplicht over: ${stillNeeded.join(" · ")}`)
               : text("Ready to save", "Klaar om op te slaan")}
-            {draftState === "saved" ? ` · ${text("draft saved on this device", "concept op dit apparaat bewaard")}` : ""}
+            {autosave.status === "saved" ? ` · ${text("draft saved on this device", "concept op dit apparaat bewaard")}` : ""}
           </span>
           <button className="ui-button ui-button--quiet ui-button--lg" type="button" disabled={busy} onClick={close}><X size={15} /> {text("Cancel", "Annuleren")}</button>
-          <button className="ui-button ui-button--secondary ui-button--lg" type="button" disabled={busy} onClick={() => void saveDraft()}><Save size={15} /> {text("Save draft", "Concept opslaan")}</button>
+          <button className="ui-button ui-button--secondary ui-button--lg" type="button" disabled={busy} onClick={autosave.saveNow}><Save size={15} /> {text("Save draft", "Concept opslaan")}</button>
           <button className="ui-button ui-button--primary ui-button--lg" type="button" disabled={busy || stillNeeded.length > 0} onClick={() => void save()}>
             {busy ? <Loader2 className="spin" size={15} /> : <Save size={15} />} {text("Save photos", "Foto's opslaan")}
           </button>

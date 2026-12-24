@@ -39,6 +39,8 @@ export function useFormAutosave<Value>({
   const valueRef = useRef(value);
   /** A change is waiting for its debounce; leaving the form must not lose it. */
   const pending = useRef(false);
+  /** Somebody typed or tapped since the form opened. Until then a change is the form filling in its own defaults. */
+  const touched = useRef(false);
 
   // The latest callbacks and value, readable from timers and page events.
   useEffect(() => {
@@ -51,6 +53,7 @@ export function useFormAutosave<Value>({
     if (!enabled) return;
     baseline.current = null;
     finished.current = false;
+    touched.current = false;
     let cancelled = false;
     void loadFormDraft<Value>(id).then((draft) => {
       if (cancelled) return;
@@ -74,7 +77,7 @@ export function useFormAutosave<Value>({
   const serialised = enabled && readyId === id ? safeStringify(value) : null;
   useEffect(() => {
     if (serialised === null || finished.current) return;
-    if (baseline.current === null) { baseline.current = serialised; return; }
+    if (baseline.current === null || !touched.current) { baseline.current = serialised; return; }
     if (serialised === baseline.current) return;
     setStatus("saving");
     pending.current = true;
@@ -88,6 +91,15 @@ export function useFormAutosave<Value>({
     }, delay);
     return () => window.clearTimeout(timer);
   }, [delay, id, serialised]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const touch = () => { touched.current = true; };
+    // Capture: the tap on "Start over" is seen before its own handler resets this.
+    const events = ["pointerdown", "keydown", "click", "input", "change"];
+    events.forEach((name) => document.addEventListener(name, touch, true));
+    return () => events.forEach((name) => document.removeEventListener(name, touch, true));
+  }, [enabled]);
 
   // Switching to another tab or leaving the page flushes a change that is still waiting.
   useEffect(() => {
@@ -116,6 +128,16 @@ export function useFormAutosave<Value>({
     setSavedAt(null);
   }, [id]);
 
+  /** "Start over": the draft goes, the form stays open and what is typed next is a new draft. The caller empties the form. */
+  const discard = useCallback(() => {
+    pending.current = false;
+    touched.current = false;
+    baseline.current = null;
+    void clearFormDraft(id);
+    setStatus("idle");
+    setSavedAt(null);
+  }, [id]);
+
   /** "Save draft" (mockups 01-15): write what is on the form now instead of after the pause. */
   const saveNow = useCallback(() => {
     if (finished.current) return;
@@ -128,7 +150,7 @@ export function useFormAutosave<Value>({
     });
   }, [id]);
 
-  return { status, savedAt, clear, saveNow };
+  return { status, savedAt, clear, discard, saveNow };
 }
 
 function safeStringify(value: unknown) {

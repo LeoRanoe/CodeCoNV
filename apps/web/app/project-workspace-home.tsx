@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  AlertTriangle,
+  MapPinned,
   ArrowRight,
   CalendarClock,
   Calculator,
@@ -9,7 +9,6 @@ import {
   Filter,
   Hash,
   Search,
-  type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
@@ -19,7 +18,8 @@ import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
 import type { SpecFacets } from "@/lib/forms/spec-facets";
 import type { BuildingOption } from "@/app/building-picker";
 import { codeText } from "@/lib/status-labels";
-import { formIcons } from "@/app/forms/form-icons";
+import type { FormIconKey } from "@/app/forms/form-icons";
+import { ModuleIcon } from "@/app/forms/module-icon";
 
 type WorkspaceDestination = "inspections" | "findings" | "ncr" | "hse" | "daily" | "documents" | "registers" | "visual" | "drawings" | "tools" | "files" | "assets";
 
@@ -78,7 +78,7 @@ type ProjectWorkspaceHomeProps = {
 type WorkspaceTile = {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: FormIconKey;
   count?: number;
   module?: string;
   action: () => void;
@@ -112,7 +112,7 @@ export function ProjectWorkspaceHome({
       // for. It opens the photo library instead: the photos that are already there, with
       // taking one, uploading one and a 360° upload as the choices on top of them.
       label: text("Photos", "Foto's"),
-      icon: formIcons.photos,
+      icon: "photos",
       count: counts.photos,
       module: "visual_evidence",
       action: openPhotoLibrary,
@@ -120,7 +120,7 @@ export function ProjectWorkspaceHome({
     {
       id: "works-ongoing",
       label: text("Works ongoing", "Werkzaamheden gaande"),
-      icon: formIcons.works_ongoing,
+      icon: "works_ongoing",
       count: counts.worksOngoing,
       // The Works Ongoing sheet of the specification workbook: one record per activity.
       action: () => openTask("registers", false, { registerType: "works_ongoing" }),
@@ -128,14 +128,14 @@ export function ProjectWorkspaceHome({
     {
       id: "works-completed",
       label: text("Works completed", "Werkzaamheden afgerond"),
-      icon: formIcons.works_completed,
+      icon: "works_completed",
       count: counts.worksCompleted,
       action: () => openTask("registers", false, { registerType: "works_completed" }),
     },
     {
       id: "workforce",
       label: text("Workforce", "Workforce"),
-      icon: formIcons.workforce,
+      icon: "workforce",
       count: counts.workforceDays,
       // §4.3 of the product plan: the workforce register, not the day's work list.
       action: openWorkforce,
@@ -145,14 +145,14 @@ export function ProjectWorkspaceHome({
          separate formal report for schedule changes that need evidence and sign-off. */
       id: "delay-report",
       label: text("Project Delay Report (PDR)", "Vertragingsrapport (PDR)"),
-      icon: formIcons.delay_report,
+      icon: "delay_report",
       count: counts.delayReports,
       action: () => openTask("registers", false, { registerType: "delay_report" }),
     },
     {
       id: "issues",
       label: text("Issues", "Issues"),
-      icon: formIcons.issue,
+      icon: "issue",
       count: counts.issues,
       module: "quality",
       action: () => openFinding("issue", false),
@@ -160,7 +160,7 @@ export function ProjectWorkspaceHome({
     {
       id: "hse",
       label: "HSE",
-      icon: formIcons.hse,
+      icon: "hse",
       count: counts.hse,
       module: "hse",
       action: () => openTask("hse", false, { hseEventType: "observation" }),
@@ -168,14 +168,14 @@ export function ProjectWorkspaceHome({
     {
       id: "materials-delivery",
       label: text("Materials delivery", "Materiaallevering"),
-      icon: formIcons.delivery,
+      icon: "delivery",
       count: counts.deliveries,
       action: () => openTask("registers", false, { registerType: "delivery" }),
     },
     {
       id: "inspections",
       label: text("Inspections", "Inspecties"),
-      icon: formIcons.inspection,
+      icon: "inspection",
       count: counts.inspections,
       module: "inspections",
       action: () => openTask("inspections", false),
@@ -183,21 +183,21 @@ export function ProjectWorkspaceHome({
     {
       id: "technical-instructions",
       label: text("Technical instructions", "Technische instructies"),
-      icon: formIcons.technical_instruction,
+      icon: "technical_instruction",
       count: counts.technicalInstructions,
       action: () => openTask("registers", false, { registerType: "technical_instruction" }),
     },
     {
       id: "change-order",
       label: text("Change order (CO)", "Change order (CO)"),
-      icon: formIcons.change_order,
+      icon: "change_order",
       count: counts.changeOrders,
       action: () => openTask("registers", false, { registerType: "change_order" }),
     },
     {
       id: "ncr",
       label: "NCR",
-      icon: formIcons.ncr,
+      icon: "ncr",
       count: counts.ncr,
       module: "quality",
       action: () => openFinding("ncr", false),
@@ -208,14 +208,14 @@ export function ProjectWorkspaceHome({
          already keeps. It moved to the supporting tools, below the grid. */
       id: "lessons-learned",
       label: text("Lessons Learned (LL)", "Geleerde lessen (LL)"),
-      icon: formIcons.lessons_learned,
+      icon: "lessons_learned",
       count: counts.lessons,
       action: () => openTask("registers", false, { registerType: "lessons_learned" }),
     },
     {
       id: "hse-incident",
       label: text("HSE incident", "HSE-incident"),
-      icon: formIcons.hse_incident,
+      icon: "hse_incident",
       count: counts.hseIncidents,
       module: "hse",
       action: () => openTask("hse", false, { hseEventType: "incident" }),
@@ -223,7 +223,7 @@ export function ProjectWorkspaceHome({
     {
       id: "agreements-made",
       label: text("Agreements Made", "Gemaakte afspraken"),
-      icon: formIcons.agreement,
+      icon: "agreement",
       count: counts.agreements,
       action: () => openTask("registers", false, { registerType: "agreement" }),
     },
@@ -342,11 +342,10 @@ export function ProjectWorkspaceHome({
 
       <div className="workspace-launcher-grid client-workspace-grid">
         {visibleTiles.map((tile) => {
-          const Icon = tile.icon;
           return (
             <button className="workspace-launcher-tile ui-list-row" type="button" onClick={tile.action} data-workspace-destination={tile.id} key={tile.id}>
-              <span className="workspace-launcher-icon"><Icon size={23} /></span>
-              {typeof tile.count === "number" ? <span className="workspace-launcher-count" aria-hidden="true">{tile.count}</span> : null}
+              <span className="workspace-launcher-icon"><ModuleIcon name={tile.icon} /></span>
+              {typeof tile.count === "number" ? <span className={`workspace-launcher-count${tile.count ? "" : " is-zero"}`} aria-hidden="true">{tile.count}</span> : null}
               <strong>{tile.label}</strong>
               <ArrowRight className="workspace-launcher-arrow" size={15} />
             </button>
@@ -360,7 +359,7 @@ export function ProjectWorkspaceHome({
         <span><Clock3 size={15} /> {text("Supporting tools", "Ondersteunende tools")}</span>
         {/* Rapid Verify and Project Documents are main menus (Word section 2) and the files of the project are in
             Project Documents and Records & Photos: they are not repeated here (OPUS-F06). */}
-        <button type="button" onClick={() => openTask("drawings", false)}><AlertTriangle size={15} /> {text("Drawings & pins", "Tekeningen & pins")}</button>
+        <button type="button" onClick={() => openTask("drawings", false)}><MapPinned size={15} /> {text("Drawings & pins", "Tekeningen & pins")}</button>
         {/* The calculator and the notepad of the field tools had no way in from here. */}
         <button type="button" onClick={() => openTask("tools", false)}><Calculator size={15} /> {text("Calculator & notes", "Rekenmachine & notities")}</button>
         {/* Deadlines lost their tile, not their way in: the action centre still opens

@@ -69,7 +69,7 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
   // A file that is not a photo is refused with its reason.
   const fileInput = form.locator("[data-spec-field='photo_upload'] input[type='file']:not([capture])");
   await fileInput.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") });
-  await expect(form.getByRole("alert")).toContainText("notes.txt: not a photo");
+  await expect(form.getByRole("alert")).toContainText("notes.txt: choose a JPEG, PNG");
 
   // One photo, then the draft (with the photo) survives a reload.
   await fileInput.setInputFiles(photo!);

@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import {
   clearOfflineCopy,
@@ -23,8 +25,8 @@ import {
   type OfflineSyncProgress,
   type OfflineSyncSummary,
 } from "@/lib/offline/full-sync";
-import { listOfflineRecords, syncOfflineRecords, type OfflineRecord } from "@/lib/offline/record-queue";
-import { listOfflineUploads, syncOfflineUploads, type OfflineUpload } from "@/lib/offline/upload-queue";
+import { listOfflineRecords, removeOfflineRecord, syncOfflineRecords, type OfflineRecord } from "@/lib/offline/record-queue";
+import { listOfflineUploads, removeOfflineUpload, syncOfflineUploads, type OfflineUpload } from "@/lib/offline/upload-queue";
 
 function humanSize(bytes: number) {
   if (!bytes) return "0 MB";
@@ -53,6 +55,7 @@ export function OfflineManagerModal({
   close: () => void;
 }) {
   const { locale, text } = useLanguage();
+  const queryClient = useQueryClient();
   useBackToClose(true, close);
   const [summary, setSummary] = useState<OfflineSyncSummary | null>(null);
   const [usage, setUsage] = useState({ files: 0, snapshots: 0, bytes: 0, quotaBytes: 0, usedBytes: 0 });
@@ -89,10 +92,18 @@ export function OfflineManagerModal({
     try {
       const records = await syncOfflineRecords(client, projectId);
       const uploads = await syncOfflineUploads(client, projectId, { force: true });
-      setNotice(text(
+      const sent = text(
         `${records.synced} record(s) and ${uploads.synced} file(s) sent.`,
         `${records.synced} registratie(s) en ${uploads.synced} bestand(en) verstuurd.`,
-      ));
+      );
+      // The queues are the answer: a run that was cut off counts nothing as failed.
+      const waiting = (await listOfflineRecords(projectId)).length + (await listOfflineUploads(projectId)).length;
+      if (waiting) {
+        setError(`${sent} ${text(
+          `${waiting} not sent. What is waiting stays safely on this device.`,
+          `${waiting} niet verstuurd. Wat wacht blijft veilig op dit apparaat.`,
+        )}`);
+      } else setNotice(sent);
     } catch {
       setError(text(
         "Not everything could be sent. What is waiting stays safely on this device.",
@@ -102,6 +113,26 @@ export function OfflineManagerModal({
       setSendingQueue(false);
       await refresh();
     }
+  };
+
+  /** A record the server keeps refusing would wait forever. Its photos cannot be sent without it, so they go too. */
+  const removeRecord = async (record: OfflineRecord) => {
+    const photos = waitingUploads.filter((upload) => upload.recordLink?.recordId === record.id || upload.findingGroup?.pendingRecordId === record.id);
+    const title = record.preview.title || text("Field record", "Veldregistratie");
+    if (!window.confirm(text(
+      `Remove "${title}"${photos.length ? ` and its ${photos.length} photo(s)` : ""} from this device? It has not been sent and cannot be restored.`,
+      `"${title}"${photos.length ? ` en de ${photos.length} bijbehorende foto('s)` : ""} van dit apparaat verwijderen? De registratie is niet verstuurd en kan niet worden hersteld.`,
+    ))) return;
+    setError("");
+    setNotice("");
+    try {
+      for (const photo of photos) await removeOfflineUpload(photo.id);
+      await removeOfflineRecord(record.id);
+    } catch {
+      setError(text("The record could not be removed. Try again.", "De registratie kon niet worden verwijderd. Probeer het opnieuw."));
+    }
+    void queryClient.invalidateQueries({ queryKey: ["offline-records"] });
+    await refresh();
   };
 
   /** Says "removed" only after the device storage really is empty. */
@@ -246,7 +277,8 @@ export function OfflineManagerModal({
                 {waitingRecords.map((record) => (
                   <li key={record.id}>
                     <b>{record.preview.title || text("Field record", "Veldregistratie")}</b>
-                    <small>{record.lastError ?? text("waiting to be sent", "wacht op verzending")}</small>
+                    <small>{record.lastError ? userFacingError(new Error(record.lastError), text) : text("waiting to be sent", "wacht op verzending")}</small>
+                    {record.lastError ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" disabled={sendingQueue} onClick={() => void removeRecord(record)} aria-label={`${text("Remove", "Verwijderen")}: ${record.preview.title || text("Field record", "Veldregistratie")}`}><Trash2 size={14} /> {text("Remove", "Verwijderen")}</button> : null}
                   </li>
                 ))}
               </ul>

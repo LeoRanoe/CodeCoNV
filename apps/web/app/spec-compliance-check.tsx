@@ -4,14 +4,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/app/load-error";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { ComplianceDocumentPane } from "@/app/compliance-document-pane";
-import { indexFile } from "@/app/rapid-verify-workspace";
+import { indexFile, loadFileRevisions } from "@/app/rapid-verify-workspace";
 import { useLanguage } from "@/lib/i18n";
 import { loadProjectFileBlob } from "@/lib/storage/gateway";
 import { proposeComplianceRows } from "@/lib/verification/compliance-assistant.mjs";
 import { complianceRowResults, complianceVerdict, flagSupersededChecks } from "@/lib/verification/spec-compliance.mjs";
 import { createFinding, type FileRecord } from "@/lib/supabase/operations";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type ComplianceRow = { parameter: string; required: string; submitted: string; result: "complies" | "does_not_comply" | "not_stated" | "not_applicable"; comment: string; page: string; /** Stored with each row: the source, its status at signing and the clause. */ source?: string; source_status?: string; reference?: string };
 
@@ -88,6 +90,9 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const [comments, setComments] = useState("");
   const [signature, setSignature] = useState<HandwrittenSignature | null>(null);
   const [checks, setChecks] = useState<StoredCheck[]>([]);
+  const [checksFailed, setChecksFailed] = useState(false);
+  /** One key per filled-in form: a second tap or a retry after a lost answer stores the check once. */
+  const [saveKey, setSaveKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<StoredCheck | null>(null);
@@ -106,22 +111,23 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   }, [client, projectId]);
   const load = useCallback(async () => {
     const result = await fetchChecks();
+    setChecksFailed(Boolean(result.error));
     if (!result.error) setChecks((result.data ?? []) as StoredCheck[]);
   }, [fetchChecks]);
   useEffect(() => {
     let alive = true;
-    void fetchChecks().then((result) => { if (alive && !result.error) setChecks((result.data ?? []) as StoredCheck[]); });
+    void fetchChecks().then((result) => {
+      if (!alive) return;
+      setChecksFailed(Boolean(result.error));
+      if (!result.error) setChecks((result.data ?? []) as StoredCheck[]);
+    });
     return () => { alive = false; };
   }, [fetchChecks]);
 
   /** The revision letter of every registered file, so a stored check names the revision that was really used. Read afresh on open and on focus: a revision may be approved meanwhile. */
   const revisionQuery = useQuery({
     queryKey: ["compliance-revisions", projectId, projectFiles.length],
-    queryFn: async () => {
-      const result = await client.from("project_document_revisions").select("file_id,revision,superseded_at").eq("project_id", projectId).limit(10000);
-      if (result.error) throw result.error;
-      return new Map(((result.data ?? []) as Array<{ file_id: string; revision: string; superseded_at: string | null }>).map((row) => [row.file_id, { revision: row.revision, superseded: Boolean(row.superseded_at) }] as const));
-    },
+    queryFn: () => loadFileRevisions(client, projectId),
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
@@ -161,7 +167,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     setError("");
     const result = await client.rpc("save_spec_requirement_list", { p_project_id: projectId, p_material_group: materialGroup.trim(), p_rows: rows.map((row) => ({ parameter: row.parameter, required: row.required })) });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setRequirementList(result.data as RequirementList);
   };
   const boqItem = sourceKind === "boq" ? records.find((item) => item.kind === "boq" && item.id === boqId) : undefined;
@@ -227,11 +233,12 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       p_proposed_by_assistant: assisted,
       p_signed_by: signature.name,
       p_signature_image: signature.image,
-      p_idempotency_key: `spec-check:${crypto.randomUUID()}`,
+      p_idempotency_key: `spec-check:${saveKey}`,
     });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setSaved(result.data as StoredCheck);
+    setSaveKey(crypto.randomUUID());
     setRows([emptyRow()]);
     setComments("");
     setSignature(null);
@@ -263,7 +270,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       await load();
       setSaved(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -275,7 +282,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     setBusy(true); setError("");
     const result = await client.rpc("return_spec_check_submittal", { p_check_id: check.id, p_comment: reason });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setSaved(null);
     await load();
   };
@@ -284,7 +291,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     setBusy(true); setError("");
     const result = await client.rpc("resolve_spec_compliance_check", { p_check_id: check.id, p_note: (notes[check.id] ?? "").trim() });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setSaved(null);
     await load();
   };
@@ -325,6 +332,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   return (
     <section className="spec-compliance" aria-label={text("Spec compliance check", "Bestekcontrole")}>
       <p className="form-intro">{text("Compare a submittal with the bestek clause it must meet. One row per requirement; the overall result is signed and stored with both documents.", "Vergelijk een inzending met het bestekartikel waaraan ze moet voldoen. Eén rij per eis; het totaalresultaat wordt getekend en met beide documenten bewaard.")}</p>
+      {revisionQuery.isError ? <LoadError message={text("It could not be checked whether these documents have been superseded.", "Er kon niet worden gecontroleerd of deze documenten zijn vervangen.")} retry={() => void revisionQuery.refetch()} /> : null}
       {canVerify ? (
         <div className="spec-compliance-form">
           {documents.length ? null : <p className="form-hint" role="status">{text("No specification or submittal documents yet. Register them under Project Documents with a type other than Drawing, then choose them here.", "Nog geen bestekken of inzendingen. Registreer ze onder Projectdocumenten met een ander type dan Tekening en kies ze dan hier.")}</p>}
@@ -471,6 +479,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       ) : null}
 
       <h3>{text("Stored checks", "Bewaarde controles")}</h3>
+      {checksFailed ? <LoadError message={text("The stored checks could not be loaded.", "De bewaarde controles konden niet worden geladen.")} retry={() => void load()} /> : null}
       {flagged.length ? (
         <ul className="spec-compliance-list">
           {flagged.map(({ check, superseded }) => (
@@ -483,7 +492,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
             </li>
           ))}
         </ul>
-      ) : <small>{text("No checks recorded yet.", "Nog geen controles vastgelegd.")}</small>}
+      ) : checksFailed ? null : <small>{text("No checks recorded yet.", "Nog geen controles vastgelegd.")}</small>}
       <span hidden>{language}</span>
     </section>
   );

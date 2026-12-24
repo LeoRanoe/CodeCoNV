@@ -108,3 +108,10 @@ test("V5-10: a check that complies with comments leaves Actions once it is resol
   const failed = { ...open, id: "c2", overall_result: "does_not_comply", follow_up_kind: "returned" };
   assert.equal(complianceActionRows([failed]).length, 1);
 });
+
+test("an action due today is not overdue in the evening on site, when it is already tomorrow in UTC", () => {
+  const row = { due: "2026-12-23", waitingOn: "contractor" };
+  assert.equal(inView(row, "overdue", "2026-12-24T01:00:00Z"), false);
+  assert.equal(inView(row, "week", "2026-12-24T01:00:00Z"), true);
+  assert.equal(inView(row, "overdue", "2026-12-24T03:00:00Z"), true);
+});

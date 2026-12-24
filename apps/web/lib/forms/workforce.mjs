@@ -122,6 +122,20 @@ export function workforceDeviations({ total, expected = null, previous = null })
 }
 
 /**
+ * The stored lines that are no longer on the form: removed, or changed to another trade or contractor. The table
+ * has no delete, so saving sets them to 0. Only lines this form showed are compared; a line somebody else added stays.
+ *
+ * @param {Array<{ partyId: string, discipline: string }>} stored
+ * @param {Array<{ partyId: string, discipline: string }>} current
+ */
+export function removedWorkforceRows(stored, current) {
+  const keep = new Set((current ?? []).map((row) => `${row.partyId}:${row.discipline}`));
+  return (stored ?? [])
+    .filter((row) => row.partyId && row.discipline && !keep.has(`${row.partyId}:${row.discipline}`))
+    .map(({ partyId, discipline }) => ({ partyId, discipline }));
+}
+
+/**
  * A deviation has to be explained, which is what the client's own report asks for. This says
  * whether that explanation is still missing, so the screen can ask for it instead of letting
  * a bare number travel into the report.

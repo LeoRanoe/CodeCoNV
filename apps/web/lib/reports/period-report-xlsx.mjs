@@ -26,7 +26,8 @@ const label = (key) => key.replace(/_id$/, "").replace(/_/g, " ").replace(/^./, 
 export function periodReportSheets(snapshot, { language = "en" } = {}) {
   const names = new Map([...(snapshot.buildings ?? []), ...(snapshot.parties ?? [])].map((item) => [String(item.id), String(item.name ?? item.code ?? item.id)]));
   return sections.map((section) => {
-    const rows = Array.isArray(snapshot[section.key]) ? snapshot[section.key] : [];
+    // A workforce line at 0 was taken off the form.
+    const rows = (Array.isArray(snapshot[section.key]) ? snapshot[section.key] : []).filter((row) => section.key !== "attendance" || row?.headcount !== 0);
     const columns = section.columns.filter((column) => rows.some((row) => row?.[column] !== undefined && row?.[column] !== null && row?.[column] !== ""));
     const used = columns.length ? columns : section.columns.slice(0, 3);
     return {

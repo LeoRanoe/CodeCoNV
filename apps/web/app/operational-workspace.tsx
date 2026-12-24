@@ -84,7 +84,7 @@ import { loadSignoffHistory, recordSignoffAction, signoffHistoryEntries, type Si
 import { decideIssue, type IssueDecision } from "@/lib/forms/issue-decision";
 import { contractorResponses, groupReportLines, reportGroupingLabels, reportGroupings, reportRecordLines, snapshotLookup } from "@/lib/reports/report-structure.mjs";
 import { IssueDecisionDialog } from "@/app/forms/issue-decision-dialog";
-import { cleanSpecValues, isOtherOption, sensitiveKeys, sheetItemName, sheetLayouts, specFacts, specForms, specLinks, specMissing, traceableMaterial, workflowProfiles, type SpecFormKey, type SpecRow, type SpecValue, type SpecValues } from "@/lib/forms/spec-forms";
+import { cleanSpecValues, isOtherOption, projectNowLocal, sensitiveKeys, sheetItemName, sheetLayouts, specFacts, specForms, specLinks, specMissing, traceableMaterial, workflowProfiles, type SpecFormKey, type SpecRow, type SpecValue, type SpecValues } from "@/lib/forms/spec-forms";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { facetFilterActive, filterPeriodSnapshot, matchesSpecFacets, recordSpec, specFacets, type SpecFacetFilter } from "@/lib/forms/spec-facets";
 import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
@@ -128,7 +128,7 @@ import { anchorChecklistCodes } from "@/lib/checklists/anchor-library";
 import { recordAnchorId, useRecordFocus } from "@/lib/navigation/record-focus";
 import { buildRecordDirectory } from "@/lib/records/record-directory.mjs";
 import { signatureFromDetails } from "@/lib/signatures/handwritten-signature.mjs";
-import { isPendingRecordId, listOfflineRecords, saveRecordOnlineOrQueue, syncOfflineRecords } from "@/lib/offline/record-queue";
+import { isPendingRecordId, listOfflineRecords, removeOfflineRecord, saveRecordOnlineOrQueue, syncOfflineRecords } from "@/lib/offline/record-queue";
 import { pendingStatus, withPendingRecords } from "@/lib/offline/pending-records";
 import { downloadBoqCsvTemplate, parseBoqCsv, type BoqImportItem } from "@/lib/boq/csv";
 import {
@@ -175,7 +175,8 @@ import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
 import type { FormalReportSnapshot } from "@/lib/reports/daily-report-pdf";
 import type { PeriodReportOptions, PeriodReportSection, PeriodReportTopic } from "@/lib/reports/period-report-pdf";
 import type { ReportPhotoMode } from "@/lib/reports/report-photos";
-import { assignProjectAction, type InternalMember, type ProjectParty } from "@/lib/supabase/data";
+import { assignProjectAction, submitReportForReview, type InternalMember, type ProjectParty } from "@/lib/supabase/data";
+import { dayReportFixed } from "@/lib/forms/day-log-rules";
 import { isStorageGatewayConfigured, openProjectFile, uploadProjectFile } from "@/lib/storage/gateway";
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { createFileOriginResolver, filesForRecord, type FileOriginKind, type FileOriginResolver } from "@/lib/supabase/file-origins";
@@ -203,7 +204,9 @@ import {
   uploadChecklist,
   loadInspectionResponses,
   loadProjectOperations,
+  loadReportWorkflow,
   recordDistribution,
+  type ReportWorkflow,
   recordBoqProgress,
   recordFindingProgress,
   revokeExternalShareLink,
@@ -253,7 +256,7 @@ function RenderSlot<Input>({ render, input }: { render: (input: Input) => React.
 const projectLevelRegisterTypes = ["delivery", "lessons_learned", "agreement"];
 
 export type DailyFormRenderers = {
-  renderDayLog: (input: { focus?: DayLogFocus; today: DayLogToday; close: () => void; openModule: (module: "inspections" | "findings" | "ncr" | "hse") => void; openWorkforce: () => void }) => React.ReactNode;
+  renderDayLog: (input: { focus?: DayLogFocus; todayFor: (buildingId: string) => DayLogToday; close: () => void; openModule: (module: "inspections" | "findings" | "ncr" | "hse") => void; openWorkforce: () => void }) => React.ReactNode;
   renderWorkforce: (input: { close: () => void }) => React.ReactNode;
 };
 
@@ -653,12 +656,24 @@ const emptyHseIssueForm = {
 
 export type HseIssueForm = typeof emptyHseIssueForm;
 
+/** When a photo was made, from the file; the moment of saving when the file does not say. */
+const fileMoment = (file: File) => new Date(file.lastModified || Date.now()).toISOString();
+
+/** The banner stands above the module; after a refused save at the foot of a long form it would be off screen. */
+function showBanner(banner: HTMLElement | null) {
+  banner?.scrollIntoView({ block: "center" });
+}
+
 /** The deadline the severity implies, in the format the date and time field reads. */
 function recordDueDateTimeDefault(severity: string) {
   const due = new Date();
   due.setDate(due.getDate() + (recordSeverityDueDays[severity] ?? 7));
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}T${pad(due.getHours())}:${pad(due.getMinutes())}`;
+  return projectNowLocal(due);
+}
+
+/** A stored moment as the site's own date and time; "2026-12-31T02:59Z" is still 30 December there. */
+function siteLocal(value: string | null | undefined) {
+  return value ? projectNowLocal(new Date(value)) : "";
 }
 
 /** The same deadline for a register that keeps the day, not the minute. */
@@ -678,9 +693,8 @@ function recordLogLine(description: string, fallback: string) {
 }
 
 /**
- * "Save draft" on the client's screens: a record that is interrupted — by a call, by a
- * supervisor, by the phone locking — is not typed a second time. The draft stays on the
- * device, per screen and per project, until it is submitted or thrown away.
+ * "Save draft" writes the autosaved draft (useFormAutosave). Before that it parked the form in
+ * localStorage; a draft still parked there is offered back until it is used or thrown away.
  */
 type RecordDraftKind = "hse" | "issue";
 
@@ -713,16 +727,6 @@ function parseRecordDraft<Form extends { immediateActions: string[] }>(stored: s
   } catch {
     return null;
   }
-}
-
-function writeRecordDraft(kind: RecordDraftKind, projectId: string, form: unknown) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(recordDraftKey(kind, projectId), JSON.stringify(form));
-  } catch {
-    // A device with no room for a draft still has to be able to submit the record itself.
-  }
-  recordDraftListeners.forEach((listener) => listener());
 }
 
 function clearRecordDraft(kind: RecordDraftKind, projectId: string) {
@@ -772,7 +776,7 @@ function formatMonth(month: string, locale = "en-GB") {
 }
 
 function formatDate(value: string | null, locale = "en-GB") {
-  if (!value) return "No date";
+  if (!value) return locale.startsWith("nl") ? "Geen datum" : "No date";
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -974,7 +978,7 @@ export function OperationalWorkspace({
   focusRecordId?: string;
   clearFocusedRecord?: () => void;
 }) {
-  const { text } = useLanguage();
+  const { text, locale } = useLanguage();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["project-operations", projectId, reportId],
@@ -1048,19 +1052,22 @@ export function OperationalWorkspace({
     setError("");
     setNotice("");
     const queuedBefore = (await listOfflineRecords(projectId).catch(() => [])).length;
+    let reloading = false;
     try {
       await operation();
       // A successful save means there is a connection, so anything that had to wait
       // earlier goes now instead of on the next reconnect.
       if (typeof navigator === "undefined" || navigator.onLine) await syncOfflineRecords(client, projectId).catch(() => undefined);
-      await requestProjectNotificationDispatch(client, projectId).catch(() => false);
       // A registration that had to wait says so, instead of claiming it is central.
       const waiting = await listOfflineRecords(projectId).catch(() => []);
       setNoticeMode(mode);
       setNotice(waiting.length > queuedBefore
         ? text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.")
         : typeof success === "function" ? success() : success);
-      await refresh();
+      // The form hears at once that it is saved, so it can empty itself and drop its draft. Waiting for the new data first
+      // left the sent answers on the device for seconds, and a reload in that time offered them as a new record.
+      reloading = true;
+      void requestProjectNotificationDispatch(client, projectId).catch(() => false).then(refresh).catch(() => undefined).finally(() => setBusy(false));
       return true;
     } catch (caught) {
       // Offline the real cause is always the same one, and the generic database message
@@ -1071,7 +1078,8 @@ export function OperationalWorkspace({
       return false;
     } finally {
       saveInFlight.current = false;
-      setBusy(false);
+      // The buttons wait for the new data; until then the lists still show the old state.
+      if (!reloading) setBusy(false);
     }
   };
 
@@ -1101,9 +1109,9 @@ export function OperationalWorkspace({
       currentUserName={currentUserName}
       openRecord={(tab, recordId) => openProjectArea(tab as Parameters<typeof openProjectArea>[0], recordId)}
     >
-      {snapshot._offlineCached ? <div className="operation-alert warning"><HardDrive size={17} /><div><strong>{text("Offline project copy", "Offline projectkopie")}</strong><span>{text("Offline. Last synced data is available; formal changes wait for a connection.", "Offline. Laatst gesynchroniseerde gegevens zijn beschikbaar; formele wijzigingen wachten op verbinding.")} {snapshot._offlineSavedAt ? `${text("Saved", "Opgeslagen")} ${formatDate(snapshot._offlineSavedAt)}.` : ""}</span></div></div> : null}
-      {error ? <div className="operation-alert error"><AlertTriangle size={17} /> {error}</div> : null}
-      {notice && noticeMode === mode ? <div className="operation-alert success"><CheckCircle2 size={17} /> {notice}</div> : null}
+      {snapshot._offlineCached ? <div className="operation-alert warning"><HardDrive size={17} /><div><strong>{text("Offline project copy", "Offline projectkopie")}</strong><span>{text("Offline. Last synced data is available; formal changes wait for a connection.", "Offline. Laatst gesynchroniseerde gegevens zijn beschikbaar; formele wijzigingen wachten op verbinding.")} {snapshot._offlineSavedAt ? `${text("Saved", "Opgeslagen")} ${formatDate(snapshot._offlineSavedAt, locale)}.` : ""}</span></div></div> : null}
+      {error ? <div className="operation-alert error" role="alert" ref={showBanner}><AlertTriangle size={17} /> {error}</div> : null}
+      {notice && noticeMode === mode ? <div className="operation-alert success" role="status"><CheckCircle2 size={17} /> {notice}</div> : null}
       {mode === "project" ? (
         <ProjectOperations
           key={`${projectId}:${externalSubmissionIntent}`}
@@ -1358,7 +1366,7 @@ function ProjectOperations({
     try {
       await saveRecordDrawingPin(client, { recordType, recordId, location, pins: data.drawingPins ?? [] });
     } catch (caught) {
-      pinWarning.current = ` ${text("The pin could not be placed on the drawing", "De pin kon niet op de tekening worden geplaatst")}: ${caught instanceof Error ? caught.message : String(caught)}`;
+      pinWarning.current = ` ${text("The pin could not be placed on the drawing", "De pin kon niet op de tekening worden geplaatst")}: ${userFacingError(caught, text)}`;
     }
   };
   const { language, locale, text } = useLanguage();
@@ -1486,7 +1494,7 @@ function ProjectOperations({
     setRegisterLocationNodeId("");
   };
   const discardRegisterDraft = () => {
-    registerAutosave.clear();
+    registerAutosave.discard();
     clearRegisterStaging(registerForm.type);
   };
   /**
@@ -1592,24 +1600,6 @@ function ProjectOperations({
   const [registerNamedPhotos, setRegisterNamedPhotos] = useState<Record<string, PhotoEvidence | null>>({});
   const setNamedPhoto = (role: string, photo: PhotoEvidence | null) =>
     setRegisterNamedPhotos((current) => ({ ...current, [role]: photo }));
-  // A module reached from outside — the bottom bar, a deadline row, the back button —
-  // opens the same way as one chosen in the switcher.
-  const previousRecordRoute = useRef({ tab, focusRecordId });
-  useEffect(() => {
-    const previous = previousRecordRoute.current;
-    previousRecordRoute.current = { tab, focusRecordId };
-    if (previous.tab === tab && previous.focusRecordId && !focusRecordId) return;
-    if (internalTabChange.current) {
-      internalTabChange.current = false;
-      return;
-    }
-    setSubmittedFinding(null);
-    setDismissedRecordId("");
-    setViewedRecord(null);
-    // A link to one record shows that record; every other way in opens the module with its form.
-    setShowForm(tab !== "home" && !focusRecordId);
-    setActiveInspection(null);
-  }, [tab, focusRecordId]);
   /** An agreement is text plus the two parties who made it, and who signs for them. */
   const [agreementForm, setAgreementForm] = useState({ ...emptyAgreementSignature });
   /** And the rest of the client's own form: the owner, the urgency and the completion. */
@@ -1630,9 +1620,12 @@ function ProjectOperations({
   const findingAutosave = useFormAutosave({
     id: `form:${findingScope}:${projectId}`,
     enabled: openForNew && (tab === "findings" || tab === "ncr") && !editingFindingId,
-    value: { findingForm, findingPhotos, findingBuildingId, findingBuildingIds, findingLocationNodeId },
+    value: { findingForm, findingSpec, findingPhotos, findingBuildingId, findingBuildingIds, findingLocationNodeId, findingDrawing },
     restore: (draft) => {
       setFindingForm((current) => ({ ...current, ...draft.findingForm }));
+      // A draft from before the sheet fields were kept has none.
+      setFindingSpec(draft.findingSpec ?? {});
+      setFindingDrawing(draft.findingDrawing ?? null);
       setFindingPhotos(Array.isArray(draft.findingPhotos) ? draft.findingPhotos : []);
       if (draft.findingBuildingId) setFindingBuildingId(draft.findingBuildingId);
       if (draft.findingBuildingIds?.length) setFindingBuildingIds(draft.findingBuildingIds);
@@ -1645,9 +1638,11 @@ function ProjectOperations({
   const hseAutosave = useFormAutosave({
     id: hseDraftIsIncident ? `form:hse-incident:${projectId}` : `form:hse:${projectId}`,
     enabled: openForNew && tab === "hse" && !editingHseId,
-    value: { hseForm, hsePhotos, hseSignature, hseBuildingId, hseBuildingIds, hseLocationNodeId },
+    value: { hseForm, hseSpec, hsePhotos, hseSignature, hseBuildingId, hseBuildingIds, hseLocationNodeId, hseDrawing },
     restore: (draft) => {
       setHseForm((current) => ({ ...current, ...draft.hseForm }));
+      setHseSpec(draft.hseSpec ?? {});
+      setHseDrawing(draft.hseDrawing ?? null);
       setHsePhotos(Array.isArray(draft.hsePhotos) ? draft.hsePhotos : []);
       setHseSignature(draft.hseSignature ?? null);
       if (draft.hseBuildingId) setHseBuildingId(draft.hseBuildingId);
@@ -1659,12 +1654,16 @@ function ProjectOperations({
     id: `form:register:${registerForm.type}:${projectId}`,
     enabled: openForNew && tab === "registers" && !editingRegisterId,
     value: {
-      registerForm, registerSignature, registerFiles, registerCertificates, registerLines, registerPhotos, registerNamedPhotos, registerOutcome,
+      registerForm, registerSpec, registerSignature, registerContractorSignature, registerClientSignature, registerDrawingLocation, registerFiles, registerCertificates, registerLines, registerPhotos, registerNamedPhotos, registerOutcome,
       registerDrawingId, registerLocationNodeId, registerBuildingId, registerBuildingIds,
       agreementForm, agreementRecord, changeOrder, delayForm, lessonForm,
     },
     restore: (draft) => {
       setRegisterForm((current) => ({ ...current, ...draft.registerForm }));
+      setRegisterSpec(draft.registerSpec ?? {});
+      setRegisterDrawingLocation(draft.registerDrawingLocation ?? null);
+      setRegisterContractorSignature({ ...emptyContractorSignature, ...draft.registerContractorSignature });
+      setRegisterClientSignature({ ...emptyContractorSignature, ...draft.registerClientSignature });
       setRegisterSignature(draft.registerSignature ?? null);
       setRegisterFiles(Array.isArray(draft.registerFiles) ? draft.registerFiles : []);
       setRegisterCertificates(Array.isArray(draft.registerCertificates) ? draft.registerCertificates : []);
@@ -1686,10 +1685,11 @@ function ProjectOperations({
   const inspectionAutosave = useFormAutosave({
     id: `form:inspection-start:${projectId}`,
     enabled: showForm && !activeInspection && tab === "inspections",
-    value: { inspectionTitle, inspectionTemplateId, inspectionBuildingId, inspectionBuildingIds, inspectionLocationNodeId, inspectionStartSpec },
+    value: { inspectionTitle, inspectionTemplateId, inspectionBuildingId, inspectionBuildingIds, inspectionLocationNodeId, inspectionStartSpec, inspectionDrawing },
     restore: (draft) => {
       setInspectionTitle(draft.inspectionTitle ?? "");
       setInspectionStartSpec(draft.inspectionStartSpec ?? {});
+      setInspectionDrawing(draft.inspectionDrawing ?? null);
       setInspectionTemplateId(draft.inspectionTemplateId ?? "");
       if (draft.inspectionBuildingId) setInspectionBuildingId(draft.inspectionBuildingId);
       if (draft.inspectionBuildingIds?.length) setInspectionBuildingIds(draft.inspectionBuildingIds);
@@ -1858,6 +1858,7 @@ function ProjectOperations({
     // Moving between the HSE observation form and the HSE Incident Registration form starts that form afresh: an
     // observation's draft is never carried into an incident (each has its own autosaved draft).
     const incident = (id: string) => id === "incident" || id === "near_miss";
+    if (incident(tile.id) !== hseDraftIsIncident) resetHseForm();
     setHseForm((current) => {
       // The HSE tile opens the observation form: an observation already on screen keeps its own type.
       if (!incident(tile.id) && !incident(current.issueType)) return current;
@@ -1904,9 +1905,9 @@ function ProjectOperations({
     ? text("Assigned", "Toegewezen")
     : text("Open", "Open");
   /** Section 9 shows the deadline the severity implies until somebody sets another one. */
-  const resetFindingForm = () => {
+  const resetFindingForm = (scope: "issue" | "ncr" = findingScope) => {
     setFindingSendToApp(false);
-    setFindingForm({ ...emptyFindingForm, type: findingScope === "ncr" ? "ncr" : "deficiency" });
+    setFindingForm({ ...emptyFindingForm, type: scope === "ncr" ? "ncr" : "deficiency" });
     setFindingPhotos([]);
     setFindingPhotoError("");
     setFindingLocationNodeId("");
@@ -1919,7 +1920,9 @@ function ProjectOperations({
   };
   const resetHseForm = () => {
     setHseSendToApp(false);
-    setHseForm({ ...emptyHseIssueForm });
+    // The incident form stays the incident form after a save, a cancel or "Start over".
+    const incidentTile = hseDraftIsIncident ? hseIssueTypes.find((tile) => tile.id === "incident") : undefined;
+    setHseForm({ ...emptyHseIssueForm, ...(incidentTile ? { type: incidentTile.eventType, issueType: incidentTile.id, category: incidentTile.category } : {}) });
     setHsePhotos([]);
     setHsePhotoError("");
     setHseLocationNodeId("");
@@ -1993,9 +1996,9 @@ function ProjectOperations({
       actionSteps: issue.action_steps ?? "",
       escalationRequired: Boolean(issue.escalation_required),
       disposition: issue.disposition ?? "to_be_corrected",
-      expectedResolutionDate: (issue.expected_resolution_date ?? finding.due_at ?? "").slice(0, 10),
+      expectedResolutionDate: (issue.expected_resolution_date ?? siteLocal(finding.due_at)).slice(0, 10),
       sourceCatalogSubject: issue.source_catalog_subject ?? "",
-      dateIdentified: (issue.date_identified ?? finding.created_at).slice(0, 10),
+      dateIdentified: (issue.date_identified ?? siteLocal(finding.created_at)).slice(0, 10),
       referenceChecklist: issue.reference_checklist ?? "",
       recommendedAction: issue.recommended_action ?? "",
       recommendedActionDetail: issue.recommended_action_detail ?? "",
@@ -2032,14 +2035,16 @@ function ProjectOperations({
       issueType: event.issue_type ?? "safety",
       category: event.hse_category ?? "safety",
       type: event.event_type,
-      issueCategory: storedCategoryId(event.issue_category, hseIssueCategories) || String(event.issue_category ?? ""),
+      title: event.title,
+      // The sheet's own category first; the record's column was left empty for it in older records.
+      issueCategory: String(event.spec?.hse_category || event.spec?.incident_category || storedCategoryId(event.issue_category, hseIssueCategories) || event.issue_category || ""),
       severity: event.severity,
       description: event.description,
       immediateActions: event.immediate_actions ?? [],
       immediateActionOther: event.immediate_action_other ?? "",
       responsibleUserId: event.responsible_user_id ?? "",
       responsiblePerson: event.responsible_person ?? "",
-      dueAt: event.due_at?.slice(0, 16) ?? "",
+      dueAt: siteLocal(event.due_at),
       rootCause: event.root_cause ?? "",
       correctiveAction: event.corrective_action ?? "",
       notes: event.notes ?? "",
@@ -2102,7 +2107,7 @@ function ProjectOperations({
       type: entry.register_type,
       title: entry.title,
       details: String(details.description ?? ""),
-      dueDate: entry.due_at?.slice(0, 10) ?? "",
+      dueDate: siteLocal(entry.due_at).slice(0, 10),
       revision: String(details.revision ?? "0"),
       requestedTo: String(details.requested_to ?? ""),
       issuerName: String(details.issued_by ?? ""),
@@ -2612,7 +2617,44 @@ function ProjectOperations({
     window.scrollTo({ top: 0 });
   }, [tab]);
 
+  /**
+   * Entering a module (or starting a new record) ends an edit that is still open: its values must never be
+   * saved over that record from another form. An issue left for the NCR form, or back, is emptied as well.
+   */
+  function leaveEditing(next: ProjectTab) {
+    if (editingHseId) resetHseForm();
+    if (editingRegisterId) {
+      clearRegisterStaging(registerForm.type);
+      setEditingRegisterId("");
+    }
+    const ncr = next === "ncr";
+    if (editingFindingId || ((ncr || next === "findings") && (findingForm.type === "ncr") !== ncr)) resetFindingForm(ncr ? "ncr" : "issue");
+  }
+
+  // A module reached from outside — the bottom bar, a deadline row, the back button —
+  // opens the same way as one chosen in the switcher.
+  const previousRecordRoute = useRef({ tab, focusRecordId });
+  useEffect(() => {
+    const previous = previousRecordRoute.current;
+    previousRecordRoute.current = { tab, focusRecordId };
+    if (previous.tab === tab && previous.focusRecordId && !focusRecordId) return;
+    if (internalTabChange.current) {
+      internalTabChange.current = false;
+      return;
+    }
+    setSubmittedFinding(null);
+    setDismissedRecordId("");
+    setViewedRecord(null);
+    // A link to one record shows that record; every other way in opens the module with its form.
+    setShowForm(tab !== "home" && !focusRecordId);
+    setActiveInspection(null);
+    leaveEditing(tab);
+  // Only another module or record ends an edit; the answers of the form may change meanwhile.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, focusRecordId]);
+
   const switchTab = (next: ProjectTab) => {
+    leaveEditing(next);
     setTab(next);
     setSubmittedFinding(null);
     // Opening a module means you came to record something: the entry form is there
@@ -2633,13 +2675,13 @@ function ProjectOperations({
     if (key === "::" || presetHandled.current === key) return;
     presetHandled.current = key;
     const applyPreset = window.setTimeout(() => {
+      leaveEditing(tab);
       if (initialRecordPreset?.registerType) {
         clearRegisterStaging(initialRecordPreset.registerType);
         setEditingRegisterId("");
       }
       if (initialRecordPreset?.hseEventType) {
         applyHsePreset(initialRecordPreset.hseEventType);
-        setEditingHseId("");
       }
       if (initialRecordPreset?.dailyWorkView) openDailyWork(initialRecordPreset.dailyWorkView);
       setShowForm(true);
@@ -2649,6 +2691,7 @@ function ProjectOperations({
   }, [initialRecordPreset, onRecordPresetConsumed]);
 
   const openTask = (next: ProjectTab, createRecord = true, preset?: WorkspaceTilePreset) => {
+    leaveEditing(next);
     setTab(next);
     setSubmittedFinding(null);
     // The client's own record screens open with their form ready and the "New" button
@@ -2665,7 +2708,6 @@ function ProjectOperations({
     }
     if (preset?.hseEventType) {
       applyHsePreset(preset.hseEventType);
-      setEditingHseId("");
     }
   };
 
@@ -2688,7 +2730,6 @@ function ProjectOperations({
   };
 
   const openFinding = (scope: "issue" | "ncr", createRecord = true) => {
-    setFindingForm((current) => ({ ...current, type: scope === "ncr" ? "ncr" : current.type === "ncr" ? "deficiency" : current.type }));
     openTask(scope === "ncr" ? "ncr" : "findings", createRecord);
   };
 
@@ -2724,8 +2765,15 @@ function ProjectOperations({
     }, () => text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in.") + pinWarning.current);
     if (okay && created) {
       inspectionAutosave.clear();
+      savedInspectionProgress.current = null;
       setActiveInspection(created);
       setInspectionSpec(((created as Inspection).spec ?? {}) as SpecValues);
+      // The signature, witness and photos of the previous inspection never carry over.
+      setInspectionSignature(null);
+      setInspectionWitness({ ...emptyContractorSignature });
+      setInspectionSendToApp(false);
+      setInspectionPhotos([]);
+      setInspectionPhotoError("");
       setInspectionStartSpec({});
       const automaticWeatherResult = projectStartAnswers
         ? projectStartAnswers.weatherCondition === "rain"
@@ -2769,6 +2817,7 @@ function ProjectOperations({
       return;
     }
     setInspectionResumeError("");
+    savedInspectionProgress.current = null;
     setActiveInspection(inspection);
     setInspectionBuildingId(inspection.building_id);
     setInspectionBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
@@ -2779,12 +2828,15 @@ function ProjectOperations({
     setInspectionSignature(signatureFromDetails(inspection.signed_by, inspection.signed_at, inspection.signature_image));
     setInspectionWitness({ ...emptyContractorSignature, name: typeof inspection.spec?.contractor_witness === "string" ? inspection.spec.contractor_witness : "" });
     setInspectionSendToApp(false);
+    setInspectionPhotos([]);
+    setInspectionPhotoError("");
     // Resuming replaces whatever was being read; the reader closes with it.
     setViewedRecord(null);
     setShowForm(false);
     setInspectionAnswers(Object.fromEntries(template.items.map((item) => [item.id, { result: "", notes: "" }])));
     try {
       const stored = await loadInspectionResponses(client, inspection.id);
+      if (Object.keys(stored).length) savedInspectionProgress.current = null;
       // Keep every checkpoint present, then lay the saved answers over it.
       setInspectionAnswers((current) => ({ ...current, ...stored }));
     } catch {
@@ -2810,9 +2862,109 @@ function ProjectOperations({
   };
 
   const syncQueuedEvidenceNow = () => forceSyncOfflineUploads(client, projectId, {
-    paused: text("Connection lost before the photos were confirmed. They are still on this device. Keep this form open, then tap Send now in Photos.", "Verbinding verbroken vóór bevestiging van de foto's. Ze staan nog op dit apparaat. Houd dit formulier open en tik in Foto's op Nu verzenden."),
-    failed: (pendingCount) => text(`${pendingCount} photo upload(s) not confirmed. They are still on this device. Keep this form open, then tap Send now in Photos.`, `${pendingCount} foto-upload(s) niet bevestigd. Ze staan nog op dit apparaat. Houd dit formulier open en tik in Foto's op Nu verzenden.`),
+    paused: text("Connection lost before the photos were confirmed. They are still on this device. Tap Send now in Photos.", "Verbinding verbroken vóór bevestiging van de foto's. Ze staan nog op dit apparaat. Tik in Foto's op Nu verzenden."),
+    failed: (pendingCount) => text(`${pendingCount} photo upload(s) not confirmed. They are still on this device. Tap Send now in Photos.`, `${pendingCount} foto-upload(s) niet bevestigd. Ze staan nog op dit apparaat. Tik in Foto's op Nu verzenden.`),
   });
+
+  /** The record is stored by now: photos that still wait on this device are a warning on the save, never a reason to save it twice. */
+  const sendQueuedPhotos = async () => {
+    if (!navigator.onLine) return;
+    try {
+      await syncQueuedEvidenceNow();
+    } catch (caught) {
+      pinWarning.current += ` ${userFacingError(caught, text)}`;
+    }
+  };
+
+  /**
+   * Puts the photos of a record that was just saved in the queue. When that fails (a full device, a file that cannot be
+   * read) the form stays on that record: saving again used to make a second one. A record that only waits on this device
+   * is taken off again, so the next try saves both.
+   */
+  const queueRecordPhotos = async (
+    record: { id: string; queued: boolean; keepEditing: (id: string) => void },
+    queuePhotos: (queue: typeof queueOfflineUpload) => Promise<void>,
+  ) => {
+    const uploadIds: string[] = [];
+    try {
+      await queuePhotos(async (input) => {
+        const upload = await queueOfflineUpload(input);
+        uploadIds.push(upload.id);
+        return upload;
+      });
+    } catch (caught) {
+      await Promise.all(uploadIds.map((id) => removeOfflineUpload(id).catch(() => undefined)));
+      if (record.queued) {
+        await removeOfflineRecord(record.id);
+        throw caught;
+      }
+      record.keepEditing(record.id);
+      const reason = userFacingError(caught, text);
+      throw new Error(text(`The record is saved, its photos are not. Save again to add them. ${reason}`, `De registratie is opgeslagen, de foto's niet. Sla opnieuw op om ze toe te voegen. ${reason}`));
+    }
+  };
+
+  const queueInspectionPhotos = async (inspection: Inspection) => {
+    if (!inspectionPhotos.length) return;
+    const effectiveReportId = await ensureProjectDayReport(client, projectId, reportId);
+    const folderName = text("Inspections", "Inspecties");
+    const photoBuildingId = inspection.building_id;
+    const folderId = existingMediaFolderId(folderName, photoBuildingId);
+    for (const photo of inspectionPhotos) {
+      const prepared = prepareEvidencePhoto(photo.file);
+      const caption = photoTitle(photo);
+      await queueOfflineUpload({
+        projectId,
+        buildingId: photoBuildingId,
+        reportId: effectiveReportId,
+        folderId,
+        folderName,
+        kind: "photo",
+        sourcePhoto: photo.untouched ?? (photo.file !== photo.original ? photo.original : undefined),
+        file: prepared.blob,
+        fileName: prepared.fileName,
+        mimeType: prepared.mimeType,
+        // The photo's own text wins; the checklist title is only the fallback.
+        title: caption || inspection.title,
+        description: photoUploadDescription(photo, "", language),
+        locationLabel: buildings.find((building) => building.id === photoBuildingId)?.name ?? buildingName,
+        locationNodeId: photo.details.locationNodeId || inspection.location_node_id,
+        spec: photoSpecFromDetails(photo.details),
+        capturedAt: fileMoment(photo.file),
+        originalSize: photo.original.size,
+        queuedSize: prepared.blob.size,
+        compressed: prepared.compressed,
+        recordLink: { organizationId, recordType: "inspection", recordId: inspection.id, relationship: "evidence" },
+      });
+    }
+    // On the queue now: a second save must not queue them again.
+    setInspectionPhotos([]);
+    setInspectionPhotoError("");
+    await sendQueuedPhotos();
+  };
+
+  /** "Save draft" of an open checklist: the answers, the result, the pin and the photos. */
+  const saveInspectionProgress = (inspection: Inspection) => run(async () => {
+    await saveInspectionAnswers(client, inspection, inspectionAnswers);
+    await updateInspectionSpec(client, inspection.id, cleanSpecValues("inspection", inspectionSpecValues));
+    await pinRecord("inspection", inspection.id, inspectionDrawing);
+    await queueInspectionPhotos(inspection);
+  }, () => text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.") + pinWarning.current);
+
+  const inspectionProgress = JSON.stringify([inspectionAnswers, inspectionSpec, inspectionDrawing, inspectionSignature, inspectionWitness]);
+  /** What is stored of the open checklist; null until the opened answers are on screen. */
+  const savedInspectionProgress = useRef<string | null>(null);
+  useEffect(() => {
+    savedInspectionProgress.current ??= inspectionProgress;
+  }, [activeInspection, inspectionProgress]);
+  /** Leaves the open checklist; asks first when something on it is not stored. */
+  const leaveInspection = () => {
+    if (activeInspection && (inspectionPhotos.length || inspectionProgress !== savedInspectionProgress.current)
+      && !window.confirm(text("Leave this inspection? What you filled in since the last save is lost.", "Deze inspectie verlaten? Wat je sinds de laatste keer opslaan hebt ingevuld, gaat verloren."))) return false;
+    setActiveInspection(null);
+    setInspectionPhotos([]);
+    return true;
+  };
 
   /**
    * From a checklist straight into the formal report. The client asked for the option to
@@ -2821,8 +2973,10 @@ function ProjectOperations({
    */
   const raiseNcrFromInspection = async (inspection: Inspection) => {
     // The answers given so far are stored first: leaving for the NCR form must not lose the checklist.
-    if (inspectionOpen(inspection) && !await run(() => saveInspectionAnswers(client, inspection, inspectionAnswers), text("Checklist progress saved.", "Voortgang van de checklist opgeslagen."))) return;
+    if (inspectionOpen(inspection) && !await saveInspectionProgress(inspection)) return;
     const failed = activeTemplate?.items.filter((item) => inspectionAnswers[item.id]?.result === "fail" || inspectionAnswers[item.id]?.result === "no") ?? [];
+    // First: entering the NCR module empties an issue that was on the form, and must not empty what is filled in here.
+    switchTab("ncr");
     setFindingForm((current) => ({
       ...current,
       type: "ncr",
@@ -2835,8 +2989,6 @@ function ProjectOperations({
     setFindingBuildingId(inspection.building_id);
     setFindingBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
     setFindingLocationNodeId(inspection.location_node_id ?? "");
-    setShowForm(true);
-    switchTab("ncr");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -2845,7 +2997,6 @@ function ProjectOperations({
     if (inspectionStillNeeded.length) return;
     const okay = await run(
       async () => {
-        const effectiveReportId = await ensureProjectDayReport(client, projectId, reportId);
         const inspectionToFinish = await updateInspectionRecord(client, {
           projectId,
           id: activeInspection.id,
@@ -2874,52 +3025,16 @@ function ProjectOperations({
             signatureImage: inspectionWitness.image,
           });
         } else if (inspectionSendToApp) {
-          await requestPortalSignatures("inspection", activeInspection.id, inspectionTitle.trim() || activeInspection.title, [{ audience: "contractor", name: inspectionWitness.name }]);
+          await requestPortalSignatures("inspection", activeInspection.id, inspectionTitle.trim() || activeInspection.title, [{ audience: "contractor", name: inspectionWitness.name }], String(inspectionSpecValues.responsible_contractor_ref ?? ""));
         }
-        if (inspectionPhotos.length) {
-          const folderName = text("Inspections", "Inspecties");
-          const photoBuildingId = activeInspection.building_id;
-          const folderId = existingMediaFolderId(folderName, photoBuildingId);
-          for (const photo of inspectionPhotos) {
-            const prepared = prepareEvidencePhoto(photo.file);
-            const caption = photoTitle(photo);
-            await queueOfflineUpload({
-              projectId,
-              buildingId: photoBuildingId,
-              reportId: effectiveReportId,
-              folderId,
-              folderName,
-              kind: "photo",
-              sourcePhoto: photo.untouched ?? (photo.file !== photo.original ? photo.original : undefined),
-              file: prepared.blob,
-              fileName: prepared.fileName,
-              mimeType: prepared.mimeType,
-              // The photo's own text wins; the checklist title is only the fallback.
-              title: caption || activeInspection.title,
-              description: photoUploadDescription(photo, "", language),
-              locationLabel: buildings.find((building) => building.id === photoBuildingId)?.name ?? buildingName,
-              locationNodeId: photo.details.locationNodeId || activeInspection.location_node_id,
-              spec: photoSpecFromDetails(photo.details),
-              capturedAt: new Date(photo.file.lastModified || Date.now()).toISOString(),
-              originalSize: photo.original.size,
-              queuedSize: prepared.blob.size,
-              compressed: prepared.compressed,
-              recordLink: { organizationId, recordType: "inspection", recordId: activeInspection.id, relationship: "evidence" },
-            });
-          }
-          if (navigator.onLine) await syncQueuedEvidenceNow();
-        }
+        await queueInspectionPhotos(activeInspection);
       },
-      inspectionPhotos.length
-        ? text("Inspection completed. Photos are sent when you're online.", "Inspectie afgerond. Foto's worden verzonden zodra je online bent.")
-        : text("Inspection completed and signed.", "Inspectie afgerond en ondertekend."),
+      () => text("Inspection completed and signed.", "Inspectie afgerond en ondertekend.") + pinWarning.current,
     );
     if (okay) {
       setActiveInspection(null);
       setInspectionTitle("");
       setInspectionLocationNodeId("");
-      setInspectionPhotos([]);
-      setInspectionPhotoError("");
     }
   };
 
@@ -3063,7 +3178,7 @@ function ProjectOperations({
     // photos still travel over the offline queue and attach themselves to it.
     let created: Finding | null = null;
     let queuedOffline = false;
-    const success = findingPhotos.length
+    const success = !online && findingPhotos.length
       ? text("Issue saved on this device. Sent when you're online.", "Issue opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.")
       : text("Finding saved with number and deadline.", "Bevinding opgeslagen met nummer en deadline.");
     const okay = await run(async () => {
@@ -3138,7 +3253,7 @@ function ProjectOperations({
             dueAt: draft.expectedResolutionDate ? `${draft.expectedResolutionDate}T23:59:59-03:00` : null,
             recordType: findingType,
           },
-          send: () => createFinding(client, { ...draft, reportId: effectiveReportId }),
+          send: (idempotencyKey) => createFinding(client, { ...draft, reportId: effectiveReportId, idempotencyKey }),
         });
         queuedOffline = saved.queued;
         created = saved.record;
@@ -3154,11 +3269,11 @@ function ProjectOperations({
         const folderName = text("Findings", "Bevindingen");
         const findingFolderId = existingMediaFolderId(folderName, findingPhotoBuildingId);
         const groupId = crypto.randomUUID();
-        for (const photo of findingPhotos) {
+        await queueRecordPhotos({ id: createdRecordId, queued: queuedOffline, keepEditing: setEditingFindingId }, async (queue) => { for (const photo of findingPhotos) {
           const prepared = prepareEvidencePhoto(photo.file);
           // The photo's own words win over the record's; without them the register shows a
           // dozen identical titles for one issue.
-          await queueOfflineUpload({
+          await queue({
             projectId,
             buildingId: findingPhotoBuildingId,
             reportId: effectiveReportId,
@@ -3224,8 +3339,8 @@ function ProjectOperations({
               },
             },
           });
-        }
-        if (navigator.onLine) await syncQueuedEvidenceNow();
+        } });
+        await sendQueuedPhotos();
       }
     }, () => success + pinWarning.current);
     if (okay) {
@@ -3253,7 +3368,8 @@ function ProjectOperations({
     const hseTitle = hseForm.title.trim().length >= 3 ? hseForm.title.trim() : recordLogLine(hseForm.description, `${hseTileLabel(hseIssueTile)}${hseCategoryOption ? ` · ${text(hseCategoryOption.en, hseCategoryOption.nl)}` : ""}`);
     const hseLatitude = hseForm.latitude.trim() === "" ? null : Number(hseForm.latitude);
     const hseLongitude = hseForm.longitude.trim() === "" ? null : Number(hseForm.longitude);
-    const hseDueAt = new Date(hseDueValue);
+    const hseDueAt = new Date(`${hseDueValue}-03:00`);
+    const hseResponsibleRef = [hseSpecValues.person_involved_ref, hseSpecValues.action_owner_ref].map(String).find((reference) => reference.startsWith("party:"));
     // An incident's corrective actions are rows (action — owner — due); the record's own
     // corrective-action box keeps them as one readable text for lists and older reports.
     const hseCorrectiveSummary = hseSpecForm === "hse_incident"
@@ -3289,7 +3405,7 @@ function ProjectOperations({
             confidential: hseForm.confidential,
             immediateMeasure: hseImmediateMeasure(hseForm),
             issueType: hseForm.issueType,
-            issueCategory: hseCategoryOption ? text(hseCategoryOption.en, hseCategoryOption.nl) : "",
+            issueCategory: hseCategoryOption ? text(hseCategoryOption.en, hseCategoryOption.nl) : hseForm.issueCategory,
             immediateActions: hseForm.immediateActions,
             immediateActionOther: hseForm.immediateActionOther,
             responsiblePerson: hseForm.responsiblePerson,
@@ -3307,6 +3423,7 @@ function ProjectOperations({
             extra: hseExtra,
         };
         let eventId = editingHseId;
+        let eventQueued = false;
         if (editingHseId) {
           if (!hseOnline) throw new Error(text("Go online to edit an existing record.", "Ga online om een bestaande registratie te bewerken."));
           await updateHseRecord(client, {
@@ -3323,7 +3440,7 @@ function ProjectOperations({
             confidential: hseForm.confidential,
             immediateMeasure: hseImmediateMeasure(hseForm),
             issueType: hseForm.issueType,
-            issueCategory: hseCategoryOption ? text(hseCategoryOption.en, hseCategoryOption.nl) : "",
+            issueCategory: hseCategoryOption ? text(hseCategoryOption.en, hseCategoryOption.nl) : hseForm.issueCategory,
             immediateActions: hseForm.immediateActions,
             immediateActionOther: hseForm.immediateActionOther,
             responsiblePerson: hseForm.responsiblePerson,
@@ -3353,21 +3470,22 @@ function ProjectOperations({
               dueAt: Number.isNaN(hseDueAt.getTime()) ? null : hseDueAt.toISOString(),
               recordType: hseForm.type,
             },
-            send: () => createHseEvent(client, input),
+            send: (idempotencyKey) => createHseEvent(client, { ...input, idempotencyKey }),
           });
           eventId = saved.id;
+          eventQueued = saved.queued;
           if (!saved.queued) await pinRecord("hse_event", eventId, hseDrawing);
-          if (!saved.queued && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", eventId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }]);
+          if (!saved.queued && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", eventId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }], hseResponsibleRef);
         }
         if (editingHseId) await pinRecord("hse_event", editingHseId, hseDrawing);
-        if (editingHseId && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", editingHseId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }]);
+        if (editingHseId && hseSendToApp && !hseForm.contractorSignature.image) await requestPortalSignatures("hse_event", editingHseId, hseTitle, [{ audience: "contractor", name: hseForm.contractorSignature.name }], hseResponsibleRef);
         if (hsePhotos.length && eventId) {
           const folderName = "HSE";
           const folderId = existingMediaFolderId(folderName, hsePhotoBuildingId);
-          for (const photo of hsePhotos) {
+          await queueRecordPhotos({ id: eventId, queued: eventQueued, keepEditing: setEditingHseId }, async (queue) => { for (const photo of hsePhotos) {
             const prepared = prepareEvidencePhoto(photo.file);
             const caption = photoTitle(photo);
-            await queueOfflineUpload({
+            await queue({
               projectId,
               buildingId: hsePhotoBuildingId,
               reportId: effectiveReportId,
@@ -3390,8 +3508,8 @@ function ProjectOperations({
               compressed: prepared.compressed,
               recordLink: { organizationId, recordType: "hse", recordId: eventId, relationship: "evidence" },
             });
-          }
-          if (navigator.onLine) await syncQueuedEvidenceNow();
+          } });
+          await sendQueuedPhotos();
         }
       },
       // Only a save that really waits on the device says so; online the server has it already.
@@ -3411,7 +3529,8 @@ function ProjectOperations({
 
   /**
    * "Send to app" (Word v2.0 §7.3, §14): a party not on site is asked to sign the saved record in its own portal. The
-   * request goes to the named company, else the responsible company of the record, else the only eligible one.
+   * request goes to the named company, else the responsible company of the record, else the only eligible one. With several
+   * candidates and none named, nothing is sent and the save says so.
    */
   const requestPortalSignatures = async (
     recordType: "register_entry" | "finding" | "hse_event" | "inspection",
@@ -3427,7 +3546,14 @@ function ProjectOperations({
         .sort((left, right) => Number(preferred.includes(right.type)) - Number(preferred.includes(left.type)));
       const party = eligible.find((item) => name.trim() && item.name.toLowerCase() === name.trim().toLowerCase())
         ?? eligible.find((item) => responsibleRef === `party:${item.id}` || responsibleRef === item.id)
-        ?? eligible[0];
+        ?? (eligible.length === 1 ? eligible[0] : undefined);
+      if (!party && eligible.length) {
+        // Never a guess: the request would show this record to a company that has nothing to do with it.
+        pinWarning.current += ` ${audience === "client"
+          ? text("The signature request was not sent: choose the client on the form and save again.", "Het handtekeningverzoek is niet verzonden: kies de opdrachtgever op het formulier en sla opnieuw op.")
+          : text("The signature request was not sent: choose the contractor on the form and save again.", "Het handtekeningverzoek is niet verzonden: kies de aannemer op het formulier en sla opnieuw op.")}`;
+        continue;
+      }
       if (!party) {
         pinWarning.current += ` ${audience === "client" ? text("No client organisation on this project to send the signature request to.", "Geen opdrachtgever in dit project om het handtekeningverzoek naar te sturen.") : text("No contractor organisation on this project to send the signature request to.", "Geen aannemer in dit project om het handtekeningverzoek naar te sturen.")}`;
         continue;
@@ -3435,7 +3561,7 @@ function ProjectOperations({
       try {
         await shareToPortal(client, { projectId, audience, partyId: party.id, recordType: recordType === "hse_event" ? "hse" : recordType, recordId, title: title || recordId, summary: "", requestedAction: "sign", priority: "normal", dueAt: null });
       } catch (caught) {
-        pinWarning.current += ` ${text("The signature request was not sent", "Het handtekeningverzoek is niet verzonden")}: ${caught instanceof Error ? caught.message : String(caught)}`;
+        pinWarning.current += ` ${text("The signature request was not sent", "Het handtekeningverzoek is niet verzonden")}: ${userFacingError(caught, text)}`;
       }
     }
   };
@@ -3622,7 +3748,7 @@ function ProjectOperations({
               dueAt: registerForm.dueDate || null,
               recordType: registerForm.type,
             },
-            send: () => createRegisterEntry(client, registerInput),
+            send: (idempotencyKey) => createRegisterEntry(client, { ...registerInput, idempotencyKey }),
           });
           // A queued item has no number yet; the database assigns it when the item is sent.
           entry = savedEntry.record ?? { id: savedEntry.id, entry_number: "" };
@@ -3643,13 +3769,13 @@ function ProjectOperations({
             ...registerPhotos.map((photo) => ({ photo, role: "" })),
           ];
           const queuedPhotoIds: string[] = [];
-          for (const { photo, role } of filedPhotos) {
+          await queueRecordPhotos({ id: entry.id, queued: !editingRegisterId && !entry.entry_number, keepEditing: setEditingRegisterId }, async (queue) => { for (const { photo, role } of filedPhotos) {
             const prepared = prepareEvidencePhoto(photo.file);
             const written = photoTitle(photo);
             const caption = role
               ? [namedPhotoLabel(role, language), written].filter(Boolean).join(" · ")
               : written;
-            const queuedPhoto = await queueOfflineUpload({
+            const queuedPhoto = await queue({
               projectId,
               buildingId: registerPhotoBuildingId,
               reportId: effectiveReportId,
@@ -3672,12 +3798,12 @@ function ProjectOperations({
               recordLink: { organizationId, recordType: "register_entry", recordId: entry.id, relationship: "evidence" },
             });
             queuedPhotoIds.push(queuedPhoto.id);
-          }
-          if (navigator.onLine) {
+          } });
+          if (!photosAreMandatory) await sendQueuedPhotos();
+          else if (navigator.onLine) {
             try {
               await syncQueuedEvidenceNow();
-            } catch (error) {
-              if (!photosAreMandatory) throw error;
+            } catch {
               // The required pictures did not arrive: the record is withdrawn again, the pictures
               // are taken off the queue and the form keeps everything that was typed, so nothing
               // formal is left behind without its evidence.
@@ -3718,7 +3844,7 @@ function ProjectOperations({
               dueAt: null,
               recordType: "deficiency",
             },
-            send: () => createFinding(client, punchInput),
+            send: (idempotencyKey) => createFinding(client, { ...punchInput, idempotencyKey }),
           });
         }
         return entry;
@@ -3788,8 +3914,9 @@ function ProjectOperations({
   const todayInSuriname = reportDateInSuriname();
   const isToday = (...values: Array<string | null | undefined>) => values.some((value) => Boolean(value) && reportDateInSuriname(new Date(value!)) === todayInSuriname);
   /** A record belongs to the building being reported, also when it is filed under several. */
-  const inBuilding = (record: { building_ids?: string[]; building_id?: string | null }) => recordInBuilding(record, buildingId, ALL_BUILDINGS);
-  const dayLogToday: DayLogToday = {
+  const dayLogTodayFor = (logBuildingId: string): DayLogToday => {
+    const inBuilding = (record: { building_ids?: string[]; building_id?: string | null }) => recordInBuilding(record, buildingId === ALL_BUILDINGS ? ALL_BUILDINGS : logBuildingId, ALL_BUILDINGS);
+    return {
     inspections: data.inspections
       .filter((inspection) => inBuilding(inspection) && isToday(inspection.started_at, inspection.completed_at, inspection.planned_at))
       .map((inspection) => ({ id: inspection.id, code: inspection.inspection_number, title: inspection.title, status: inspection.status })),
@@ -3799,6 +3926,7 @@ function ProjectOperations({
     hse: data.hseEvents
       .filter((event) => inBuilding(event) && event.status !== "cancelled" && isToday(event.occurred_at))
       .map((event) => ({ id: event.id, code: event.event_number, title: event.title, eventType: event.event_type })),
+    };
   };
   /** The counted days of the Workforce register: one line per day and building. */
   const reportDates = new Map((data.dayReports ?? []).map((report) => [report.id, report.report_date]));
@@ -4206,7 +4334,7 @@ function ProjectOperations({
         <>
           <div className={`workspace-section-controls${(showForm || tab === "workforce") && tab !== "documents" ? " workspace-section-controls--form" : ""}`}>
             {/* Project Documents is a main menu (Word 2), not a Workspace form: it has no way "back" to the Workspace (OPUS-F13). */}
-            {tab !== "documents" ? <button className="workspace-back-button" type="button" onClick={() => switchTab("home")}><ArrowLeft size={17} aria-hidden="true" /> <span className="workspace-back-label">{text("Workspace", "Werkruimte")}</span></button> : null}
+            {tab !== "documents" ? <button className="workspace-back-button" type="button" onClick={() => { if (leaveInspection()) switchTab("home"); }}><ArrowLeft size={17} aria-hidden="true" /> <span className="workspace-back-label">{text("Workspace", "Werkruimte")}</span></button> : null}
             <div className="workspace-current-module" aria-live="polite">
               <span>{projectName}</span>
               {/* The module's own title: a heading, so it is announced and navigable. */}
@@ -4224,7 +4352,9 @@ function ProjectOperations({
             {/* The "Switch module" dropdown used to sit here. The client wrote next to it: "ik
                 begrijp dit niet, misschien kan het weg". Every module is one tap away on the
                 workspace itself, so there is no second, hidden way in any more. */}
-            {canCreateRecord && !activeInspection ? <button className={`ui-button ${showForm ? "ui-button--secondary" : "ui-button--primary"} ui-button--md workspace-module-create`} type="button" onClick={() => setShowForm((value) => !value)}><Plus size={15} aria-hidden="true" /> <span className="workspace-module-create-label">{text("New", "Nieuw")}</span></button> : null}
+            {canCreateRecord && !activeInspection ? <button className={`ui-button ${showForm ? "ui-button--secondary" : "ui-button--primary"} ui-button--md workspace-module-create`} type="button" onClick={() => {
+              if (editingFindingId || editingHseId || editingRegisterId) { leaveEditing(tab); setShowForm(true); } else setShowForm((value) => !value);
+            }}><Plus size={15} aria-hidden="true" /> <span className="workspace-module-create-label">{text("New", "Nieuw")}</span></button> : null}
           </div>
         </>
       )}
@@ -4494,8 +4624,8 @@ function ProjectOperations({
               </section>
               <div className="record-form-actions checklist-sticky-actions">
                 {inspectionStillNeeded.length ? <small className="confirm-needs"><strong>{text(`${inspectionStillNeeded.length} required left`, `Nog ${inspectionStillNeeded.length} verplicht`)}</strong>: {inspectionStillNeeded.join(" · ")}</small> : null}
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setActiveInspection(null)}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { setActiveInspection(null); return; } void run(async () => { await saveInspectionAnswers(client, activeInspection, inspectionAnswers); await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues)); await pinRecord("inspection", activeInspection.id, inspectionDrawing); }, text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.")).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => { leaveInspection(); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => { if (!inspectionOpen(activeInspection)) { leaveInspection(); return; } void saveInspectionProgress(activeInspection).then((saved) => { if (saved) setActiveInspection(null); }); }}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || inspectionStillNeeded.length > 0} onClick={inspectionSigning.request}>{busy ? <Loader2 className="spin" size={15} /> : <FileCheck2 size={15} />} {text("Sign, submit & notify", "Ondertekenen, indienen & melden")}</button>
               </div>
               {inspectionSigning.dialog}
@@ -4513,7 +4643,7 @@ function ProjectOperations({
                 statusValue: text("Draft", "Concept"),
                 text,
               })} />
-              <DraftNotice status={inspectionAutosave.status} savedAt={inspectionAutosave.savedAt} onDiscard={() => { inspectionAutosave.clear(); setInspectionTitle(""); setInspectionTemplateId(""); setInspectionLocationNodeId(""); setInspectionStartSpec({}); }} />
+              <DraftNotice status={inspectionAutosave.status} savedAt={inspectionAutosave.savedAt} onDiscard={() => { inspectionAutosave.discard(); setInspectionTitle(""); setInspectionTemplateId(""); setInspectionLocationNodeId(""); setInspectionStartSpec({}); setInspectionDrawing(null); }} />
               
               {anchorWorkPlanned && missingAnchorChecklistCodes.length ? (
                 <div className="operation-alert success recommended-checklist-install">
@@ -4609,7 +4739,7 @@ function ProjectOperations({
             facets: specFacets(recordSpec(inspection as unknown as Record<string, unknown>)),
             icon: ClipboardCheck,
             title: inspection.title,
-            meta: `${inspection.inspection_number} · ${recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids)} · ${formatDate(inspection.completed_at ?? inspection.started_at, locale)}${inspection.signed_by ? ` · ${text("signed by", "ondertekend door")} ${inspection.signed_by}` : ""}`,
+            meta: `${inspection.inspection_number} · ${recordContextLabel(inspection.building_id, inspection.location_node_id, inspection.building_ids)} · ${formatDate(inspection.completed_at ?? inspection.started_at ?? inspection.planned_at, locale)}${inspection.signed_by ? ` · ${text("signed by", "ondertekend door")} ${inspection.signed_by}` : ""}`,
             status: statusText(inspection.status, text),
             tone: inspection.status === "passed" ? "green" : inspection.status === "failed" ? "red" : "",
             onOpen: () => viewInspection(inspection),
@@ -4636,7 +4766,7 @@ function ProjectOperations({
                   <h2><formIcons.issue className="record-form-heading-icon" size={20} aria-hidden="true" />{text("Create issue", "Issue registreren")}</h2>
                 </div>
                 <button className={`record-sync-chip${online ? "" : " offline"}`} type="button" disabled={busy} onClick={syncWaitingRecordsNow} title={text("Send what is still waiting on this device", "Verstuur wat nog op dit apparaat wacht")}>{online ? <CloudSun size={15} /> : <WifiOff size={15} />}<span><strong>{syncChip.label}</strong></span></button>
-                <button className="ui-button ui-button--secondary ui-button--md record-heading-draft" type="button" onClick={() => writeRecordDraft("issue", projectId, findingForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md record-heading-draft" type="button" disabled={Boolean(editingFindingId)} onClick={findingAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
               </div>
               <FormAutoBar items={autoBarItems({
                 idLabel: text("Issue ID", "Issue ID"),
@@ -4649,8 +4779,8 @@ function ProjectOperations({
                 statusValue: issueStatusLabel,
                 text,
               })} />
-              <DraftNotice status={findingAutosave.status} savedAt={findingAutosave.savedAt} onDiscard={() => { findingAutosave.clear(); resetFindingForm(); }} />
-              {issueParkedDraft ? (
+              <DraftNotice status={findingAutosave.status} savedAt={findingAutosave.savedAt} onDiscard={() => { findingAutosave.discard(); resetFindingForm(); }} />
+              {issueParkedDraft && findingAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
                   <button className="text-link" type="button" onClick={() => { setFindingForm(issueParkedDraft); clearRecordDraft("issue", projectId); }}>{text("Put it back", "Terugzetten")}</button>
@@ -4736,7 +4866,7 @@ function ProjectOperations({
               />
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFindingForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => writeRecordDraft("issue", projectId, findingForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(editingFindingId)} onClick={findingAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <StillNeeded items={[
                   exactLocationRequired && !findingCoversEveryBuilding && !findingLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !online && !findingPhotos.length ? text("a photo (you are offline)", "een foto (je bent offline)") : "",
@@ -4903,7 +5033,7 @@ function ProjectOperations({
             parties={parties}
             busy={busy}
             focusRecordId={focusRecordId}
-            transition={(finding, nextStatus, note, finalMeasure, correction, verificationSignedBy, verificationSignatureImage, verification) => run(() => transitionFinding(client, finding.id, nextStatus, note, finalMeasure, correction, verificationSignedBy, verificationSignatureImage, verification), `Bevinding ${finding.finding_number} staat nu op ${findingStatusLabels[nextStatus] ?? nextStatus}.`)}
+            transition={(finding, nextStatus, note, finalMeasure, correction, verificationSignedBy, verificationSignatureImage, verification) => run(() => transitionFinding(client, finding.id, nextStatus, note, finalMeasure, correction, verificationSignedBy, verificationSignatureImage, verification), text(`${finding.finding_number}: status is now ${statusText(nextStatus, text)}.`, `${finding.finding_number}: status is nu ${statusText(nextStatus, text)}.`))}
             decide={(finding, choice) => run(
               () => decideIssue(client, projectId, finding, choice, currentUserName),
               choice.action === "verify"
@@ -4947,7 +5077,7 @@ function ProjectOperations({
               headerAside={<>
                 <button className="record-back-button" type="button" onClick={() => { resetHseForm(); setShowForm(false); }} aria-label={text("Leave this screen", "Dit scherm verlaten")}><ArrowLeft size={18} /></button>
                 <button className={`record-sync-chip${online ? "" : " offline"}`} type="button" disabled={busy} onClick={syncWaitingRecordsNow} title={text("Send what is still waiting on this device", "Verstuur wat nog op dit apparaat wacht")}>{online ? <CloudSun size={15} /> : <WifiOff size={15} />}<span><strong>{syncChip.label}</strong></span></button>
-                <button className="ui-button ui-button--secondary ui-button--md record-heading-draft" type="button" onClick={() => writeRecordDraft("hse", projectId, hseForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--secondary ui-button--md record-heading-draft" type="button" disabled={Boolean(editingHseId)} onClick={hseAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
               </>}
             >
               {/* The head of the client's own screen: what the app already knows before a
@@ -4966,8 +5096,8 @@ function ProjectOperations({
                 text,
               })} />
               {/* "Ik vermoed dat dag, datum & tijd zelf komen" — the form says so out loud. */}
-              <DraftNotice status={hseAutosave.status} savedAt={hseAutosave.savedAt} onDiscard={() => { hseAutosave.clear(); resetHseForm(); }} />
-              {hseParkedDraft ? (
+              <DraftNotice status={hseAutosave.status} savedAt={hseAutosave.savedAt} onDiscard={() => { hseAutosave.discard(); resetHseForm(); }} />
+              {hseParkedDraft && hseAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
                   <button className="text-link" type="button" onClick={() => { setHseForm(hseParkedDraft); clearRecordDraft("hse", projectId); }}>{text("Put it back", "Terugzetten")}</button>
@@ -5056,7 +5186,7 @@ function ProjectOperations({
                   submit it. */}
               <div className="record-form-actions">
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetHseForm(); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => writeRecordDraft("hse", projectId, hseForm)}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(editingHseId)} onClick={hseAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>
                 <StillNeeded items={[
                   exactLocationRequired && !hseLocationNodeId ? text("exact location", "exacte locatie") : "",
                   !hseForm.issueCategory ? text("category", "categorie") : "",
@@ -5271,7 +5401,7 @@ function ProjectOperations({
                         {/* Excel row 9.2: two buttons, "Take a picture" (camera) and "Add a file". */}
                         <AttachmentButtons cameraAccept="image/*" fileAccept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp,image/heic"
                           onFiles={(list) => setRegisterCertificates((current) => [...current, ...Array.from(list ?? [])])} />
-                        {registerCertificates.length ? <div className="boq-preview">{registerCertificates.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
+                        {registerCertificates.length ? <div className="boq-preview">{registerCertificates.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB <button type="button" className="spec-chip-remove" aria-label={text(`Remove ${file.name}`, `${file.name} verwijderen`)} onClick={() => setRegisterCertificates((current) => current.filter((item) => item !== file))}><X size={14} aria-hidden="true" /></button></small></div>)}</div> : null}
                       </>
                     ) : null,
                     attachments: (
@@ -5302,7 +5432,7 @@ function ProjectOperations({
                         />
                         <PhotoEvidenceList photos={registerPhotos} setPhotos={setRegisterPhotos} markupContext={{ ...markupOptions, defaultBuildingId: registerBuildingId }} />
                         {registerPhotoError ? <p className="field-error" role="alert">{registerPhotoError}</p> : null}
-                        {registerFiles.length ? <div className="boq-preview">{registerFiles.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
+                        {registerFiles.length ? <div className="boq-preview">{registerFiles.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB <button type="button" className="spec-chip-remove" aria-label={text(`Remove ${file.name}`, `${file.name} verwijderen`)} onClick={() => setRegisterFiles((current) => current.filter((item) => item !== file))}><X size={14} aria-hidden="true" /></button></small></div>)}</div> : null}
                       </>
                     ),
                   }}
@@ -5725,12 +5855,12 @@ function ProjectOperations({
                     hidden
                     onChange={(event) => {
                       const files = Array.from(event.currentTarget.files ?? []);
-                      setRegisterFiles(files);
+                      setRegisterFiles((current) => [...current, ...files]);
                       event.currentTarget.value = "";
                     }}
                   />
                 </label>
-                {registerFiles.length ? <div className="boq-preview">{registerFiles.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></div>)}</div> : null}
+                {registerFiles.length ? <div className="boq-preview">{registerFiles.map((file) => <div key={`${file.name}:${file.lastModified}`}><FileText size={15} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB <button type="button" className="spec-chip-remove" aria-label={text(`Remove ${file.name}`, `${file.name} verwijderen`)} onClick={() => setRegisterFiles((current) => current.filter((item) => item !== file))}><X size={14} aria-hidden="true" /></button></small></div>)}</div> : null}
                 {registerForm.type === "inspection_request" ? <div className="form-grid-2"><label className="form-field"><span>{text("Inspection category", "Inspectiecategorie")}</span><select value={registerForm.inspectionCategory} onChange={(event) => setRegisterForm({ ...registerForm, inspectionCategory: event.target.value })}><option value="architectural">{text("Architectural", "Architectonisch")}</option><option value="structural">{text("Structural", "Constructief")}</option><option value="mep">MEP</option><option value="testing">{text("Testing", "Testen")}</option><option value="other">{text("Other", "Overig")}</option></select></label><div className="form-grid-2"><label className="form-field"><span>{text("Ready date", "Gereeddatum")}</span><input type="date" value={registerForm.readyDate} onChange={(event) => setRegisterForm({ ...registerForm, readyDate: event.target.value })} /></label><label className="form-field"><span>{text("Ready time", "Gereedtijd")}</span><TimeField label={text("Ready time", "Gereedtijd")} value={registerForm.readyTime} onChange={(value) => setRegisterForm({ ...registerForm, readyTime: value })} /></label></div></div> : null}
                 {registerForm.type === "technical_instruction" ? <details className="controlled-document-optional-impact"><summary>{text("Impact on the schedule", "Impact op de planning")}</summary><div className="form-grid-2"><label className="form-field"><span>{text("Schedule impact", "Planningimpact")}</span><select value={registerForm.scheduleImpact} onChange={(event) => setRegisterForm({ ...registerForm, scheduleImpact: event.target.value })}><option value="none">{text("None", "Geen")}</option><option value="possible">{text("Possible", "Mogelijk")}</option><option value="confirmed">{text("Confirmed", "Bevestigd")}</option><option value="unknown">{text("To be assessed", "Nog te beoordelen")}</option></select></label></div><label className="form-field"><span>{text("Impact explanation", "Toelichting impact")}</span><textarea rows={2} value={registerForm.impactExplanation} onChange={(event) => setRegisterForm({ ...registerForm, impactExplanation: event.target.value })} /><DictateButton onText={(transcript) => setRegisterForm((current) => ({ ...current, impactExplanation: appendDictation(current.impactExplanation, transcript) }))} /></label></details> : null}
                 {changeOrderRegister ? (
@@ -5825,7 +5955,7 @@ function ProjectOperations({
                 return registerMissing.length ? <small className="confirm-needs"><strong>{text(`${registerMissing.length} required left`, `Nog ${registerMissing.length} verplicht`)}</strong>: {registerMissing.join(" · ")} · {text("auto-saved", "automatisch bewaard")}</small> : null;
               })()}
               {/* Mockups 01-15: Cancel and Save draft beside the one primary button, as on the Issue and HSE forms. */}
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setShowForm(false)}><X size={14} /> {text("Cancel", "Annuleren")}</button>
+              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { leaveEditing(tab); setShowForm(false); }}><X size={14} /> {text("Cancel", "Annuleren")}</button>
               {!editingRegisterId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={registerAutosave.saveNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button> : null}
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || (exactLocationRequired && !registerLocationNodeId) || registerTitle.length < 3 || (sheetRegister ? sheetRegisterMissing.length > 0 : !controlledFormReady || !lessonFormReady || !delayReportFormReady) || registerSpecProblems.length > 0} onClick={registerSigning.request}><PackageCheck size={15} /> {/* Mockups 01-15 and Excel Form Steps: the sheet forms submit with "Sign, submit & notify"; a Technical Instruction is issued to the contractor. */}{sheetRegister ? (registerForm.type === "technical_instruction" ? text("Issue & notify contractor", "Uitgeven & aannemer melden") : text("Sign, submit & notify", "Ondertekenen, indienen & melden")) : controlledRegister ? text("Create controlled document", "Maak beheerd document") : agreementRegister ? text("Save agreement", "Afspraak opslaan") : lessonsLearnedRegister ? text("Save lesson learned", "Geleerde les opslaan") : delayReportRegister ? text("Save delay report", "Vertragingsrapport opslaan") : text("Save register item", "Registeritem opslaan")}</button>{registerSigning.dialog}
               </div>
@@ -5939,7 +6069,7 @@ function ProjectOperations({
           ) : null}
           {showForm ? <RenderSlot render={dailyForms.renderDayLog} input={{
             focus: dayLogFocus,
-            today: dayLogToday,
+            todayFor: dayLogTodayFor,
             close: () => setShowForm(false),
             openModule: (module: "inspections" | "findings" | "ncr" | "hse") => switchTab(module),
             openWorkforce: () => switchTab("workforce"),
@@ -6826,9 +6956,30 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
   );
 }
 
-function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportStatus, currentUserName, projectId, projectName, busy, run, client, openModule, openDeadlines, openReportCheck, buildings, parties, projectCode, openRecord, projectActions = [], reportPeople = [] }: { focusRecordId: string; reportPeople?: Array<{ id: string; name: string; role: string }>; projectActions?: Array<{ id: string; action_number: string; title: string; status: string; priority: string; due_at: string | null; owner_party_id?: string | null; action_category?: string | null }>; data: OperationSnapshot; reportId: string | null; reportNumber: string; reportStatus: string; currentUserName: string; projectId: string; projectName: string; busy: boolean; run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>; client: SupabaseClient; openModule: (tab: "documents" | "drawings" | "findings" | "ncr" | "hse" | "inspections" | "registers" | "files" | "assets" | "daily") => void; openDeadlines: () => void; openReportCheck?: () => void; buildings: BuildingOption[]; parties: ProjectParty[]; projectCode: string; openRecord: (tab: "findings" | "ncr" | "hse" | "inspections" | "registers" | "daily" | "files", recordId?: string) => void }) {
+function ReportOperations({ focusRecordId, data: operations, reportId: todayReportId, reportNumber: todayReportNumber, reportStatus: todayReportStatus, currentUserName, projectId, projectName, busy, run, client, openModule, openDeadlines, openReportCheck, buildings, parties, projectCode, openRecord, projectActions = [], reportPeople = [] }: { focusRecordId: string; reportPeople?: Array<{ id: string; name: string; role: string }>; projectActions?: Array<{ id: string; action_number: string; title: string; status: string; priority: string; due_at: string | null; owner_party_id?: string | null; action_category?: string | null }>; data: OperationSnapshot; reportId: string | null; reportNumber: string; reportStatus: string; currentUserName: string; projectId: string; projectName: string; busy: boolean; run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>; client: SupabaseClient; openModule: (tab: "documents" | "drawings" | "findings" | "ncr" | "hse" | "inspections" | "registers" | "files" | "assets" | "daily") => void; openDeadlines: () => void; openReportCheck?: () => void; buildings: BuildingOption[]; parties: ProjectParty[]; projectCode: string; openRecord: (tab: "findings" | "ncr" | "hse" | "inspections" | "registers" | "daily" | "files", recordId?: string) => void }) {
   const { language, locale, text } = useLanguage();
   const statusLabels = language === "en" ? reportStatusLabelsEnglish : reportStatusLabels;
+  /** A day report opened from the history; without one, Review & sign and History work on today's report. */
+  const [openedReportId, setOpenedReportId] = useState("");
+  const openedReport = operations.dayReports?.find((report) => report.id === openedReportId && report.id !== todayReportId) ?? null;
+  const loadedReportId = openedReport?.id ?? "";
+  const [openedWorkflow, setOpenedWorkflow] = useState<{ reportId: string; workflow: ReportWorkflow | null; error: string } | null>(null);
+  // `operations` is reloaded after every save, so the opened report is read again with it.
+  useEffect(() => {
+    if (!loadedReportId) return;
+    let alive = true;
+    void loadReportWorkflow(client, loadedReportId)
+      .then((workflow) => { if (alive) setOpenedWorkflow({ reportId: loadedReportId, workflow, error: "" }); })
+      .catch((caught) => { if (alive) setOpenedWorkflow({ reportId: loadedReportId, workflow: null, error: userFacingError(caught, text) }); });
+    return () => { alive = false; };
+  }, [client, loadedReportId, operations, text]);
+  const openedState = openedWorkflow?.reportId === loadedReportId ? openedWorkflow : null;
+  const data = openedReport
+    ? { ...operations, ...(openedState?.workflow ?? { reportVersions: [], reportReviews: [], reportSignatures: [], reportDistributions: [] }) }
+    : operations;
+  const reportId = openedReport?.id ?? todayReportId;
+  const reportNumber = openedReport?.report_number ?? todayReportNumber;
+  const reportStatus = openedReport?.status ?? todayReportStatus;
   const [reviewComment, setReviewComment] = useState("");
   const [signerRole, setSignerRole] = useState("supervisor");
   const [declaration, setDeclaration] = useState(() => text("I declare that I reviewed this fixed report version and confirmed it truthfully.", "Ik verklaar dat ik deze vastgezette rapportversie heb gecontroleerd en naar waarheid heb bevestigd."));
@@ -6840,7 +6991,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
    * The declarations that belong to one fixed version. A version is signed after it is
    * frozen, so they travel next to the snapshot into the PDF and the Word file.
    */
-  const signatureLines = (versionId: string) => data.reportSignatures
+  const signatureLines = (versionId: string, signatures = data.reportSignatures) => signatures
     .filter((signature) => signature.report_version_id === versionId)
     .map((signature) => ({
       name: signature.signer_name,
@@ -6852,6 +7003,13 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
       // leaves the app carries it too.
       signatureImage: signature.signature_image ?? null,
     }));
+  /** An approved day report is downloaded as it was fixed, not rebuilt from the records of now. */
+  const fixedDayReport = async (dayReportId: string) => {
+    const workflow = await loadReportWorkflow(client, dayReportId);
+    const version = workflow.reportVersions[0];
+    if (!version) throw new Error("The day report has no fixed version");
+    return [version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id, workflow.reportSignatures)] as const;
+  };
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(new Date());
   const [period, setPeriod] = useState({ start: `${today.slice(0, 8)}01`, end: today });
   const reportChoices: Array<{ id: string; title: string; sections: PeriodReportSection[] }> = [
@@ -6869,11 +7027,25 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
   ];
   const [reportChoice, setReportChoice] = useState(data.settings?.report_sections?.length ? "project" : "complete");
   // "Eén centraal rapport": Reports opens on the day overview — everything recorded today.
-  const [reportView, setReportView] = useState<"overview" | "create" | "workflow" | "history" | "prompts">(focusRecordId ? "history" : "overview");
+  const [reportView, showReportView] = useState<"overview" | "create" | "workflow" | "history" | "prompts">(focusRecordId ? "history" : "overview");
+  /** Shows another day's report in Review & sign. What was typed or signed for one report never goes to the next. */
+  const openDayReport = (id: string) => {
+    setOpenedReportId(id);
+    setReviewComment("");
+    setReportSignature(null);
+    setDistribution({ name: "", address: "", channel: "manual" });
+    setRevisionReason("");
+  };
+  const setReportView = (view: typeof reportView) => {
+    if (openedReport && view !== "workflow" && view !== "history") openDayReport("");
+    showReportView(view);
+  };
   const [historyType, setHistoryType] = useState<"all" | "daily" | "weekly" | "monthly">("all");
   const [openHistoryId, setOpenHistoryId] = useState(focusRecordId ? `daily:${focusRecordId}` : "");
   useRecordFocus(focusRecordId, Boolean(focusRecordId && reportView === "history" && data.dayReports?.some((report) => report.id === focusRecordId)));
   const [periodPreset, setPeriodPreset] = useState<"day" | "week" | "month" | "custom">("month");
+  /** The report type the menu asked for. Picking a period further down leaves the Word and PDF report as it was filled in. */
+  const [menuReportType, setMenuReportType] = useState<"daily" | "weekly" | "monthly">("monthly");
   const [periodFilter, setPeriodFilter] = useState<SpecFacetFilter>({});
   // V5-11 · Word §11.1 filters: building / area, level, contractor / company and open / closed, beside the spec facets.
   const [reportScope, setReportScope] = useState<{ building: string; level: string; contractor: string; state: "all" | "open" | "closed" }>({ building: "", level: "", contractor: "", state: "all" });
@@ -6919,10 +7091,17 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
     { id: "lessons_learned", label: text("Lessons learned", "Lessons learned"), sections: ["communications"] },
     { id: "document_register", label: text("Project Documents", "Projectdocumenten"), sections: ["documents"] },
   ];
-  const [includedClientOptions, setIncludedClientOptions] = useState(() => clientReportOptions.map((option) => option.id));
-  const activeSections = [...new Set(clientReportOptions
-    .filter((option) => includedClientOptions.includes(option.id))
-    .flatMap((option) => option.sections))] as PeriodReportSection[];
+  /** The forms that fill the sections of a report choice. */
+  const formsOfChoice = (id: string) => {
+    const sections = reportChoices.find((choice) => choice.id === id)?.sections ?? [];
+    return clientReportOptions.filter((option) => option.sections.some((section) => sections.includes(section))).map((option) => option.id);
+  };
+  const [includedClientOptions, setIncludedClientOptions] = useState(() => formsOfChoice(reportChoice));
+  // The ticked forms decide their own sections; a section without a form (management, BOQ, requests) comes with the chosen report.
+  const activeSections = [...new Set([
+    ...clientReportOptions.filter((option) => includedClientOptions.includes(option.id)).flatMap((option) => option.sections),
+    ...selectedReport.sections.filter((section) => !clientReportOptions.some((option) => option.sections.includes(section))),
+  ])] as PeriodReportSection[];
   // Sections decide which pages exist; topics decide which blocks appear inside them,
   // so unticking one subject always changes the document.
   const activeTopics = includedClientOptions as PeriodReportTopic[];
@@ -6941,7 +7120,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
   /** A report type pre-selects its usual forms; the period follows for the daily, weekly and monthly types. */
   const chooseReportType = (id: string) => {
     setReportChoice(id);
-    if (!reportTypes.some((type) => type.id === id)) return;
+    if (!reportTypes.some((type) => type.id === id)) { setIncludedClientOptions(formsOfChoice(id)); return; }
     setIncludedClientOptions(reportTypeForms(id));
     const preset = id === "daily" ? "today" : id === "weekly" ? "last_week" : id === "monthly" ? "last_month" : "";
     if (preset) pickPreset(reportPresetRange(preset, today), reportTypes.find((type) => type.id === id)?.[language === "en" ? "en" : "nl"] ?? "", preset);
@@ -7058,7 +7237,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
   const workflowGuidance = !reportId
     ? text("Start the daily report through Project start first.", "Start eerst het dagrapport via Projectstart.")
     : ["draft", "in_progress", "returned"].includes(reportStatus)
-      ? text("Next: complete the project start and daily questions for every building, then choose Check report → Ready for review.", "Volgende stap: rond per gebouw projectstart en dagvragen af en kies daarna Rapport controleren → Gereed voor review.")
+      ? text(`Next: complete the Project start and Day log for every building, then ${openedReport ? "choose Submit for review." : "choose Check report → Ready for review."}`, `Volgende stap: rond per gebouw Projectstart en Daglog af en kies daarna ${openedReport ? "Indienen voor review." : "Rapport controleren → Gereed voor review."}`)
       : canReview
         ? text("Next: an authorized reviewer records a comment and approves or returns this version.", "Volgende stap: een bevoegde reviewer legt een commentaar vast en keurt deze versie goed of stuurt haar terug.")
         : reportStatus === "approved"
@@ -7066,7 +7245,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           : reportStatus === "signed"
             ? text("The declaration is recorded. Register only a distribution that actually took place.", "De verklaring is vastgelegd. Registreer nu alleen een distributie die werkelijk heeft plaatsgevonden.")
             : reportStatus === "sent"
-              ? text("The formal flow is complete. Additional real recipients may be recorded here; the immutable version remains in History.", "De formele flow is afgerond. Extra werkelijke ontvangers kunnen hier worden geregistreerd; de onveranderbare versie blijft in Historie.")
+              ? text("The formal flow is complete. Additional real recipients may be recorded here; the fixed version remains in History.", "De formele flow is afgerond. Extra werkelijke ontvangers kunnen hier worden geregistreerd; de vastgezette versie blijft in Historie.")
               : text("This report status has no formal action available. Check History or return to Overview.", "Voor deze rapportstatus is geen formele actie beschikbaar. Controleer Historie of ga terug naar Overzicht.");
   const dayReportArchive = (data.dayReports ?? []).map((report) => ({
     id: `daily:${report.id}`,
@@ -7111,9 +7290,9 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
         label={text("Report workspace", "Rapportwerkruimte")}
         items={[
           { id: "overview", label: text("Day overview", "Dagoverzicht"), selected: reportView === "overview", onSelect: () => setReportView("overview") },
-          { id: "day", label: text("Daily report", "Dagrapport"), selected: reportView === "create" && periodPreset === "day", onSelect: () => { setReportView("create"); applyDatePreset(1, text("Daily supervision report", "Dagelijks supervisierapport"), "day"); } },
-          { id: "week", label: text("Weekly report", "Weekrapport"), selected: reportView === "create" && periodPreset === "week", onSelect: () => { setReportView("create"); applyDatePreset(7, text("Weekly supervision report", "Wekelijks supervisierapport"), "week"); } },
-          { id: "month", label: text("Monthly report", "Maandrapport"), selected: reportView === "create" && periodPreset === "month", onSelect: () => { setReportView("create"); setPeriod({ start: `${today.slice(0, 8)}01`, end: today }); setPeriodLabel(text("Monthly supervision report", "Maandelijks supervisierapport")); setPeriodPreset("month"); } },
+          { id: "day", label: text("Daily report", "Dagrapport"), selected: reportView === "create" && periodPreset === "day", onSelect: () => { setReportView("create"); setMenuReportType("daily"); applyDatePreset(1, text("Daily supervision report", "Dagelijks supervisierapport"), "day"); } },
+          { id: "week", label: text("Weekly report", "Weekrapport"), selected: reportView === "create" && periodPreset === "week", onSelect: () => { setReportView("create"); setMenuReportType("weekly"); applyDatePreset(7, text("Weekly supervision report", "Wekelijks supervisierapport"), "week"); } },
+          { id: "month", label: text("Monthly report", "Maandrapport"), selected: reportView === "create" && periodPreset === "month", onSelect: () => { setReportView("create"); setMenuReportType("monthly"); setPeriod({ start: `${today.slice(0, 8)}01`, end: today }); setPeriodLabel(text("Monthly supervision report", "Maandelijks supervisierapport")); setPeriodPreset("month"); } },
           ...reportViews.map((view) => ({ id: view.id, label: view.title, selected: reportView === view.id && (view.id !== "create" || periodPreset === "custom"), onSelect: () => { setReportView(view.id); if (view.id === "create") setPeriodPreset("custom"); } })),
         ]}
       />
@@ -7140,6 +7319,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
             // shortcut sets it rather than dropping the reader on an empty date range.
             openMonthlyReport: () => {
               setReportView("create");
+              setMenuReportType("monthly");
               setPeriod({ start: `${today.slice(0, 8)}01`, end: today });
               setPeriodLabel(text("Monthly supervision report", "Maandelijks supervisierapport"));
               setPeriodPreset("month");
@@ -7153,8 +7333,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
       {reportView === "create" ? (
         <ReportTemplatesPanel
           // Daily, Weekly and Monthly report in the menu open the builder on that report, not on today's daily report.
-          key={periodPreset}
-          initialType={({ day: "daily", week: "weekly", month: "monthly" } as Record<string, string>)[periodPreset]}
+          menuType={menuReportType}
           client={client}
           projectId={projectId}
           today={today}
@@ -7162,8 +7341,8 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           forms={includedClientOptions}
           records={reportRecordOptions(data)}
           clientParties={parties.filter((party) => party.type === "client").map((party) => ({ id: party.id, name: party.name }))}
-          canIssue
-          canPublish
+          canEdit={reportPermissions.can("reports.edit")}
+          canPublish={reportPermissions.can("portal.share")}
         />
       ) : null}
       {reportView === "create" ? <ReportSettingsAdmin client={client} projectId={projectId} /> : null}
@@ -7297,14 +7476,19 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
           <div className={`operation-alert report-next-step ${workflowStep ? "success" : "warning"}`} role="status">
             {workflowStep ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
             <div><strong>{text("Current next step", "Huidige volgende stap")}</strong><span>{workflowGuidance}</span></div>
+            {openedReport && ["draft", "in_progress", "returned"].includes(reportStatus) && reportPermissions.can("reports.edit") ? (
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void run(() => submitReportForReview(client, openedReport.id), text("The day report has been submitted for review.", "Het dagrapport is gereed voor review gezet."))}><ClipboardCheck size={15} /> {text("Submit for review", "Indienen voor review")}</button>
+            ) : null}
+            {openedReport ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openDayReport("")}>{text("Back to today's report", "Terug naar het rapport van vandaag")}</button> : null}
             {/* The step the guidance names has to be one tap away from it. */}
-            {reportId && openReportCheck && ["draft", "in_progress", "returned"].includes(reportStatus) ? (
+            {!openedReport && reportId && openReportCheck && ["draft", "in_progress", "returned"].includes(reportStatus) ? (
               <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={openReportCheck}><ClipboardCheck size={15} /> {text("Check report", "Rapport controleren")}</button>
             ) : null}
           </div>
+          {openedState?.error ? <p className="form-error" role="alert">{openedState.error}</p> : null}
           <section className="workflow-grid">
-            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval freezes this version (SHA-256). A returned report needs a reason.", "Goedkeuring bevriest deze versie (SHA-256). Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Reviewcommentaar")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}>{text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved and frozen as an immutable version.", "Rapport goedgekeurd en als onveranderbare versie vastgezet."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
-            <div className={`workflow-card ${workflowStep === 2 ? "current" : workflowStep > 2 ? "complete" : "locked"}`}><div className="workflow-icon"><FileCheck2 size={19} /></div><h2>2. {text("Signing declaration", "Ondertekenverklaring")}</h2><p>{text("Identity, project role, version hash and declaration remain append-only. The legal level remains", "Identiteit, projectrol, versiehash en verklaring blijven append-only bewaard. Het juridische niveau blijft")} <strong>contract pending</strong> {text("until CODECO formally decides.", "totdat CODECO dit formeel kiest.")}</p><label className="form-field"><span>{text("Sign as", "Onderteken als")}</span><select value={effectiveSignerRole} onChange={(event) => setSignerRole(event.target.value)}>{signingWorkflow.map((rule) => <option value={rule.role} key={rule.role}>{roleLabels[rule.role] ?? rule.role.replaceAll("_", " ")}{rule.required ? ` · ${text("required", "verplicht")}` : ""}</option>)}</select><small>{text(`${signedRequiredRoles.length} of ${requiredRoles.length} required signatures recorded. You can only sign in a role you hold.`, `${signedRequiredRoles.length} van ${requiredRoles.length} verplichte handtekeningen gezet. Je kunt alleen tekenen in een rol die je hebt.`)}</small></label><label className="form-field"><span>{text("Declaration", "Verklaring")}</span><textarea rows={3} value={declaration} onChange={(event) => setDeclaration(event.target.value)} /><DictateButton onText={(transcript) => setDeclaration((current) => appendDictation(current, transcript))} /></label>{/* The declaration is signed here and now, by hand, like every other document in the app. */}<SignatureField label={text("Sign this declaration", "Onderteken deze verklaring")} declaration={declaration} hint={text("The signature is stored with the version hash and cannot be changed.", "De handtekening wordt met de versiehash bewaard en kan niet worden gewijzigd.")} nameSuggestion={currentUserName} value={reportSignature} onChange={setReportSignature} disabled={!canSign} disabledHint={text("You can only sign in a project role you actually hold.", "Je kunt alleen tekenen in een projectrol die je echt hebt.")} /><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canSign || declaration.trim().length < 10 || !reportSignature} onClick={() => void run(async () => { await signReport(client, reportId!, effectiveSignerRole, reportSignature?.name || currentUserName, declaration, reportSignature?.image ?? null); setReportSignature(null); }, text("Signing declaration immutably linked to the report version.", "Ondertekenverklaring onveranderbaar aan de rapportversie gekoppeld."))}><FileCheck2 size={15} /> {text("Record signed declaration", "Ondertekende verklaring vastleggen")}</button></div>
+            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Reviewcommentaar")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}>{text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved and frozen as an immutable version.", "Rapport goedgekeurd en als onveranderbare versie vastgezet."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
+            <div className={`workflow-card ${workflowStep === 2 ? "current" : workflowStep > 2 ? "complete" : "locked"}`}><div className="workflow-icon"><FileCheck2 size={19} /></div><h2>2. {text("Signing declaration", "Ondertekenverklaring")}</h2><p>{text("Your name, project role and declaration are stored with the digital fingerprint of this version and cannot be changed or removed. The legal level of this signature is", "Je naam, projectrol en verklaring worden bewaard met de digitale vingerafdruk van deze versie en kunnen niet worden gewijzigd of verwijderd. Het juridische niveau van deze handtekening is")} <strong>{text("not yet laid down in the contract", "nog niet in het contract vastgelegd")}</strong>{text("; CODECO still has to decide this formally.", "; CODECO moet dit nog formeel kiezen.")}</p><label className="form-field"><span>{text("Sign as", "Onderteken als")}</span><select value={effectiveSignerRole} onChange={(event) => setSignerRole(event.target.value)}>{signingWorkflow.map((rule) => <option value={rule.role} key={rule.role}>{roleLabels[rule.role] ?? rule.role.replaceAll("_", " ")}{rule.required ? ` · ${text("required", "verplicht")}` : ""}</option>)}</select><small>{text(`${signedRequiredRoles.length} of ${requiredRoles.length} required signatures recorded. You can only sign in a role you hold.`, `${signedRequiredRoles.length} van ${requiredRoles.length} verplichte handtekeningen gezet. Je kunt alleen tekenen in een rol die je hebt.`)}</small></label><label className="form-field"><span>{text("Declaration", "Verklaring")}</span><textarea rows={3} value={declaration} onChange={(event) => setDeclaration(event.target.value)} /><DictateButton onText={(transcript) => setDeclaration((current) => appendDictation(current, transcript))} /></label>{/* The declaration is signed here and now, by hand, like every other document in the app. */}<SignatureField label={text("Sign this declaration", "Onderteken deze verklaring")} declaration={declaration} hint={text("The signature is stored with this version and cannot be changed.", "De handtekening wordt met deze versie bewaard en kan niet worden gewijzigd.")} nameSuggestion={currentUserName} value={reportSignature} onChange={setReportSignature} disabled={!canSign} disabledHint={text("You can only sign in a project role you actually hold.", "Je kunt alleen tekenen in een projectrol die je echt hebt.")} /><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canSign || declaration.trim().length < 10 || !reportSignature} onClick={() => void run(async () => { await signReport(client, reportId!, effectiveSignerRole, reportSignature?.name || currentUserName, declaration, reportSignature?.image ?? null); setReportSignature(null); }, text("Signing declaration immutably linked to the report version.", "Ondertekenverklaring onveranderbaar aan de rapportversie gekoppeld."))}><FileCheck2 size={15} /> {text("Record signed declaration", "Ondertekende verklaring vastleggen")}</button></div>
             <div className={`workflow-card ${workflowStep === 3 ? "current" : "locked"}`}><div className="workflow-icon"><Users size={19} /></div><h2>3. {text("Distribution", "Distributie")}</h2><p>{text("Record only deliveries that took place.", "Leg alleen verzendingen vast die hebben plaatsgevonden.")}</p><label className="form-field"><span>{text("Recipient", "Ontvanger")}</span><input value={distribution.name} onChange={(event) => setDistribution({ ...distribution, name: event.target.value })} /></label><label className="form-field"><span>{text("Address / reference", "Adres / referentie")}</span><input value={distribution.address} onChange={(event) => setDistribution({ ...distribution, address: event.target.value })} /></label><label className="form-field"><span>{text("Channel", "Kanaal")}</span><select value={distribution.channel} onChange={(event) => setDistribution({ ...distribution, channel: event.target.value })}><option value="manual">{text("Manual transfer", "Handmatige overdracht")}</option><option value="email">{text("Email (sent externally)", "E-mail (extern verzonden)")}</option><option value="download">{text("Secure download", "Beveiligde download")}</option></select></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canDistribute || distribution.name.trim().length < 2 || distribution.address.trim().length < 3} onClick={() => void run(() => recordDistribution(client, reportId!, distribution.name, distribution.address, distribution.channel), text("Traceable distribution record added to the fixed version.", "Aantoonbare distributieregel aan de vastgezette versie toegevoegd."))}><FileText size={15} /> {text("Record distribution", "Distributie registreren")}</button></div>
           </section>
         </>
@@ -7321,7 +7505,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
             <div className="report-archive-list">
               {reportArchive.map((report) => <article id={report.type === "daily" ? recordAnchorId(report.id.slice("daily:".length)) : undefined} className={openHistoryId === report.id ? "open" : ""} key={report.id}>
                 <button type="button" onClick={() => setOpenHistoryId((current) => current === report.id ? "" : report.id)}><span className={`report-type-badge ${report.type}`}>{report.type === "weekly" ? text("Weekly", "Week") : report.type === "monthly" ? text("Monthly", "Maand") : text("Daily", "Dag")}</span><span><strong>{report.title}</strong><small>{formatDay(report.start, locale)}{report.end !== report.start ? ` → ${formatDay(report.end, locale)}` : ""} · {report.count} {text("day record(s)", "dagregistratie(s)")}</small></span><span className="report-archive-progress"><b>{report.completeness}%</b><i><em style={{ width: `${report.completeness}%` }} /></i></span><ArrowRight size={15} /></button>
-                {openHistoryId === report.id ? <div className="report-archive-detail"><span>{text("Status", "Status")}: <strong>{statusText(report.status, text)}</strong></span><span>{text("Content", "Inhoud")}: {text("complete record for this period", "volledige registratie over deze periode")}</span><ReportDownloadButtons disabled={busy} onDownloadPdf={() => run(async () => { const snapshot = await buildPeriodReportSnapshot(client, projectId, report.start, report.end); const { downloadPeriodReportPdf } = await import("@/lib/reports/period-report-pdf"); await downloadPeriodReportPdf(snapshot, { reportTitle: report.title, headerText: data.settings?.report_header, footerText: data.settings?.report_footer }); }, text("Archived report view downloaded.", "Rapportweergave uit de historie gedownload."))} onDownloadWord={() => run(async () => { const snapshot = await buildPeriodReportSnapshot(client, projectId, report.start, report.end); const { downloadPeriodReportDocx } = await import("@/lib/reports/period-report-docx"); await downloadPeriodReportDocx(snapshot, { reportTitle: report.title, headerText: data.settings?.report_header, footerText: data.settings?.report_footer }); }, text("Archived report view downloaded as Word.", "Rapportweergave uit de historie als Word gedownload."))} /></div> : null}
+                {openHistoryId === report.id ? <div className="report-archive-detail">{report.type === "daily" ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { openDayReport(report.id.slice("daily:".length)); setReportView("workflow"); }}><FileCheck2 size={15} /> {text("Open this day report", "Dit dagrapport openen")}</button> : null}<span>{text("Status", "Status")}: <strong>{statusText(report.status, text)}</strong></span><span>{text("Content", "Inhoud")}: {text("complete record for this period", "volledige registratie over deze periode")}</span><ReportDownloadButtons disabled={busy} onDownloadPdf={() => run(async () => { if (report.type === "daily" && dayReportFixed(report.status)) { const fixed = await fixedDayReport(report.id.slice("daily:".length)); const { downloadFormalReportPdf } = await import("@/lib/reports/daily-report-pdf"); return downloadFormalReportPdf(...fixed); } const snapshot = await buildPeriodReportSnapshot(client, projectId, report.start, report.end); const { downloadPeriodReportPdf } = await import("@/lib/reports/period-report-pdf"); await downloadPeriodReportPdf(snapshot, { reportTitle: report.title, headerText: data.settings?.report_header, footerText: data.settings?.report_footer }); }, text("Archived report view downloaded.", "Rapportweergave uit de historie gedownload."))} onDownloadWord={() => run(async () => { if (report.type === "daily" && dayReportFixed(report.status)) { const fixed = await fixedDayReport(report.id.slice("daily:".length)); const { downloadFormalReportDocx } = await import("@/lib/reports/daily-report-docx"); return downloadFormalReportDocx(...fixed); } const snapshot = await buildPeriodReportSnapshot(client, projectId, report.start, report.end); const { downloadPeriodReportDocx } = await import("@/lib/reports/period-report-docx"); await downloadPeriodReportDocx(snapshot, { reportTitle: report.title, headerText: data.settings?.report_header, footerText: data.settings?.report_footer }); }, text("Archived report view downloaded as Word.", "Rapportweergave uit de historie als Word gedownload."))} /></div> : null}
               </article>)}
               {!reportArchive.length ? <div className="empty-list-state"><Archive size={22} /><strong>{text("No reports for this filter", "Geen rapporten voor dit filter")}</strong></div> : null}
             </div>
@@ -7340,7 +7524,7 @@ function ReportOperations({ focusRecordId, data, reportId, reportNumber, reportS
 }
 
 function AdminOperations({ focusRecordId, data, client, organizationId, projectId, projectName, reportStatus, buildingId, buildingName, buildings, companyEmployees, projectActions, parties, canManageOrganization, openUserAdmin, openProjectArea, openActionCenter, createProjectAction, busy, run }: { focusRecordId: string; data: OperationSnapshot; client: SupabaseClient; organizationId: string; projectId: string; projectName: string; reportStatus: string; buildingId: string; buildingName: string; buildings: BuildingOption[]; companyEmployees: InternalMember[]; projectActions: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>; parties: ProjectParty[]; canManageOrganization: boolean; openUserAdmin: () => void; openProjectArea: (tab: "inspections" | "findings" | "registers" | "visual" | "submissions") => void; openActionCenter: () => void; createProjectAction: () => void; busy: boolean; run: (operation: () => Promise<unknown>, success: string) => Promise<boolean> }) {
-  const { text } = useLanguage();
+  const { text, locale } = useLanguage();
   const permissions = useProjectPermissions();
   // A role that may not read a module sees a dash, not a zero that reads like a fact.
   const readsFindings = permissions.can("findings.read");
@@ -7412,7 +7596,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
           <button className={data.settings ? "healthy" : "attention"} type="button" onClick={() => setSection("settings")}><span>{text("Project configuration", "Projectconfiguratie")}</span><strong>{data.settings ? text("Active", "Actief") : text("Missing", "Ontbreekt")}</strong>{data.settings ? null : <small>{text("Project rules require configuration", "Projectregels moeten worden ingesteld")}</small>}</button>
           <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span>{text("High-risk findings", "Hoog-risico bevindingen")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("findings still open", "bevindingen nog open")}</small></button>
           <button type="button" onClick={() => openProjectArea("inspections")}><span>{text("Active control work", "Actief controlewerk")}</span><strong>{readsInspections ? activeInspections.length : "–"}</strong><small>{readsInspections ? data.inspections.length : "–"} {text("inspections recorded", "inspecties geregistreerd")}</small></button>
-          <button className={latestScheduledBackup ? "healthy" : "attention"} type="button" onClick={() => setSection("backup")}><span>{text("Continuity", "Continuïteit")}</span><strong>{latestScheduledBackup ? text("Verified", "Geverifieerd") : text("Pending", "Openstaand")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at) : text("Verified backup required", "Geverifieerde back-up vereist")}</small></button>
+          <button className={latestScheduledBackup ? "healthy" : "attention"} type="button" onClick={() => setSection("backup")}><span>{text("Continuity", "Continuïteit")}</span><strong>{latestScheduledBackup ? text("Verified", "Geverifieerd") : text("Pending", "Openstaand")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at, locale) : text("Verified backup required", "Geverifieerde back-up vereist")}</small></button>
         </div>
         <div className="management-columns">
           <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Management attention", "Managementaandacht")}</h2></header><div className="management-attention-list">{criticalFindings.length ? criticalFindings.slice(0, 4).map((item) => <button className="ui-list-row" type="button" key={item.id} onClick={() => openProjectArea("findings")}><span><strong>{item.title}</strong><small>{item.finding_number} · {statusText(item.status, text)}</small></span></button>) : <div className="management-clear"><CheckCircle2 size={18} /><span><strong>{text("No high-risk findings", "Geen hoog-risico bevindingen")}</strong></span></div>}</div></article>
@@ -7544,7 +7728,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
           </div>
         </section>
       ) : null}
-      {section === "structure" ? <section className="operation-panel"><div className="admin-card-grid"><div className="operation-form"><h2>{text("Location tree", "Locatieboom")} · {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</h2><BuildingPicker id="structure-building" buildings={buildings} value={structureBuildingId} onChange={setStructureBuildingId} /><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={location.type} onChange={(event) => setLocation({ ...location, type: event.target.value })}><option value="zone">{text("Zone", "Zone")}</option><option value="floor">{text("Floor", "Verdieping")}</option><option value="room">{text("Room", "Ruimte")}</option><option value="element">{text("Element", "Element")}</option><option value="work_package">{text("Work package", "Werkpakket")}</option></select></label><label className="form-field"><span>Code</span><input value={location.code} onChange={(event) => setLocation({ ...location, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} /></label><label className="form-field"><span>{text("Parent location", "Bovenliggende locatie")}</span><select value={location.parentId} onChange={(event) => setLocation({ ...location, parentId: event.target.value })}><option value="">{text("Directly under", "Direct onder")} {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</option>{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <option value={node.id} key={node.id}>{node.code} · {node.name}</option>)}</select></label><label className="form-field"><span>{text("Notes", "Toelichting")}</span><input value={location.description} onChange={(event) => setLocation({ ...location, description: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || location.code.trim().length < 1 || location.name.trim().length < 2} onClick={() => void run(() => createLocationNode(client, { organizationId, projectId, buildingId: structureBuildingId, parentId: location.parentId, type: location.type, code: location.code, name: location.name, description: location.description }), "Locatie aan de vaste projecthiërarchie toegevoegd.").then((okay) => { if (okay) setLocation({ type: "zone", code: "", name: "", parentId: "", description: "" }); })}><Plus size={15} /> {text("Add location", "Locatie toevoegen")}</button><div className="compact-register">{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <span key={node.id}><strong>{node.code}</strong> {node.name} · {typeText(node.node_type, text)}</span>)}</div></div><div className="operation-form"><h2>{text("Project parties", "Projectpartijen")}</h2><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={party.type} onChange={(event) => setParty({ ...party, type: event.target.value })}><option value="client">{text("Client", "Opdrachtgever")}</option><option value="supervisor">Supervisor</option><option value="contractor">{text("Contractor", "Aannemer")}</option><option value="subcontractor">{text("Subcontractor", "Onderaannemer")}</option><option value="supplier">{text("Supplier", "Leverancier")}</option><option value="consultant">{text("Consultant", "Adviseur")}</option><option value="other">{text("Other", "Overig")}</option></select></label><label className="form-field"><span>Code</span><input value={party.code} onChange={(event) => setParty({ ...party, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={party.name} onChange={(event) => setParty({ ...party, name: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || party.code.trim().length < 1 || party.name.trim().length < 2} onClick={() => void run(() => createProjectParty(client, { organizationId, projectId, code: party.code, name: party.name, type: party.type }), "Projectpartij centraal toegevoegd en beschikbaar voor aanwezigheid en toewijzing.").then((okay) => { if (okay) setParty({ type: "contractor", code: "", name: "" }); })}><Users size={15} /> {text("Add party", "Partij toevoegen")}</button><div className="compact-register">{parties.map((item) => <span key={item.id}><strong>{item.name}</strong> {partyTypeText(item.type, text)}</span>)}</div></div></div></section> : null}
+      {section === "structure" ? <section className="operation-panel"><div className="admin-card-grid"><div className="operation-form"><h2>{text("Location tree", "Locatieboom")} · {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</h2><BuildingPicker id="structure-building" buildings={buildings} value={structureBuildingId} onChange={setStructureBuildingId} /><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={location.type} onChange={(event) => setLocation({ ...location, type: event.target.value })}><option value="zone">{text("Zone", "Zone")}</option><option value="floor">{text("Floor", "Verdieping")}</option><option value="room">{text("Room", "Ruimte")}</option><option value="element">{text("Element", "Element")}</option><option value="work_package">{text("Work package", "Werkpakket")}</option></select></label><label className="form-field"><span>Code</span><input value={location.code} onChange={(event) => setLocation({ ...location, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={location.name} onChange={(event) => setLocation({ ...location, name: event.target.value })} /></label><label className="form-field"><span>{text("Parent location", "Bovenliggende locatie")}</span><select value={location.parentId} onChange={(event) => setLocation({ ...location, parentId: event.target.value })}><option value="">{text("Directly under", "Direct onder")} {buildings.find((item) => item.id === structureBuildingId)?.name ?? buildingName}</option>{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <option value={node.id} key={node.id}>{node.code} · {node.name}</option>)}</select></label><label className="form-field"><span>{text("Notes", "Toelichting")}</span><input value={location.description} onChange={(event) => setLocation({ ...location, description: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || location.code.trim().length < 1 || location.name.trim().length < 2} onClick={() => void run(() => createLocationNode(client, { organizationId, projectId, buildingId: structureBuildingId, parentId: location.parentId, type: location.type, code: location.code, name: location.name, description: location.description }), text("Location added.", "Locatie toegevoegd.")).then((okay) => { if (okay) setLocation({ type: "zone", code: "", name: "", parentId: "", description: "" }); })}><Plus size={15} /> {text("Add location", "Locatie toevoegen")}</button><div className="compact-register">{data.locationNodes.filter((node) => node.building_id === structureBuildingId).map((node) => <span key={node.id}><strong>{node.code}</strong> {node.name} · {typeText(node.node_type, text)}</span>)}</div></div><div className="operation-form"><h2>{text("Project parties", "Projectpartijen")}</h2><div className="form-grid-2"><label className="form-field"><span>Type</span><select value={party.type} onChange={(event) => setParty({ ...party, type: event.target.value })}><option value="client">{text("Client", "Opdrachtgever")}</option><option value="supervisor">Supervisor</option><option value="contractor">{text("Contractor", "Aannemer")}</option><option value="subcontractor">{text("Subcontractor", "Onderaannemer")}</option><option value="supplier">{text("Supplier", "Leverancier")}</option><option value="consultant">{text("Consultant", "Adviseur")}</option><option value="other">{text("Other", "Overig")}</option></select></label><label className="form-field"><span>Code</span><input value={party.code} onChange={(event) => setParty({ ...party, code: event.target.value })} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={party.name} onChange={(event) => setParty({ ...party, name: event.target.value })} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || party.code.trim().length < 1 || party.name.trim().length < 2} onClick={() => void run(() => createProjectParty(client, { organizationId, projectId, code: party.code, name: party.name, type: party.type }), text("Project party added.", "Projectpartij toegevoegd.")).then((okay) => { if (okay) setParty({ type: "contractor", code: "", name: "" }); })}><Users size={15} /> {text("Add party", "Partij toevoegen")}</button><div className="compact-register">{parties.map((item) => <span key={item.id}><strong>{item.name}</strong> {partyTypeText(item.type, text)}</span>)}</div></div></div></section> : null}
       {section === "templates" ? (
         <section className="operation-panel checklist-management">
           <div className="checklist-library-header">
@@ -7668,18 +7852,18 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
     let active = true;
     void client.auth.mfa.listFactors().then(({ data, error: listError }) => {
       if (!active) return;
-      if (listError) setError(listError.message);
+      if (listError) setError(userFacingError(listError, text));
       setVerified(Boolean(data?.totp.some((factor) => factor.status === "verified")));
       setLoading(false);
     });
     return () => { active = false; };
-  }, [client]);
+  }, [client, text]);
 
   const enroll = async () => {
     setLoading(true);
     setError("");
     const result = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "CODECO Supervisie" });
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(userFacingError(result.error, text));
     else {
       setFactorId(result.data.id);
       setQrCode(result.data.totp.qr_code);
@@ -7692,7 +7876,7 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
     setLoading(true);
     setError("");
     const result = await client.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(userFacingError(result.error, text));
     else {
       setVerified(true);
       setQrCode("");

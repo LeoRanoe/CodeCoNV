@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PDFPageProxy } from "pdfjs-dist";
 import {
   AlertTriangle,
   Cloud,
@@ -42,6 +43,7 @@ import {
   drawingPointFromClient,
   panDrawingViewport,
   pinDragMoved,
+  pinDragPoint,
   pointerLiftPlacesPin,
   resetDrawingViewport,
   tapSlopPixels,
@@ -67,6 +69,7 @@ import {
   type OperationSnapshot,
 } from "@/lib/supabase/operations";
 import { typeText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 
 function humanFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -260,6 +263,10 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   /** What this page is called: its own sheet label when the drawing carries one. */
   const pageLabel = (page: number) => pageLabels[page - 1]?.trim() || String(page);
 
+  // `run` is new on every render. As a dependency it made a pin change that keeps failing send itself again without end.
+  const runRef = useRef(run);
+  useEffect(() => { runRef.current = run; });
+
   useEffect(() => {
     let active = true;
     const reloadQueue = async () => {
@@ -270,7 +277,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     const synchronize = () => {
       void reloadQueue().then(async (queued) => {
         if (!active || !queued.length || !navigator.onLine) return;
-        await run(async () => {
+        await runRef.current(async () => {
           const result = await syncDrawingPinMutations(client, projectId);
           if (result.failed || result.paused) throw new Error(text("Some pin changes are still waiting. Reconnect or correct the failed change and retry.", "Er wachten nog pinwijzigingen. Verbind opnieuw of corrigeer de mislukte wijziging en probeer opnieuw."));
           return result;
@@ -281,7 +288,14 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     window.addEventListener("online", synchronize);
     synchronize();
     return () => { active = false; window.removeEventListener("online", synchronize); };
-  }, [client, projectId, run, text]);
+  }, [client, projectId, text]);
+
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  /** The buttons zoom around the middle of the drawing. */
+  const zoomBy = (factor: number) => {
+    const bounds = surfaceRef.current?.getBoundingClientRect();
+    setViewport((current) => zoomDrawingViewport(current, current.scale * factor, { x: (bounds?.width ?? 0) / 2, y: (bounds?.height ?? 0) / 2 }));
+  };
 
   const selectDrawing = (drawingId: string) => {
     setActiveDrawingId(drawingId);
@@ -480,8 +494,8 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
 
   /**
    * Write the issue on the spot and pin it in the same action. The record is created first
-   * because a pin cannot exist without one; if the pin then fails, the issue is still
-   * safely recorded and says so.
+   * because a pin cannot exist without one; if the pin then fails, the recorded issue is
+   * ready under "Existing record", so trying again places its pin instead of a second issue.
    */
   const createIssueAtPoint = async (nextPoint: PinPoint) => {
     if (!activeDrawing || spotIssue.title.trim().length < 3) return;
@@ -508,12 +522,15 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     }, text("Issue recorded from the drawing.", "Issue vanaf de tekening vastgelegd."));
     const finding = created as Awaited<ReturnType<typeof createFinding>> | null;
     if (!recorded || !finding) return;
+    setSpotIssue({ title: "", description: "", severity: "medium" });
+    setSpotBuildingIds([]);
+    setSpotSignature(null);
     const okay = await savePinFor(nextPoint, "observation", finding.id, { number: finding.finding_number, title: finding.title });
     if (okay) {
       setPoint(null);
-      setSpotIssue({ title: "", description: "", severity: "medium" });
-      setSpotBuildingIds([]);
-      setSpotSignature(null);
+    } else {
+      setSpotMode("link");
+      setSpotRecord(`observation:${finding.id}`);
     }
   };
 
@@ -683,9 +700,9 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                   </select>
                 ) : <span>{pageLabel(pageNumber)} / {pageCount}</span>}
                 <button type="button" aria-label={text("Next page", "Volgende pagina")} disabled={pageNumber >= pageCount} onClick={() => changePage(Math.min(pageCount, pageNumber + 1))}><ChevronRight size={17} /></button>
-                <button type="button" aria-label={text("Zoom out", "Uitzoomen")} disabled={viewport.scale <= 1} onClick={() => setViewport((current) => zoomDrawingViewport(current, current.scale / 1.25, { x: 0, y: 0 }))}><ZoomOut size={17} /></button>
+                <button type="button" aria-label={text("Zoom out", "Uitzoomen")} disabled={viewport.scale <= 1} onClick={() => zoomBy(1 / 1.25)}><ZoomOut size={17} /></button>
                 <span>{Math.round(viewport.scale * 100)}%</span>
-                <button type="button" aria-label={text("Zoom in", "Inzoomen")} disabled={viewport.scale >= 6} onClick={() => setViewport((current) => zoomDrawingViewport(current, current.scale * 1.25, { x: 0, y: 0 }))}><ZoomIn size={17} /></button>
+                <button type="button" aria-label={text("Zoom in", "Inzoomen")} disabled={viewport.scale >= 6} onClick={() => zoomBy(1.25)}><ZoomIn size={17} /></button>
               </div>
             </div>
             <div className="drawing-markup-toolbar" role="toolbar" aria-label={text("Drawing and linking tools", "Teken- en koppelingstools")}>
@@ -696,7 +713,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                 ["pin", MapPin, text("Link pin", "Koppelpin")],
                 ["cloud", Cloud, text("Revision cloud", "Revisiewolk")],
                 ["arrow", ArrowUpRight, text("Arrow", "Pijl")],
-                ["text", Type, "Tekst"],
+                ["text", Type, text("Text", "Tekst")],
                 ["erase", Eraser, text("Eraser", "Gum")],
               ] as Array<[DrawingTool, typeof MapPin, string]>).map(([id, Icon, label]) => (
                 <button type="button" className={tool === id ? "active" : ""} aria-pressed={tool === id} onClick={() => { setTool(id); setPoint(null); setSelectedPinId(null); }} key={id}><Icon size={15} /> {label}</button>
@@ -711,6 +728,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
               ))}
             </div>
             <DrawingCanvas
+              surfaceRef={surfaceRef}
               key={activeDrawing.id}
               file={activeDrawing}
               viewport={viewport}
@@ -832,7 +850,8 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   );
 }
 
-function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, color, strokeWidth, textContent, client, onPageCount, onDocumentDetails, onViewportChange, onPoint, onSelectPin, onMovePin, onCreateMarkup, onEraseMarkup }: {
+function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint, tool, color, strokeWidth, textContent, client, onPageCount, onDocumentDetails, onViewportChange, onPoint, onSelectPin, onMovePin, onCreateMarkup, onEraseMarkup }: {
+  surfaceRef: React.RefObject<HTMLDivElement | null>;
   file: FileRecord;
   viewport: DrawingViewport;
   pins: DrawingPin[];
@@ -856,7 +875,7 @@ function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, colo
   const { text } = useLanguage();
   const pageNumber = viewport.page;
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const surfaceRef = useRef<HTMLDivElement>(null);
+  const pdfPageRef = useRef<PDFPageProxy | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [mimeType, setMimeType] = useState("");
   const [loading, setLoading] = useState(true);
@@ -874,7 +893,7 @@ function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, colo
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const singleGestureRef = useRef<{ start: { x: number; y: number }; last: { x: number; y: number }; moved: boolean; multiTouch: boolean } | null>(null);
   const pinchRef = useRef<{ distance: number; center: { x: number; y: number }; viewport: DrawingViewport } | null>(null);
-  const [draggedPin, setDraggedPin] = useState<{ id: string; point: PinPoint } | null>(null);
+  const [draggedPin, setDraggedPin] = useState<{ id: string; start: { x: number; y: number }; point: PinPoint } | null>(null);
 
   const updateDraftPoints = (points: NormalizedPoint[]) => {
     draftPointsRef.current = points;
@@ -891,7 +910,7 @@ function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, colo
         setMimeType(preview.mimeType);
       } else URL.revokeObjectURL(preview.url);
     }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : text("Drawing could not be loaded.", "Tekening kon niet worden geladen."));
+      if (active) setError(userFacingError(caught, text, text("Drawing could not be loaded.", "Tekening kon niet worden geladen.")));
     });
     return () => {
       active = false;
@@ -911,7 +930,7 @@ function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, colo
     });
     observer.observe(surface);
     return () => observer.disconnect();
-  }, []);
+  }, [surfaceRef]);
 
   useEffect(() => {
     if (!previewUrl || mimeType !== "application/pdf" || !canvasRef.current) return;
@@ -956,19 +975,49 @@ function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, colo
       if (!context) throw new Error("Drawing canvas is unavailable.");
       renderTask = page.render({ canvas, canvasContext: context, viewport: pdfViewport, transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0] });
       await renderTask.promise;
-      if (!cancelled) { setRenderedSource(`${file.id}:${previewUrl}:${pageNumber}:${renderWidth}`); setLoading(false); }
+      if (!cancelled) { pdfPageRef.current = page; setRenderedSource(`${file.id}:${previewUrl}:${pageNumber}:${renderWidth}`); setLoading(false); }
     }).catch((caught: unknown) => {
       if (!cancelled) {
         setLoading(false);
-        setError(caught instanceof Error ? caught.message : text("PDF page could not be rendered.", "PDF-pagina kon niet worden weergegeven."));
+        setError(userFacingError(caught, text, text("PDF page could not be rendered.", "PDF-pagina kon niet worden weergegeven.")));
       }
     });
     return () => {
       cancelled = true;
+      pdfPageRef.current = null;
       renderTask?.cancel();
       void loadingTask?.destroy().catch(() => undefined);
     };
   }, [file.id, mimeType, onDocumentDetails, onPageCount, pageNumber, previewUrl, renderWidth, text]);
+
+  // After zooming in, the page is drawn again with more pixels, so its small text can be read.
+  useEffect(() => {
+    if (!interactionReady || viewport.scale <= 1) return;
+    let renderTask: { promise: Promise<void>; cancel: () => void } | null = null;
+    const timer = window.setTimeout(() => {
+      const page = pdfPageRef.current;
+      const canvas = canvasRef.current;
+      if (!page || !canvas) return;
+      const natural = page.getViewport({ scale: 1 });
+      // 4096 pixels a side: phones refuse a larger canvas.
+      const scale = Math.min(
+        (renderWidth * Math.min(window.devicePixelRatio || 1, 2) * viewport.scale) / natural.width,
+        4096 / Math.max(natural.width, natural.height),
+      );
+      const sharp = document.createElement("canvas");
+      sharp.width = Math.floor(natural.width * scale);
+      sharp.height = Math.floor(natural.height * scale);
+      const context = sharp.getContext("2d");
+      if (!context || sharp.width <= canvas.width) return;
+      renderTask = page.render({ canvas: sharp, canvasContext: context, viewport: page.getViewport({ scale }) });
+      renderTask.promise.then(() => {
+        canvas.width = sharp.width;
+        canvas.height = sharp.height;
+        canvas.getContext("2d")?.drawImage(sharp, 0, 0);
+      }).catch(() => undefined); // Cancelled by the next zoom step; the page that is there stays.
+    }, 250);
+    return () => { window.clearTimeout(timer); renderTask?.cancel(); };
+  }, [interactionReady, renderWidth, viewport.scale]);
 
   const normalizedPoint = (clientX: number, clientY: number): NormalizedPoint => {
     const surface = surfaceRef.current;
@@ -1107,15 +1156,16 @@ function DrawingCanvas({ file, viewport, pins, markups, pendingPoint, tool, colo
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     onSelectPin(pin.id);
-    setDraggedPin({ id: pin.id, point: { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) } });
+    setDraggedPin({ id: pin.id, start: { x: event.clientX, y: event.clientY }, point: { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) } });
   };
 
   const movePinDrag = (event: React.PointerEvent<HTMLButtonElement>, pin: DrawingPin) => {
-    if (!interactionReady || draggedPin?.id !== pin.id) return;
+    const surface = surfaceRef.current;
+    if (!interactionReady || !surface || draggedPin?.id !== pin.id) return;
     event.preventDefault();
     event.stopPropagation();
-    const point = normalizedPoint(event.clientX, event.clientY);
-    setDraggedPin({ id: pin.id, point: { xRatio: point.x, yRatio: point.y } });
+    const origin = { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) };
+    setDraggedPin({ ...draggedPin, point: pinDragPoint(origin, draggedPin.start, { x: event.clientX, y: event.clientY }, surface.getBoundingClientRect(), viewport.scale) });
   };
 
   const finishPinDrag = (event: React.PointerEvent<HTMLButtonElement>, pin: DrawingPin) => {

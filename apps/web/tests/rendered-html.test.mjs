@@ -201,7 +201,7 @@ test("keeps the central post-MVP interaction and accessibility hooks in source",
   assert.match(app, /<DailyLogForm/);
   assert.doesNotMatch(app, /function DailyQuestionsModal/);
   assert.doesNotMatch(app, /setModal\("daily_questions"\)/);
-  assert.match(app, /setEntries/);
+  assert.match(app, /dayEntries\(/);
   assert.match(app, /signInWithPassword/);
   assert.doesNotMatch(app, /\.auth\.signUp\(/);
   assert.doesNotMatch(app, />Account maken</);
@@ -299,7 +299,8 @@ test("keeps standard photo and validated 360 camera annotation production paths"
   assert.match(workspace, /xRatio/);
   assert.match(workspace, /yaw/);
   assert.match(workspace, /createVisualAnnotationFinding/);
-  assert.match(app, /type === "photo"/);
+  assert.match(app, /if \(destination === "photo"\) \{ openQuickAdd\(\); return; \}/);
+  assert.match(app, /quickCameraInputRef\.current\?\.click\(\)/);
   // The camera button lands in the photo library, the same place as the Photos tile's own
   // camera, where several photos wait side by side instead of replacing each other.
   assert.match(app, /openWorkspaceModule\("files"\)/);
@@ -1250,7 +1251,7 @@ test("processes the annotated screens of 1 August: NCR form, agreement and deadl
   // device and stands in the list, instead of the save simply failing.
   assert.match(workspace, /kind: "finding",\r?\n\s+projectId,/);
   assert.match(workspace, /buildingIds: selectedFindingBuildingIds/);
-  assert.match(workspace, /send: \(\) => createFinding\(client, \{ \.\.\.draft, reportId: effectiveReportId \}\)/);
+  assert.match(workspace, /send: \(idempotencyKey\) => createFinding\(client, \{ \.\.\.draft, reportId: effectiveReportId, idempotencyKey \}\)/);
   assert.doesNotMatch(workspace, /createFinding\(client, \{ \.\.\.draft, buildingId: targetBuildingId/);
   assert.match(styles, /\.submitted-record-share/);
 
@@ -1381,7 +1382,7 @@ test("makes every recorded signature visible on the document it belongs to", asy
   assert.match(dailyDocx, /function signatureFields/);
   // A version is signed after it is frozen, so the declarations travel beside it.
   assert.match(operations, /report_signatures"\)\.select\("id,report_version_id,signer_name,signer_role,declaration/);
-  assert.match(workspace, /const signatureLines = \(versionId: string\)/);
+  assert.match(workspace, /const signatureLines = \(versionId: string, signatures = data\.reportSignatures\)/);
   assert.match(workspace, /downloadFormalReportPdf\(version\.snapshot as FormalReportSnapshot, version\.revision, version\.sha256, signatureLines\(version\.id\)\)/);
 
   // A controlled document says who signed it, instead of only offering a blank line.
@@ -1705,7 +1706,8 @@ test("lets a field record be written without a connection and sends it by itself
   assert.match(queue, /export function isConnectionFailure/);
   assert.match(queue, /if \(!isConnectionFailure\(error\)\) throw error;/);
   // The same key on every attempt, so a retry can never create the record twice.
-  assert.match(queue, /const idempotencyKey = `offline-\$\{record\.kind\}:\$\{record\.id\}`/);
+  assert.match(queue, /const recordKey = \(kind: OfflineRecordKind, localId: string\) => `offline-\$\{kind\}:\$\{localId\}`/);
+  assert.match(queue, /const idempotencyKey = recordKey\(record\.kind, record\.id\)/);
 
   // Each of the four kinds actually goes through the queue.
   for (const kind of ["finding", "hse", "register"]) {
@@ -1733,7 +1735,7 @@ test("lets a field record be written without a connection and sends it by itself
   assert.match(uploads, /pendingRecordId\?: string;/);
   assert.match(uploads, /await resolvePendingRecordId\(upload\.findingGroup\.pendingRecordId\)/);
   assert.match(uploads, /isPendingRecordId\(upload\.recordLink\.recordId\)/);
-  assert.match(app, /syncOfflineRecords\(supabase, selectedProject\.id\)/);
+  assert.match(app, /syncOfflineRecords\(supabase, projectId\)/);
 
   // The offline screen shows what is still owed and can send it on demand.
   assert.match(manager, /offline-outbox/);
@@ -2304,7 +2306,8 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   // "Save draft" parks the screen on the device; it is offered back, never pushed back.
   assert.match(operations, /Save draft", "Concept opslaan/);
   assert.match(operations, /Put it back", "Terugzetten/);
-  assert.match(operations, /function writeRecordDraft\(kind: RecordDraftKind, projectId: string, form: unknown\)/);
+  assert.match(operations, /onClick=\{findingAutosave\.saveNow\}/);
+  assert.match(operations, /onClick=\{hseAutosave\.saveNow\}/);
 
   // The screen the client drew has a head of its own: back, what it is, whether it will
   // sync, and the button that parks it — and a provisional number while it is written.
@@ -2486,7 +2489,7 @@ test("keeps the record screens and the photo library usable on a phone and a tab
   // The photo in the library opens when it is tapped, like a photo everywhere else, and
   // the icons beside it are big enough for a thumb.
   assert.match(media, /className="media-card-open"/);
-  assert.match(media, /onClick=\{\(\) => void openProjectFile\(client, file\.id, file\.original_name\)\}/);
+  assert.match(media, /onClick=\{\(\) => transfer\(openProjectFile\(client, file\.id, file\.original_name\)\)\}/);
   assert.match(styles, /\.media-card-open \{/);
   assert.match(styles, /\.media-file-actions button \{[^}]*min-height: 42px; min-width: 42px;/);
 });
@@ -2990,6 +2993,9 @@ test("a named photo slot files its picture under the box it was taken in", async
   // One component for every photo the client's forms ask for by name, so all of them get
   // the same detail screen, the same marking pad and the same words.
   assert.match(evidence, /export function NamedPhotoSlot/);
+  // The approved layout: one button in a photo slot, and no "Start over" in the Photos form.
+  assert.doesNotMatch(evidence, /Choose from gallery/);
+  assert.doesNotMatch(await readFile(new URL("../app/photo-record-form.tsx", import.meta.url), "utf8"), /Start over/);
   assert.match(evidence, /<PhotoDetailSheet/);
   assert.match(css, /\.named-photo-slot-capture/);
 
@@ -3316,7 +3322,6 @@ test("lets a supervisor switch project from anywhere without carrying data acros
   // module below is remounted on the project it belongs to.
   assert.match(normalizedApp, /const resetProjectScopedState = useCallback\(/);
   for (const cleared of [
-    /setEntries\(\[\]\)/,
     /setAttendance\(\[\]\)/,
     /setProjectStartAnswers\(null\)/,
     /setDailyCloseoutAnswers\(null\)/,
@@ -3616,9 +3621,10 @@ test("the overview's photo panel opens the photo library, not the workspace home
   // Pressing a picture used to land on the workspace home screen, which the reader then
   // had to navigate out of again to reach the photos they had just pointed at.
   assert.match(dashboard, /onClick=\{\(\) => openRecord\("files", photo\.fileId\)\}/);
-  // The header, the empty slots, the picture tile and a photo line in recent activity all
-  // lead to the same library; only the thumbnail knows which picture to open on.
-  assert.equal((dashboard.match(/openRecord\("files", ""\)/g) ?? []).length, 4);
+  // The header, the empty slots and the picture tile lead to the same library; the thumbnail
+  // and a line in recent activity open on the record they show.
+  assert.equal((dashboard.match(/openRecord\("files", ""\)/g) ?? []).length, 3);
+  assert.match(dashboard, /onClick=\{\(\) => openRecord\(entry\.tab, entry\.recordId\)\} key=\{entry\.id\}/);
 
   // The panel that holds the pictures must not route to the workspace at all any more.
   const panel = dashboard.slice(dashboard.indexOf("overview-evidence-panel"), dashboard.indexOf("overview-site-panel"));
@@ -3678,7 +3684,8 @@ test("QA M6/L3/L4: save buttons say what they wait for; pin removal is confirmed
 
 test("QA L18: a refused work-day start says why next to the button and scrolls to the reason", async () => {
   const app = await readFile(new URL("../app/codeco-supervision-app.tsx", import.meta.url), "utf8");
-  assert.match(app, /handleSubmit\(save, \(\) => \{/);
+  assert.match(app, /className="project-start-form" onSubmit=\{handleSubmit\(submit, \(\) => \{/);
+  assert.match(app, /\.project-start-form \.field-error"\)\?\.scrollIntoView/);
   assert.match(app, /Nog niet compleet/);
 });
 

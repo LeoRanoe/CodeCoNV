@@ -283,7 +283,7 @@ export function DayOverviewReport({
       title: text("Photos", "Foto's"),
       icon: formIcons.photos,
       count: overview.photos.length,
-      content: overview.photos.length ? (
+      content: overview.photos.length ? (<>
         <ul className="day-overview-photos">
           {overview.photos.slice(0, 24).map((capture) => {
             const file = data.files.find((item) => item.id === capture.file_id);
@@ -297,7 +297,8 @@ export function DayOverviewReport({
             );
           })}
         </ul>
-      ) : null,
+        {overview.photos.length > 24 ? <p className="form-helper">{text(`${overview.photos.length - 24} more photos are not shown here. The PDF and Word file list every photo; the first 48 are printed as a picture.`, `${overview.photos.length - 24} foto's staan hier niet. PDF en Word noemen elke foto; de eerste 48 worden als afbeelding afgedrukt.`)}</p> : null}
+      </>) : null,
     },
   ];
   /**
@@ -309,11 +310,11 @@ export function DayOverviewReport({
     const momentOf = (value: string | null | undefined) => value
       ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: SITE_TIME_ZONE }).format(new Date(value))
       : "";
-    // The photos travel as small previews inside the file; one that cannot be read is listed by name.
-    const photos = await Promise.all(overview.photos.slice(0, 48).map(async (capture) => {
+    // The first 48 photos travel as small previews inside the file; the rest, and one that cannot be read, are listed by name.
+    const photos = await Promise.all(overview.photos.map(async (capture, index) => {
       let image: string | null = null;
       const file = data.files.find((item) => item.id === capture.file_id);
-      if (file?.mime_type.startsWith("image/")) {
+      if (index < 48 && file?.mime_type.startsWith("image/")) {
         try {
           const url = await loadProjectThumbnailUrl(client, file.id);
           const blob = await (await fetch(url)).blob();
@@ -329,14 +330,14 @@ export function DayOverviewReport({
       }
       return {
         title: capture.title || capture.location_label || file?.original_name || text("Photo", "Foto"),
-        meta: [timeOf(capture.captured_at), buildingNames(capture.building_id), capture.description ?? ""].filter(Boolean).join(" · "),
+        meta: [timeOf(capture.captured_at), buildingNames(capture.building_id), capture.description ?? "", image ? "" : text("picture not in this file", "afbeelding niet in dit bestand")].filter(Boolean).join(" · "),
         image,
       };
     }));
     // Every record's sign-off history, loaded in one go for the records of the day.
     const recordIds = [...overview.issues, ...overview.ncrs, ...overview.hse, ...overview.inspections, ...Object.values(overview.registers).flat()]
       .map((record) => String((record as unknown as { id?: string }).id ?? "")).filter(Boolean);
-    const history = projectId ? await loadSignoffHistory(client, projectId, recordIds).catch(() => new Map<string, SignoffEvent[]>()) : new Map<string, SignoffEvent[]>();
+    const history = projectId ? await loadSignoffHistory(client, projectId, recordIds) : new Map<string, SignoffEvent[]>();
     return buildDayExport({
       workforce: { headcount: overview.workforce.headcount, visitors: overview.workforce.visitors, entries: overview.workforce.entries as unknown as Record<string, unknown>[] },
       worksOngoing: overview.worksOngoing as unknown as Record<string, unknown>[],

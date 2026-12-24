@@ -4,23 +4,27 @@ import { AlertTriangle, Download, Loader2, Send, Share2, X } from "lucide-react"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { LoadError } from "@/app/load-error";
 import { ShareStatusBadge } from "@/app/portal-app";
 import { useLanguage } from "@/lib/i18n";
 import { statusMeta as documentStatusMeta } from "@/lib/documents/document-register.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { downloadProjectFile, uploadProjectFile } from "@/lib/storage/gateway";
 import {
+  awaitsCodeco,
   eventLabels,
   eventsByRound,
   isClosedShare,
   isOverdueShare,
   label,
+  payloadLabels,
   publicationTypes,
   recordTypeLabels,
   requestedActionLabels,
   revisionReleasable,
   reviewStepsFor,
   shareStatusLabels,
+  visiblePayload,
 } from "@/lib/portal/portal-model.mjs";
 import {
   loadPortalSnapshot,
@@ -35,6 +39,8 @@ import {
   type PortalShare,
   type PortalSnapshot,
 } from "@/lib/portal/portal-data";
+import { portalError } from "@/lib/portal/portal-error";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type Party = { id: string; name: string; type?: string; party_type?: string };
 
@@ -120,7 +126,8 @@ export function PortalSharePanel({
             <ShareReview key={share.id} client={client} share={share} snapshot={snapshot} partyName={parties.find((party) => party.id === share.party_id)?.name ?? ""} canReview={canShare} changed={refresh} />
           ))}
         </div>
-      ) : !sharesQuery.isLoading ? <p className="record-list-empty">{text("Not shared with a contractor or the client.", "Niet gedeeld met een aannemer of de opdrachtgever.")}</p> : null}
+      ) : sharesQuery.isError ? <LoadError message={text("The portal items could not be loaded.", "De portaalitems konden niet worden geladen.")} retry={() => void sharesQuery.refetch()} />
+        : !sharesQuery.isLoading ? <p className="record-list-empty">{text("Not shared with a contractor or the client.", "Niet gedeeld met een aannemer of de opdrachtgever.")}</p> : null}
       {formOpen ? (
         <ShareForm
           client={client}
@@ -176,7 +183,7 @@ function ShareForm({ client, projectId, recordType, recordId, recordTitle, parti
       });
       done();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Not shared.", "Niet gedeeld."));
+      setError(portalError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -220,6 +227,7 @@ function ShareForm({ client, projectId, recordType, recordId, recordTitle, parti
       <label className="form-field"><span>{text("What they see (internal notes stay out)", "Wat zij zien (interne notities blijven buiten)")}</span>
         <textarea rows={3} maxLength={4000} value={summary} onChange={(event) => setSummary(event.target.value)} />
       </label>
+      {filesQuery.isError ? <LoadError message={text("The files of this record could not be loaded.", "De bestanden van dit record konden niet worden geladen.")} retry={() => void filesQuery.refetch()} /> : null}
       {filesQuery.data?.length ? (
         <fieldset className="portal-file-choice">
           <legend>{text("Files they may open", "Bestanden die zij mogen openen")}</legend>
@@ -282,7 +290,7 @@ function DocumentReleases({ client, share, snapshot, canRelease, changed }: {
       void revisionsQuery.refetch();
       changed();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Not saved.", "Niet opgeslagen."));
+      setError(portalError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -321,7 +329,8 @@ function DocumentReleases({ client, share, snapshot, canRelease, changed }: {
               <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !selected} onClick={() => void run(() => releaseDocumentRevision(client, { shareId: share.id, revisionId: selected }))}>{busy ? <Loader2 className="spin" size={15} /> : <Send size={15} />} {text("Release revision", "Revisie vrijgeven")}</button>
             </div>
           </div>
-        ) : revisionsQuery.isSuccess ? <p className="portal-note">{text("Only an approved, current revision can be released. Revisions in review stay internal.", "Alleen een goedgekeurde, actuele revisie kan worden vrijgegeven. Revisies in beoordeling blijven intern.")}</p> : null
+        ) : revisionsQuery.isSuccess ? <p className="portal-note">{text("Only an approved, current revision can be released. Revisions in review stay internal.", "Alleen een goedgekeurde, actuele revisie kan worden vrijgegeven. Revisies in beoordeling blijven intern.")}</p>
+          : revisionsQuery.isError ? <LoadError message={text("The revisions could not be loaded.", "De revisies konden niet worden geladen.")} retry={() => void revisionsQuery.refetch()} /> : null
       ) : null}
       {error ? <p className="field-warning" role="alert">{error}</p> : null}
     </section>
@@ -355,7 +364,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed }:
       setStep(""); setComment("");
       changed();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Not saved.", "Niet opgeslagen."));
+      setError(portalError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -389,7 +398,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed }:
                 return (
                   <li key={item.file_id}>
                     <span>{file?.original_name ?? item.file_id} · {item.source === "response" ? partyName : "CODECO"}</span>
-                    <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, item.file_id, file?.original_name ?? "file").catch((caught) => setError(caught instanceof Error ? caught.message : String(caught)))}><Download size={14} /> {text("Download", "Downloaden")}</button>
+                    <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, item.file_id, file?.original_name ?? "file").catch((caught) => setError(userFacingError(caught, text)))}><Download size={14} /> {text("Download", "Downloaden")}</button>
                   </li>
                 );
               })}
@@ -405,9 +414,9 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed }:
                     <small>{event.actor_name ?? ""} · {event.actor_side === "codeco" ? "CODECO" : partyName}{event.actor_roles ? ` (${event.actor_roles})` : ""} · {formatDate(event.created_at, locale)}
                       {event.previous_status && event.resulting_status && event.previous_status !== event.resulting_status ? ` · ${label(shareStatusLabels, event.previous_status, language)} → ${label(shareStatusLabels, event.resulting_status, language)}` : ""}</small>
                     {event.comment ? <p>{event.comment}</p> : null}
-                    {Object.entries(event.payload ?? {}).filter(([key]) => !["requested_action", "due_at", "priority", "publication_version"].includes(key)).length ? (
+                    {visiblePayload(event.payload).length ? (
                       <dl className="portal-payload">
-                        {Object.entries(event.payload).filter(([key]) => !["requested_action", "due_at", "priority", "publication_version"].includes(key)).map(([key, value]) => <div key={key}><dt>{key.replaceAll("_", " ")}</dt><dd>{String(value)}</dd></div>)}
+                        {visiblePayload(event.payload).map(([key, value]) => <div key={key}><dt>{label(payloadLabels, key, language)}</dt><dd>{String(value)}</dd></div>)}
                       </dl>
                     ) : null}
                   </li>
@@ -449,7 +458,7 @@ export function PortalRegister({ client, projectId, parties, initialShareId }: {
   const query = useQuery({ queryKey: ["portal-register", projectId], queryFn: () => loadPortalSnapshot(client, projectId), refetchInterval: 120_000 });
   const shares = (query.data?.shares ?? []).filter((share) => (!audience || share.audience === audience) && (!party || share.party_id === party)
     && (state === "all" || (state === "open" && !isClosedShare(share)) || (state === "overdue" && isOverdueShare(share))
-      || (state === "waiting" && ["responded", "submitted_for_verification", "approved", "rejected", "clarification_requested"].includes(share.status))));
+      || (state === "waiting" && awaitsCodeco(share))));
   const partyName = (id: string) => parties.find((item) => item.id === id)?.name ?? "";
   const openShare = query.data?.shares.find((share) => share.id === openId);
   return (
@@ -495,7 +504,8 @@ export function PortalRegister({ client, projectId, parties, initialShareId }: {
             </tbody>
           </table>
         </div>
-      ) : <p className="record-list-empty">{text("No portal items for this selection.", "Geen portaalitems voor deze selectie.")}</p>}
+      ) : query.isError && !query.data ? <LoadError message={text("The portal register could not be loaded.", "Het portaalregister kon niet worden geladen.")} retry={() => void query.refetch()} />
+        : <p className="record-list-empty">{text("No portal items for this selection.", "Geen portaalitems voor deze selectie.")}</p>}
       {openShare && query.data ? (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setOpenId(null)}>
           <aside className="modal portal-detail" role="dialog" aria-modal="true" aria-label={openShare.title}>
@@ -528,6 +538,7 @@ export function PortalMembers({ client, projectId, parties }: { client: Supabase
         client.from("project_memberships").select("user_id,portal_party_id,status").eq("project_id", projectId).limit(1000),
       ]);
       if (people.error) throw people.error;
+      if (memberships.error) throw memberships.error;
       const links = new Map(((memberships.data ?? []) as Array<{ user_id: string; portal_party_id: string | null; status: string }>).map((row) => [row.user_id, row]));
       return ((people.data ?? []) as Array<{ user_id: string; display_name: string; role_name: string | null; company_staff: boolean }>)
         .filter((person) => !person.company_staff && links.has(person.user_id))
@@ -542,7 +553,7 @@ export function PortalMembers({ client, projectId, parties }: { client: Supabase
       await setMemberPortalParty(client, projectId, userId, partyId || null);
       await queryClient.invalidateQueries({ queryKey: ["portal-members", projectId] });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusyUser("");
     }
@@ -551,7 +562,7 @@ export function PortalMembers({ client, projectId, parties }: { client: Supabase
     <section className="ui-panel portal-register">
       <div className="ui-panel__heading"><h2>{text("Portal users and their organisation", "Portaalgebruikers en hun organisatie")}</h2></div>
       <p className="portal-note">{text("Give a contractor or client user a portal role under Manage team, then link the user to their organisation here.", "Geef een aannemer of opdrachtgever een portaalrol onder Team beheren en koppel de gebruiker hier aan zijn organisatie.")}</p>
-      {query.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : (
+      {query.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : query.isError ? <LoadError message={text("The portal users could not be loaded.", "De portaalgebruikers konden niet worden geladen.")} retry={() => void query.refetch()} /> : (
         <div className="portal-table-wrap">
           <table className="portal-table">
             <thead><tr><th>{text("User", "Gebruiker")}</th><th>{text("Role", "Rol")}</th><th>{text("Organisation", "Organisatie")}</th></tr></thead>
@@ -642,7 +653,7 @@ export function PublishToClient({
       setOpen(false); setNote("");
       void queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Not published.", "Niet gepubliceerd."));
+      setError(portalError(caught, text));
     } finally {
       setBusy(false);
     }

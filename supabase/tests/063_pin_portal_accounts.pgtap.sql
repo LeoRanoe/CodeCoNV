@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- Portal accounts that sign in with a name and a PIN (no email), created by an organisation admin.
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000063a1', 'authenticated', 'authenticated', 'admin63@example.test', now(), now()),
@@ -61,6 +61,11 @@ select lives_ok(
   'an admin creates a client account'
 );
 select throws_ok(
+  $$select public.create_pin_account((select organization_id from ids), (select project_id from ids),
+    '00000000-0000-0000-0000-0000000063c1', 'Takeover', '1234', 'client_viewer', (select party_client from ids))$$,
+  '22023', 'This user is not a PIN account', 'a PIN cannot be attached to a user with an own email address'
+);
+select throws_ok(
   $$select pin_hash from public.pin_accounts$$,
   '42501', null, 'a signed-in user cannot read stored PINs'
 );
@@ -88,8 +93,11 @@ select public.verify_pin_login('Leonardo', '0000', 'k1') from generate_series(1,
 select is(public.verify_pin_login('Leonardo', '1234', 'k1')->>'status', 'locked', 'five wrong PINs lock the account, also for the right PIN');
 reset role;
 
+update public.pin_accounts set failed_attempts = 10, locked_until = now() - interval '1 minute' where login_key = 'leonardo';
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000063a1","role":"authenticated"}';
 set local role authenticated;
+select is((select account ->> 'locked' from jsonb_array_elements(public.list_pin_accounts((select organization_id from ids))) account
+  where account ->> 'loginName' = 'Leonardo'), 'true', 'ten wrong PINs show as locked, also after the fifteen minutes');
 select lives_ok($$select public.set_pin_account_pin('00000000-0000-0000-0000-0000000063b1', '4321')$$, 'the admin sets a new PIN');
 reset role;
 

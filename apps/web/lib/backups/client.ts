@@ -18,6 +18,6 @@ export async function ensureDailyBackup(client: SupabaseClient, organizationId: 
     status?: string;
     verified?: boolean;
   };
-  if (!response.ok) throw new Error(body.error ?? "De dagelijkse back-upcontrole is mislukt.");
+  if (!response.ok) throw new Error(body.error ?? "The daily backup check failed");
   return body;
 }

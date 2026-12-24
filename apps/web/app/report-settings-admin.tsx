@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /**
  * Rapportsjablonen v1.2 §4.3, §6.1, §6.3, §9, §13: what the Project Admin sets without a developer — logo, company
@@ -39,13 +40,13 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
     client.from("report_sentence_variants").select("code,letter,text,active,revision").eq("project_id", projectId).eq("language", "en").is("superseded_at", null),
   ]), [client, projectId]);
   const apply = useCallback(([row, defaults, own]: Awaited<ReturnType<typeof fetchAll>>) => {
-    if (row.error || defaults.error || own.error) { setError((row.error ?? defaults.error ?? own.error)!.message); return; }
+    if (row.error || defaults.error || own.error) { setError(userFacingError(row.error ?? defaults.error ?? own.error, text, text("The report settings could not be loaded.", "De rapportinstellingen konden niet worden geladen."))); return; }
     setSettings((row.data?.report_template_settings ?? {}) as Settings);
     const ownMap = new Map((own.data ?? []).map((item) => [`${item.code}${item.letter}`, item]));
     const merged: Variant[] = (defaults.data ?? []).map((item) => { const mine = ownMap.get(`${item.code}${item.letter}`); return mine ? { ...mine, own: true } : { ...item, active: true, revision: 0, own: false }; });
     for (const item of own.data ?? []) if (!merged.some((variant) => variant.code === item.code && variant.letter === item.letter)) merged.push({ ...item, own: true });
     setVariants(merged.sort((left, right) => left.code.localeCompare(right.code) || left.letter.localeCompare(right.letter)));
-  }, []);
+  }, [text]);
   const load = useCallback(async () => apply(await fetchAll()), [fetchAll, apply]);
   useEffect(() => {
     let alive = true;
@@ -56,12 +57,12 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
   const saveSettings = async () => {
     setError(""); setMessage("");
     const result = await client.rpc("set_report_template_settings", { p_project_id: projectId, p_settings: settings });
-    if (result.error) setError(result.error.message); else setMessage(text("Report settings saved; the next report uses them.", "Rapportinstellingen opgeslagen; het volgende rapport gebruikt ze."));
+    if (result.error) setError(userFacingError(result.error, text)); else setMessage(text("Report settings saved; the next report uses them.", "Rapportinstellingen opgeslagen; het volgende rapport gebruikt ze."));
   };
   const saveVariant = async (variant: Variant) => {
     setError(""); setMessage("");
     const result = await client.rpc("save_report_sentence_variant", { p_project_id: projectId, p_code: variant.code, p_letter: variant.letter, p_language: "en", p_text: variant.text, p_active: variant.active });
-    if (result.error) setError(result.error.message); else { setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`)); await load(); }
+    if (result.error) setError(userFacingError(result.error, text)); else { setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`)); await load(); }
   };
   const addVariant = (code: string) => {
     const used = variants.filter((variant) => variant.code === code).map((variant) => variant.letter);

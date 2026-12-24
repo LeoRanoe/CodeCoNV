@@ -6,7 +6,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { FormLogs } from "@/app/form-logs";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
-import { formIcons } from "@/app/forms/form-icons";
+import { ModuleIcon } from "@/app/forms/module-icon";
 import { SectionNav } from "@/app/section-nav";
 import { workspaceFolders } from "@/lib/records/workspace-folders";
 import { useLanguage } from "@/lib/i18n";
@@ -39,6 +39,9 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
     pageAll((from: number, to: number) => client.from("verifications").select("id,record_code,result,comment,verified_by,verified_at").eq("project_id", projectId).order("verified_at", { ascending: false }).order("id").range(from, to), depth),
     client.rpc("list_project_people", { p_project_id: projectId }),
   ]);
+  // A source that could not be read is an error, never an empty history.
+  const failed = [signoff, portal, documents, verifications].find((result) => result.error);
+  if (failed) throw failed.error;
   const names = new Map(((people.data ?? []) as Array<{ user_id: string; display_name: string }>).map((person) => [person.user_id, person.display_name]));
   const one = <T,>(value: T | T[] | null | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
   const rows: HistoryRow[] = [
@@ -209,7 +212,9 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
             </select>
           </label>
         </div>
-        {historyQuery.isLoading ? <p className="portal-loading">{text("Loading…", "Laden…")}</p> : history.length ? (
+        {historyQuery.isLoading ? <p className="portal-loading">{text("Loading…", "Laden…")}</p> : historyQuery.isError ? (
+          <p className="field-error" role="alert">{text("History could not be loaded.", "De historie kon niet worden geladen.")}</p>
+        ) : history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
               <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Kind", "Soort")}</th><th>{text("Record", "Record")}</th><th>{text("Step", "Stap")}</th><th>{text("By", "Door")}</th><th>{text("Detail", "Detail")}</th></tr></thead>
@@ -229,13 +234,12 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
       <section className="ui-panel records-folders">
         <div className="workspace-launcher-grid client-workspace-grid" role="list" aria-label={text("Folders", "Mappen")}>
           {workspaceFolders.map((item) => {
-            const Icon = formIcons[item.icon];
             const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : undefined;
             return (
               <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" data-records-folder={item.id} key={item.id}
                 onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); } else setSection("photos"); }}>
-                <span className="workspace-launcher-icon"><Icon size={23} /></span>
-                {typeof count === "number" ? <span className="workspace-launcher-count" aria-hidden="true">{count}</span> : null}
+                <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
+                {typeof count === "number" ? <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span> : null}
                 <strong>{text(item.en, item.nl)}</strong>
                 <ArrowRight className="workspace-launcher-arrow" size={15} />
               </button>

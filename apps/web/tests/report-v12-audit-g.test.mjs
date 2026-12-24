@@ -216,6 +216,13 @@ test("G07 sections without a selected form are left out and the rest is numbered
   });
 });
 
+test("G07 a template saved in the period builder keeps its form selection when it is scheduled", async () => {
+  const { scheduledOptions } = await import("../lib/reports/v12/scheduled.mjs");
+  assert.deepEqual(scheduledOptions({ forms: ["issues"] }).forms, ["issues"]);
+  assert.deepEqual(scheduledOptions({ forms: ["issues"], v12: { forms: ["ncr"] } }).forms, ["ncr"]);
+  assert.equal(scheduledOptions({ forms: [], v12: { sections: ["summary"] } }).forms, undefined, "saved without a form selection: every form");
+});
+
 test("G07 a per-record report is its own record whatever the form selection", () => {
   const model = build("ncr", { recordId: ncrId, options: { forms: [] } });
   assert.equal(model.meta.record.recordId, ncrId);

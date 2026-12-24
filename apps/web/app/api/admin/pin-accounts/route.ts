@@ -25,6 +25,15 @@ async function caller(request: Request) {
   return { userClient, adminClient };
 }
 
+type Caller = Exclude<Awaited<ReturnType<typeof caller>>, { error: Response }>;
+
+/** Shares the limit of the other member administration; returns the refusal, or null when allowed. */
+async function limited({ userClient }: Caller) {
+  const rateLimit = await userClient.rpc("consume_security_rate_limit", { p_action_code: "admin_project_role", p_max_requests: 30, p_window_minutes: 60 });
+  if (rateLimit.error) return json({ error: "De beveiligingslimiet kon niet worden gecontroleerd." }, 503);
+  return rateLimit.data === true ? null : json({ error: "Te veel wijzigingen aan accounts. Probeer het later opnieuw." }, 429);
+}
+
 /** Creates a contractor or client portal account that signs in with a name and a PIN. */
 export async function POST(request: Request) {
   const context = await caller(request);
@@ -35,6 +44,9 @@ export async function POST(request: Request) {
 
   const permission = await userClient.rpc("can_manage_organization_members", { p_organization_id: input.data.organizationId });
   if (permission.error || permission.data !== true) return json({ error: "Alleen een beheerder kan portaalaccounts aanmaken." }, 403);
+
+  const refused = await limited(context);
+  if (refused) return refused;
 
   const created = await adminClient.auth.admin.createUser({
     email: pinAccountEmail(randomUUID()),
@@ -72,6 +84,8 @@ export async function PATCH(request: Request) {
   if ("error" in context) return context.error;
   const input = pinAccountPinSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return json({ error: input.error.issues[0]?.message ?? "Controleer de pincode." }, 400);
+  const refused = await limited(context);
+  if (refused) return refused;
   const result = await context.userClient.rpc("set_pin_account_pin", { p_user_id: input.data.userId, p_pin: input.data.pin });
   if (result.error) {
     return json({ error: result.error.code === "42501" ? "Alleen een beheerder kan een pincode wijzigen." : "De pincode kon niet worden gewijzigd." },

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { projectStartTargets } from "../lib/forms/project-start-targets.mjs";
+import { dayEntries } from "../lib/records/today-entries.mjs";
 import {
   isWorklistRegister,
   summarizeOpenWork,
@@ -65,4 +67,42 @@ test("the overview reads project-wide counts, never the day's timeline", async (
   assert.doesNotMatch(source, /entries\.filter\(\(entry\) => entry\.kind === "inspection"\)/);
   assert.doesNotMatch(source, /entries\.filter\(\(entry\) => entry\.kind === "photo"\)\.length/);
   assert.match(source, /summarizeOpenWork/);
+});
+
+test("a workday start for all buildings leaves recorded start checks alone, unless every building has one", () => {
+  const buildings = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const ids = (checks) => projectStartTargets(buildings, checks).map((building) => building.id);
+  assert.deepEqual(ids([]), ["a", "b", "c"]);
+  assert.deepEqual(ids([{ building_id: "b" }]), ["a", "c"]);
+  assert.deepEqual(ids([{ building_id: "a" }, { building_id: "b" }, { building_id: "c" }]), ["a", "b", "c"]);
+});
+
+test("the overview lists what was recorded on the site day, newest first", () => {
+  const day = "2026-10-10";
+  const snapshot = {
+    dayReports: [{ id: "r1", report_date: day }],
+    dailyWork: [{ id: "w1", day_report_id: "r1", building_id: "a", created_at: "2026-10-10T19:00:00Z", work_ongoing: "Formwork", work_performed: "Rebar" }],
+    attendance: [
+      { id: "t1", day_report_id: "r1", building_id: "a", created_at: "2026-10-10T11:00:00Z", headcount: 4 },
+      { id: "t2", day_report_id: "r1", building_id: "a", created_at: "2026-10-10T11:05:00Z", headcount: 3 },
+      { id: "t3", day_report_id: "r1", building_id: "b", created_at: "2026-10-10T11:05:00Z", headcount: 0 },
+    ],
+    findings: [
+      { id: "n1", finding_type: "ncr", finding_number: "NCR-1", title: "Cover", status: "open", severity: "critical", created_at: "2026-10-11T01:00:00Z" },
+      { id: "i1", finding_type: "issue", finding_number: "ISS-1", title: "Yesterday", status: "open", created_at: "2026-10-10T01:00:00Z" },
+    ],
+    inspections: [
+      { id: "p1", inspection_number: "INS-1", title: "Planned", status: "planned", planned_at: "2026-10-10T12:00:00Z" },
+      { id: "p2", inspection_number: "INS-2", title: "Held", status: "passed", completed_at: "2026-10-10T15:00:00Z" },
+    ],
+    registerEntries: [{ id: "g1", register_type: "delivery", entry_number: "DEL-1", title: "Cement", status: "draft", occurred_at: "2026-10-10T13:00:00Z" }],
+    visualCaptures: [{ id: "v1", file_id: "file-1", title: "Slab", captured_at: "2026-10-10T16:00:00Z" }],
+  };
+  const lines = dayEntries(snapshot, day, [{ id: "a", name: "Building A" }]);
+  assert.deepEqual(lines.map((line) => [line.tab, line.recordId]), [
+    ["ncr", "n1"], ["daily", "w1"], ["files", "file-1"], ["inspections", "p2"], ["workforce", lines[4].recordId],
+  ]);
+  assert.equal(lines[0].critical, true);
+  assert.equal(lines[4].headcount, 7);
+  assert.deepEqual(dayEntries(null, day), []);
 });

@@ -45,28 +45,37 @@ export const organizationSetupSchema = createOrganizationSetupSchema();
 
 export type OrganizationSetupAnswers = z.infer<typeof organizationSetupSchema>;
 
-export function createProjectSetupSchema() {
+export function createProjectSetupSchema(language: "en" | "nl" = "en") {
+  const text = (english: string, dutch: string) => language === "en" ? english : dutch;
+  // Every field names itself: the message is also shown above the button, away from its field.
+  const required = (minimum: number, maximum: number, english: string, dutch: string) => z.string().trim()
+    .min(minimum, text(`${english}: enter at least ${minimum} character(s)`, `${dutch}: vul minimaal ${minimum} teken(s) in`))
+    .max(maximum, text(`${english}: use at most ${maximum} characters`, `${dutch}: gebruik maximaal ${maximum} tekens`));
+  const wholeNumber = (english: string, dutch: string, minimum: number, maximum: number) => {
+    const message = text(`${english}: enter a whole number from ${minimum} to ${maximum}`, `${dutch}: vul een heel getal van ${minimum} tot ${maximum} in`);
+    return z.number(message).int(message).min(minimum, message).max(maximum, message);
+  };
   return z.object({
-    code: z.string().trim().min(2).max(40),
-    name: z.string().trim().min(2).max(180),
-    location: z.string().trim().min(2).max(180),
-    clientName: z.string().trim().min(2).max(180),
-    buildingCode: z.string().trim().min(1).max(40),
-    buildingName: z.string().trim().min(2).max(160),
+    code: required(2, 40, "Project code", "Projectcode"),
+    name: required(2, 180, "Project name", "Projectnaam"),
+    location: required(2, 180, "Location", "Locatie"),
+    clientName: required(2, 180, "Client", "Opdrachtgever"),
+    buildingCode: required(1, 40, "Building code", "Gebouwcode"),
+    buildingName: required(2, 160, "Building name", "Gebouwnaam"),
     additionalBuildings: z.string().max(4000),
     locationLevels: z.string().max(4000),
-    contractorName: z.string().trim().min(2).max(180),
+    contractorName: required(2, 180, "Main contractor", "Hoofdaannemer"),
     defaultLanguage: z.enum(["en", "nl"]),
-    shiftStart: z.string().regex(/^\d{2}:\d{2}$/),
-    shiftEnd: z.string().regex(/^\d{2}:\d{2}$/),
-    reportPrefix: z.string().trim().min(1).max(12),
+    shiftStart: z.string().regex(/^\d{2}:\d{2}$/, text("Shift start: use hh:mm", "Start werktijd: gebruik uu:mm")),
+    shiftEnd: z.string().regex(/^\d{2}:\d{2}$/, text("Shift end: use hh:mm", "Einde werktijd: gebruik uu:mm")),
+    reportPrefix: required(1, 12, "Report prefix", "Rapportprefix"),
     requiredLocationDepth: z.enum(["building", "floor", "room", "element"]),
-    disciplines: z.string().trim().min(2).max(4000),
-    lowDeadlineDays: z.number().int().min(0).max(365),
-    mediumDeadlineDays: z.number().int().min(0).max(365),
-    highDeadlineDays: z.number().int().min(0).max(365),
-    criticalDeadlineDays: z.number().int().min(0).max(365),
-    notificationLeadHours: z.number().int().min(1).max(720),
+    disciplines: required(2, 4000, "Workforce disciplines", "Workforce-disciplines"),
+    lowDeadlineDays: wholeNumber("Low severity", "Lage ernst", 0, 365),
+    mediumDeadlineDays: wholeNumber("Medium severity", "Middelhoge ernst", 0, 365),
+    highDeadlineDays: wholeNumber("High severity", "Hoge ernst", 0, 365),
+    criticalDeadlineDays: wholeNumber("Critical severity", "Kritieke ernst", 0, 365),
+    notificationLeadHours: wholeNumber("Reminder before deadline", "Herinnering vóór deadline", 1, 720),
     reportHeader: z.string().max(240),
     reportFooter: z.string().max(240),
     enableWorkforce: z.boolean(),

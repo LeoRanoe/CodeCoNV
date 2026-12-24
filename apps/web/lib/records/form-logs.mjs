@@ -519,13 +519,22 @@ export function formLogTotals(form, rows, { nowIso } = {}) {
 }
 
 /** The report shape RegisterExportButtons and the Excel / PDF exporters take. */
+/** A stored moment in a cell, written out in site time; a plain date and every other text stay as they are. */
+export function formatLogCell(value, locale = "en-GB") {
+  return str(value).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?/g, (moment, zone) => {
+    // A form's own date-time box has no zone: it is site time already.
+    const date = new Date(zone ? moment.replace(/([+-]\d{2})$/, "$1:00") : `${moment}-03:00`);
+    return Number.isNaN(date.getTime()) ? moment : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(date);
+  });
+}
+
 export function formLogReport(log, rows, { language = "en", filtersText = "", generatedAt = "" } = {}) {
   const columns = log.columns.filter((item) => item.key !== "thumb");
   return {
     title: formLogLabels[log.form]?.[language] ?? log.form,
     metadata: [filtersText, generatedAt ? `${language === "nl" ? "Gegenereerd" : "Generated"}: ${generatedAt}` : ""].filter(Boolean),
     headers: columns.map((item) => item.label[language]),
-    rows: rows.map((row) => columns.map((item) => row.cells[item.key] ?? "")),
+    rows: rows.map((row) => columns.map((item) => formatLogCell(row.cells[item.key], language === "nl" ? "nl-NL" : "en-GB"))),
   };
 }
 

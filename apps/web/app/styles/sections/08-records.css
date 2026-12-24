@@ -364,27 +364,6 @@
   cursor: pointer;
 }
 
-.download-group.prominent button:first-child {
-  border: 0;
-  background: var(--signal);
-  color: var(--ink-950);
-}
-
-.download-group.prominent button:first-child:hover:not(:disabled) {
-  background: var(--signal-dark);
-}
-
-.download-group.prominent button:last-child {
-  border: 1px solid var(--ink-600);
-  background: var(--ink-50);
-  color: var(--green);
-}
-
-.download-group.prominent button:last-child:hover:not(:disabled) {
-  background: var(--green-soft);
-  border-color: var(--ink-500);
-}
-
 .download-group.prominent button:disabled {
   cursor: not-allowed;
   opacity: 0.48;

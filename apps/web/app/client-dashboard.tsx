@@ -27,6 +27,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
+import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
 import { nonPhotoCategoryList, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import { isOpenItem } from "@/lib/actions/action-center.mjs";
@@ -58,6 +59,8 @@ function EvidenceThumbnail({ client, fileId, alt }: { client: SupabaseClient | n
 
 type DashboardEntry = {
   id: string;
+  recordId: string;
+  tab: SearchDestination;
   time: string;
   kind: string;
   title: string;
@@ -81,7 +84,7 @@ type DashboardWeather = {
 } | null;
 
 /** The workspace modules a search result can send the user to. */
-export type SearchDestination = "files" | "assets" | "documents" | "drawings" | "findings" | "ncr" | "inspections" | "hse" | "registers";
+export type SearchDestination = "files" | "assets" | "documents" | "drawings" | "findings" | "ncr" | "inspections" | "hse" | "registers" | "daily" | "workforce";
 
 type SearchHit = {
   key: string;
@@ -95,6 +98,8 @@ type SearchGroup = {
   label: string;
   icon: React.ReactNode;
   hits: SearchHit[];
+  /** Everything that was found; `hits` holds only the first few. */
+  total: number;
 };
 
 /** Below this the term matches half the project and the answer is noise. */
@@ -158,7 +163,7 @@ function SearchResults({
       <div className="overview-search-groups">
         {groups.map((group) => (
           <section className="overview-search-group" key={group.id}>
-            <h3><span className="overview-search-group-icon">{group.icon}</span> {group.label} <b>{group.hits.length}</b></h3>
+            <h3><span className="overview-search-group-icon">{group.icon}</span> {group.label} <b>{group.total > group.hits.length ? text(`${group.hits.length} of ${group.total}`, `${group.hits.length} van ${group.total}`) : group.total}</b></h3>
             <div className="overview-search-list">
               {group.hits.map((hit) => (
                 <button type="button" onClick={hit.open} key={hit.key}>
@@ -216,6 +221,8 @@ function EntryIcon({ kind, alert }: { kind: string; alert?: boolean }) {
 
 export function ClientDashboard({
   entries,
+  entriesState,
+  retryEntries,
   actions,
   actionsLoaded = true,
   recentPhotos,
@@ -229,6 +236,7 @@ export function ClientDashboard({
   projectId,
   reportId,
   openActions,
+  openAction,
   openWorkspace,
   openDailyQuestions,
   openProjectStart,
@@ -236,7 +244,10 @@ export function ClientDashboard({
   dayStarted = true,
   openRecord,
 }: {
+  /** What was recorded today, newest first. */
   entries: DashboardEntry[];
+  entriesState: "loading" | "ready" | "failed";
+  retryEntries: () => void;
   actions: DashboardAction[];
   /** False while the project's actions are still loading: the open count would leave them out. */
   actionsLoaded?: boolean;
@@ -253,6 +264,8 @@ export function ClientDashboard({
   /** The day report this overview stands on, so the search shares the workspace's cache. */
   reportId: string | null;
   openActions: () => void;
+  /** Opens one action's own detail. */
+  openAction: (actionId: string) => void;
   openWorkspace: () => void;
   openDailyQuestions: () => void;
   /** The day start (weather, hours, plan per building), required before the report. */
@@ -260,7 +273,8 @@ export function ClientDashboard({
   /** The report check, where the day report is marked ready for review. */
   openReportCheck?: () => void;
   /** Whether today's project start is recorded; until then the start is offered first. */
-  dayStarted?: boolean;
+  /** null: not known yet. */
+  dayStarted?: boolean | null;
   /** Opens one found record in the module it lives in, scrolled to that record. */
   openRecord: (tab: SearchDestination, recordId: string) => void;
 }) {
@@ -321,6 +335,8 @@ export function ClientDashboard({
   const inspectionTotal = projectCounts.data?.inspections ?? 0;
   const photoTotal = projectCounts.data?.photos ?? 0;
   const workEntries = entries.filter((entry) => entry.kind === "activity");
+  // A queue without the actions would call a project "under control" too early.
+  const queueReady = Boolean(projectCounts.data) && (actionsLoaded || entriesState === "failed");
   const completion = actions.length ? Math.round((completedItems.length / actions.length) * 100) : 0;
 
   const visibleEntries = useMemo(() => {
@@ -363,7 +379,7 @@ export function ClientDashboard({
     const snapshot = projectSearch.data;
     const groups: SearchGroup[] = [];
     const add = (id: string, label: string, icon: React.ReactNode, hits: SearchHit[]) => {
-      if (hits.length) groups.push({ id, label, icon, hits: hits.slice(0, hitsPerGroup) });
+      if (hits.length) groups.push({ id, label, icon, hits: hits.slice(0, hitsPerGroup), total: hits.length });
     };
 
     if (snapshot) {
@@ -430,21 +446,28 @@ export function ClientDashboard({
         key: `action:${action.id}`,
         title: action.title,
         detail: [statusText(action.status, text), priorityText(action.priority, text)].filter(Boolean).join(" · "),
-        open: openActions,
+        open: () => openAction(action.id),
       })));
     add("work", text("Recorded work", "Vastgelegd werk"), <Wrench size={15} />, entries
-      .filter((entry) => matches(term, entry.title, entry.detail, entry.location, entry.person))
+      // Once the project's own records are here, only the day's forms without a group of their own are left.
+      .filter((entry) => (!snapshot || entry.tab === "daily" || entry.tab === "workforce") && matches(term, entry.title, entry.detail, entry.location, entry.person))
       .map((entry) => ({
         key: `entry:${entry.id}`,
         title: entry.title,
         detail: [entry.time, entry.location || buildingName].filter(Boolean).join(" · "),
-        open: openWorkspace,
+        open: () => openRecord(entry.tab, entry.recordId),
       })));
 
     return groups;
-  }, [actions, buildingName, entries, locale, openActions, openRecord, openWorkspace, projectSearch.data, searching, term, text]);
+  }, [actions, buildingName, entries, locale, openAction, openRecord, projectSearch.data, searching, term, text]);
 
-  const searchHitCount = searchGroups.reduce((total, group) => total + group.hits.length, 0);
+  const searchHitCount = searchGroups.reduce((total, group) => total + group.total, 0);
+
+  const openWorkItem = (item: { source: string; id: string }) => {
+    if (item.source === "action") openAction(item.id);
+    else if (item.source === "register") openRecord("registers", item.id);
+    else openRecord(openFindings.find((row) => row.id === item.id)?.finding_type === "ncr" ? "ncr" : "findings", item.id);
+  };
 
   const activityEntries = entries.slice(0, 6);
   const evidencePhotos = recentPhotos.slice(0, 4);
@@ -471,7 +494,7 @@ export function ClientDashboard({
             <span>{buildingContextLabel}</span>
             <time dateTime={todayIso}>{todayLabel}</time>
             {canWriteDay ? (
-              <span className={`overview-day-state${dayStarted ? " is-started" : ""}`}>
+              <span className={`overview-day-state${dayStarted === null ? " is-unknown" : dayStarted ? " is-started" : ""}`}>
                 {dayStarted ? <CheckCircle2 size={14} aria-hidden="true" /> : <TimerReset size={14} aria-hidden="true" />}
                 {dayStarted ? text("Day started", "Werkdag gestart") : text("Day not started", "Werkdag niet gestart")}
               </span>
@@ -481,14 +504,14 @@ export function ClientDashboard({
         <div className="overview-hero-actions">
           <label className="overview-search">
             <Search size={16} />
-            <span className="sr-only">{text("Search recent project records", "Doorzoek recente projectregistraties")}</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search today", "Zoek in vandaag")} />
+            <span className="sr-only">{text("Search project", "Zoek in project")}</span>
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search project", "Zoek in project")} />
           </label>
           {/* The day in its order: start it, answer the day's questions, check the report.
               The built-in guide and the report screen both point here. */}
-          {canWriteDay && !dayStarted && openProjectStart ? <button className="overview-icon-button overview-start-button" type="button" aria-label={text("Start today", "Werkdag starten")} title={text("Start today", "Werkdag starten")} onClick={openProjectStart}><CloudSun size={17} /></button> : null}
-          {canWriteDay ? <button className="overview-icon-button" type="button" aria-label={text("Day log", "Daglog")} title={text("Day log", "Daglog")} onClick={openDailyQuestions}><CalendarDays size={17} /></button> : null}
-          {canWriteDay && openReportCheck ? <button className="overview-icon-button" type="button" aria-label={text("Check report", "Rapport controleren")} title={text("Check report", "Rapport controleren")} onClick={openReportCheck}><FileCheck2 size={17} /></button> : null}
+          {canWriteDay && dayStarted === false && openProjectStart ? <button className="overview-icon-button overview-start-button overview-day-action" type="button" aria-label={text("Start today", "Werkdag starten")} title={text("Start today", "Werkdag starten")} onClick={openProjectStart}><CloudSun size={17} /> <span>{text("Start", "Start")}</span></button> : null}
+          {canWriteDay ? <button className="overview-icon-button overview-day-action" type="button" aria-label={text("Day log", "Daglog")} title={text("Day log", "Daglog")} onClick={openDailyQuestions}><CalendarDays size={17} /> <span>{text("Day log", "Daglog")}</span></button> : null}
+          {canWriteDay && openReportCheck ? <button className="overview-icon-button overview-day-action" type="button" aria-label={text("Check report", "Rapport controleren")} title={text("Check report", "Rapport controleren")} onClick={openReportCheck}><FileCheck2 size={17} /> <span>{text("Report", "Rapport")}</span></button> : null}
           {/* This screen reads the day; it does not write it. Recording a photo or a field
               record has its own button in the bar at the bottom, on every screen. */}
           <button className="ui-button ui-button--secondary ui-button--md overview-create-button" type="button" onClick={openWorkspace}>{text("Open workspace", "Open werkruimte")} <ArrowRight size={15} /></button>
@@ -509,12 +532,12 @@ export function ClientDashboard({
 
         <div className="overview-metrics">
           <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("high priority", "hoge prioriteit")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
-          <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={openActions} />
-          <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={openWorkspace} />
+          <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
+          <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("inspections", "")} />
           <MetricCard icon={<Camera size={22} />} label={text("Pictures", "Foto's")} value={projectCounts.data ? photoTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("files", "")} />
         </div>
 
-        <div className="overview-primary-grid">
+        <div className={`overview-primary-grid${entriesState === "loading" ? " is-waiting" : ""}`}>
           <div className="overview-column">
             <article className="overview-panel overview-work-panel">
               <header className="overview-panel-heading">
@@ -522,13 +545,13 @@ export function ClientDashboard({
               </header>
               <div className="overview-work-list">
                 {visibleEntries.length ? visibleEntries.map((entry, index) => (
-                  <button type="button" key={entry.id} onClick={openWorkspace}>
+                  <button type="button" key={entry.id} onClick={() => openRecord(entry.tab, entry.recordId)}>
                     <span className="overview-work-index">{String(index + 1).padStart(2, "0")}</span>
                     <span><strong>{entry.title}</strong><small>{entry.detail || text("No note", "Geen notitie")}</small></span>
                     <span className="overview-work-location"><MapPin size={13} /> {entry.location || buildingName}</span>
                     <time>{entry.time}</time>
                   </button>
-                )) : (
+                )) : entriesState === "failed" ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={retryEntries} /> : entriesState === "loading" ? <p className="overview-inline-empty" role="status">{text("Loading…", "Laden…")}</p> : (
                   <div className="overview-purposeful-empty">
                     <div><strong>{text("No work recorded today", "Vandaag geen werk vastgelegd")}</strong></div>
                   </div>
@@ -544,34 +567,36 @@ export function ClientDashboard({
                   record, whatever it is; a photo line used to hand the user to the camera. */}
               <div className="overview-activity-list">
                 {activityEntries.length ? activityEntries.map((entry) => (
-                  <button type="button" onClick={entry.kind === "photo" ? () => openRecord("files", "") : openActions} key={entry.id}>
+                  <button type="button" onClick={() => openRecord(entry.tab, entry.recordId)} key={entry.id}>
                     <i className={entry.badgeTone === "red" ? "alert" : entry.kind}><EntryIcon kind={entry.kind} alert={entry.badgeTone === "red"} /></i>
-                    <span><strong>{entry.title}</strong><small>{entry.person} · {entry.location || buildingName}</small></span>
+                    <span><strong>{entry.title}</strong><small>{[entry.person, entry.location || buildingName].filter(Boolean).join(" · ")}</small></span>
                     <time>{entry.time}</time>
                   </button>
-                )) : <p className="overview-inline-empty">{text("No activity today.", "Vandaag geen activiteit.")}</p>}
+                )) : entriesState === "ready" ? <p className="overview-inline-empty">{text("No activity today.", "Vandaag geen activiteit.")}</p>
+                  : entriesState === "loading" ? <p className="overview-inline-empty" role="status">{text("Loading…", "Laden…")}</p> : <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={retryEntries} />}
               </div>
             </article>
           </div>
 
-          <article className={`overview-panel overview-priority-panel${projectCounts.data ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
+          <article className={`overview-panel overview-priority-panel${queueReady ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
             <header className="overview-panel-heading">
               <div className="overview-panel-title"><ListChecks size={18} aria-hidden="true" /><h2>{text("Priority queue", "Prioriteitenlijst")}</h2></div>
-              {projectCounts.data ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
+              {queueReady ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
             </header>
             <div className="overview-progress">
-              <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{completion}%</strong></div>
+              <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady ? `${completion}%` : "–"}</strong></div>
               <span><i style={{ width: `${completion}%` }} /></span>
-              <small>{completedItems.length} {text("completed", "afgerond")} · {actions.length - completedItems.length} open</small>
+              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : text("Loading…", "Laden…")}</small>
             </div>
-            <div className={`overview-priority-list${projectCounts.data ? "" : " is-loading"}`}>
-              {openWork.top.map((item) => (
-                <button className="ui-list-row" type="button" onClick={openActions} key={`${item.source}:${item.id}`}>
+            <div className={`overview-priority-list${queueReady ? "" : " is-loading"}`}>
+              {projectCounts.isError && !projectCounts.data ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={() => void projectCounts.refetch()} /> : null}
+              {(queueReady ? openWork.top : []).map((item) => (
+                <button className="ui-list-row" type="button" onClick={() => openWorkItem(item)} key={`${item.source}:${item.id}`}>
                   <span><strong className="ui-list-row__title">{item.title}</strong><small className="ui-list-row__meta">{[item.reference, statusText(item.status, text)].filter(Boolean).join(" · ")}</small></span>
                   <span className={`ui-status-badge ${item.priority === "critical" ? "ui-status-badge--red" : item.priority === "high" ? "ui-status-badge--amber" : ""}`}>{priorityText(item.priority, text)}</span>
                 </button>
               ))}
-              {projectCounts.data && !openWork.open ? <div className="overview-clear-state"><CheckCircle2 size={22} /><span><strong>{text("No open actions", "Geen open acties")}</strong></span></div> : null}
+              {queueReady && !openWork.open ? <div className="overview-clear-state"><CheckCircle2 size={22} /><span><strong>{text("No open actions", "Geen open acties")}</strong></span></div> : null}
             </div>
             <button className="overview-text-link" type="button" onClick={openActions}>{text("All actions", "Alle acties")} <ArrowRight size={14} /></button>
           </article>

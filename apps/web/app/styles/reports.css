@@ -76,13 +76,6 @@
   color: var(--text);
 }
 
-.download-group.prominent button:last-child,
-.download-group.prominent button:last-child:hover:not(:disabled) {
-  background: var(--paper);
-  border-color: var(--border);
-  color: var(--text);
-}
-
 .workflow-card:not(.current) .ui-button--primary {
   background: var(--paper);
   border-color: var(--border);

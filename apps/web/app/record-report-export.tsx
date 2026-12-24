@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
 import { recordReportForForm } from "@/lib/reports/v12/report-types.mjs";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /**
  * Rapportsjablonen v1.2 §7.4 Selectie ("Ook beschikbaar via knop 'Export' in het record zelf") and §12.2 ("[Export data]
@@ -37,7 +38,7 @@ export function RecordReportExport({ client, projectId, recordId, form }: { clie
       if (kind === "data") await fetchFile("zip");
       else { await fetchFile("docx"); await fetchFile("pdf"); }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(userFacingError(failure, text));
     } finally {
       setBusy("");
     }

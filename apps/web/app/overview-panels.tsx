@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
+import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
@@ -86,6 +87,7 @@ export function OverviewPanels({
   }) : null, [actions, data, documentsQuery.data, parties, portalQuery.data?.shares]);
   const queue = useMemo(() => data ? buildVerificationQueue({ findings: data.findings, inspections: data.inspections, registerEntries: data.registerEntries, actions, shares: portalQuery.data?.shares ?? [] }) : null, [actions, data, portalQuery.data?.shares]);
 
+  if (snapshotQuery.isError && !data) return <LoadError message={text("The project overview could not be loaded.", "Het projectoverzicht kon niet worden geladen.")} retry={() => void snapshotQuery.refetch()} />;
   if (!summary || !queue) return null;
   const number = (value: number | null) => value === null ? "–" : String(value);
   const panel = (title: string, open: () => void, children: ReactNode) => (

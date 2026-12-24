@@ -75,7 +75,7 @@ self.addEventListener("message", (event) => {
   }
 });
 
-/** The stored document for this navigation, or the workspace as the general fallback. */
+/** The stored document for this navigation, or the workspace when only that one is stored. */
 async function storedDocument(request, url) {
   const cache = await caches.open(CACHE);
   return (await cache.match(request, { ignoreSearch: true }))
@@ -109,6 +109,9 @@ self.addEventListener("fetch", (event) => {
     || request.destination === "document"
     || url.searchParams.has("_rsc")
     || SHELL_DOCUMENTS.includes(url.pathname);
+  // Only the workspace has a stored copy. Any other page (a contractor's share link) waits for the
+  // network: the workspace sign-in after four slow seconds would be the wrong page.
+  if (isDocument && !SHELL_DOCUMENTS.includes(url.pathname)) return;
   if (isDocument) {
     event.respondWith((async () => {
       try {

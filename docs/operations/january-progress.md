@@ -1,0 +1,152 @@
+# Progress toward January
+
+The loop updates this file after every item. Statuses: `OPEN`, `DONE`, `BLOCKED`, `WAITING FOR OWNER`. "Fix written" means the code is there and still has to be reviewed and tested.
+
+## State on 23 December, evening
+
+The results of every test are in `audit-report-2026-12-23.md`. Nothing is committed. The code changed after the last build, so build first.
+
+The owner now allows a release to production after each finished block, under fixed conditions. The releases are recorded under "Releases" below.
+
+## Start here
+
+| Item | Status | Result and proof |
+|---|---|---|
+| Build, then run `draft-after-save`, `photo-queue-failure`, `v5-location-area` and `form-layout` | OPEN | `draft-after-save` failed before the fix, which is what it had to show. `photo-queue-failure` passed 3 of 3 on the previous build. The zoom check at the end of `v5-location-area` failed there, probably because of the same draft fault |
+| Compare the form layout with the approved one | DONE | `form-layout.spec.ts` 3 of 3 on the production build, 23 December 20:33: phone, tablet and laptop. Put back: the "Choose from gallery" and "Start over" buttons that had been added to Photos were removed, "Save draft" stays visible while editing, "Photo library" is visible again on a laptop, and the HSE incident heading is the approved one. The way the test measures was changed twice (the fixed bar is listed by itself; parts stand in one row when their middles match) and the approved state was recorded again from the same approved commit, `e09e67f`. For HSE and HSE incident on a laptop, "Leave this screen" and "Online" are left out, because nobody could see them in the approved version either |
+| Overview: "Start" and "Day not started" showed for a moment on a day that had already started | OPEN | Found by `ui-stability-audit` on 23 December 20:54 (6 of 7 sizes failed: 4 on the overview moving while it loads, 2 on the project records not loading within 15 seconds while the computer was at 100%). Fix written: the day state, the Start button and the priority queue wait until the day and the actions are known, and the panels below the day's records wait for those records. To prove on the new build |
+| Commit the existing work as one starting point | OPEN | After the two items above |
+| Finish the click-through | OPEN | 734 pressed, 327 not reached. Reports: 0 pressed. Contractor: no result. See the loop prompt for the list |
+| Confirm on screen that each report card selects its own forms (audit no. 32) | OPEN | The code does this; `zz-look.spec.ts` prints it |
+| Remove the temporary test `zz-look.spec.ts` and the worktree `D:/CodeCoNV-baseline` | OPEN | Both were made for this audit |
+| Offline test on a production build | DONE | `offline-records.spec.ts` and `offline-create-and-sync.spec.ts` pass on the production build, 23 December 20:00 |
+| `eslint` error (`leaveEditing`) | DONE | No errors in the changed files |
+| Seven failing checks in `rendered-html.test.mjs` | DONE | 87 of 87. The app was right, the checks were out of date |
+| Review the changed browser tests | DONE | `role-views`, `day-report-lifecycle`, `notification-destinations`, `v5-location-block`, `v5-photo-record`: all pass on the production build, 23 December |
+
+## Audit items
+
+| No. | Problem | State of the code | Status | Result and proof |
+|---|---|---|---|---|
+| 1 | Account takeover | Fix written, now in a migration of its own (`202612230002`); the portal rounds are in `202612230003` | DONE | `pin-sign-in.spec.ts` 3 of 3 on the production build, 23 December: contractor and client get in with their PIN, a wrong PIN is refused, and a PIN never opens an account with its own e-mail address. Database tests: 1160 pass |
+| 2 | Workforce counts double | Fix written | OPEN | |
+| 3 | An inspection gets the previous inspection's signatures | Fix written | OPEN | |
+| 4 | The day log of one building overwrites another | Fix written | OPEN | |
+| 5 | "Fill in" for one missing building resets the others | Fix written | OPEN | |
+| 6 | A signature stays under changed text | Fix written | OPEN | |
+| 7 | An approved day can still be changed | Fix written; needs a database update. The History download gives the fixed version | OPEN | Database test 064 passes |
+| 8 | Yesterday's report cannot be submitted, approved or signed | Fix written | OPEN | |
+| 9 | Pins move | Fix written; old pins cannot be corrected | OPEN | |
+| 10 | "New" can overwrite an old record | Fix written | OPEN | |
+| 11 | Duplicate records after a weak connection or a failed photo upload | Fix written, for the weak connection and for the failed photo | OPEN | `photo-queue-failure` 3 of 3: Issues, HSE, Works ongoing |
+| 12 | "Send to app" can go to the wrong contractor | Fix written | OPEN | |
+| 13 | Auto-save loses most of a form | Fix written | OPEN | |
+| 14 | A failed "Start the workday" empties the form | Fix written | OPEN | |
+| 15 | Photos form: | Fix written | OPEN | |
+| 16 | Changing a photo's classification erases its signature | Fix written | OPEN | |
+| 17 | The X on "Back to the photo" deletes unsaved photos | Fix written | OPEN | |
+| 18 | The header says everything is synchronized while records are still waiting on the device | Fix written | OPEN | |
+| 19 | "Latest recorded work" and "Recent activity" read an old table, so today's work is missing | Fix written | OPEN | |
+| 20 | "Pass" can be given while the contractor's evidence failed to load | Fix written | OPEN | |
+| 21 | "Documents saved" appears when the upload failed | Fix written | OPEN | |
+| 22 | Rapid Verify calls every project PDF "approved", including drafts and old revisions | Fix written | OPEN | |
+| 23 | A loading error looks like "nothing here" on the overview, in verification and in the portals | Fix written | OPEN | |
+| 24 | Refusals show a green tick, and errors disappear after 3 seconds | Fix written | OPEN | |
+| 25 | A PIN account that is blocked for good shows as "Active" | Fix written; needs a database update | OPEN | |
+| 26 | Finished portal requests stay open and turn "Overdue" | Fix written; needs a database update | OPEN | |
+| 27 | Editing an HSE record loses its title and category | Fix written, title and category | OPEN | |
+| 28 | Deadlines shift by a day when a record is edited | Fix written | OPEN | |
+| 29 | Inspection photos are lost with "Save draft" or end up in another inspection | Fix written | OPEN | |
+| 30 | Reports can include records from after the period, or miss the newest signatures | Fix written | OPEN | |
+| 31 | Scheduled reports send the standard report instead of the chosen template | Fix written; the delivery reminds you to publish after checking | OPEN | |
+| 32 | The report cards "Management", "Project", "Complete" and "Visual" change the title but not the contents | Fix written; each card selects its own forms | OPEN | |
+| 33 | Changing someone's access says an invitation was sent | Fix written | OPEN | |
+| 34 | "Create report" is two report builders on one page | Stays as it is | DONE | Owner, 23 December: the layout stays |
+| 35 | "Review & sign" shows three full forms at once, two of which cannot be used yet | Wording only; showing one form at a time would change the layout | WAITING FOR OWNER | |
+| 36 | Start, Day log and Report were icons without a label | Fix written | OPEN | |
+| 37 | Items on the overview open a general screen, not the record you tapped | Fix written | OPEN | |
+| 38 | After submitting at the bottom of a form, the error appears out of sight at the top | Fix written; missing fields are named beside the save button | OPEN | |
+| 39 | In "New action" and "New project", Save can stay grey without saying why | No fault found in the code | OPEN | The button is grey only while saving; all errors are listed |
+| 40 | On a phone the drawing in a form is very small | Fix written; zoom with two fingers, move with one | OPEN | |
+| 41 | Issue and HSE forms have two "Save draft" buttons | Both buttons save the same draft; removing one would change the layout | WAITING FOR OWNER | |
+| 42 | People see buttons the server will refuse | Fix written | OPEN | |
+| 43 | A contractor's half-written answer is lost when they close it | Fix written | OPEN | |
+| 44 | Document lists stop at 12 items without saying so | Fix written | OPEN | |
+| 45 | Attached documents cannot be removed from a form | Fix written: a remove button on each attached file. Still to be judged against the layout rule | OPEN | |
+| 46 | A refused offline record stays stuck and cannot be removed | Fix written | OPEN | |
+| 47 | Dutch and English are mixed, and some database messages are shown as they are | Fix written; about 150 database messages have Dutch text | OPEN | `user-facing-error.test.mjs` passes |
+| New | After submitting, the next new form opened filled in with the previous record | Fix written in the shared save | DONE | `draft-after-save.spec.ts` passes on the production build of 19:53. It failed before the fix |
+| New | HSE on a laptop had invisible buttons that the keyboard could still reach | Fix written | OPEN | |
+
+The look of the app (audit section 4) follows part 4 of the loop prompt.
+
+## Accounts and forms
+
+| Item | Status | Result and proof |
+|---|---|---|
+| Organisation admin, start to finish | OPEN | |
+| Project manager, start to finish | OPEN | |
+| Supervisor, start to finish | OPEN | |
+| Contractor with email | OPEN | |
+| Client with email | OPEN | |
+| Contractor with PIN | OPEN | |
+| Client with PIN | OPEN | |
+| Password recovery | OPEN | |
+| Every form, start to finish | OPEN | |
+| Offline and back online | OPEN | |
+
+## Look
+
+| Item | Status | Result and proof |
+|---|---|---|
+| Module icons from ChatGPT | DONE | 15 icons in `apps/web/public/illustrations/modules/` |
+| Status stamps, corners, borders, one orange button in Create report | OPEN | Written; look at them on the new build |
+| Every screen at phone, tablet and laptop size | OPEN | |
+| Portals, sign-in, error pages, public website | OPEN | |
+| Remove old style rules | OPEN | |
+
+## Added by the owner on 23 December
+
+| Item | Status | Result and proof |
+|---|---|---|
+| Visual dashboard, from real records only | OPEN | |
+| One look on every screen | OPEN | |
+| Clear words, one language at a time | OPEN | |
+| Public website | OPEN | |
+
+## Automation
+
+| Item | Status | Result and proof |
+|---|---|---|
+| A1 Reminder for an unfinished day | OPEN | |
+| A2 Re-inspection after a failed inspection | OPEN | |
+| A3 No made-up answers at the start of the day | OPEN | Written: the form starts empty. Prove it on screen |
+| A4 Nightly check | OPEN | |
+| A5 Failed report delivery tries again | OPEN | |
+| A6 Screen tests on every change | OPEN | |
+| A7 Daily summary per contractor | WAITING FOR OWNER | |
+| A8 Weekly report as a draft | WAITING FOR OWNER | |
+| A9 Files in the backup | WAITING FOR OWNER | |
+
+## Release
+
+| Item | Status | Result and proof |
+|---|---|---|
+| Full check | OPEN | |
+| Release report | OPEN | |
+
+## Releases
+
+| Release | PR and commit | Migrations | Proof | Checked live |
+|---|---|---|---|---|
+| Before the first release | `42da1f6` (16 December) | `202612120002` | | 23 December, 19:13: `/api/release` shows `42da1f6470d7`, the sign-in page answers 200. Backups of 23 December, 07:47: three, all verified |
+
+## Questions for the owner
+
+- The HSE incident form has the heading "HSE observation / issue". "HSE incident registration" would be clearer, but it changes an approved form. The approved heading was put back.
+- Choosing a photo from the gallery in a named photo box needs an extra button on the form. On a phone the box opens the camera only.
+- Clearing a restored Photos draft in one tap needs an extra button on the form.
+
+## Decided by the owner
+
+- 23 December: the layout of the forms stays exactly the same. This also answers question 1 of the audit: the two report builders stay two.

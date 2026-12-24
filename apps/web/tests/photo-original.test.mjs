@@ -3,6 +3,7 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { fingerprintOriginal, originalRecord } from "../lib/offline/original-fingerprint.ts";
 import { cleanSpecValues } from "../lib/forms/spec-forms.ts";
+import { keptPhotoSpec } from "../lib/images/photo-spec.mjs";
 
 test("F05: the original's fingerprint is the SHA-256 of the bytes as received", async () => {
   const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
@@ -19,6 +20,12 @@ test("F05: the original's fingerprint is the SHA-256 of the bytes as received", 
     file_id: "source-file",
   });
   assert.equal(originalRecord({ original: null, compressed: true }), null);
+});
+
+test("editing the classification of a signed photo keeps its sign-off and leaves cleared fields out", () => {
+  const signOff = { workflow_profile: "PHOTO-LOG-SUPERVISION", signed_by: "E2E Supervisor", signature_image: "data:image/png;base64,AA", exif_capture_at: "2026-11-20T08:15:00Z" };
+  assert.deepEqual(keptPhotoSpec({ ...signOff, photo_purpose: "Progress Documentation", discipline: "Structural" }), signOff);
+  assert.deepEqual(keptPhotoSpec(null), {});
 });
 
 test("F05: editing the photo classification keeps the record of the original", () => {

@@ -10,7 +10,7 @@ CODECO Supervisie serves site supervisors working on phones and tablets in Surin
 - Space: a page title row sits close to the top bar; short fields sit two to a row from a container width of 760 px and one per row below it, long fields, numbered sections, choice tiles, tick boxes and signature blocks keep one column, with space between sections (client mockups v6, 25-11-2026, which replace the one-column rule of 20-11-2026; every form starts with the read-only auto bar and the title); filters fold behind a button beside the search.
 - The overview reads in order: project heading with date and day state, one ruled strip of key figures, latest work beside the priority queue (its top rule carries the state of open work), then photos and site conditions.
 - Hind is the app face at weights 400, 600, and 700 and sizes 12, 14, 16, 18, 22, and 28 px. Inputs are at least 16 px on phones. Counts, dates, and codes use tabular numerals. Geist Mono is reserved for codes and tokens; Jost is for the public site.
-- Controls use a 6 px radius, surfaces 10 px, and status badges a pill. One shadow is available for overlays. A surface gets a 1 px border or a shadow, never both.
+- Controls use a 6 px radius, surfaces 10 px. A status is a 6 px stamp with a border. One shadow is available for overlays. A surface gets a 1 px border or a shadow, never both.
 - Motion indicates a state change and lasts 150–200 ms. Empty states use one sentence and the action that fills the state.
 
 ## Exclusions

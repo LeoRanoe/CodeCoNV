@@ -99,10 +99,19 @@ test("Service worker isolates shell caches, validates precache and handles malfo
     clients: { claim: async () => {}, matchAll: async () => [], openWindow: async (url) => destinations.push(url) },
   };
   runInNewContext(await readFile(new URL("../public/sw.js", import.meta.url), "utf8"), {
-    self, URL, Request, Response, setTimeout, clearTimeout,
+    self, URL, Request, Response, setTimeout, clearTimeout, fetch: async () => new Response("page"),
     caches: { keys: async () => ["other-app-cache", "codeco-field-shell-v4", "codeco-field-shell-v5"], delete: async (key) => removed.push(key), open: async () => cache },
   });
   let pending;
+  // Only the workspace falls back to its stored copy; a contractor's share link is left to the network.
+  const handled = (path) => {
+    let answered = false;
+    const request = { method: "GET", url: `https://codeco.test${path}`, mode: "navigate", destination: "document" };
+    events.fetch({ request, respondWith: (response) => { answered = true; void response.catch(() => undefined); } });
+    return answered;
+  };
+  assert.equal(handled("/share/token"), false);
+  assert.equal(handled("/supervisie?project=1"), true);
   const waitUntil = (promise) => { pending = promise; };
   events.activate({ waitUntil }); await pending;
   assert.deepEqual(removed, ["codeco-field-shell-v4"]);

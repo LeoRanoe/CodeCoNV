@@ -185,4 +185,23 @@ test("G02/G03 an area on a drawing with a grid fills the exact location and come
   await expect(plainBlock.locator("[data-location-no-grid]")).toBeVisible();
   await expect(plainBlock.locator("[data-location-grid]")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("04-no-grid.png"), fullPage: true });
+
+  // Two fingers zoom the drawing without placing a pin; a tap on the zoomed drawing lands under the finger.
+  await plainSurface.scrollIntoViewIfNeeded();
+  const sheet = plainBlock.locator(".drawing-viewport-content");
+  const pinAt = () => plainBlock.locator(".drawing-pin-anchor").evaluate((element) => { const { left, top } = element.getBoundingClientRect(); return { left, top }; });
+  const placed = await plainBlock.locator(".drawing-pin-anchor").getAttribute("style");
+  const frame = (await plainSurface.boundingBox())!;
+  const middle = { x: frame.x + frame.width / 2, y: Math.max(frame.y, 0) + 120 };
+  const touch = await page.context().newCDPSession(page);
+  const fingers = (spread: number) => [{ x: middle.x - spread, y: middle.y, id: 0 }, { x: middle.x + spread, y: middle.y, id: 1 }];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(30) });
+  for (const spread of [40, 50, 60, 75, 90]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(spread) });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => sheet.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).a)).toBeGreaterThan(2);
+  expect((await plainBlock.locator(".drawing-pin-anchor").getAttribute("style"))!.match(/left: [\d.]+/)![0]).toBe(placed!.match(/left: [\d.]+/)![0]);
+  await page.mouse.click(middle.x + 40, middle.y + 20);
+  await expect.poll(async () => Math.round((await pinAt()).left - middle.x)).toBe(40);
+  expect(Math.round((await pinAt()).top - middle.y)).toBe(20);
+  await page.screenshot({ path: testInfo.outputPath("05-zoomed.png") });
 });

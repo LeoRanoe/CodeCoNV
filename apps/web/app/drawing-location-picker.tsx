@@ -5,11 +5,13 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, Map
 import { useEffect, useRef, useState } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { useLanguage } from "@/lib/i18n";
+import { panDrawingViewport, resetDrawingViewport, zoomDrawingViewport } from "@/lib/drawings/viewport.mjs";
 import { normalizedImagePoint } from "@/lib/images/field-image.mjs";
 import { areaCentre } from "@/lib/forms/drawing-grid.mjs";
 import { loadProjectFilePreviewObjectUrl } from "@/lib/storage/gateway";
 import type { FileRecord } from "@/lib/supabase/operations";
 import { ModalLayer } from "@/app/forms/modal-layer";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /**
  * "Locatie kunnen kiezen in PDF" — the client does not want to type a room name that only the
@@ -299,6 +301,12 @@ export function DrawingLocationPicker({
   );
 }
 
+/** A zoomed drawing always fills its frame: it cannot be pushed out of sight. */
+function keepOnSheet(viewport: ReturnType<typeof resetDrawingViewport>, bounds: { width: number; height: number }) {
+  const within = (offset: number, size: number) => Math.min(0, Math.max(size * (1 - viewport.scale), offset));
+  return { ...viewport, offset: { x: within(viewport.offset.x, bounds.width), y: within(viewport.offset.y, bounds.height) } };
+}
+
 function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPageCount, onPoint, subject = "photo" }: {
   file: FileRecord;
   pageNumber: number;
@@ -312,7 +320,11 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
   const { text } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const pointerStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  /** The fingers on the drawing. A tap is one finger that stays put; two fingers zoom, one finger moves a zoomed drawing. */
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<{ start: { x: number; y: number }; moved: boolean } | null>(null);
+  const [viewport, setViewport] = useState(() => resetDrawingViewport());
   const [previewUrl, setPreviewUrl] = useState("");
   const [mimeType, setMimeType] = useState("");
   const [loading, setLoading] = useState(true);
@@ -342,7 +354,7 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
     }).catch((caught: unknown) => {
       if (active) {
         setLoading(false);
-        setError(caught instanceof Error ? caught.message : text("Drawing could not be loaded.", "Tekening kon niet worden geladen."));
+        setError(userFacingError(caught, text, text("Drawing could not be loaded.", "Tekening kon niet worden geladen.")));
       }
     });
     return () => {
@@ -368,23 +380,24 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
       onPageCount(pdf.numPages);
       const page = await pdf.getPage(pageNumber);
       const naturalViewport = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: surfaceWidth / naturalViewport.width });
+      const pageViewport = page.getViewport({ scale: surfaceWidth / naturalViewport.width });
       const canvas = canvasRef.current;
       if (!canvas || cancelled) return;
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(viewport.width * pixelRatio);
-      canvas.height = Math.floor(viewport.height * pixelRatio);
-      canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
-      setAspectRatio(`${viewport.width} / ${viewport.height}`);
+      // Wide enough to stay readable when a phone zooms in; the canvas itself keeps the size of the sheet.
+      const pixelRatio = Math.max(Math.min(window.devicePixelRatio || 1, 2), 2000 / pageViewport.width);
+      canvas.width = Math.floor(pageViewport.width * pixelRatio);
+      canvas.height = Math.floor(pageViewport.height * pixelRatio);
+      canvas.style.aspectRatio = `${pageViewport.width} / ${pageViewport.height}`;
+      setAspectRatio(`${pageViewport.width} / ${pageViewport.height}`);
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Drawing canvas is unavailable.");
-      renderTask = page.render({ canvas, canvasContext: context, viewport, transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0] });
+      renderTask = page.render({ canvas, canvasContext: context, viewport: pageViewport, transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0] });
       await renderTask.promise;
       if (!cancelled) setLoading(false);
     }).catch((caught: unknown) => {
       if (!cancelled && !(caught instanceof Error && caught.name === "RenderingCancelledException")) {
         setLoading(false);
-        setError(caught instanceof Error ? caught.message : text("PDF page could not be rendered.", "PDF-pagina kon niet worden weergegeven."));
+        setError(userFacingError(caught, text, text("PDF page could not be rendered.", "PDF-pagina kon niet worden weergegeven.")));
       }
     });
     return () => {
@@ -401,30 +414,52 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
       <div
         ref={surfaceRef}
         className="drawing-canvas-surface"
-        style={{ aspectRatio }}
+        style={{ aspectRatio, touchAction: viewport.scale > 1 ? "none" : undefined }}
         role="button"
         tabIndex={0}
         aria-label={subject === "photo" ? text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.") : text("Drawing. Tap the spot of this record.", "Tekening. Tik de plek van dit record aan.")}
         onPointerDown={(event) => {
-          if (loading || !event.isPrimary || event.button !== 0) return;
-          pointerStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+          if (loading || event.button !== 0) return;
+          const position = { x: event.clientX, y: event.clientY };
+          if (event.isPrimary) pointersRef.current.clear();
+          pointersRef.current.set(event.pointerId, position);
+          gestureRef.current = { start: position, moved: pointersRef.current.size > 1 };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
-        onPointerUp={(event) => {
-          const start = pointerStartRef.current;
-          pointerStartRef.current = null;
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-          if (loading || !start || start.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
-          onPoint(event.clientX, event.clientY, event.currentTarget);
+        onPointerMove={(event) => {
+          const before = pointersRef.current.get(event.pointerId);
+          const gesture = gestureRef.current;
+          if (!before || !gesture) return;
+          const position = { x: event.clientX, y: event.clientY };
+          const other = [...pointersRef.current].find(([id]) => id !== event.pointerId)?.[1];
+          pointersRef.current.set(event.pointerId, position);
+          if (Math.hypot(position.x - gesture.start.x, position.y - gesture.start.y) > 8) gesture.moved = true;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (other) {
+            const spread = Math.hypot(position.x - other.x, position.y - other.y) / Math.max(1, Math.hypot(before.x - other.x, before.y - other.y));
+            const middle = { x: (position.x + other.x) / 2 - bounds.left, y: (position.y + other.y) / 2 - bounds.top };
+            const shift = { x: (position.x - before.x) / 2, y: (position.y - before.y) / 2 };
+            setViewport((current) => keepOnSheet(panDrawingViewport(zoomDrawingViewport(current, current.scale * spread, middle), shift), bounds));
+          } else if (gesture.moved) {
+            setViewport((current) => keepOnSheet(panDrawingViewport(current, { x: position.x - before.x, y: position.y - before.y }), bounds));
+          }
         }}
-        onPointerCancel={() => { pointerStartRef.current = null; }}
+        onPointerUp={(event) => {
+          const known = pointersRef.current.delete(event.pointerId);
+          const gesture = gestureRef.current;
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          if (loading || !known || !gesture || gesture.moved || pointersRef.current.size || !contentRef.current) return;
+          onPoint(event.clientX, event.clientY, contentRef.current);
+        }}
+        onPointerCancel={() => { pointersRef.current.clear(); gestureRef.current = null; }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
-          onPoint(bounds.left + (bounds.width / 2), bounds.top + (bounds.height / 2), event.currentTarget);
+          onPoint(bounds.left + (bounds.width / 2), bounds.top + (bounds.height / 2), contentRef.current ?? event.currentTarget);
         }}
       >
+        <div ref={contentRef} className="drawing-viewport-content" style={{ transform: `translate(${viewport.offset.x}px, ${viewport.offset.y}px) scale(${viewport.scale})` }}>
         {mimeType === "application/pdf" ? <canvas ref={canvasRef} /> : previewUrl ? (
           // A stored drawing is fetched as a blob, which cannot pass through the image optimizer.
           // eslint-disable-next-line @next/next/no-img-element
@@ -441,7 +476,8 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
             {area.map(([x, y], index) => <circle key={index} cx={x} cy={y} r={0.006} />)}
           </svg>
         ) : null}
-        {point ? <span className="drawing-pin pending" style={{ left: `${point.xRatio * 100}%`, top: `${point.yRatio * 100}%` }}><MapPin size={13} /></span> : null}
+        {point ? <span className="drawing-pin-anchor" style={{ left: `${point.xRatio * 100}%`, top: `${point.yRatio * 100}%`, transform: `scale(${1 / viewport.scale})`, transformOrigin: "0 0" }}><span className="drawing-pin pending"><MapPin size={13} /></span></span> : null}
+        </div>
         {loading ? <div className="drawing-loading"><Loader2 className="spin" size={22} /> {text("Rendering secured drawing…", "Beveiligde tekening wordt weergegeven…")}</div> : null}
       </div>
     </div>

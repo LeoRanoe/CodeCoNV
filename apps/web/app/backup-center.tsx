@@ -115,7 +115,10 @@ export function BackupCenter({
   const scheduledAttempt = runs.find((item) => item.run_type === "scheduled");
   const latestScheduled = runs.find((item) => item.run_type === "scheduled" && item.status === "verified");
   const latestRestoreTest = runs.find((item) => item.run_type === "restore_test" && item.status === "dry_run_passed");
-  const latestFailure = runs.find((item) => item.status === "failed");
+  // `runs` is newest first: a failure counts until a later run of the same type finished.
+  const latestFailure = ["scheduled", "manual", "restore_test"]
+    .map((type) => runs.find((item) => item.run_type === type))
+    .find((item) => item?.status === "failed");
 
   const scheduledAge = hoursSince(latestScheduled?.verified_at);
   const backupStale = scheduledAge === null || scheduledAge > backupStaleAfterHours || scheduledAttempt?.status === "failed";
@@ -187,7 +190,7 @@ export function BackupCenter({
         <div className="operation-alert error" role="alert">
           <AlertTriangle size={18} />
           <div>
-            <strong>{text("The last run of this type failed", "De laatste run van dit type is mislukt")}</strong>
+            <strong>{`${typeLabel(latestFailure.run_type)}: ${text("the last run failed", "de laatste run is mislukt")}`}</strong>
             <span>{latestFailure.error_summary || text("No reason was recorded. Run a backup by hand to see the current error.", "Er is geen reden vastgelegd. Draai een back-up met de hand om de actuele fout te zien.")}</span>
           </div>
         </div>
@@ -284,6 +287,7 @@ export function BackupCenter({
           <span><strong>{heldCopies.weekly}</strong><small>{text("of 4 weekly", "van 4 wekelijks")}</small></span>
           <span><strong>{heldCopies.monthly}</strong><small>{text("of 3 monthly", "van 3 maandelijks")}</small></span>
         </div>
+        <small>{text("A backup holds the records and the list of photo and document files, not the files themselves.", "Een back-up bevat de registraties en de lijst van foto- en documentbestanden, niet de bestanden zelf.")}</small>
         <small>{text("Keep a downloaded copy outside this application too.", "Bewaar ook een gedownloade kopie buiten deze applicatie.")}</small>
       </article>
 

@@ -29,3 +29,24 @@ test("database internals never reach the screen", () => {
 test("a sentence the app wrote itself is kept", () => {
   assert.equal(userFacingError(new Error("De reactie kon niet veilig worden opgeslagen."), nl), "De reactie kon niet veilig worden opgeslagen.");
 });
+
+test("answers of the account routes follow the interface language", () => {
+  const taken = new Error("Deze naam is al in gebruik. Kies een andere naam.");
+  assert.equal(userFacingError(taken, en), "This name is already in use. Choose another name.");
+  assert.equal(userFacingError(taken, nl), taken.message);
+});
+
+test("the reason behind a refusal reaches the user in both languages", () => {
+  const form = dbError("Complete the form before submitting: Supplier, Unit", "P0001");
+  assert.equal(userFacingError(form, nl), "Vul het formulier aan voordat je indient: Supplier, Unit");
+  assert.equal(userFacingError(form, en), "Complete the form before submitting: Supplier, Unit");
+  assert.equal(userFacingError(dbError("A void reason of at least five characters is required", "22023"), nl), "Vul een reden voor het vervallen in van minimaal 5 tekens.");
+  assert.equal(userFacingError(dbError("A period may not end before it starts", "22023"), en), "A period may not end before it starts.");
+  assert.match(userFacingError(dbError("new row for relation \"files\" violates check constraint \"files_kind\"", "23514"), nl), /voldoet niet aan de eisen/);
+});
+
+test("messages of the browser code follow the interface language", () => {
+  assert.equal(userFacingError(new Error("Offline opslag kon niet worden geopend."), en), "Offline storage could not be opened.");
+  assert.equal(userFacingError(new Error("Only PDF or plain text sources are supported."), nl), "Alleen pdf- en tekstbestanden worden ondersteund.");
+  assert.match(userFacingError(Object.assign(new Error("full disk"), { name: "QuotaExceededError" }), nl), /Dit apparaat is vol/);
+});

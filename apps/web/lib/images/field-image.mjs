@@ -228,18 +228,19 @@ export function markupScale(width, height) {
  * The written side of a marking: the numbered list that travels into the description or
  * caption of the record, so a reader who only has the text still knows what was marked.
  *
- * @param {Array<{ label?: string }>} markers
+ * @param {Array<{ number?: number; label?: string }>} markers
  */
 export function photoMarkupSummary(markers) {
   return markers
-    .map((marker, index) => ({ index, label: (marker.label ?? "").trim() }))
+    .map((marker, index) => ({ number: marker.number ?? index + 1, label: (marker.label ?? "").trim() }))
     .filter((marker) => marker.label.length > 0)
-    .map((marker) => `${marker.index + 1}. ${marker.label}`)
+    .map((marker) => `${marker.number}. ${marker.label}`)
     .join(" · ");
 }
 
 /**
  * @typedef {object} PhotoMarkupNoteInput
+ * @property {number} [number]
  * @property {string} [label]
  * @property {string} [description]
  * @property {string} [severity]
@@ -275,7 +276,7 @@ export function photoMarkupPlacement(note) {
 export function photoMarkupReport(notes, labels = {}) {
   const severityLabels = labels.severityLabels ?? {};
   return notes
-    .map((note, index) => ({ note, number: index + 1 }))
+    .map((note, index) => ({ note, number: note.number ?? index + 1 }))
     .filter((entry) => (entry.note.label ?? "").trim() || (entry.note.description ?? "").trim())
     .map((entry) => {
       const heading = [

@@ -138,7 +138,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       title: text("Take a field photo", "Veldfoto maken"),
       summary: text("Point, shoot and continue working.", "Richten, fotograferen en direct verder werken."),
       steps: [
-        text("Tap the red Photo button at the bottom of the screen.", "Tik onderaan op de rode knop Foto."),
+        text("Tap the Photo button at the bottom of the screen.", "Tik onderaan op de knop Foto."),
         text("Take the photo. Project, building, time and the Daily progress folder are linked automatically.", "Maak de foto. Project, gebouw, tijd en de map Dagvoortgang worden automatisch gekoppeld."),
         text("Tap the photo to mark the problem on the picture itself; the markings are saved into the photo.", "Tik op de foto om het probleem op de foto zelf aan te wijzen; de markeringen worden in de foto opgeslagen."),
         text("No signal? The photo stays on this device and synchronizes when the connection returns.", "Geen bereik? De foto blijft op dit apparaat en synchroniseert zodra de verbinding terug is."),
@@ -230,7 +230,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       items: [
         {
           title: text("Direct camera", "Directe camera"),
-          copy: text("Tap the red Photo button and take the picture. The app first secures a local copy, then links project, building, capture time and the Daily progress folder automatically.", "Tik op de rode knop Foto en maak de foto. De app stelt eerst een lokale kopie veilig en koppelt daarna automatisch project, gebouw, opnametijd en de map Dagvoortgang."),
+          copy: text("Tap the Photo button and take the picture. The app first secures a local copy, then links project, building, capture time and the Daily progress folder automatically.", "Tik op de knop Foto en maak de foto. De app stelt eerst een lokale kopie veilig en koppelt daarna automatisch project, gebouw, opnametijd en de map Dagvoortgang."),
         },
         {
           title: text("Several photos for one situation", "Meerdere foto’s voor één situatie"),

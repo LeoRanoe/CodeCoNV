@@ -111,9 +111,14 @@ export function isClosedShare(share) {
   return closedStatuses.has(share.status);
 }
 
+/** Acknowledging or signing is the whole answer; every other request still needs one after the receipt. */
+function answeredByReceipt(share) {
+  return ["acknowledge", "sign", "information"].includes(share.requested_action);
+}
+
 export function isOverdueShare(share, now = new Date()) {
   if (!share.due_at || isClosedShare(share) || decidedStatuses.has(share.status)) return false;
-  if (!waitingOnParty.has(share.status) && share.status !== "acknowledged") return false;
+  if (!waitingOnParty.has(share.status) && (share.status !== "acknowledged" || answeredByReceipt(share))) return false;
   return new Date(share.due_at).getTime() < now.getTime();
 }
 
@@ -121,9 +126,15 @@ export function isOverdueShare(share, now = new Date()) {
 export function awaitsParty(share) {
   if (isClosedShare(share)) return false;
   if (share.record_type === "publication") return false;
-  if (share.requested_action === "information") return share.status === "assigned";
+  if (share.requested_action === "information") return share.status === "assigned" || share.status === "returned";
   if (share.audience === "client") return !decidedStatuses.has(share.status) && share.status !== "acknowledged";
-  return waitingOnParty.has(share.status) || share.status === "acknowledged";
+  return waitingOnParty.has(share.status) || (share.status === "acknowledged" && !answeredByReceipt(share));
+}
+
+/** Whether CODECO is next: an answer, a decision or a question of the portal party is waiting. */
+export function awaitsCodeco(share) {
+  return ["responded", "submitted_for_verification", "approved", "rejected", "clarification_requested"].includes(share.status)
+    || (share.status === "acknowledged" && answeredByReceipt(share));
 }
 
 /**
@@ -137,7 +148,8 @@ export function portalStepsFor(share, rights) {
     if (share.status === "accepted" || share.status === "verified") return ["comment"];
     const steps = [];
     // "Send to app" (Word v2.0 §7.3): a signature request is answered by signing, which is the acknowledgement.
-    if (share.status === "assigned") steps.push(share.requested_action === "sign" ? "sign" : "acknowledge");
+    // Returned, the same signature or receipt is asked again.
+    if (share.status === "assigned" || (share.status === "returned" && answeredByReceipt(share))) steps.push(share.requested_action === "sign" ? "sign" : "acknowledge");
     if (share.requested_action !== "acknowledge" && share.requested_action !== "information" && share.requested_action !== "sign") {
       steps.push("respond", "submit_evidence");
       // Once reported complete it waits on CODECO; reporting it complete again adds nothing.
@@ -154,6 +166,36 @@ export function portalStepsFor(share, rights) {
   if (share.record_type !== "publication") steps.push("request_clarification");
   steps.push("comment");
   return steps;
+}
+
+const stepForRequest = Object.freeze({
+  acknowledge: "acknowledge", information: "acknowledge", sign: "sign", submit_evidence: "submit_evidence",
+  implement: "mark_complete", propose: "respond", review: "respond", comment: "comment", approve: "approve",
+});
+
+/** The step CODECO asked for, when the portal user may take it now. */
+export function expectedStepFor(share, steps) {
+  const step = stepForRequest[share.requested_action];
+  return steps.includes(step) ? step : "";
+}
+
+/** The fields of a contractor response and of a signature, stored in the event payload. */
+export const payloadLabels = Object.freeze({
+  cause: { en: "Cause analysis", nl: "Oorzaakanalyse" },
+  corrective_action: { en: "Corrective action", nl: "Corrigerende maatregel" },
+  target_date: { en: "Target date", nl: "Streefdatum" },
+  justification: { en: "Proposal / justification", nl: "Voorstel / onderbouwing" },
+  cost_impact: { en: "Cost impact", nl: "Kostenimpact" },
+  time_impact_days: { en: "Time impact (days)", nl: "Tijdsimpact (dagen)" },
+  explanation: { en: "Explanation / dates", nl: "Toelichting / data" },
+  mitigation: { en: "Mitigation or recovery", nl: "Mitigatie of herstel" },
+  position: { en: "Position", nl: "Functie" },
+});
+
+/** What was filled in with a step. The keys the system adds for itself are left out. */
+export function visiblePayload(payload) {
+  const systemKeys = ["requested_action", "due_at", "priority", "publication_version", "signed", "signoff_event_id"];
+  return Object.entries(payload ?? {}).filter(([key, value]) => !systemKeys.includes(key) && value !== null && value !== "");
 }
 
 /** Steps that need a written comment (the database refuses them without one). */
