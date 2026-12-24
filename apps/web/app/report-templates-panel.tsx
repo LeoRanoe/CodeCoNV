@@ -8,7 +8,7 @@ import { askText } from "@/app/ask-dialog";
 import { DocumentPreview } from "@/app/document-preview";
 import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
-import { reportTypes, reportTypeById, defaultPeriodFor } from "@/lib/reports/v12/report-types.mjs";
+import { reportTypes, reportTypeById, reportTypeName, sectionWords, defaultPeriodFor } from "@/lib/reports/v12/report-types.mjs";
 import { reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
 import { optionForms } from "@/lib/reports/v12/form-selection.mjs";
 import { enqueueReport, flushReportQueue, queueKey, queuedOutputs, readQueue, type QueuedReport } from "@/lib/reports/v12/offline-queue.mjs";
@@ -309,7 +309,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
 
   const saveTemplate = async () => {
-    const [name] = await askText({ title: text("Save as template", "Opslaan als sjabloon"), action: text("Save", "Opslaan"), fields: [{ label: text("Template name", "Naam van het sjabloon"), value: type.label, minimum: 2 }] }) ?? [];
+    const [name] = await askText({ title: text("Save as template", "Opslaan als sjabloon"), action: text("Save", "Opslaan"), fields: [{ label: text("Template name", "Naam van het sjabloon"), value: reportTypeName(type, text("en", "nl")), minimum: 2 }] }) ?? [];
     if (!name) return;
     // G05/G07: the template keeps everything the scheduled report needs to be the same report as this one.
     const settings = { reportChoice: type.id, forms: forms ?? [], preset: type.period ?? "custom", label: type.label, filter: filters, photoMode, v12: { sections, maxPhotosPerRecord, language, anonymize, ...(forms ? { forms } : {}) } };
@@ -345,7 +345,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       </label>
       <label className="form-field"><span>{text("Report type", "Rapporttype")}</span>
         <select value={type.id} onChange={(event) => chooseType(event.target.value)} data-report-type>
-          {reportTypes.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          {reportTypes.map((item) => <option key={item.id} value={item.id}>{reportTypeName(item, text("en", "nl"))}</option>)}
         </select>
       </label>
       {type.record ? (
@@ -374,7 +374,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       <fieldset className="report-source-checklist" data-report-sections>
         <legend>{text("Sections", "Secties")}</legend>
         {type.sections.filter((section) => section.id !== "signature").map((section) => (
-          <label key={section.id}><input type="checkbox" checked={sections.includes(section.id)} onChange={() => setSections((current) => current.includes(section.id) ? current.filter((id) => id !== section.id) : type.sections.map((item) => item.id).filter((id) => id === section.id || current.includes(id)))} /><span>{section.title}</span></label>
+          <label key={section.id}><input type="checkbox" checked={sections.includes(section.id)} onChange={() => setSections((current) => current.includes(section.id) ? current.filter((id) => id !== section.id) : type.sections.map((item) => item.id).filter((id) => id === section.id || current.includes(id)))} /><span>{sectionWords(type, section, text("en", "nl")).title}</span></label>
         ))}
       </fieldset>
       <div className="form-grid-2">
@@ -388,7 +388,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       <details className="report-remarks">
         <summary>{text("Supervisor remark per section (max. 1,000 characters)", "Opmerking supervisor per sectie (max. 1.000 tekens)")}</summary>
         {type.sections.filter((section) => section.id !== "signature" && sections.includes(section.id)).map((section) => (
-          <label key={section.id} className="form-field"><span>{section.title}</span><textarea maxLength={1000} rows={2} value={remarks[section.id] ?? ""} onChange={(event) => setRemarks({ ...remarks, [section.id]: event.target.value })} /></label>
+          <label key={section.id} className="form-field"><span>{sectionWords(type, section, text("en", "nl")).title}</span><textarea maxLength={1000} rows={2} value={remarks[section.id] ?? ""} onChange={(event) => setRemarks({ ...remarks, [section.id]: event.target.value })} /></label>
         ))}
       </details>
       {type.ownText ? (

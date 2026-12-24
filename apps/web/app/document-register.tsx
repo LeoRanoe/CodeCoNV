@@ -29,6 +29,7 @@ import {
 } from "@/lib/documents/document-register.mjs";
 import { saveSpecConfiguration, type OperationSnapshot } from "@/lib/supabase/operations";
 import { projectList, type SpecConfiguration } from "@/lib/forms/spec-forms";
+import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { parseGridLabels, type DrawingGrid } from "@/lib/forms/drawing-grid.mjs";
 import { userFacingError } from "@/lib/user-facing-error";
 
@@ -211,7 +212,7 @@ export function DocumentRegister({
             </div>
           </div>
           <div className="document-register-filters">
-            <label className="form-field"><span>{text("Discipline", "Discipline")}</span><select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+            <label className="form-field"><span>{text("Discipline", "Discipline")}</span><select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{specLabel(item, language)}</option>)}</select></label>
             <label className="form-field"><span>{text("Status", "Status")}</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{text("All", "Alle")}</option>{documentStatuses.map((item) => <option key={item.id} value={item.id}>{item[language]}</option>)}</select></label>
             <label className="form-field"><span>{text("Originator", "Opsteller")}</span><select value={originator} onChange={(event) => setOriginator(event.target.value)}><option value="">{text("All", "Alle")}</option>{originators.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
             <label className="form-field"><span>{text("Building", "Gebouw")}</span><select value={building} onChange={(event) => setBuilding(event.target.value)}><option value="">{text("All", "Alle")}</option>{buildings.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -245,7 +246,7 @@ export function DocumentRegister({
                       <td><button className="portal-link" type="button" onClick={() => setOpenId(row.document.id)}>{row.document.title}</button>
                         <small className="portal-cell-meta">{row.document.originator_party_id ? partyName(row.document.originator_party_id) : row.document.originator_name ?? ""}{row.history.length > 1 ? ` · ${row.history.length} ${text("revisions", "revisies")}` : ""}</small></td>
                       <td>{folderName(row.document.folder_code)}</td>
-                      <td>{row.document.discipline ?? ""}</td>
+                      <td>{specLabel(row.document.discipline ?? "", language)}</td>
                       <td>{row.current?.revision ?? ""}{row.pending ? <small className="portal-cell-meta">{text(`rev ${row.pending.revision} ${statusMeta(row.pending.review_status).en.toLowerCase()}`, `rev ${row.pending.revision} ${statusMeta(row.pending.review_status).nl.toLowerCase()}`)}</small> : null}</td>
                       <td>{row.current ? <StatusBadge status={row.current.review_status} language={language} /> : null}</td>
                       <td>{day(row.current?.uploaded_at, locale)}</td>
@@ -278,14 +279,14 @@ export function DocumentRegister({
  * silently rewrites its discipline.
  */
 function DisciplineSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
-  const { text } = useLanguage();
+  const { text, language } = useLanguage();
   const older = value && !options.includes(value);
   return (
     <label className="form-field" data-document-field="discipline"><span>{text("Discipline", "Discipline")}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{text("None", "Geen")}</option>
-        {older ? <option value={value}>{value} · {text("older value, not on the project list", "oudere waarde, niet op de projectlijst")}</option> : null}
-        {options.map((item) => <option key={item} value={item}>{item}</option>)}
+        {older ? <option value={value}>{specLabel(value, language)} · {text("older value, not on the project list", "oudere waarde, niet op de projectlijst")}</option> : null}
+        {options.map((item) => <option key={item} value={item}>{specLabel(item, language)}</option>)}
       </select>
     </label>
   );
@@ -547,7 +548,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
           </div>
         ) : null}
         <dl className="portal-facts">
-          <div><dt>{text("Discipline", "Discipline")}</dt><dd>{row.document.discipline ?? "–"}</dd></div>
+          <div><dt>{text("Discipline", "Discipline")}</dt><dd>{specLabel(row.document.discipline ?? "–", language)}</dd></div>
           <div><dt>{text("Type", "Type")}</dt><dd>{documentTypes.find((item) => item.id === row.document.document_type)?.[language] ?? row.document.document_type ?? "–"}</dd></div>
           <div><dt>{text("Originator", "Opsteller")}</dt><dd>{row.document.originator_party_id ? partyName(row.document.originator_party_id) : row.document.originator_name ?? "–"}</dd></div>
           <div><dt>{text("Buildings", "Gebouwen")}</dt><dd>{row.document.building_ids.map(buildingName).filter(Boolean).join(", ") || "–"}</dd></div>

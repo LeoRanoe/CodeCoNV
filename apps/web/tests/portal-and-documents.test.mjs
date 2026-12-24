@@ -210,3 +210,9 @@ test("an export carries the saved discipline, project-specific or older free tex
   assert.deepEqual(table.rows.map((row) => row[at]), ["Marine Works", "grondwerk (oud)"]);
   assert.match(registerCsv(rows), /Marine Works/);
 });
+
+test("every standard discipline of the document register has a Dutch name", async () => {
+  const { documentDisciplineDefaults } = await import("../lib/forms/spec-forms.ts");
+  const { hasSpecLabelNl } = await import("../lib/forms/spec-labels-nl.ts");
+  assert.deepEqual(documentDisciplineDefaults.filter((name) => name !== "HVAC" && !hasSpecLabelNl(name)), []);
+});

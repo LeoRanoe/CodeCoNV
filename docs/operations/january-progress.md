@@ -133,7 +133,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | A3 No made-up answers at the start of the day | DONE | 24 December: `day-report-lifecycle` opens an empty start form on an unused day and must fill it in. Goes live with release 2 |
 | A4 Nightly check | DONE | Built with migration 202612240001; database test 065: finds each kind of fault and stays silent when there is none |
 | A5 Failed report delivery tries again | DONE | `report-v12-scheduled-run`: a failed delivery is tried once more in the same run |
-| A6 Screen tests on every change | OPEN | CI has a second job, "Screens and forms". Its first run on [release 2](https://github.com/LeoRanoe/CodeCoNV/pull/54), 24 December, failed on 7 tests. None was a fault of the app: the project in CI had no floors, so the approved list "Level / floor" was missing, and the overlap check counted records that a scrolling list hides. Both corrected; second run started 05:11 |
+| A6 Screen tests on every change | DONE | CI has a second job, "Screens and forms". Its first run on [release 2](https://github.com/LeoRanoe/CodeCoNV/pull/54), 24 December, failed on 7 tests. None was a fault of the app: the project in CI had no floors, so the approved list "Level / floor" was missing, and the overlap check counted records that a scrolling list hides. Both corrected; the second run, 24 December 05:28, passes: every check on that pull request is green |
 | A7 Daily summary per contractor | WAITING FOR OWNER | |
 | A8 Weekly report as a draft | WAITING FOR OWNER | |
 | A9 Files in the backup | WAITING FOR OWNER | |

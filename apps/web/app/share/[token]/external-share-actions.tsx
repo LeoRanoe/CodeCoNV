@@ -188,7 +188,7 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
       {/* Name and position stand under every signature line on the client's own NCR form:
           who signed says less than in what capacity they signed. */}
       {signatureRequired ? (
-        <label className="form-field"><span>Functie / titel</span><input value={contactPosition} onChange={(event) => setContactPosition(event.target.value)} autoComplete="organization-title" placeholder="Site Manager - Contractor" /></label>
+        <label className="form-field"><span>Functie / titel</span><input value={contactPosition} onChange={(event) => setContactPosition(event.target.value)} autoComplete="organization-title" placeholder="Uitvoerder van de aannemer" /></label>
       ) : null}
       {/* The client's NCR form has a signature line under the contractor's box, so the
           contractor writes the signature here instead of only typing a name. */}
