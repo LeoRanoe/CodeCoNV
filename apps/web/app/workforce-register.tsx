@@ -451,7 +451,7 @@ export function WorkforceForm({
     <RecordFormShell
       title={text("Who is on site today?", "Wie is er vandaag op de bouwplaats?")}
       icon={formIcons.workforce}
-      status={readOnly ? text("Read only", "Alleen lezen") : undefined}
+      status={readOnly ? text("Read only", "Alleen-lezen") : undefined}
       busy={busy}
       overlay={signing.dialog}
       className="wide sectioned-record-form workforce-form"

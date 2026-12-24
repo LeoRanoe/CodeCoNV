@@ -351,7 +351,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed }:
   const steps = (canReview ? reviewStepsFor(share) : []).filter((id: string) => id !== "add_files") as string[];
   const needsComment = ["return", "withdraw", "reopen", "comment"].includes(step);
   const stepLabel = (id: string) => ({
-    accept: text("Accept", "Accepteren"), return: text("Return for correction", "Terugsturen"), verify: text("Verify", "Verifiëren"),
+    accept: text("Accept", "Accepteren"), return: text("Return for correction", "Terug voor correctie"), verify: text("Verify", "Verifiëren"),
     close: text("Close", "Sluiten"), withdraw: text("Withdraw", "Intrekken"), reopen: text("Reopen", "Heropenen"), comment: text("Comment", "Opmerking"),
   } as Record<string, string>)[id] ?? id;
 
@@ -383,7 +383,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed }:
           </small>
         </span>
         <span className="portal-row-side">
-          {isOverdueShare(share) ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Over tijd")}</span> : null}
+          {isOverdueShare(share) ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Te laat")}</span> : null}
           <ShareStatusBadge status={share.status} language={language} />
         </span>
       </button>
@@ -497,7 +497,7 @@ export function PortalRegister({ client, projectId, parties, initialShareId }: {
                   <td><button className="portal-link" type="button" onClick={() => setOpenId(share.id)}>{share.record_code ? `${share.record_code} · ` : ""}{share.title}</button><small className="portal-cell-meta">{label(recordTypeLabels, share.record_type, language)}{share.publication_type ? ` · ${publicationTypes.find((item) => item.id === share.publication_type)?.[language] ?? ""}` : ""}</small></td>
                   <td>{partyName(share.party_id)}<small className="portal-cell-meta">{share.audience === "client" ? text("Client", "Opdrachtgever") : text("Contractor", "Aannemer")}</small></td>
                   <td>{label(requestedActionLabels, share.requested_action, language)}</td>
-                  <td>{share.due_at ? formatDate(share.due_at, locale) : "–"}{isOverdueShare(share) ? <small className="portal-cell-meta portal-overdue">{text("Overdue", "Over tijd")}</small> : null}</td>
+                  <td>{share.due_at ? formatDate(share.due_at, locale) : "–"}{isOverdueShare(share) ? <small className="portal-cell-meta portal-overdue">{text("Overdue", "Te laat")}</small> : null}</td>
                   <td><ShareStatusBadge status={share.status} language={language} /></td>
                 </tr>
               ))}

@@ -240,7 +240,7 @@ export function PortalApp({
         <>
           <div className="portal-stats" role="list">
             <PortalStat value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
-            <PortalStat value={contractor.overdue.length} label={text("Overdue", "Over tijd")} tone={contractor.overdue.length ? "red" : undefined} />
+            <PortalStat value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
             <PortalStat value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
             <PortalStat value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
           </div>
@@ -442,7 +442,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
         <PortalStat value={openTasks.length} label={text(`Contractor tasks open · ${doneTasks} done`, `Taken aannemers open · ${doneTasks} gereed`)} />
         <PortalStat value={actions.open + actions.inProgress} label={text(`Open actions · ${actions.done} done`, `Open acties · ${actions.done} afgerond`)} />
         <PortalStat value={findings.open + findings.ready} label={text(`Open issues / NCRs · ${findings.closed} closed`, `Open issues / NCR's · ${findings.closed} gesloten`)} />
-        <PortalStat value={overdue} label={text("Overdue", "Over tijd")} tone={overdue ? "red" : undefined} />
+        <PortalStat value={overdue} label={text("Overdue", "Te laat")} tone={overdue ? "red" : undefined} />
       </div>
       {compact ? null : (
         <div className="portal-stats" role="list" aria-label={text("Inspections", "Inspecties")}>
@@ -466,7 +466,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
                     <span className="ui-list-row__meta">{label(requestedActionLabels, task.requestedAction, language)}{task.dueAt ? ` · ${text("due", "uiterlijk")} ${formatDate(task.dueAt, locale)}` : ""}</span>
                   </span>
                   <span className="portal-row-side">
-                    {late ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Over tijd")}</span> : null}
+                    {late ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Te laat")}</span> : null}
                     <ShareStatusBadge status={task.status} language={language} />
                   </span>
                 </li>
@@ -515,7 +515,7 @@ function PortalRow({ share, language, locale, text, buildingName, open }: {
         </span>
       </span>
       <span className="portal-row-side">
-        {overdue ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Over tijd")}</span> : null}
+        {overdue ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Te laat")}</span> : null}
         <ShareStatusBadge status={share.status} language={language} />
       </span>
     </button>
@@ -934,7 +934,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
         <dl className="portal-facts">
           <div><dt>{text("Status", "Status")}</dt><dd><ShareStatusBadge status={share.status} language={language} /></dd></div>
           <div><dt>{text("Requested", "Gevraagd")}</dt><dd>{label(requestedActionLabels, share.requested_action, language)}</dd></div>
-          {share.due_at ? <div><dt>{text("Due", "Uiterlijk")}</dt><dd>{formatDate(share.due_at, locale, true)}{isOverdueShare(share) ? ` · ${text("overdue", "over tijd")}` : ""}</dd></div> : null}
+          {share.due_at ? <div><dt>{text("Due", "Uiterlijk")}</dt><dd>{formatDate(share.due_at, locale, true)}{isOverdueShare(share) ? ` · ${text("overdue", "te laat")}` : ""}</dd></div> : null}
           <div><dt>{text("Priority", "Prioriteit")}</dt><dd>{priorityText(share.priority, text)}</dd></div>
           {buildingName ? <div><dt>{text("Location", "Locatie")}</dt><dd>{buildingName}</dd></div> : null}
           <div><dt>{share.record_type === "publication" ? text("Published", "Gepubliceerd") : text("Assigned", "Toegewezen")}</dt><dd>{formatDate(share.assigned_at, locale, true)}</dd></div>

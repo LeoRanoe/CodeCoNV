@@ -281,10 +281,10 @@ export function OfflineManagerModal({
                   `${waitingRecords.length} record(s) and ${waitingUploads.length} file(s) waiting to be sent`,
                   `${waitingRecords.length} registratie(s) en ${waitingUploads.length} bestand(en) wachten op verzending`,
                 )}</strong>
-                <small>{text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Verstuurd zodra je online bent.")}</small>
+                <small>{text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.")}</small>
               </div>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!isOnline || sendingQueue} onClick={() => void sendQueue()}>
-                {sendingQueue ? <Loader2 className="spin" size={15} /> : <CloudUpload size={15} />} {text("Send now", "Nu versturen")}
+                {sendingQueue ? <Loader2 className="spin" size={15} /> : <CloudUpload size={15} />} {text("Send now", "Nu verzenden")}
               </button>
               <ul>
                 {waitingRecords.map((record) => (

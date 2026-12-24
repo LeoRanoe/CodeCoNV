@@ -752,7 +752,7 @@ export function MediaLibraryWorkspace({
       <div className="media-choice-bar" role="group" aria-label={assetsMode ? text("Add a project asset", "Voeg een projectmiddel toe") : text("Add photos", "Voeg foto's toe")}>
         <button className={`media-choice${assetsMode ? " primary" : ""}`} type="button" onClick={() => { setKind("photo"); cameraInputRef.current?.click(); }}>
           <span><Camera size={20} /></span>
-          <span><strong>{text("Take photo", "Maak foto")}</strong></span>
+          <span><strong>{text("Take photo", "Foto maken")}</strong></span>
         </button>
         <button className="media-choice" type="button" onClick={() => { setKind("photo"); photoImportRef.current?.click(); }}>
           <span><Upload size={19} /></span>

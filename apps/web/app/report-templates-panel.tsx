@@ -188,7 +188,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       const job = row.data as { status: string; result: { files?: Array<{ id: string; name: string }>; issue?: { version: number }; warning?: string } | null; failure_reason: string | null } | null;
       if (job?.status === "done") {
         for (const file of job.result?.files ?? []) await downloadStored(file.id, file.name);
-        if (job.result?.issue) { setMessage(text(`Ready: issued as version ${job.result.issue.version}${body.publishToPartyId ? " and published to the Client Portal" : ""}.`, `Klaar: uitgegeven als versie ${job.result.issue.version}${body.publishToPartyId ? " en gepubliceerd in het klantportaal" : ""}.`)); await loadIssues(); }
+        if (job.result?.issue) { setMessage(text(`Ready: issued as version ${job.result.issue.version}${body.publishToPartyId ? " and published to the Client Portal" : ""}.`, `Klaar: uitgegeven als versie ${job.result.issue.version}${body.publishToPartyId ? " en gepubliceerd in het opdrachtgeversportaal" : ""}.`)); await loadIssues(); }
         else setMessage(job.result?.warning || text("Ready.", "Klaar."));
         setRetryBody(null);
         return { status: "done" };
@@ -236,7 +236,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       const warning = response.headers.get("x-report-warning");
       if (output === "summary") setSummary(await response.json());
       else if (output === "preview") { setPreviewUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(new Blob([new Uint8Array(0)], { type: "application/pdf" })); }); const blob = await response.blob(); setPreviewUrl(URL.createObjectURL(blob)); }
-      else if (output === "issue") { const payload = await response.json(); setMessage(text(`Issued as version ${payload.issue.version}${extra.publishToPartyId ? " and published to the Client Portal" : ""}.`, `Uitgegeven als versie ${payload.issue.version}${extra.publishToPartyId ? " en gepubliceerd in het klantportaal" : ""}.`)); return; }
+      else if (output === "issue") { const payload = await response.json(); setMessage(text(`Issued as version ${payload.issue.version}${extra.publishToPartyId ? " and published to the Client Portal" : ""}.`, `Uitgegeven als versie ${payload.issue.version}${extra.publishToPartyId ? " en gepubliceerd in het opdrachtgeversportaal" : ""}.`)); return; }
       else save(await response.blob(), fileName(response, `report.${output}`));
       setMessage(warning ? warning : queued ? text("The queued report is ready.", "Het wachtende rapport is klaar.") : text("Ready.", "Klaar."));
     } catch (failure) {
@@ -431,7 +431,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           {canPublish && clientParties.length ? (
             <>
               <select value={publishParty} onChange={(event) => setPublishParty(event.target.value)} aria-label={text("Client", "Opdrachtgever")}>
-                <option value="">{text("Client portal of…", "Klantportaal van…")}</option>
+                <option value="">{text("Client portal of…", "Opdrachtgeversportaal van…")}</option>
                 {clientParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
               </select>
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled || !publishParty} onClick={() => void perform("issue", "issue", { publishToPartyId: publishParty })} data-report-publish><Send size={15} />{text("Publish to Client Portal", "Publiceren naar klantportaal")}</button>
@@ -449,7 +449,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
             <thead><tr><th>{text("Report", "Rapport")}</th><th>{text("Version", "Versie")}</th><th>{text("Status", "Status")}</th><th>{text("Issued", "Uitgegeven")}</th><th>{text("Files", "Bestanden")}</th></tr></thead>
             <tbody>{issues.map((issue) => (
               <tr key={issue.id} data-issue-version={issue.version}>
-                <td>{issue.title}</td><td>v{issue.version}</td><td>{issueStatus[issue.status] ?? issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "klantportaal")}` : ""}</td>
+                <td>{issue.title}</td><td>v{issue.version}</td><td>{issueStatus[issue.status] ?? issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "Opdrachtgeversportaal")}` : ""}</td>
                 <td>{new Date(issue.issued_at).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })} · {issue.issued_by_name ?? ""}</td>
                 <td>
                   <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}>PDF</button>

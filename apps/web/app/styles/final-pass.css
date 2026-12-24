@@ -457,6 +457,8 @@
 .drawing-markup-toolbar,
 .drawing-pin-legend { gap: var(--space-2); padding-block: var(--space-2); }
 .drawing-pin-legend { padding-inline: var(--space-3); }
+.visual-stage-help { padding-inline: var(--space-3); }
+.drawing-unplaced-list > button { min-block-size: 60px; }
 .drawing-canvas-frame,
 .drawing-canvas-surface { min-height: max(420px, calc(100dvh - 300px)); }
 @media (max-width: 1280px) {
@@ -1183,7 +1185,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* OPUS-F27. A portal row on a phone: the states stand under the title instead of beside it (the title was squeezed to a
    90 px column, one word per line). */
 @media (max-width: 640px) {
-  .portal-row { grid-template-columns: minmax(0, 1fr); }
+  .portal-row,
+  .verification-row { grid-template-columns: minmax(0, 1fr); }
   .portal-row-side { justify-content: flex-start; }
 }
 

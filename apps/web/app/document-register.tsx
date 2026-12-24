@@ -627,7 +627,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
             <label className="form-field"><span>{text("New status for revision", "Nieuwe status voor revisie")} {reviewTarget?.revision}</span>
               <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}><option value="">{text("Choose…", "Kies…")}</option>{reviewChoices.map((id) => <option key={id} value={id}>{statusMeta(id)[language]}</option>)}</select>
             </label>
-            <label className="form-field"><span>{statusesNeedingReason.includes(newStatus) ? text("Reason (required)", "Reden (verplicht)") : text("Review comment", "Opmerking beoordeling")}</span><textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+            <label className="form-field"><span>{statusesNeedingReason.includes(newStatus) ? text("Reason (required)", "Reden (verplicht)") : text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
             <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void setStatus()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save status", "Status opslaan")}</button></div>
           </div>
         ) : null}

@@ -168,7 +168,7 @@ export function OverviewPanels({
         <dl className="overview-facts">
           {fact(text("Waiting for verification", "Wacht op verificatie"), String(queue.all.length), queue.all.length ? "amber" : undefined)}
           {fact(text("NCRs", "NCR's"), String(queue.ncr.length))}
-          {fact(text("Contractor evidence", "Bewijs aannemers"), String(queue.evidence.length))}
+          {fact(text("Contractor evidence", "Bewijs aannemer"), String(queue.evidence.length))}
         </dl>
       ))}
       {panel(text("Contractors", "Aannemers"), () => openNav("meer"), summary.contractors.length ? (

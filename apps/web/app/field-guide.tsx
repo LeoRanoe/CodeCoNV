@@ -169,7 +169,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         text("Take as many photos as needed; they remain stacked on this one situation.", "Maak zoveel foto’s als nodig; ze blijven gestapeld bij deze ene situatie."),
         text("Assign the follow-up. The action remains visible until it is verified.", "Wijs de opvolging toe. De actie blijft zichtbaar totdat deze is geverifieerd."),
       ],
-      action: text("Open issues", "Open problemen"),
+      action: text("Open issues", "Open issues"),
       destination: "finding",
     },
     {

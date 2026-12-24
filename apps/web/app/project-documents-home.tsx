@@ -300,7 +300,7 @@ export function ProjectDocumentsHome({
         {openError && !preview ? <div className="operation-alert error" role="alert">{openError}</div> : null}
         <header>
           <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("visible records", "zichtbare registraties")}</span></div>
-          <label><Search size={15} /><span className="sr-only">{text("Search project documents", "Doorzoek projectdocumenten")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search name, type or status", "Zoek naam, type of status")} /></label>
+          <label><Search size={15} /><span className="sr-only">{text("Search project documents", "Zoeken in projectdocumenten")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search name, type or status", "Zoek naam, type of status")} /></label>
         </header>
         {/* Folded away on a phone so the documents themselves are what fills the screen. */}
         <details className="workspace-search-filters-block" open={docFiltersOpen} onToggle={(event) => setDocFiltersOpen(event.currentTarget.open)}>

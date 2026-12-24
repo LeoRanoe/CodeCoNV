@@ -144,7 +144,7 @@ export function BackupCenter({
     dry_run_passed: text("Restore test passed", "Hersteltest geslaagd"),
     failed: text("Failed", "Mislukt"),
     rotated: text("Rotated out", "Uitgerouleerd"),
-    queued: text("Queued", "In wachtrij"),
+    queued: text("Queued", "In de wachtrij"),
     exporting: text("Exporting", "Exporteren"),
     uploading: text("Uploading", "Uploaden"),
     restored: text("Restored", "Hersteld"),
