@@ -18,10 +18,6 @@
 
 @media (max-width: 1024px) {
 
-  .overview-shortcut.mobile-redundant {
-    display: none;
-  }
-
   .context-topbar {
     padding: 0 var(--space-5);
   }
@@ -38,8 +34,6 @@
   .project-selection-grid.single-project .selection-card-top,
   .project-selection-grid.single-project .selection-copy,
   .project-selection-grid.single-project .selection-meta,
-  .project-selection-grid.single-project .project-register-metrics,
-  .project-selection-grid.single-project .selection-progress,
   .project-selection-grid.single-project .selection-action {
     grid-column: 1;
     grid-row: auto;
@@ -165,31 +159,18 @@
     box-shadow: none;
   }
 
-  .fab {
-    display: none;
-  }
-
-  .secondary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .form-grid.three-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
-  .overview-shortcut {
-    min-height: 70px;
-  }
 
   .context-brand .company-logo {
     width: 140px;
   }
 
-  .context-user > .context-user-name,
-  .context-steps svg,
-  .context-steps span:not(.active) {
+  .context-user > .context-user-name {
     display: none;
   }
 
@@ -212,33 +193,22 @@
     padding: var(--space-5);
   }
 
-  .page-intro,
   .secondary-header {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .page-intro h1,
   .secondary-header h1 {
     font-size: var(--text-2xl);
   }
 
-  .weather-chip {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .page-intro-actions,
-  .project-start-submit,
-  .daily-question-actions {
+  .project-start-submit {
     align-items: stretch;
     flex-direction: column;
   }
 
   .day-questions-button,
-  .project-start-submit .ui-button--primary,
-  .daily-question-actions > div,
-  .daily-question-actions button {
+  .project-start-submit .ui-button--primary {
     width: 100%;
   }
 
@@ -252,18 +222,9 @@
     grid-column: auto;
   }
 
-  .report-card {
-    min-height: auto;
-    padding: var(--space-6) 21px;
-  }
-
   .timeline {
     padding-right: var(--space-4);
     padding-left: var(--space-4);
-  }
-
-  .quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .modal-backdrop {
@@ -334,10 +295,6 @@
 
   .report-check-label {
     display: none;
-  }
-
-  .secondary-grid {
-    grid-template-columns: 1fr;
   }
 
   .task-status {
@@ -641,10 +598,6 @@
   margin-bottom: 0;
 }
 
-.setup-card > .eyebrow {
-  margin-top: 34px;
-}
-
 .setup-form {
   margin-top: var(--space-6);
 }
@@ -713,16 +666,4 @@
   border-color: var(--ink-500);
   background: var(--canvas);
   color: var(--green);
-}
-
-.operation-tabs {
-  display: flex; align-items: center;
-  gap: 3px;
-  margin: -4px 0 18px;
-  padding: var(--space-1);
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--ink-50);
-  scrollbar-width: thin;
 }

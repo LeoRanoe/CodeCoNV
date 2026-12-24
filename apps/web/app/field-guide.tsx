@@ -138,7 +138,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       title: text("Take a field photo", "Veldfoto maken"),
       summary: text("Point, shoot and continue working.", "Richten, fotograferen en direct verder werken."),
       steps: [
-        text("Tap the red Photo button at the bottom of the screen.", "Tik onderaan op de rode knop Foto."),
+        text("Tap the Photo button at the bottom of the screen.", "Tik onderaan op de knop Foto."),
         text("Take the photo. Project, building, time and the Daily progress folder are linked automatically.", "Maak de foto. Project, gebouw, tijd en de map Dagvoortgang worden automatisch gekoppeld."),
         text("Tap the photo to mark the problem on the picture itself; the markings are saved into the photo.", "Tik op de foto om het probleem op de foto zelf aan te wijzen; de markeringen worden in de foto opgeslagen."),
         text("No signal? The photo stays on this device and synchronizes when the connection returns.", "Geen bereik? De foto blijft op dit apparaat en synchroniseert zodra de verbinding terug is."),
@@ -169,7 +169,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         text("Take as many photos as needed; they remain stacked on this one situation.", "Maak zoveel foto’s als nodig; ze blijven gestapeld bij deze ene situatie."),
         text("Assign the follow-up. The action remains visible until it is verified.", "Wijs de opvolging toe. De actie blijft zichtbaar totdat deze is geverifieerd."),
       ],
-      action: text("Open issues", "Open problemen"),
+      action: text("Open issues", "Open issues"),
       destination: "finding",
     },
     {
@@ -230,7 +230,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       items: [
         {
           title: text("Direct camera", "Directe camera"),
-          copy: text("Tap the red Photo button and take the picture. The app first secures a local copy, then links project, building, capture time and the Daily progress folder automatically.", "Tik op de rode knop Foto en maak de foto. De app stelt eerst een lokale kopie veilig en koppelt daarna automatisch project, gebouw, opnametijd en de map Dagvoortgang."),
+          copy: text("Tap the Photo button and take the picture. The app first secures a local copy, then links project, building, capture time and the Daily progress folder automatically.", "Tik op de knop Foto en maak de foto. De app stelt eerst een lokale kopie veilig en koppelt daarna automatisch project, gebouw, opnametijd en de map Dagvoortgang."),
         },
         {
           title: text("Several photos for one situation", "Meerdere foto’s voor één situatie"),
@@ -283,7 +283,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
     },
     {
       icon: AlertTriangle,
-      title: text("Issues, NCR, HSE and actions", "Problemen, NCR, HSE en acties"),
+      title: text("Issues, NCR, HSE and actions", "Issues, NCR, HSE en acties"),
       summary: text("Record a situation once and keep responsibility visible.", "Een situatie één keer vastleggen en verantwoordelijkheid zichtbaar houden."),
       items: [
         {
@@ -298,7 +298,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
           title: text("Send to an external party without an account", "Stuur naar een externe partij zonder account"),
           copy: text(
             "Open Workspace → Issues and tap Send to external party on the correct workpoint. Check the breakdown shown in the green panel, then tap Open WhatsApp and send. The recipient opens the restricted link without signing in, sees only that workpoint, project/building, priority, deadline and source photo, and chooses Ready for verification or Report a problem. They may take a correction photo directly. Their response never closes the issue automatically; CODECO must verify it.",
-            "Open Werkruimte → Problemen en tik bij het juiste werkpunt op Stuur naar externe partij. Controleer de breakdown in het groene paneel en tik daarna op Open WhatsApp en stuur. De ontvanger opent de beperkte link zonder aanmelding, ziet alleen dat werkpunt met project/gebouw, prioriteit, deadline en bronfoto, en kiest Gereedmelden of Probleem melden. De ontvanger kan direct een correctiefoto maken. De reactie sluit het probleem nooit automatisch; CODECO moet het herstel verifiëren.",
+            "Open Werkruimte → Issues en tik bij het juiste werkpunt op Stuur naar externe partij. Controleer de breakdown in het groene paneel en tik daarna op Open WhatsApp en stuur. De ontvanger opent de beperkte link zonder aanmelding, ziet alleen dat werkpunt met project/gebouw, prioriteit, deadline en bronfoto, en kiest Gereedmelden of Probleem melden. De ontvanger kan direct een correctiefoto maken. De reactie sluit het probleem nooit automatisch; CODECO moet het herstel verifiëren.",
           ),
         },
         {
@@ -349,7 +349,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       items: [
         {
           title: text("Controlled documents", "Beheerde documenten"),
-          copy: text("Use the register for RFI, RFA, WIR/inspection request, NCR, technical instruction, change order, engineering record, punch list, agreement and environmental report. The form reveals only the fields required for the selected type.", "Gebruik het register voor RFI, RFA, WIR/inspectieverzoek, NCR, technische instructie, change order, engineering record, punchlist, afspraak en milieurapport. Het formulier toont alleen de velden die voor het gekozen type nodig zijn."),
+          copy: text("Use the register for RFI, RFA, WIR/inspection request, NCR, technical instruction, change order, engineering record, punch list, agreement and environmental report. The form reveals only the fields required for the selected type.", "Gebruik het register voor RFI, RFA, WIR/inspectieverzoek, NCR, technische instructie, change order, technische registratie, punchlist, afspraak en milieurapport. Het formulier toont alleen de velden die voor het gekozen type nodig zijn."),
         },
         {
           title: text("Drawings and revisions", "Tekeningen en revisies"),

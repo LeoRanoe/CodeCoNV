@@ -156,7 +156,7 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   await expect(stored).toContainText("Does not comply");
   // A record is not a submittal revision: NCR or Issue, no return.
   await expect(stored.getByRole("button", { name: "Return to contractor" })).toHaveCount(0);
-  await stored.getByRole("button", { name: "Create Issue" }).click();
+  await stored.getByRole("button", { name: "Create issue" }).click();
   await expect(stored).toContainText("Issue created");
   await page.screenshot({ path: testInfo.outputPath("rapid-verify-delivery-check.png"), fullPage: true });
 

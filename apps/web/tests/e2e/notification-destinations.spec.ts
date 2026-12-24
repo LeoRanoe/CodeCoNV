@@ -72,7 +72,7 @@ test.beforeAll(async () => {
     p_idempotency_key: "e2e-notify-critical-finding", p_issue_management: { issue_type: "quality", disposition: "to_be_corrected" },
   });
   if (finding.error) throw finding.error;
-  foreign = (await lead.client.from("notifications").select("id,project_id").eq("recipient_user_id", lead.id).limit(1).single()).data;
+  foreign = (await lead.client.from("notifications").select("id,project_id").eq("recipient_user_id", lead.id).eq("project_id", projectId).limit(1).single()).data;
 });
 
 for (const account of accounts) {
@@ -93,6 +93,8 @@ for (const account of accounts) {
       await page.evaluate(() => { localStorage.setItem("codeco-field-guide-seen-v3", "yes"); localStorage.setItem("codeco-language-choice", "en"); });
       await page.reload();
       const form = page.locator(".access-form");
+      // The sign-in form appears after the session check; looking once, too early, skips the sign-in.
+      await expect(form.or(page.locator("h1:not(.loading-shell h1)")).first()).toBeVisible({ timeout: 30_000 });
       if (await form.isVisible()) {
         await form.locator("input[type='email']").fill(account.email!);
         await form.locator("input[type='password']").fill(account.password!);
@@ -113,6 +115,8 @@ for (const account of accounts) {
       });
       await page.reload();
       const form = page.locator(".access-form");
+      // The sign-in form appears after the session check; looking once, too early, skips the sign-in.
+      await expect(form.or(page.locator("h1:not(.loading-shell h1)")).first()).toBeVisible({ timeout: 30_000 });
       if (await form.isVisible()) {
         await form.locator("input[type='email']").fill(account.email!);
         await form.locator("input[type='password']").fill(account.password!);

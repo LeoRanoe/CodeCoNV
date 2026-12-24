@@ -37,6 +37,9 @@ test("Records & Photos folders carry the Workspace names and open their records"
   await expect(page.locator("[data-workspace-destination]").first()).toBeVisible({ timeout: 30_000 });
   const tiles = (await page.locator("[data-workspace-destination] strong").allTextContents()).map((name) => name.trim());
   expect(tiles.length).toBeGreaterThanOrEqual(10);
+  const counted = (attribute: string) => page.locator(`[${attribute}]:has(.workspace-launcher-count)`).evaluateAll((items, name) =>
+    Object.fromEntries(items.map((item) => [item.getAttribute(name), item.querySelector(".workspace-launcher-count")!.textContent])), attribute);
+  const onTiles = await counted("data-workspace-destination");
 
   // The folders of Records & Photos.
   await page.goto(`/supervisie?project=${project}&nav=records`);
@@ -46,6 +49,9 @@ test("Records & Photos folders carry the Workspace names and open their records"
   const names = (await page.locator(".records-folders [data-records-folder] strong").allTextContents()).map((name) => name.trim());
   for (const tile of tiles) expect(names, `folder "${tile}"`).toContain(tile);
   expect(names[0]).toBe("Photos");
+  // The same name carries the same number on both screens.
+  const inFolders = await counted("data-records-folder");
+  for (const id of ["photos", "issues", "hse", "hse-incident", "ncr", "inspections"]) expect(inFolders[id], `count of ${id}`).toBe(onTiles[id]);
 
   // A folder lists its records, and the way back returns to the folders.
   await page.locator('[data-records-folder="issues"]').click();
@@ -57,4 +63,37 @@ test("Records & Photos folders carry the Workspace names and open their records"
   // Photos opens the photo library.
   await page.locator('[data-records-folder="photos"]').click();
   await expect(page.getByRole("heading", { name: "Project photos" })).toBeVisible();
+});
+
+test("On a phone no Dutch tile name breaks inside a word", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The test sets its own phone widths.");
+  test.setTimeout(120_000);
+  const project = await signIn(page);
+  await page.evaluate(() => localStorage.setItem("codeco-language-choice", "nl"));
+  for (const nav of ["project", "records"]) {
+    await page.goto(`/supervisie?project=${project}&nav=${nav}`);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      const names = page.locator(".workspace-launcher-tile > strong");
+      await expect(names.filter({ hasText: "Materiaallevering" })).toBeVisible({ timeout: 30_000 });
+      const broken = await names.evaluateAll((items) => items.flatMap((item) => {
+        const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        const found: string[] = [];
+        while (walker.nextNode()) {
+          for (const word of walker.currentNode.textContent!.matchAll(/[^\s/\u00AD-]+/g)) {
+            // Letter by letter, and the last box of each: the hyphen drawn at a soft hyphen counts as a box of the next letter.
+            const lines = new Set(Array.from(word[0], (_, letter) => {
+              const range = document.createRange();
+              range.setStart(walker.currentNode, word.index + letter);
+              range.setEnd(walker.currentNode, word.index + letter + 1);
+              return Math.round([...range.getClientRects()].at(-1)?.top ?? 0);
+            }));
+            if (lines.size > 1) found.push(word[0]);
+          }
+        }
+        return found;
+      }));
+      expect(broken, `${nav} at ${width} px`).toEqual([]);
+    }
+  }
 });

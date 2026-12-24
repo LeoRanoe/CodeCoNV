@@ -281,7 +281,7 @@ export function PeriodReportDocument({ snapshot: source, options = {}, logoSourc
   const ncrFindings = findings.filter((entry) => value(entry, "finding_type") === "ncr");
   const hseIncidents = hseEvents.filter((entry) => hseIncidentTypes.includes(value(entry, "event_type")));
   const hseObservations = hseEvents.filter((entry) => !hseIncidentTypes.includes(value(entry, "event_type")));
-  const onSiteAttendance = snapshot.attendance.filter((entry) => isOnSiteWorkforce(typeof entry.entry_type === "string" ? entry.entry_type : null, entry.spec));
+  const onSiteAttendance = snapshot.attendance.filter((entry) => Number(entry.headcount) !== 0 && isOnSiteWorkforce(typeof entry.entry_type === "string" ? entry.entry_type : null, entry.spec));
   const attendanceTotal = onSiteAttendance.reduce((total, entry) => total + Number(entry.headcount ?? 0), 0);
   const workforce = Object.entries(onSiteAttendance.reduce<Record<string, number>>((groups, entry) => {
     const discipline = value(entry, "discipline", "Onbekend");

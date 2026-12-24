@@ -1,12 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { settlePlurals } from "@/lib/plural.mjs";
 
 export type AppLanguage = "en" | "nl";
 
 type LanguageContextValue = {
   language: AppLanguage;
-  locale: "en-US" | "nl-NL";
+  locale: "en-GB" | "nl-NL";
   setLanguage: (language: AppLanguage) => void;
   text: (english: string, dutch: string) => string;
 };
@@ -50,13 +51,14 @@ export function LanguageProvider({ children, fixed }: { children: React.ReactNod
 
   const value = useMemo<LanguageContextValue>(() => ({
     language,
-    locale: language === "en" ? "en-US" : "nl-NL",
+    // The site, the forms and the reports all write 14:30, so English does too.
+    locale: language === "en" ? "en-GB" : "nl-NL",
     setLanguage: (nextLanguage) => {
       window.localStorage.setItem(chosenLanguageKey, nextLanguage);
       window.localStorage.setItem("codeco-language", nextLanguage);
       window.dispatchEvent(new Event("codeco-language-change"));
     },
-    text: (english, dutch) => language === "en" ? english : dutch,
+    text: (english, dutch) => settlePlurals(language === "en" ? english : dutch),
   }), [language]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
@@ -66,6 +68,15 @@ export function useLanguage() {
   const context = useContext(LanguageContext);
   if (!context) throw new Error("useLanguage must be used inside LanguageProvider");
   return context;
+}
+
+/** One text in the chosen language, for the error pages: they stand outside the provider of the app. */
+export function OwnLanguage(props: { en: string; nl: string }) {
+  return <LanguageProvider><OwnLanguageText {...props} /></LanguageProvider>;
+}
+
+function OwnLanguageText({ en, nl }: { en: string; nl: string }) {
+  return useLanguage().text(en, nl);
 }
 
 export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {

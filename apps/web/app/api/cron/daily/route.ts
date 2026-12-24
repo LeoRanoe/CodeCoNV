@@ -79,6 +79,12 @@ export async function GET(request: Request) {
     failures += 1;
     logEvent("error", "notification", "notification_refresh_failed", { requestId, error: notificationResult.error });
   }
+  // A4: duplicates, photos without a record, unfinished uploads and unsent reports of the last day.
+  const nightlyCheck = await admin.rpc("run_nightly_check");
+  if (nightlyCheck.error) {
+    failures += 1;
+    logEvent("error", "cron", "nightly_check_failed", { requestId, error: nightlyCheck.error });
+  }
   let pushResult = null;
   try {
     pushResult = await sendPendingPushNotifications(admin);

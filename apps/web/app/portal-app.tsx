@@ -30,29 +30,37 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DraftNotice } from "@/app/forms/draft-notice";
+import { LoadError } from "@/app/load-error";
 import { SectionNav } from "@/app/section-nav";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { PortalGuide } from "@/app/visual-walkthrough";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
+import { formDraftKey } from "@/lib/offline/form-drafts";
+import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { downloadProjectFile, loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
 import { statusMeta } from "@/lib/documents/document-register.mjs";
 import { priorityText, statusText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 import {
   clientSections,
   contractorSections,
   decisionLog,
   eventLabels,
   eventsByRound,
+  expectedStepFor,
   isClosedShare,
   isOverdueShare,
   label,
+  payloadLabels,
   portalStepsFor,
   publicationTypes,
   recordTypeLabels,
   requestedActionLabels,
   shareStatusLabels,
   stepNeedsComment,
+  visiblePayload,
 } from "@/lib/portal/portal-model.mjs";
 import {
   loadPortalContext,
@@ -65,6 +73,7 @@ import {
   type PortalShare,
   type PortalSnapshot,
 } from "@/lib/portal/portal-data";
+import { portalError } from "@/lib/portal/portal-error";
 
 type ProjectOption = { id: string; name: string; code: string };
 type BuildingOption = { id: string; name: string };
@@ -231,7 +240,7 @@ export function PortalApp({
         <>
           <div className="portal-stats" role="list">
             <PortalStat value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
-            <PortalStat value={contractor.overdue.length} label={text("Overdue", "Over tijd")} tone={contractor.overdue.length ? "red" : undefined} />
+            <PortalStat value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
             <PortalStat value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
             <PortalStat value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
           </div>
@@ -240,7 +249,7 @@ export function PortalApp({
         </>
       );
     } else if (section === "assigned") {
-      body = <PortalPanel title={text("Assigned to me", "Aan mij toegewezen")}>{list(contractor.assigned, text("No assigned records.", "Geen toegewezen records."))}</PortalPanel>;
+      body = <PortalPanel title={text("Assigned to me", "Aan mij toegewezen")}>{list(contractor.assigned, text("No assigned records.", "Geen toegewezen registraties."))}</PortalPanel>;
     } else if (section === "responses") {
       body = (
         <>
@@ -296,7 +305,7 @@ export function PortalApp({
     } else if (section === "decisions") {
       body = <DecisionLog snapshot={snapshot!} correspondence={clientView.correspondence} open={setOpenShareId} />;
     } else {
-      body = <PortalHistory client={client} snapshot={snapshot!} notifications={notificationsQuery.data ?? []} open={setOpenShareId} refresh={refresh} />;
+      body = <PortalHistory client={client} snapshot={snapshot!} notifications={notificationsQuery.data ?? []} failed={notificationsQuery.isError} open={setOpenShareId} refresh={refresh} />;
     }
   }
   return (
@@ -433,7 +442,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
         <PortalStat value={openTasks.length} label={text(`Contractor tasks open · ${doneTasks} done`, `Taken aannemers open · ${doneTasks} gereed`)} />
         <PortalStat value={actions.open + actions.inProgress} label={text(`Open actions · ${actions.done} done`, `Open acties · ${actions.done} afgerond`)} />
         <PortalStat value={findings.open + findings.ready} label={text(`Open issues / NCRs · ${findings.closed} closed`, `Open issues / NCR's · ${findings.closed} gesloten`)} />
-        <PortalStat value={overdue} label={text("Overdue", "Over tijd")} tone={overdue ? "red" : undefined} />
+        <PortalStat value={overdue} label={text("Overdue", "Te laat")} tone={overdue ? "red" : undefined} />
       </div>
       {compact ? null : (
         <div className="portal-stats" role="list" aria-label={text("Inspections", "Inspecties")}>
@@ -457,7 +466,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
                     <span className="ui-list-row__meta">{label(requestedActionLabels, task.requestedAction, language)}{task.dueAt ? ` · ${text("due", "uiterlijk")} ${formatDate(task.dueAt, locale)}` : ""}</span>
                   </span>
                   <span className="portal-row-side">
-                    {late ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Over tijd")}</span> : null}
+                    {late ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Te laat")}</span> : null}
                     <ShareStatusBadge status={task.status} language={language} />
                   </span>
                 </li>
@@ -506,7 +515,7 @@ function PortalRow({ share, language, locale, text, buildingName, open }: {
         </span>
       </span>
       <span className="portal-row-side">
-        {overdue ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Over tijd")}</span> : null}
+        {overdue ? <span className="ui-status-badge ui-status-badge--red"><AlertTriangle size={12} /> {text("Overdue", "Te laat")}</span> : null}
         <ShareStatusBadge status={share.status} language={language} />
       </span>
     </button>
@@ -671,7 +680,8 @@ function ContractorResponses({ client, projectId, snapshot, openShare }: { clien
               </div>
             ))}
           </div>
-        ) : <p className="record-list-empty">{submissions.isLoading ? text("Loading…", "Laden…") : text("No submissions.", "Geen indieningen.")}</p>}
+        ) : submissions.isError ? <LoadError message={text("Your submissions could not be loaded.", "Je indieningen konden niet worden geladen.")} retry={() => void submissions.refetch()} />
+          : <p className="record-list-empty">{submissions.isLoading ? text("Loading…", "Laden…") : text("No submissions.", "Geen indieningen.")}</p>}
       </PortalPanel>
     </>
   );
@@ -719,7 +729,8 @@ function DecisionLog({ snapshot, correspondence, open }: { snapshot: PortalSnaps
   );
 }
 
-function PortalHistory({ client, snapshot, notifications, open, refresh }: {
+function PortalHistory({ client, snapshot, notifications, failed, open, refresh }: {
+  failed: boolean;
   client: SupabaseClient; snapshot: PortalSnapshot; notifications: Array<{ id: string; title: string; body: string; source_id: string | null; created_at: string; read_at: string | null }>;
   open: (id: string) => void; refresh: () => void;
 }) {
@@ -741,7 +752,8 @@ function PortalHistory({ client, snapshot, notifications, open, refresh }: {
               </button>
             ))}
           </div>
-        ) : <p className="record-list-empty">{text("No notifications.", "Geen meldingen.")}</p>}
+        ) : failed ? <LoadError message={text("Notifications could not be loaded.", "De meldingen konden niet worden geladen.")} retry={refresh} />
+          : <p className="record-list-empty">{text("No notifications.", "Geen meldingen.")}</p>}
       </PortalPanel>
       <PortalPanel title={text("History", "Historie")}>
         {events.length ? (
@@ -764,20 +776,21 @@ function PortalHistory({ client, snapshot, notifications, open, refresh }: {
 }
 
 /** The fields of a contractor response per record type (6.2). Stored in the event payload. */
-function responseFields(share: PortalShare, text: (en: string, nl: string) => string) {
+function responseFields(share: PortalShare, language: "en" | "nl") {
+  const name = (key: string) => label(payloadLabels, key, language);
   if (share.record_type === "finding") return [
-    { key: "cause", label: text("Cause analysis", "Oorzaakanalyse"), type: "textarea" },
-    { key: "corrective_action", label: text("Corrective action", "Corrigerende maatregel"), type: "textarea" },
-    { key: "target_date", label: text("Target date", "Streefdatum"), type: "date" },
+    { key: "cause", label: name("cause"), type: "textarea" },
+    { key: "corrective_action", label: name("corrective_action"), type: "textarea" },
+    { key: "target_date", label: name("target_date"), type: "date" },
   ];
   if (share.record_type === "register_entry" && share.requested_action === "propose") return [
-    { key: "justification", label: text("Proposal / justification", "Voorstel / onderbouwing"), type: "textarea" },
-    { key: "cost_impact", label: text("Cost impact", "Kostenimpact"), type: "text" },
-    { key: "time_impact_days", label: text("Time impact (days)", "Tijdsimpact (dagen)"), type: "number" },
+    { key: "justification", label: name("justification"), type: "textarea" },
+    { key: "cost_impact", label: name("cost_impact"), type: "text" },
+    { key: "time_impact_days", label: name("time_impact_days"), type: "number" },
   ];
   if (share.record_type === "register_entry") return [
-    { key: "explanation", label: text("Explanation / dates", "Toelichting / data"), type: "textarea" },
-    { key: "mitigation", label: text("Mitigation or recovery", "Mitigatie of herstel"), type: "textarea" },
+    { key: "explanation", label: name("explanation"), type: "textarea" },
+    { key: "mitigation", label: name("mitigation"), type: "textarea" },
   ];
   return [];
 }
@@ -799,6 +812,8 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The step was sent: the draft is closed until another step is chosen. */
+  const [sent, setSent] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => { if (!readOnly) void recordPortalAccess(client, share.id, "view"); }, [client, share.id, readOnly]);
@@ -808,12 +823,26 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
   const shared = files.filter((item) => item.source === "shared");
   const responses = files.filter((item) => item.source === "response");
   const rounds = eventsByRound(snapshot.events.filter((event) => event.share_id === share.id)) as Array<{ round: number; events: PortalEvent[] }>;
-  const fields = step === "respond" ? responseFields(share, text) : [];
+  const fields = step === "respond" ? responseFields(share, language) : [];
   const document = share.record_type === "document" ? snapshot.documents.get(share.record_id) : undefined;
   const revisions = document ? snapshot.revisions.filter((revision) => revision.share_id === share.id).sort((a, b) => String(b.uploaded_at).localeCompare(String(a.uploaded_at))) : [];
   const latestReleased = revisions[0]?.id;
   const needsComment = step ? stepNeedsComment(step, share.audience) : false;
   const canUpload = share.audience === "contractor" && rights.respond && ["respond", "submit_evidence", "mark_complete", "comment"].includes(step);
+
+  const filled = Boolean(comment.trim() || position.trim() || signature?.image || uploads.length || Object.values(payload).some((value) => value.trim()));
+  const autosave = useFormAutosave({
+    id: formDraftKey("portal-response", share.project_id, share.id),
+    value: filled ? { step, comment, payload, signature, position, uploads } : null,
+    enabled: !readOnly && steps.length > 0 && !sent,
+    restore: (draft) => {
+      if (!draft) return;
+      setStep(steps.includes(draft.step) ? draft.step : "");
+      setComment(draft.comment); setPayload(draft.payload); setSignature(draft.signature); setPosition(draft.position); setUploads(draft.uploads);
+    },
+  });
+  const emptyForm = () => { setStep(""); setComment(""); setPayload({}); setSignature(null); setPosition(""); setUploads([]); };
+  const finish = () => { emptyForm(); autosave.clear(); setSent(true); changed(); };
 
   const download = async (fileId: string) => {
     const file = snapshot.files.get(fileId);
@@ -821,7 +850,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
       await downloadProjectFile(client, fileId, file?.original_name ?? "file");
       if (!readOnly) void recordPortalAccess(client, share.id, "download", fileId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("The file could not be downloaded.", "Het bestand kon niet worden gedownload."));
+      setError(`${text("The file could not be downloaded.", "Het bestand kon niet worden gedownload.")} ${userFacingError(caught, text)}`);
     }
   };
 
@@ -840,7 +869,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
         });
         setUploads((current) => [...current, { id: result.fileId, name: file.name }]);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : text("The upload failed.", "Het uploaden is mislukt."));
+        setError(`${file.name}: ${userFacingError(caught, text)}`);
       } finally {
         setProgress(null);
       }
@@ -855,10 +884,9 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
       setError("");
       try {
         await signInPortal(client, { shareId: share.id, signatureImage: signature.image, position, comment });
-        setStep(""); setComment(""); setSignature(null); setPosition("");
-        changed();
+        finish();
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : text("Not saved.", "Niet opgeslagen."));
+        setError(portalError(caught, text));
       } finally {
         setBusy(false);
       }
@@ -870,17 +898,16 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
     try {
       const cleanPayload = Object.fromEntries(Object.entries(payload).filter(([, value]) => value.trim()));
       await respondInPortal(client, { shareId: share.id, action: step, comment, payload: cleanPayload, fileIds: uploads.map((item) => item.id) });
-      setStep(""); setComment(""); setPayload({}); setUploads([]);
-      changed();
+      finish();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Not saved.", "Niet opgeslagen."));
+      setError(portalError(caught, text));
     } finally {
       setBusy(false);
     }
   };
 
   // The step CODECO asked for is the one primary button until another step is chosen.
-  const expectedStep = share.requested_action === "implement" && steps.includes("mark_complete") ? "mark_complete" : "";
+  const expectedStep = expectedStepFor(share, steps);
 
   const stepLabel = (id: string) => ({
     acknowledge: text("Acknowledge receipt", "Ontvangst bevestigen"),
@@ -895,7 +922,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
   } as Record<string, string>)[id] ?? id;
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !(step && filled) && close()}>
       <aside className="modal portal-detail" role="dialog" aria-modal="true" aria-label={share.title}>
         <div className="portal-detail-head">
           <div>
@@ -907,7 +934,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
         <dl className="portal-facts">
           <div><dt>{text("Status", "Status")}</dt><dd><ShareStatusBadge status={share.status} language={language} /></dd></div>
           <div><dt>{text("Requested", "Gevraagd")}</dt><dd>{label(requestedActionLabels, share.requested_action, language)}</dd></div>
-          {share.due_at ? <div><dt>{text("Due", "Uiterlijk")}</dt><dd>{formatDate(share.due_at, locale, true)}{isOverdueShare(share) ? ` · ${text("overdue", "over tijd")}` : ""}</dd></div> : null}
+          {share.due_at ? <div><dt>{text("Due", "Uiterlijk")}</dt><dd>{formatDate(share.due_at, locale, true)}{isOverdueShare(share) ? ` · ${text("overdue", "te laat")}` : ""}</dd></div> : null}
           <div><dt>{text("Priority", "Prioriteit")}</dt><dd>{priorityText(share.priority, text)}</dd></div>
           {buildingName ? <div><dt>{text("Location", "Locatie")}</dt><dd>{buildingName}</dd></div> : null}
           <div><dt>{share.record_type === "publication" ? text("Published", "Gepubliceerd") : text("Assigned", "Toegewezen")}</dt><dd>{formatDate(share.assigned_at, locale, true)}</dd></div>
@@ -965,12 +992,13 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
             <h3>{text("Your step", "Jouw stap")}</h3>
             <div className="portal-steps" role="group" aria-label={text("Your step", "Jouw stap")}>
               {steps.map((id) => (
-                <button key={id} type="button" className={`ui-button ui-button--md ${(step ? step === id : expectedStep === id) ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); }}>
+                <button key={id} type="button" className={`ui-button ui-button--md ${(step ? step === id : expectedStep === id) ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); setSent(false); }}>
                   {id === "acknowledge" ? <CheckCircle2 size={15} /> : id === "mark_complete" ? <ClipboardCheck size={15} /> : id === "comment" || id === "request_clarification" ? <MessageSquare size={15} /> : id === "submit_evidence" ? <Paperclip size={15} /> : <Send size={15} />}
                   {stepLabel(id)}
                 </button>
               ))}
             </div>
+            {filled ? <DraftNotice status={autosave.status} savedAt={autosave.savedAt} onDiscard={() => { emptyForm(); setError(""); autosave.discard(); }} /> : null}
             {step ? (
               <div className="portal-response-form">
                 {fields.map((field) => (
@@ -1022,6 +1050,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
             ) : null}
           </section>
         ) : null}
+        {sent ? <p className="portal-note" role="status">{text("Sent to CODECO.", "Verstuurd naar CODECO.")}</p> : null}
         {error ? <p className="field-warning" role="alert">{error}</p> : null}
 
         <section className="portal-detail-section">
@@ -1035,14 +1064,14 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                     <strong>{label(eventLabels, event.action, language)}</strong>
                     <small>{event.actor_name ?? ""}{event.actor_side === "codeco" ? " · CODECO" : ""} · {formatDate(event.created_at, locale, true)}</small>
                     {event.comment ? <p>{event.comment}</p> : null}
-                    {Object.keys(event.payload ?? {}).filter((key) => !["requested_action", "due_at", "priority", "publication_version"].includes(key)).length ? (
+                    {visiblePayload(event.payload).length ? (
                       <dl className="portal-payload">
-                        {Object.entries(event.payload).filter(([key]) => !["requested_action", "due_at", "priority", "publication_version"].includes(key)).map(([key, value]) => (
-                          <div key={key}><dt>{key.replaceAll("_", " ")}</dt><dd>{String(value)}</dd></div>
+                        {visiblePayload(event.payload).map(([key, value]) => (
+                          <div key={key}><dt>{label(payloadLabels, key, language)}</dt><dd>{String(value)}</dd></div>
                         ))}
                       </dl>
                     ) : null}
-                    {event.file_ids?.length ? <small className="portal-timeline-files"><Paperclip size={12} /> {event.file_ids.length} {text("file(s)", "bestand(en)")}</small> : null}
+                    {event.file_ids?.length ? <small className="portal-timeline-files"><Paperclip size={12} /> {text(`${event.file_ids.length} file(s)`, `${event.file_ids.length} bestand(en)`)}</small> : null}
                   </li>
                 ))}
               </ol>

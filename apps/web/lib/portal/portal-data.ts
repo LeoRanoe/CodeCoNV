@@ -98,8 +98,8 @@ export type PortalSnapshot = {
 const shareColumns = "id,project_id,organization_id,audience,party_id,record_type,record_id,record_code,building_id,title,visible_summary,requested_action,priority,due_at,contact_user_id,publication_type,period_start,period_end,publication_version,status,round,assigned_by,assigned_at,closed_at,updated_at";
 const eventColumns = "id,sequence,share_id,round,action,actor_user_id,actor_name,actor_side,actor_party_id,actor_roles,comment,payload,file_ids,previous_status,resulting_status,created_at";
 
-function fail(error: { message?: string } | null, fallback: string): never {
-  throw new Error(error?.message || fallback);
+function fail(error: { message?: string; code?: string } | null, fallback: string): never {
+  throw Object.assign(new Error(error?.message || fallback), { code: error?.code });
 }
 
 export async function loadPortalContext(client: SupabaseClient, projectId: string): Promise<PortalContext | null> {
@@ -262,10 +262,11 @@ export async function setMemberPortalParty(client: SupabaseClient, projectId: st
 export async function loadRecordFiles(client: SupabaseClient, projectId: string, recordType: string, recordId: string) {
   const linkType = recordType === "hse" ? "hse" : recordType;
   const links = await client.from("file_links").select("file_id").eq("project_id", projectId).eq("record_type", linkType).eq("record_id", recordId).limit(200);
-  if (links.error) return [] as PortalFile[];
+  if (links.error) fail(links.error, "Record files could not be loaded.");
   const ids = [...new Set((links.data ?? []).map((row) => String(row.file_id)))];
   if (!ids.length) return [] as PortalFile[];
   const files = await client.from("files").select("id,original_name,mime_type,category,size_bytes,created_at,document_code").in("id", ids).eq("status", "available");
+  if (files.error) fail(files.error, "Record files could not be loaded.");
   return (files.data ?? []) as PortalFile[];
 }
 

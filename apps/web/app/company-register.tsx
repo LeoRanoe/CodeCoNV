@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type Party = { id: string; code: string; name: string; party_type: string };
 type Contact = { id: string; party_id: string; name: string; job_title: string | null; email: string | null; phone: string | null; is_primary: boolean };
@@ -59,7 +60,7 @@ export function CompanyRegister({ client, projectId, canEdit }: { client: Supaba
       is_primary: existing.length === 0,
     });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setDraft({ partyId: "", name: "", jobTitle: "", email: "", phone: "" });
     await refresh();
   };
@@ -68,7 +69,7 @@ export function CompanyRegister({ client, projectId, canEdit }: { client: Supaba
     setBusy(true);
     const result = await client.from("party_contacts").update({ active: false }).eq("id", id);
     setBusy(false);
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(userFacingError(result.error, text));
     await refresh();
   };
 

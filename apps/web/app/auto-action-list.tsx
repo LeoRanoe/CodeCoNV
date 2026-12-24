@@ -12,11 +12,22 @@ import {
   filterAutoActions,
   inView,
 } from "@/lib/actions/auto-list.mjs";
+import { specLabel } from "@/lib/forms/spec-labels-nl";
+import { codeText } from "@/lib/status-labels";
+import { reportDateInSuriname } from "@/lib/supabase/data";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 
 type Row = {
   key: string; form: string; id: string; tab: string; code: string; title: string; status: string; owner: string; due: string;
   priority: string; discipline: string; buildingIds: string[]; contractor: string; waitingOn: string;
+};
+
+/** Words auto-list.mjs writes itself, outside the lists that already have Dutch labels. */
+const fixedTexts: Record<string, string> = {
+  "Project Manager": "Projectmanager",
+  "Submitting contractor": "Indienende aannemer",
+  "Does not comply": "Voldoet niet",
+  "Complies with comments": "Voldoet met opmerkingen",
 };
 
 const viewLabels: Record<string, [string, string]> = {
@@ -41,7 +52,8 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
 }) {
   const { locale, text } = useLanguage();
   const lang = locale === "nl-NL" ? "nl" : "en";
-  const nowIso = useMemo(() => new Date().toISOString(), []);
+  // The site day decides what is overdue: in UTC the list ran a day ahead from 21:00 on site.
+  const today = reportDateInSuriname();
   const [view, setView] = useState("all");
   const [form, setForm] = useState("");
   const [contractor, setContractor] = useState("");
@@ -50,12 +62,15 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
   const [priority, setPriority] = useState("");
   const [search, setSearch] = useState("");
 
-  const rows = useMemo(() => autoActionRows({ ...data, buildings, parties } as unknown as Record<string, unknown>, { now: nowIso }) as unknown as Row[], [data, buildings, parties, nowIso]);
+  const rows = useMemo(() => autoActionRows({ ...data, buildings, parties } as unknown as Record<string, unknown>, { now: today }) as unknown as Row[], [data, buildings, parties, today]);
   const filtered = useMemo(() => filterAutoActions(rows, { form, contractor, buildingId: building, discipline, priority, search }) as Row[], [rows, form, contractor, building, discipline, priority, search]);
-  const shown = filtered.filter((row) => inView(row, view, nowIso));
+  const shown = filtered.filter((row) => inView(row, view, today));
   const counts = autoActionCounts(rows) as Record<string, number>;
   const disciplines = useMemo(() => Array.from(new Set(rows.map((row) => row.discipline).filter(Boolean))).sort(), [rows]);
   const priorities = useMemo(() => Array.from(new Set(rows.map((row) => row.priority).filter(Boolean))).sort(), [rows]);
+  /** A stored code or a choice of the client's own lists, in the words of the interface. */
+  const valueText = (value: string) => fixedTexts[value] ? text(value, fixedTexts[value]) : specLabel(codeText(value, text), lang);
+  const dayText = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)) : value;
   const waitingText = (value: string) => value === "pm" ? text("Project Manager", "Projectmanager") : value === "supervision" ? text("Supervision", "Supervisie") : text("Contractor", "Aannemer");
 
   return (
@@ -74,7 +89,7 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
       <div className="auto-action-views" role="tablist" aria-label={text("Views", "Weergaven")}>
         {autoActionViews.map((id: string) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} className={`form-log-type${view === id ? " is-selected" : ""}`} onClick={() => setView(id)}>
-            {viewLabels[id][lang === "nl" ? 1 : 0]}<span>{filtered.filter((row) => inView(row, id, nowIso)).length}</span>
+            {viewLabels[id][lang === "nl" ? 1 : 0]}<span>{filtered.filter((row) => inView(row, id, today)).length}</span>
           </button>
         ))}
       </div>
@@ -85,10 +100,10 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
           <select value={building} onChange={(event) => setBuilding(event.target.value)}><option value="">{text("All", "Alle")}</option>{buildings.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         </label>
         <label className="form-field"><span>{text("Discipline", "Discipline")}</span>
-          <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+          <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{valueText(item)}</option>)}</select>
         </label>
         <label className="form-field"><span>{text("Priority", "Prioriteit")}</span>
-          <select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="">{text("All", "Alle")}</option>{priorities.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+          <select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="">{text("All", "Alle")}</option>{priorities.map((item) => <option key={item} value={item}>{valueText(item)}</option>)}</select>
         </label>
         <label className="form-field"><span>{text("Search", "Zoeken")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       </div>
@@ -113,9 +128,9 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
                   <td><button className="text-link" type="button" onClick={() => (row.tab === "verify" ? window.dispatchEvent(new CustomEvent("codeco:open-nav", { detail: "verify" })) : openRecord(row.tab, row.id))}>{row.code || "—"} <ArrowRight size={12} /></button></td>
                   <td>{autoActionFormLabel(row.form, lang)}</td>
                   <td>{row.title || "—"}</td>
-                  <td>{row.owner || "—"}</td>
-                  <td>{row.due || "—"}</td>
-                  <td>{row.status || "—"}</td>
+                  <td>{(fixedTexts[row.owner] ? valueText(row.owner) : row.owner) || "—"}</td>
+                  <td>{dayText(row.due) || "—"}</td>
+                  <td>{valueText(row.status) || "—"}</td>
                   <td>{waitingText(row.waitingOn)}</td>
                 </tr>
               ))}

@@ -199,7 +199,6 @@ button.prompt-source:hover > svg { color: var(--green); }
   .ui-button--primary,
   .ui-button--secondary,
   .ui-button--quiet,
-  .back-button,
   .check-field,
   .answer-options label,
   .record-action-check,
@@ -211,8 +210,7 @@ button.prompt-source:hover > svg { color: var(--green); }
   }
 
   /* A ten-pixel word on a button is not a label a phone can read. */
-  .ui-button--quiet,
-  .back-button {
+  .ui-button--quiet {
     font-size: var(--text-xs);
   }
 
@@ -220,8 +218,7 @@ button.prompt-source:hover > svg { color: var(--green); }
      they are sized outright. */
   .modal-close,
   .record-back-button,
-  .record-field-clear,
-  .daily-log-photo-remove {
+  .record-field-clear {
     width: 44px;
     height: 44px;
   }
@@ -272,7 +269,7 @@ button.prompt-source:hover > svg { color: var(--green); }
 .report-issues { max-width: 100%; min-width: 0; overflow-x: auto; }
 .report-issues table { width: 100%; border-collapse: collapse; }
 .report-issues th,
-.report-issues td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.report-issues td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .report-sentence-library { display: grid; gap: var(--space-2); }
 .report-sentence-row {
   display: grid;
@@ -280,7 +277,7 @@ button.prompt-source:hover > svg { color: var(--green); }
   gap: var(--space-2);
   align-items: start;
   padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 .report-sentence-row textarea { width: 100%; min-height: 3.5rem; resize: vertical; }
 .record-row-extra { display: contents; }

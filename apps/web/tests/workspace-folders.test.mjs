@@ -13,5 +13,5 @@ test("Records & Photos folders are the Workspace items, same names and order", a
 });
 
 test("every folder but Photos names a form type the archive can filter on", () => {
-  for (const folder of workspaceFolders) assert.ok(folder.id === "photos" ? folder.kind === null : /^(register:[a-z_]+|hse:incident|hse|finding|ncr|inspection|workforce)$/.test(folder.kind), folder.id);
+  for (const folder of workspaceFolders) assert.ok(folder.id === "photos" ? folder.kind === null : /^(register:[a-z_]+|hse:incident|hse:observation|finding|ncr|inspection|workforce)$/.test(folder.kind), folder.id);
 });

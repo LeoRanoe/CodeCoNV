@@ -107,11 +107,9 @@ input[type="radio"] { accent-color: var(--green); }
 
 .ui-page-header h1,
 .secondary-header h1,
-.action-center-hero h1,
-.workspace-header h1 { color: var(--ink-950); letter-spacing: -.01em; }
+.action-center-hero h1 { color: var(--ink-950); letter-spacing: -.01em; }
 .secondary-header,
-.action-center-hero,
-.workspace-header.home {
+.action-center-hero {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -454,7 +452,7 @@ input[type="radio"] { accent-color: var(--green); }
   /* Workspace modules on a phone: two columns of cards; a name breaks between words, never inside one. */
   .workspace-launcher-grid.client-workspace-grid { gap: var(--space-2); }
   .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row { padding: var(--space-3); }
-  .workspace-launcher-grid .workspace-launcher-tile > strong { font-size: var(--text-sm); hyphens: auto; overflow-wrap: break-word; }
+  .workspace-launcher-grid .workspace-launcher-tile > strong { font-size: var(--text-sm); hyphens: manual; overflow-wrap: break-word; }
   .workspace-launcher-grid .workspace-launcher-count { min-width: 24px; padding-inline: var(--space-1); }
 
   .workspace-section-controls,

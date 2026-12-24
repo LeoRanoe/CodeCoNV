@@ -72,6 +72,7 @@ test("the More actions menu of an Issue card opens over the cards under it", asy
   const create = page.locator(".workspace-module-create.ui-button--secondary");
   if (await create.isVisible().catch(() => false)) await create.click();
   const cards = page.locator(".finding-card");
+  await cards.nth(1).waitFor({ timeout: 15_000 }).catch(() => undefined);
   test.skip((await cards.count()) < 2, "Needs two issues (seed-ui-demo-data.mjs).");
   const trigger = cards.first().locator(".more-actions-trigger");
   await trigger.evaluate((element) => element.scrollIntoView({ block: "start" }));

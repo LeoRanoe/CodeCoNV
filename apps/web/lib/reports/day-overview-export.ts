@@ -1,3 +1,4 @@
+import { settlePlurals } from "../plural.mjs";
 import { isOnSiteWorkforce } from "../forms/workforce.mjs";
 import { specFacts, specForms, type SpecFormKey, type SpecValues } from "../forms/spec-forms.ts";
 import { specLabel } from "../forms/spec-labels-nl.ts";
@@ -334,7 +335,7 @@ export function buildDayExport(day: DayExportInput, context: DayExportContext): 
       title: text("Workforce", "Workforce"),
       count: day.workforce.headcount,
       summary: day.workforce.entries.length
-        ? text(`${day.workforce.headcount} on site · ${day.workforce.visitors} visitor(s)`, `${day.workforce.headcount} aanwezig · ${day.workforce.visitors} bezoeker(s)`)
+        ? settlePlurals(text(`${day.workforce.headcount} on site · ${day.workforce.visitors} visitor(s)`, `${day.workforce.headcount} aanwezig · ${day.workforce.visitors} bezoeker(s)`))
         : undefined,
       table: groups.size ? { columns: [text("Organisation · trade · building", "Organisatie · discipline · gebouw"), text("People", "Personen")], rows: [...groups.entries()].map(([label, count]) => [label, String(count)]) } : undefined,
       items: [],

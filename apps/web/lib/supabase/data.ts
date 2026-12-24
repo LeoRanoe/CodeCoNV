@@ -6,6 +6,7 @@ import {
 } from "@/lib/forms/daily-report";
 import type { InternalUserInviteAnswers } from "@/lib/forms/users";
 import { validAccessToken } from "@/lib/supabase/access-token";
+import { dayReportFixed, dayReportFixedMessage } from "@/lib/forms/day-log-rules";
 import { pageAll, type PageQuery } from "@/lib/supabase/page-all.mjs";
 import { isSettledStatus, settledStatuses } from "@/lib/actions/action-center.mjs";
 import { worklistRegisterTypes } from "@/lib/actions/open-work.mjs";
@@ -608,6 +609,7 @@ export async function loadProjectDay(
       .from("attendance_entries")
       .select("id,party_id,discipline,shift_start,shift_end,headcount,building_id,entry_type,crew,visitor_name,notes,spec")
       .eq("day_report_id", reportId)
+      .gt("headcount", 0)
       .order("created_at"),
   ]);
   const compatibleRegistrationResult = schemaColumnMissing(registrationResult.error, "location_node_id")
@@ -625,6 +627,7 @@ export async function loadProjectDay(
         .from("attendance_entries")
         .select("id,party_id,discipline,shift_start,shift_end,headcount,building_id,notes")
         .eq("day_report_id", reportId)
+        .gt("headcount", 0)
         .order("created_at")
     : attendanceResult;
   fail(startResult.error);
@@ -908,6 +911,7 @@ export async function saveProjectStart(
   const user = await currentUser(client);
   const reportDate = input.reportDate ?? reportDateInSuriname();
   let report = await createOrGetReport(client, input.projectId, reportDate);
+  if (dayReportFixed(report.status)) throw new Error(dayReportFixedMessage);
   const reportId = report.id as string;
   const payload = {
     organization_id: report.organization_id,
@@ -973,6 +977,7 @@ export async function saveDailyCloseout(
     onlyColumns?: readonly string[];
   },
 ) {
+  if (dayReportFixed(input.report.status)) throw new Error(dayReportFixedMessage);
   const user = await currentUser(client);
   const reportId = input.report.id as string;
   const payload = {
@@ -1010,7 +1015,7 @@ export async function saveDailyCloseout(
     photo_count: input.answers.photoCount,
     attachments_confirmed: input.answers.attachmentsConfirmed,
   };
-  const existing = await client.from("day_closeouts").select("id").eq("day_report_id", reportId).eq("building_id", input.buildingId).maybeSingle();
+  const existing = await client.from("day_closeouts").select("*").eq("day_report_id", reportId).eq("building_id", input.buildingId).maybeSingle();
   fail(existing.error);
   // The signature columns arrive with a migration. On a database that has not run it the
   // day itself must still be saveable, so the write steps back to the same closeout
@@ -1024,6 +1029,12 @@ export async function saveDailyCloseout(
     const updateValues: Record<string, unknown> = onlyColumns
       ? Object.fromEntries(Object.entries(payload).filter(([column]) => onlyColumns.includes(column)))
       : payload;
+    // A signature does not stay under a text it was not written for.
+    const saved = existing.data as Record<string, unknown>;
+    if (onlyColumns && saved.signed_at && ["day_summary", "work_ongoing", "work_performed", "tomorrow_plan"]
+      .some((column) => column in updateValues && (updateValues[column] || null) !== (saved[column] || null))) {
+      for (const column of signatureColumns) updateValues[column] = null;
+    }
     let update = await client.from("day_closeouts").update(updateValues).eq("id", existing.data.id);
     if (schemaColumnMissing(update.error, "signed_by") || schemaColumnMissing(update.error, "signature_image")) {
       update = await client.from("day_closeouts").update(withoutSignature(updateValues)).eq("id", existing.data.id);
@@ -1096,6 +1107,8 @@ export async function saveAttendance(
     rows: AttendanceInput[];
     /** The supervisor who counted the crew, signed on the workforce register itself. */
     signature?: { name: string; signedAt: string; image: string } | null;
+    /** Stored lines taken off the form: counted as 0, which every reader treats as absent. */
+    removed?: Array<{ partyId: string; discipline: string }>;
   },
 ) {
   const user = await currentUser(client);
@@ -1153,6 +1166,9 @@ export async function saveAttendance(
     const missing = ["entry_type", "crew", "visitor_name"].find((column) => schemaColumnMissing(afterSignature.error, column));
     fail(missing ? (await write(core)).error : afterSignature.error);
   }
+
+  const removedIds = (input.removed ?? []).flatMap((row) => existing.get(`${row.partyId}:${row.discipline}`) ?? []);
+  if (removedIds.length) fail((await client.from("attendance_entries").update({ headcount: 0 }).in("id", removedIds)).error);
 }
 
 export async function submitReportForReview(client: SupabaseClient, reportId: string) {

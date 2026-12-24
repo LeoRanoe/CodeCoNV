@@ -5,6 +5,7 @@ import {
   drawingPointToClient,
   panDrawingViewport,
   pinDragMoved,
+  pinDragPoint,
   pointerLiftPlacesPin,
   resetDrawingViewport,
   zoomDrawingViewport,
@@ -56,6 +57,16 @@ test("only a pin that actually travelled is written back", () => {
   assert.equal(pinDragMoved(at, { xRatio: 0.4000001, yRatio: 0.7 }), false);
   assert.equal(pinDragMoved(at, { xRatio: 0.52, yRatio: 0.7 }), true);
   assert.equal(pinDragMoved(at, { xRatio: 0.4, yRatio: 0.61 }), true);
+});
+
+test("a pin that is tapped stays, and a dragged pin keeps its distance to the finger", () => {
+  const at = { xRatio: 0.4, yRatio: 0.7 };
+  const start = { x: 210, y: 330 };
+  const bounds = { width: 500, height: 400 };
+  assert.deepEqual(pinDragPoint(at, start, { x: 212, y: 333 }, bounds, 1), at);
+  const moved = pinDragPoint(at, start, { x: 310, y: 330 }, bounds, 2);
+  assert.ok(Math.abs(moved.xRatio - 0.5) < 1e-9 && moved.yRatio === 0.7);
+  assert.equal(pinDragPoint(at, start, { x: 5000, y: 330 }, bounds, 1).xRatio, 1);
 });
 
 test("markup shapes are built in the page's own pixels, without stretching", () => {

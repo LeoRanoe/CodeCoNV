@@ -57,6 +57,7 @@ import {
 } from "@/lib/supabase/operations";
 import type { ProjectParty } from "@/lib/supabase/data";
 import { statusText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type VisualPoint =
   | { mode: "photo"; xRatio: number; yRatio: number }
@@ -530,7 +531,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
       setShowUpload(false);
     }
     } catch (caught) {
-      setFileError(caught instanceof Error ? caught.message : text("Image upload failed. Try again.", "Upload mislukt. Probeer opnieuw."));
+      setFileError(userFacingError(caught, text, text("Image upload failed. Try again.", "Upload mislukt. Probeer opnieuw.")));
     } finally { uploadingRef.current = false; }
 
   };
@@ -623,8 +624,8 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
           <input ref={cameraInputRef} hidden type="file" accept={photoAccept} capture="environment" onChange={(event) => { stageImage(event.currentTarget.files?.[0] ?? null, "photo"); event.currentTarget.value = ""; }} />
           {/* The compass is started on the tap that opens the camera: it is the gesture a phone
               needs before it hands out its orientation, and it is the moment the reading matters. */}
-          <button className="ui-button ui-button--primary ui-button--md camera-primary-action" type="button" disabled={!isStorageGatewayConfigured} onClick={() => { cameraInputRef.current?.click(); }}><Camera size={17} /> {text("Take photo", "Maak foto")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!isStorageGatewayConfigured} onClick={() => { setCaptureForm({ ...captureForm, type: "panorama" }); setFile(null); setShowUpload(true); }}><ScanLine size={16} /> {text("Upload 360°", "Upload 360°")}</button>
+          <button className="ui-button ui-button--primary ui-button--md camera-primary-action" type="button" disabled={!isStorageGatewayConfigured} onClick={() => { cameraInputRef.current?.click(); }}><Camera size={17} /> {text("Take photo", "Foto maken")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!isStorageGatewayConfigured} onClick={() => { setCaptureForm({ ...captureForm, type: "panorama" }); setFile(null); setShowUpload(true); }}><ScanLine size={16} /> {text("Upload 360°", "360° uploaden")}</button>
         </div>
       </div>
 
@@ -656,6 +657,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
           {markingPhoto && file ? (
             <PhotoMarkupPad
               file={file}
+              markedBefore={photoMarkerCount}
               context={{
                 buildings: buildings.map((building) => ({ id: building.id, label: building.name })),
                 defaultBuildingId: captureBuildingId,
@@ -803,7 +805,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
             {point && activeCapture ? <IssueForm point={point} capture={activeCapture} issue={issue} setIssue={setIssue} findings={data.findings} annotations={data.visualAnnotations} existingFindingId={existingFindingId} setExistingFindingId={setExistingFindingId} parties={parties} buildings={buildings} captureBuildingId={captureBuildingId} busy={busy} signature={issueSignature} setSignature={setIssueSignature} save={() => void saveIssue()} cancel={() => { setPoint(null); setIssue(emptyIssue); setIssueSignature(null); setExistingFindingId(""); }} /> : selectedAnnotation && selectedFinding ? <AnnotationDetails annotation={selectedAnnotation} finding={selectedFinding} /> : <div className="visual-panel-empty"><ScanLine size={24} /><strong>{text("Select or place a marker", "Selecteer of plaats een marker")}</strong></div>}
           </div>
         </div>
-      ) : showUpload ? null : <div className="empty-list-state visual-empty"><Camera size={24} /><strong>{text("No project photos yet", "Nog geen projectfoto's")}</strong><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => cameraInputRef.current?.click()}><Camera size={15} /> {text("Take photo", "Maak foto")}</button></div>}
+      ) : showUpload ? null : <div className="empty-list-state visual-empty"><Camera size={24} /><strong>{text("No project photos yet", "Nog geen projectfoto's")}</strong><button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => cameraInputRef.current?.click()}><Camera size={15} /> {text("Take photo", "Foto maken")}</button></div>}
     </section>
   );
 }
@@ -821,7 +823,7 @@ function VisualViewer({ capture, file, annotations, pendingPoint, focusAnnotatio
       if (active) setImageUrl(url);
       else URL.revokeObjectURL(url);
     }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : text("Image could not be loaded.", "Afbeelding kon niet worden geladen."));
+      if (active) setError(userFacingError(caught, text, text("Image could not be loaded.", "Afbeelding kon niet worden geladen.")));
     });
     return () => {
       active = false;
@@ -1089,7 +1091,7 @@ export function PanoramaViewer({ imageUrl, annotations, pendingPoint, focusAnnot
   return <div className="panorama-stage" data-viewer-state={viewerState}>
     <div className="panorama-viewer" ref={containerRef} />
     {viewerState === "loading" ? <div className="panorama-status"><Loader2 className="spin" size={22} /> {text("Opening interactive 360° image…", "Interactief 360°-beeld openen…")}</div> : null}
-    {viewerState === "error" ? <div className="panorama-status error"><AlertTriangle size={22} /><span>{text("The 360° viewer could not start on this device.", "De 360°-viewer kon niet starten op dit apparaat.")}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>{text("Try again", "Probeer opnieuw")}</button></div> : null}
+    {viewerState === "error" ? <div className="panorama-status error"><AlertTriangle size={22} /><span>{text("The 360° viewer could not start on this device.", "De 360°-viewer kon niet starten op dit apparaat.")}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>{text("Try again", "Opnieuw proberen")}</button></div> : null}
     {viewerState === "ready" ? (
       <>
         <span className="panorama-heading" aria-live="off"><Compass size={13} /> {heading}° · {text("zoom", "zoom")} {zoomLevel}%</span>

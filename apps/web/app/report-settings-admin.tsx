@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /**
  * Rapportsjablonen v1.2 §4.3, §6.1, §6.3, §9, §13: what the Project Admin sets without a developer — logo, company
@@ -39,14 +40,13 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
     client.from("report_sentence_variants").select("code,letter,text,active,revision").eq("project_id", projectId).eq("language", "en").is("superseded_at", null),
   ]), [client, projectId]);
   const apply = useCallback(([row, defaults, own]: Awaited<ReturnType<typeof fetchAll>>) => {
-    if (row.error || defaults.error || own.error) { setError((row.error ?? defaults.error ?? own.error)!.message); return; }
+    if (row.error || defaults.error || own.error) { setError(userFacingError(row.error ?? defaults.error ?? own.error, text, text("The report settings could not be loaded.", "De rapportinstellingen konden niet worden geladen."))); return; }
     setSettings((row.data?.report_template_settings ?? {}) as Settings);
     const ownMap = new Map((own.data ?? []).map((item) => [`${item.code}${item.letter}`, item]));
     const merged: Variant[] = (defaults.data ?? []).map((item) => { const mine = ownMap.get(`${item.code}${item.letter}`); return mine ? { ...mine, own: true } : { ...item, active: true, revision: 0, own: false }; });
     for (const item of own.data ?? []) if (!merged.some((variant) => variant.code === item.code && variant.letter === item.letter)) merged.push({ ...item, own: true });
     setVariants(merged.sort((left, right) => left.code.localeCompare(right.code) || left.letter.localeCompare(right.letter)));
-  }, []);
-  const load = useCallback(async () => apply(await fetchAll()), [fetchAll, apply]);
+  }, [text]);
   useEffect(() => {
     let alive = true;
     void fetchAll().then((result) => { if (alive) apply(result); });
@@ -56,12 +56,16 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
   const saveSettings = async () => {
     setError(""); setMessage("");
     const result = await client.rpc("set_report_template_settings", { p_project_id: projectId, p_settings: settings });
-    if (result.error) setError(result.error.message); else setMessage(text("Report settings saved; the next report uses them.", "Rapportinstellingen opgeslagen; het volgende rapport gebruikt ze."));
+    if (result.error) setError(userFacingError(result.error, text)); else setMessage(text("Report settings saved; the next report uses them.", "Rapportinstellingen opgeslagen; het volgende rapport gebruikt ze."));
   };
   const saveVariant = async (variant: Variant) => {
     setError(""); setMessage("");
     const result = await client.rpc("save_report_sentence_variant", { p_project_id: projectId, p_code: variant.code, p_letter: variant.letter, p_language: "en", p_text: variant.text, p_active: variant.active });
-    if (result.error) setError(result.error.message); else { setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`)); await load(); }
+    if (result.error) setError(userFacingError(result.error, text)); else {
+      setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`));
+      // Only this sentence: loading the list again would wipe what is being typed in another one.
+      setVariants((current) => current.map((item) => (item.code === variant.code && item.letter === variant.letter ? { ...item, own: true, revision: variant.revision + 1 } : item)));
+    }
   };
   const addVariant = (code: string) => {
     const used = variants.filter((variant) => variant.code === code).map((variant) => variant.letter);
@@ -69,7 +73,7 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
     if (!letter) return;
     setVariants([...variants, { code, letter, text: "", active: true, revision: 0, own: true }]);
   };
-  const update = (index: number, patch: Partial<Variant>) => setVariants(variants.map((variant, at) => (at === index ? { ...variant, ...patch } : variant)));
+  const update = (index: number, patch: Partial<Variant>) => setVariants((current) => current.map((variant, at) => (at === index ? { ...variant, ...patch } : variant)));
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
 
   return (
@@ -88,8 +92,8 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
         <label><input type="checkbox" checked={settings.anonymizeOnPublish !== false} onChange={(event) => set({ anonymizeOnPublish: event.target.checked })} /> {text("Anonymise names in incident reports published to the Client Portal (B3)", "Namen in incidentrapporten anonimiseren bij publicatie naar het klantportaal (B3)")}</label>
         <label className="form-field"><span>{text("Rain and hours lost per day", "Regen en uren verlet per dag")}</span>
           <select value={settings.weatherAggregation ?? "max_per_day_shift"} onChange={(event) => set({ weatherAggregation: event.target.value as Settings["weatherAggregation"] })} data-report-weather-rule>
-            <option value="max_per_day_shift">{text("Highest per shift (several records of one day report the same weather)", "Hoogste per dienst (meerdere records van één dag melden hetzelfde weer)")}</option>
-            <option value="sum">{text("Sum of all Works Ongoing records (§5 literal)", "Som van alle Works Ongoing-records (§5 letterlijk)")}</option>
+            <option value="max_per_day_shift">{text("Highest per shift (several records of one day report the same weather)", "Hoogste per dienst (meerdere registraties van één dag melden hetzelfde weer)")}</option>
+            <option value="sum">{text("Sum of all Works Ongoing records (§5 literal)", "Som van alle Works Ongoing-registraties (§5 letterlijk)")}</option>
           </select>
         </label>
         <label className="form-field"><span>{text("Report language (B1)", "Rapporttaal (B1)")}</span><select value={settings.language ?? "en"} onChange={(event) => set({ language: event.target.value as "en" | "nl" })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>

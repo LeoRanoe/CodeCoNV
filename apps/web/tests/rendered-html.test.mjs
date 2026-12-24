@@ -103,7 +103,9 @@ test("serves branded recovery pages and install metadata", async () => {
   const missing = await fetch(`${baseUrl}/route-die-niet-bestaat-codeco-qa`);
   assert.equal(missing.status, 404);
   const missingHtml = await missing.text();
-  assert.match(missingHtml, /Page not found \/ Pagina niet gevonden/i);
+  assert.match(missingHtml, /Deze pagina bestaat niet/i);
+  // One language at a time; an English reader gets the English text.
+  assert.doesNotMatch(missingHtml, /<h1[^>]*>[^<]*This page does not exist/i);
   assert.match(missingHtml, /codeco-logo\.png/i);
 
   const manifestResponse = await fetch(`${baseUrl}/manifest.webmanifest`);
@@ -201,7 +203,7 @@ test("keeps the central post-MVP interaction and accessibility hooks in source",
   assert.match(app, /<DailyLogForm/);
   assert.doesNotMatch(app, /function DailyQuestionsModal/);
   assert.doesNotMatch(app, /setModal\("daily_questions"\)/);
-  assert.match(app, /setEntries/);
+  assert.match(app, /dayEntries\(/);
   assert.match(app, /signInWithPassword/);
   assert.doesNotMatch(app, /\.auth\.signUp\(/);
   assert.doesNotMatch(app, />Account maken</);
@@ -299,7 +301,8 @@ test("keeps standard photo and validated 360 camera annotation production paths"
   assert.match(workspace, /xRatio/);
   assert.match(workspace, /yaw/);
   assert.match(workspace, /createVisualAnnotationFinding/);
-  assert.match(app, /type === "photo"/);
+  assert.match(app, /if \(destination === "photo"\) \{ openQuickAdd\(\); return; \}/);
+  assert.match(app, /quickCameraInputRef\.current\?\.click\(\)/);
   // The camera button lands in the photo library, the same place as the Photos tile's own
   // camera, where several photos wait side by side instead of replacing each other.
   assert.match(app, /openWorkspaceModule\("files"\)/);
@@ -479,6 +482,7 @@ test("keeps scheduled backups, retention and daily notification automation enfor
   assert.match(watchdogRoute, /authenticateStorageRequest/);
   assert.match(watchdogRoute, /permission_code", "backup\.manage"/);
   assert.match(watchdogRoute, /runScheduledOrganizationBackup/);
+  assert.match(await readFile(new URL("../lib/backups/server.ts", import.meta.url), "utf8"), /\$\{run\.id\}-\$\{checksum\.slice/, "two backups at the same moment do not write the same file");
   assert.match(normalizedStorageServer, /BACKUP_BLOB_READ_WRITE_TOKEN[\s\S]*BLOB_READ_WRITE_TOKEN/);
   assert.match(backupClient, /api\/backups\/ensure-daily/);
   assert.match(normalizedApp, /dailyBackupCheckRef/);
@@ -619,6 +623,16 @@ test("tracks product-plan and CODECO compliance explicitly", async () => {
   assert.match(clientProfile, /projectspecifieke inspectie- en kwaliteitschecklists/i);
 });
 
+test("asks every question in the app's own window, never in the browser's", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const folder = new URL("../app/", import.meta.url);
+  const files = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith(".tsx"));
+  assert.ok(files.length > 50);
+  for (const name of files) {
+    assert.doesNotMatch(await readFile(new URL(name.replaceAll("\\", "/"), folder), "utf8"), /window\.(confirm|prompt|alert)\(/, name);
+  }
+});
+
 test("implements the customer video workflows without external accounts", async () => {
   const [app, dailyLog, operations, offlineQueue, storageGateway, storageUploadRoute, media, sharePage, shareActions, responseRoute, uploadRoute, migration] = await Promise.all([
     readFile(new URL("../app/codeco-supervision-app.tsx", import.meta.url), "utf8"),
@@ -660,7 +674,7 @@ test("implements the customer video workflows without external accounts", async 
   assert.match(storageUploadRoute, /existing\.storage_provider === "vercel_blob"/);
   assert.match(storageUploadRoute, /allowOverwrite: repeatedReservation/);
   assert.match(media, /flaky connection must never prevent the local evidence copy/);
-  assert.match(media, /Remove this unsynchronized field file/);
+  assert.match(media, /askConfirm\(\{ title: text\(`Remove \$\{upload\.fileName\} from this device\?`/);
   assert.match(app, /Photo added\. Describe it and save\./);
   assert.match(app, /syncOfflineUploads/);
   assert.match(sharePage, /ExternalShareActions/);
@@ -746,8 +760,10 @@ test("keeps the project workspace mobile-first and task driven", async () => {
   assert.doesNotMatch(workspaceHome, /openRegister\("(wcr|rfi|rfa|inspection_request)"\)/);
   // Project Documents and Rapid Verify are main menus (Word 2); the Workspace no longer repeats them (OPUS-F06).
   assert.doesNotMatch(workspaceHome, /openTask\("documents", false\)|openTask\("assets", false\)/);
-  assert.match(styles, /\.workspace-task-hub/);
-  assert.match(styles, /\.overview-shortcut\.mobile-redundant\s*\{\s*display: none/);
+  // The launcher replaced the task hub and the overview shortcuts; their styles are gone with them.
+  assert.match(workspaceHome, /className="workspace-launcher-grid client-workspace-grid"/);
+  assert.match(styles, /\.workspace-launcher-grid \{/);
+  assert.doesNotMatch(styles, /\.workspace-task-hub|\.overview-shortcut\b/);
   assert.doesNotMatch(operations, /field-flow-launcher/);
 });
 
@@ -1250,7 +1266,7 @@ test("processes the annotated screens of 1 August: NCR form, agreement and deadl
   // device and stands in the list, instead of the save simply failing.
   assert.match(workspace, /kind: "finding",\r?\n\s+projectId,/);
   assert.match(workspace, /buildingIds: selectedFindingBuildingIds/);
-  assert.match(workspace, /send: \(\) => createFinding\(client, \{ \.\.\.draft, reportId: effectiveReportId \}\)/);
+  assert.match(workspace, /send: \(idempotencyKey\) => createFinding\(client, \{ \.\.\.draft, reportId: effectiveReportId, idempotencyKey \}\)/);
   assert.doesNotMatch(workspace, /createFinding\(client, \{ \.\.\.draft, buildingId: targetBuildingId/);
   assert.match(styles, /\.submitted-record-share/);
 
@@ -1381,7 +1397,7 @@ test("makes every recorded signature visible on the document it belongs to", asy
   assert.match(dailyDocx, /function signatureFields/);
   // A version is signed after it is frozen, so the declarations travel beside it.
   assert.match(operations, /report_signatures"\)\.select\("id,report_version_id,signer_name,signer_role,declaration/);
-  assert.match(workspace, /const signatureLines = \(versionId: string\)/);
+  assert.match(workspace, /const signatureLines = \(versionId: string, signatures = data\.reportSignatures\)/);
   assert.match(workspace, /downloadFormalReportPdf\(version\.snapshot as FormalReportSnapshot, version\.revision, version\.sha256, signatureLines\(version\.id\)\)/);
 
   // A controlled document says who signed it, instead of only offering a blank line.
@@ -1705,7 +1721,8 @@ test("lets a field record be written without a connection and sends it by itself
   assert.match(queue, /export function isConnectionFailure/);
   assert.match(queue, /if \(!isConnectionFailure\(error\)\) throw error;/);
   // The same key on every attempt, so a retry can never create the record twice.
-  assert.match(queue, /const idempotencyKey = `offline-\$\{record\.kind\}:\$\{record\.id\}`/);
+  assert.match(queue, /const recordKey = \(kind: OfflineRecordKind, localId: string\) => `offline-\$\{kind\}:\$\{localId\}`/);
+  assert.match(queue, /const idempotencyKey = recordKey\(record\.kind, record\.id\)/);
 
   // Each of the four kinds actually goes through the queue.
   for (const kind of ["finding", "hse", "register"]) {
@@ -1733,7 +1750,7 @@ test("lets a field record be written without a connection and sends it by itself
   assert.match(uploads, /pendingRecordId\?: string;/);
   assert.match(uploads, /await resolvePendingRecordId\(upload\.findingGroup\.pendingRecordId\)/);
   assert.match(uploads, /isPendingRecordId\(upload\.recordLink\.recordId\)/);
-  assert.match(app, /syncOfflineRecords\(supabase, selectedProject\.id\)/);
+  assert.match(app, /syncOfflineRecords\(supabase, projectId\)/);
 
   // The offline screen shows what is still owed and can send it on demand.
   assert.match(manager, /offline-outbox/);
@@ -2204,7 +2221,7 @@ test("processes the annotated screens of 5 August: one building field, a signed 
   assert.doesNotMatch(operations, /Add project register item|Projectregister aanvullen/);
   assert.match(operations, /register-type-switch/);
   assert.match(operations, /const \[registerLines, setRegisterLines\]/);
-  assert.match(operations, /Add a line|Regel toevoegen/);
+  assert.match(operations, /Add a row|Regel toevoegen/);
   assert.match(operations, /Description · optional|Omschrijving · optioneel/);
   assert.match(operations, /lines: deliveryLines\.map/);
   assert.doesNotMatch(operations, /Different title or document content|Andere titel of documentinhoud/);
@@ -2304,7 +2321,8 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   // "Save draft" parks the screen on the device; it is offered back, never pushed back.
   assert.match(operations, /Save draft", "Concept opslaan/);
   assert.match(operations, /Put it back", "Terugzetten/);
-  assert.match(operations, /function writeRecordDraft\(kind: RecordDraftKind, projectId: string, form: unknown\)/);
+  assert.match(operations, /onClick=\{findingAutosave\.saveNow\}/);
+  assert.match(operations, /onClick=\{hseAutosave\.saveNow\}/);
 
   // The screen the client drew has a head of its own: back, what it is, whether it will
   // sync, and the button that parks it — and a provisional number while it is written.
@@ -2344,8 +2362,8 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   assert.match(operations, /event\.responsible_person \? text\(`for \$\{event\.responsible_person\}`/);
   assert.match(operations, /Already done:", "Al gedaan:/);
 
-  // The two columns, the tiles and the action bar have a shape of their own.
-  for (const rule of [/\.sectioned-record-columns \{/, /\.record-tile-grid \{/, /\.record-severity-choices \{/, /\.record-action-grid \{/, /\.record-form-actions \{/]) {
+  // The numbered sections, the tiles and the action bar have a shape of their own.
+  for (const rule of [/\.record-form-section \{/, /\.record-tile-grid \{/, /\.record-severity-choices \{/, /\.record-action-grid \{/, /\.record-form-actions \{/]) {
     assert.match(styles, rule);
   }
 });
@@ -2464,10 +2482,9 @@ test("keeps the record screens and the photo library usable on a phone and a tab
     readFile(new URL("../app/media-library-workspace.tsx", import.meta.url), "utf8"),
   ]);
 
-  // In one column the sections are as wide as the screen. Without this they keep the
-  // align-items: start of the two-column rule and every box is as wide as its own text.
-  const stacked = styles.match(/\.sectioned-record-columns \{ align-items: stretch; display: flex; flex-direction: column; \}/g);
-  assert.ok((stacked?.length ?? 0) >= 2, "both the narrow container and the narrow window stack into full-width sections");
+  // The sections stand under each other at every width, each as wide as the form.
+  assert.match(styles, /\.record-form-sections \{[^}]*display: grid;/);
+  assert.doesNotMatch(styles, /\.record-form-sections \{[^}]*grid-template-columns: repeat/);
   // Client mockups v6, 25-11-2026: short fields stand two to a row on a wide form (this replaces the
   // one-column rule of 20-11-2026) and fall back to one per row once the form container is under 760 px.
   assert.match(styles, /@container \(max-width: 760px\) \{ \.form-grid-2 \{ grid-template-columns: minmax\(0, 1fr\); \} \}/);
@@ -2486,7 +2503,7 @@ test("keeps the record screens and the photo library usable on a phone and a tab
   // The photo in the library opens when it is tapped, like a photo everywhere else, and
   // the icons beside it are big enough for a thumb.
   assert.match(media, /className="media-card-open"/);
-  assert.match(media, /onClick=\{\(\) => void openProjectFile\(client, file\.id, file\.original_name\)\}/);
+  assert.match(media, /onClick=\{\(\) => transfer\(openProjectFile\(client, file\.id, file\.original_name\)\)\}/);
   assert.match(styles, /\.media-card-open \{/);
   assert.match(styles, /\.media-file-actions button \{[^}]*min-height: 42px; min-width: 42px;/);
 });
@@ -2990,6 +3007,9 @@ test("a named photo slot files its picture under the box it was taken in", async
   // One component for every photo the client's forms ask for by name, so all of them get
   // the same detail screen, the same marking pad and the same words.
   assert.match(evidence, /export function NamedPhotoSlot/);
+  // The approved layout: one button in a photo slot, and no "Start over" in the Photos form.
+  assert.doesNotMatch(evidence, /Choose from gallery/);
+  assert.doesNotMatch(await readFile(new URL("../app/photo-record-form.tsx", import.meta.url), "utf8"), /Start over/);
   assert.match(evidence, /<PhotoDetailSheet/);
   assert.match(css, /\.named-photo-slot-capture/);
 
@@ -3193,7 +3213,7 @@ test("gives every record form the width of the desktop it is opened on", async (
   // V5-06: the classification is sent with the start, which the server checks and stores in one transaction.
   assert.match(workspace, /await startInspection\(client, \{[^}]*title: resolvedTitle, spec \}\)/);
   assert.match(workspace, /checklistFailCount \? "Re-inspection Required" : answeredChecklistItems === activeTemplate\.items\.length \? "Accepted" : ""/);
-  assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*if \(!\["passed", "cancelled"\]/);
+  assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*(?:\/\/[^\n]*\n\s*)?if \(inspectionOpen\(activeInspection\)\) \{\s*await finishInspection\(/);
 
   // And the width is used rather than only granted: two columns of sections once the form
   // itself is wide enough, measured on the form and not on the window.
@@ -3316,7 +3336,6 @@ test("lets a supervisor switch project from anywhere without carrying data acros
   // module below is remounted on the project it belongs to.
   assert.match(normalizedApp, /const resetProjectScopedState = useCallback\(/);
   for (const cleared of [
-    /setEntries\(\[\]\)/,
     /setAttendance\(\[\]\)/,
     /setProjectStartAnswers\(null\)/,
     /setDailyCloseoutAnswers\(null\)/,
@@ -3412,8 +3431,8 @@ test("closes the gaps that an odd tile count and a long file name tear in the mo
   // A camera file name is one unbreakable word, so the caption needs to be allowed to
   // shrink before the shortening rule above it can do anything.
   assert.match(css, /\.overview-evidence-grid > button > span \{ min-width: 0; \}/);
-  assert.match(css, /\.daily-work-tabs button span \{ display: grid; gap: 1px; min-width: 0; \}/);
-  assert.match(css, /\.daily-work-tabs button > svg \{ flex-shrink: 0; margin-top: 1px; \}/);
+  // The daily work views are the shared segmented tabs now: a long name breaks instead of pushing the row wider.
+  assert.match(css, /\.section-nav--segmented > button \.section-nav__label \{ overflow-wrap: anywhere; \}/);
 
   // A grid needs more than min-width to let go: its implicit column is sized to the widest
   // line in it, which is how one long project name widened the whole switcher dialog.
@@ -3616,9 +3635,10 @@ test("the overview's photo panel opens the photo library, not the workspace home
   // Pressing a picture used to land on the workspace home screen, which the reader then
   // had to navigate out of again to reach the photos they had just pointed at.
   assert.match(dashboard, /onClick=\{\(\) => openRecord\("files", photo\.fileId\)\}/);
-  // The header, the empty slots, the picture tile and a photo line in recent activity all
-  // lead to the same library; only the thumbnail knows which picture to open on.
-  assert.equal((dashboard.match(/openRecord\("files", ""\)/g) ?? []).length, 4);
+  // The header, the empty slots and the picture tile lead to the same library; the thumbnail
+  // and a line in recent activity open on the record they show.
+  assert.equal((dashboard.match(/openRecord\("files", ""\)/g) ?? []).length, 3);
+  assert.match(dashboard, /onClick=\{\(\) => openRecord\(entry\.tab, entry\.recordId\)\} key=\{entry\.id\}/);
 
   // The panel that holds the pictures must not route to the workspace at all any more.
   const panel = dashboard.slice(dashboard.indexOf("overview-evidence-panel"), dashboard.indexOf("overview-site-panel"));
@@ -3678,7 +3698,8 @@ test("QA M6/L3/L4: save buttons say what they wait for; pin removal is confirmed
 
 test("QA L18: a refused work-day start says why next to the button and scrolls to the reason", async () => {
   const app = await readFile(new URL("../app/codeco-supervision-app.tsx", import.meta.url), "utf8");
-  assert.match(app, /handleSubmit\(save, \(\) => \{/);
+  assert.match(app, /className="project-start-form" onSubmit=\{handleSubmit\(submit, \(\) => \{/);
+  assert.match(app, /\.project-start-form \.field-error"\)\?\.scrollIntoView/);
   assert.match(app, /Nog niet compleet/);
 });
 
@@ -3732,4 +3753,12 @@ test("QA L9/L26: the technical instruction answers follow the language; the poli
   assert.doesNotMatch(workspace, /<option value="possible">Possible<\/option>/);
   const policy = await readFile(new URL("../../../docs/product/taalbeleid.md", import.meta.url), "utf8");
   assert.match(policy, /Workforce, Issues, Punchlist, Project Docs/);
+});
+
+test("a date reads day, month, year on every English screen", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const i18n = await readFile(new URL("../lib/i18n.tsx", import.meta.url), "utf8");
+  // 03/04 means the third of April in Suriname; the American order would say March.
+  assert.doesNotMatch(i18n, /en-US/);
+  assert.match(i18n, /language === "en" \? "en-GB" : "nl-NL"/);
 });

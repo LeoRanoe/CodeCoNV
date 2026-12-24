@@ -42,8 +42,8 @@
   align-items: center;
   background: var(--paper);
   border: 0;
-  border-block-end: 1px solid var(--border);
-  border-inline-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   border-radius: initial;
   box-shadow: none;
   color: var(--text);
@@ -106,7 +106,7 @@
 .workspace-support-strip {
   background: transparent;
   border: 0;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--line);
   border-radius: initial;
   gap: var(--space-2);
   padding: var(--space-3) 0 0;
@@ -142,7 +142,7 @@
 .workspace-launcher-empty {
   background: transparent;
   border: 0;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--line);
   border-radius: initial;
   display: flex;
   justify-content: space-between;

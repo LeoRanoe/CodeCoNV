@@ -11,13 +11,19 @@ import {
   suggestNextRevision,
 } from "../lib/documents/document-register.mjs";
 import {
+  awaitsCodeco,
+  awaitsParty,
   clientSections,
   contractorSections,
   eventsByRound,
+  expectedStepFor,
   isOverdueShare,
+  label,
+  payloadLabels,
   portalModeFor,
   portalStepsFor,
   reviewStepsFor,
+  visiblePayload,
 } from "../lib/portal/portal-model.mjs";
 
 const now = new Date("2026-11-20T15:00:00Z");
@@ -116,6 +122,39 @@ test("overdue counts only items still waiting on the organisation", () => {
   assert.equal(isOverdueShare(share({ due_at: "2026-11-19T00:00:00Z", status: "closed" }), now), false);
 });
 
+test("a signature or a receipt is the whole answer when that is all that was asked", () => {
+  for (const requested_action of ["sign", "acknowledge", "information"]) {
+    const answered = share({ requested_action, status: "acknowledged", due_at: "2026-11-19T00:00:00Z" });
+    assert.equal(isOverdueShare(answered, now), false);
+    assert.equal(awaitsParty(answered), false);
+    assert.equal(awaitsCodeco(answered), true);
+  }
+  // A proposal still has to come after the receipt.
+  const proposal = share({ status: "acknowledged", due_at: "2026-11-19T00:00:00Z" });
+  assert.equal(isOverdueShare(proposal, now), true);
+  assert.equal(awaitsParty(proposal), true);
+  assert.equal(awaitsCodeco(proposal), false);
+});
+
+test("a returned signature or receipt can be given again", () => {
+  assert.deepEqual(portalStepsFor(share({ requested_action: "sign", status: "returned" }), { respond: true }), ["sign", "comment"]);
+  assert.deepEqual(portalStepsFor(share({ requested_action: "acknowledge", status: "returned" }), { respond: true }), ["acknowledge", "comment"]);
+});
+
+test("the step CODECO asked for is marked only while it can be taken", () => {
+  const evidence = share({ requested_action: "submit_evidence" });
+  assert.equal(expectedStepFor(evidence, portalStepsFor(evidence, { respond: true })), "submit_evidence");
+  const proposal = share({ requested_action: "propose" });
+  assert.equal(expectedStepFor(proposal, portalStepsFor(proposal, { respond: true })), "respond");
+  assert.equal(expectedStepFor(share({ requested_action: "implement" }), ["comment"]), "");
+});
+
+test("the portal history shows what was filled in, not the system's own keys", () => {
+  assert.deepEqual(visiblePayload({ signed: true, signoff_event_id: "x", due_at: null, position: "Foreman", cause: "" }), [["position", "Foreman"]]);
+  assert.deepEqual(visiblePayload(null), []);
+  assert.equal(label(payloadLabels, "corrective_action", "nl"), "Corrigerende maatregel");
+});
+
 test("the contractor dashboard and the client sections read the same shares", () => {
   const shares = [
     share({ id: "a", status: "returned", due_at: "2026-11-19T00:00:00Z" }),
@@ -170,4 +209,10 @@ test("an export carries the saved discipline, project-specific or older free tex
   const at = table.headers.indexOf("Discipline");
   assert.deepEqual(table.rows.map((row) => row[at]), ["Marine Works", "grondwerk (oud)"]);
   assert.match(registerCsv(rows), /Marine Works/);
+});
+
+test("every standard discipline of the document register has a Dutch name", async () => {
+  const { documentDisciplineDefaults } = await import("../lib/forms/spec-forms.ts");
+  const { hasSpecLabelNl } = await import("../lib/forms/spec-labels-nl.ts");
+  assert.deepEqual(documentDisciplineDefaults.filter((name) => name !== "HVAC" && !hasSpecLabelNl(name)), []);
 });

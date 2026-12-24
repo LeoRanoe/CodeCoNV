@@ -6,19 +6,19 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { FormLogs } from "@/app/form-logs";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
-import { formIcons } from "@/app/forms/form-icons";
+import { ModuleIcon } from "@/app/forms/module-icon";
 import { SectionNav } from "@/app/section-nav";
-import { workspaceFolders } from "@/lib/records/workspace-folders";
+import { tileName, workspaceFolders } from "@/lib/records/workspace-folders";
 import { useLanguage } from "@/lib/i18n";
 import { buildRecordDirectory, filterRecordDirectory, recordKindTabs } from "@/lib/records/record-directory.mjs";
-import { statusText, typeText } from "@/lib/status-labels";
+import { signoffStatusText, statusText, stepText, typeText } from "@/lib/status-labels";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 
 type DirectoryEntry = { id: string; kind: string; tab: string; code: string; title: string; subtitle: string; date?: string; status?: string; buildingIds?: string[]; subtype?: string; partyId?: string | null; responsible?: string; facets?: { discipline?: string } | null };
 /** One row of public.search_project_archive (F04/F11). */
 type ArchiveRow = { kind: string; form_type: string; record_id: string; code: string; title: string; status: string; at: string | null; building_ids: string[] | null; total_count: number };
-type HistoryRow = { id: string; at: string; source: string; code: string; action: string; actor: string; detail: string };
+type HistoryRow = { id: string; at: string; source: string; code: string; action: string; actor: string; change?: Array<string | null>; detail: string };
 
 const formKinds = ["ncr", "finding", "inspection", "hse", "register", "workforce", "report", "daily_work", "delay"];
 const pageSize = 100;
@@ -39,26 +39,29 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
     pageAll((from: number, to: number) => client.from("verifications").select("id,record_code,result,comment,verified_by,verified_at").eq("project_id", projectId).order("verified_at", { ascending: false }).order("id").range(from, to), depth),
     client.rpc("list_project_people", { p_project_id: projectId }),
   ]);
+  // A source that could not be read is an error, never an empty history.
+  const failed = [signoff, portal, documents, verifications].find((result) => result.error);
+  if (failed) throw failed.error;
   const names = new Map(((people.data ?? []) as Array<{ user_id: string; display_name: string }>).map((person) => [person.user_id, person.display_name]));
   const one = <T,>(value: T | T[] | null | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
   const rows: HistoryRow[] = [
     ...((signoff.data ?? []) as Array<Record<string, string | null>>).map((row) => ({
       // F04: the sign-off names the record by its number, not by its kind.
       id: `s:${row.id}`, at: String(row.created_at), source: "signoff", code: codes.get(String(row.record_id)) || String(row.record_kind ?? ""), action: String(row.action ?? ""),
-      actor: [row.actor_name, row.actor_role].filter(Boolean).join(" · "), detail: [row.previous_status && row.new_status ? `${row.previous_status} → ${row.new_status}` : "", row.comments ?? ""].filter(Boolean).join(" · "),
+      actor: [row.actor_name, row.actor_role].filter(Boolean).join(" · "), change: row.previous_status && row.new_status ? [row.previous_status, row.new_status] : undefined, detail: row.comments ?? "",
     })),
     ...((portal.data ?? []) as Array<Record<string, unknown>>).map((row) => {
       const share = one(row.portal_shares as { record_code: string | null; title: string } | Array<{ record_code: string | null; title: string }>);
       return {
         id: `p:${row.id}`, at: String(row.created_at), source: "portal", code: share?.record_code ?? share?.title ?? "", action: String(row.action),
-        actor: [row.actor_name, row.actor_side].filter(Boolean).join(" · "), detail: [row.previous_status && row.resulting_status && row.previous_status !== row.resulting_status ? `${row.previous_status} → ${row.resulting_status}` : "", row.comment ?? ""].filter(Boolean).join(" · "),
+        actor: [row.actor_name, row.actor_side].filter(Boolean).join(" · "), change: row.previous_status && row.resulting_status && row.previous_status !== row.resulting_status ? [String(row.previous_status), String(row.resulting_status)] : undefined, detail: String(row.comment ?? ""),
       };
     }),
     ...((documents.data ?? []) as Array<Record<string, unknown>>).map((row) => {
       const document = one(row.project_documents as { document_number: string | null; title: string } | Array<{ document_number: string | null; title: string }>);
       return {
         id: `d:${row.id}`, at: String(row.created_at), source: "document", code: document?.document_number ?? document?.title ?? "", action: String(row.action),
-        actor: names.get(String(row.actor_user_id)) ?? "", detail: [row.from_status || row.to_status ? `${row.from_status ?? ""} → ${row.to_status ?? ""}` : "", row.comment ?? ""].filter(Boolean).join(" · "),
+        actor: names.get(String(row.actor_user_id)) ?? "", change: row.from_status || row.to_status ? [row.from_status, row.to_status] as Array<string | null> : undefined, detail: String(row.comment ?? ""),
       };
     }),
     ...((verifications.data ?? []) as Array<Record<string, string | null>>).map((row) => ({
@@ -189,7 +192,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
   const codes = useMemo(() => new Map(directory.filter((entry) => entry.code).map((entry) => [entry.id, entry.code])), [directory]);
   const statuses = [...new Set(directory.map((entry) => entry.status).filter(Boolean))].sort() as string[];
   const historyQuery = useQuery({ queryKey: ["record-history", projectId, historyDepth], queryFn: () => loadHistory(client, projectId, historyDepth, codes), enabled: section === "history" });
-  const history = (historyQuery.data?.rows ?? []).filter((row) => (!historySource || row.source === historySource) && (!query.trim() || `${row.code} ${row.detail} ${row.actor}`.toLowerCase().includes(query.trim().toLowerCase())));
+  const history = (historyQuery.data?.rows ?? []).map((row) => ({ ...row, detail: [row.change?.map((status) => signoffStatusText(status, text)).join(" → "), row.detail].filter(Boolean).join(" · ") })).filter((row) => (!historySource || row.source === historySource) && (!query.trim() || `${row.code} ${row.detail} ${row.actor}`.toLowerCase().includes(query.trim().toLowerCase())));
   const kindLabel = (value: string): string => value.startsWith("register:") ? typeText(value.slice(9), text)
     : value === "hse:incident" ? text("HSE incident", "HSE-incident") : value === "hse:observation" ? text("HSE observation", "HSE-observatie") : ({ workforce: text("Workforce", "Workforce"), ncr: "NCR", finding: text("Issue", "Issue"), inspection: text("Inspection", "Inspectie"), hse: "HSE", register: text("Register form", "Registerformulier"), report: text("Day report", "Dagrapport"), daily_work: text("Works / day log", "Werk / daglog"), delay: text("Delay", "Vertraging") } as Record<string, string>)[value] ?? value;
   const sourceLabel = (value: string) => ({ signoff: text("Sign-off", "Ondertekening"), portal: text("Portal", "Portaal"), document: text("Document", "Document"), verification: text("Verification", "Verificatie") } as Record<string, string>)[value] ?? value;
@@ -209,12 +212,14 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
             </select>
           </label>
         </div>
-        {historyQuery.isLoading ? <p className="portal-loading">{text("Loading…", "Laden…")}</p> : history.length ? (
+        {historyQuery.isLoading ? <p className="portal-loading">{text("Loading…", "Laden…")}</p> : historyQuery.isError ? (
+          <p className="field-error" role="alert">{text("History could not be loaded.", "De historie kon niet worden geladen.")}</p>
+        ) : history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Kind", "Soort")}</th><th>{text("Record", "Record")}</th><th>{text("Step", "Stap")}</th><th>{text("By", "Door")}</th><th>{text("Detail", "Detail")}</th></tr></thead>
+              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Kind", "Soort")}</th><th>{text("Record", "Registratie")}</th><th>{text("Step", "Stap")}</th><th>{text("By", "Door")}</th><th>{text("Detail", "Detail")}</th></tr></thead>
               <tbody>{history.map((row) => (
-                <tr key={row.id}><td>{new Date(row.at).toLocaleString(locale, { timeZone: "America/Paramaribo" })}</td><td>{sourceLabel(row.source)}</td><td>{row.code}</td><td>{row.action.replaceAll("_", " ")}</td><td>{row.actor}</td><td>{row.detail}</td></tr>
+                <tr key={row.id}><td>{new Date(row.at).toLocaleString(locale, { timeZone: "America/Paramaribo" })}</td><td>{sourceLabel(row.source)}</td><td>{row.code}</td><td>{stepText(row.action, text)}</td><td>{row.actor}</td><td>{row.detail}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -229,14 +234,13 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
       <section className="ui-panel records-folders">
         <div className="workspace-launcher-grid client-workspace-grid" role="list" aria-label={text("Folders", "Mappen")}>
           {workspaceFolders.map((item) => {
-            const Icon = formIcons[item.icon];
-            const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : undefined;
+            const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
             return (
               <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" data-records-folder={item.id} key={item.id}
                 onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); } else setSection("photos"); }}>
-                <span className="workspace-launcher-icon"><Icon size={23} /></span>
-                {typeof count === "number" ? <span className="workspace-launcher-count" aria-hidden="true">{count}</span> : null}
-                <strong>{text(item.en, item.nl)}</strong>
+                <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
+                <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span>
+                <strong>{tileName(text(item.en, item.nl))}</strong>
                 <ArrowRight className="workspace-launcher-arrow" size={15} />
               </button>
             );
@@ -309,7 +313,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
         { id: "photos", label: text("Photo library", "Fotobibliotheek") },
         { id: "attachments", label: text("Attachments", "Bijlagen") },
         { id: "formlogs", label: text("Form Logs", "Logboeken") },
-        { id: "history", label: text("Record history", "Recordhistorie") },
+        { id: "history", label: text("Record history", "Registratiehistorie") },
       ].map((item) => ({ ...item, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
       <div className="portal-section">{body}</div>
     </section>

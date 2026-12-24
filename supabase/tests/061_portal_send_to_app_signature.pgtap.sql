@@ -7,7 +7,7 @@ set local client_min_messages = notice;
 
 -- V5 · "Send to app" (Word v2.0 §7.3 and §14; mockups 05-15): a representative who is not on site signs the record in
 -- their own portal. The signature is an acknowledgement in the record's sign-off log; it never changes the record.
-select plan(11);
+select plan(17);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000061a1', 'authenticated', 'authenticated', 'admin61@example.test', now(), now()),
@@ -99,6 +99,36 @@ select ok((select entry.details = before_sign.details and entry.status = before_
   where entry.id = (select id from made where label = 'agreement')), 'the record itself is not changed by the signature');
 select is((select count(*) from public.portal_events where share_id = (select id from made where label = 'sign') and action = 'acknowledge' and payload ->> 'signed' = 'true'), 1::bigint,
   'the portal history shows the signature');
+
+-- Returned or reopened, the item is signed or acknowledged again in its new round.
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000061c1","role":"authenticated"}';
+set local role authenticated;
+select public.respond_in_portal((select id from made where label = 'ack'), 'acknowledge', null, '{}'::jsonb, '{}');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000061b1","role":"authenticated"}';
+select public.review_portal_share((select id from made where label = 'sign'), 'return', 'Sign with your full name', '{}');
+select public.review_portal_share((select id from made where label = 'ack'), 'return', 'Read the second page too', '{}');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000061c1","role":"authenticated"}';
+select lives_ok($$select public.sign_in_portal((select id from made where label = 'sign'), 'data:image/png;base64,' || repeat('B', 60))$$,
+  'a returned item is signed again');
+select is((select status || ' ' || round from public.portal_shares where id = (select id from made where label = 'sign')), 'acknowledged 2',
+  'the second signature stands in round 2');
+select throws_ok($$select public.sign_in_portal((select id from made where label = 'sign'), 'data:image/png;base64,' || repeat('B', 60))$$,
+  '55000', 'This item is already signed', 'round 2 is signed once');
+select is(public.respond_in_portal((select id from made where label = 'ack'), 'acknowledge', null, '{}'::jsonb, '{}'), 'acknowledged',
+  'a returned item that asks for a receipt is acknowledged again');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000061b1","role":"authenticated"}';
+select public.review_portal_share((select id from made where label = 'sign'), 'reopen', 'New text', '{}');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000061c1","role":"authenticated"}';
+select lives_ok($$select public.sign_in_portal((select id from made where label = 'sign'), 'data:image/png;base64,' || repeat('C', 60))$$,
+  'a reopened item is signed again');
+reset role;
+set local request.jwt.claims = '{}';
+
+-- Signed is the whole answer: no overdue reminder, not even past the due date.
+update public.portal_shares set due_at = now() - interval '1 day' where id = (select id from made where label = 'sign');
+select app_private.refresh_portal_notifications((select project_id from ids));
+select is((select count(*) from public.notifications where source_type = 'portal_share' and notification_type = 'action_overdue'
+  and source_id = (select id from made where label = 'sign')), 0::bigint, 'a signed item is not overdue');
 
 select * from finish();
 rollback;

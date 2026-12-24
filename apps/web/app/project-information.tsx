@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /**
  * Management → Project information (Word 13): the project's name and code, client, site address,
@@ -84,7 +85,7 @@ export function ProjectInformationPanel({ client, projectId, canEdit }: { client
       setEdit(null);
       setMessage({ kind: "ok", text: text("Project information saved.", "Projectgegevens opgeslagen.") });
     } catch (caught) {
-      setMessage({ kind: "error", text: caught instanceof Error ? caught.message : String((caught as { message?: string })?.message ?? caught) });
+      setMessage({ kind: "error", text: userFacingError(caught, text) });
     } finally { setBusy(false); }
   };
 

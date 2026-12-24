@@ -5,7 +5,6 @@
 }
 
 .project-selection-grid.single-project .selection-card-top,
-.project-selection-grid.single-project .selection-progress,
 .project-selection-grid.single-project .selection-action {
   grid-column: 1 / -1;
 }
@@ -614,8 +613,7 @@
 }
 
 .quick-add-side:hover,
-.ui-button--primary:hover,
-.fab:hover {
+.ui-button--primary:hover {
   background: var(--signal-dark);
 }
 

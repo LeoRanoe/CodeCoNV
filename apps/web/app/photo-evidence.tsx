@@ -398,7 +398,7 @@ export function NamedPhotoSlot({
           <Camera size={21} />
           <span>
             <strong>{text("Tap to capture photo", "Tik om een foto te maken")}</strong>
-            <small>{hint ?? text("or choose from gallery", "of kies uit de galerij")}</small>
+            {hint ? <small>{hint}</small> : null}
           </span>
           <input
             type="file"
@@ -611,6 +611,7 @@ export function PhotoDetailSheet({
         {allowMarkup && marking ? (
           <PhotoMarkupPad
             file={photo.file}
+            markedBefore={photo.markerCount}
             context={markupContext}
             close={() => setMarking(false)}
             save={({ file, report, summary, markerCount }) => {

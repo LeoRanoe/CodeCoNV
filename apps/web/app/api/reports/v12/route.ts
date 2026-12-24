@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { authenticateStorageRequest, storageErrorResponse, storageJson } from "@/lib/storage/server";
 import { storedFileReader } from "@/lib/reports/v12/files.mjs";
-import { buildServerReport, renderServerDataPackage, renderServerReport, reportKey } from "@/lib/reports/v12/server.mjs";
+import { buildServerReport, renderServerDataPackage, renderServerReport, renderServerWord, reportKey } from "@/lib/reports/v12/server.mjs";
 import { ConverterUnavailableError } from "@/lib/reports/v12/convert.mjs";
 import { reportDataJson, workbook } from "@/lib/reports/v12/data-package.mjs";
 import { reportTypeById } from "@/lib/reports/v12/report-types.mjs";
@@ -52,6 +52,7 @@ const requestSchema = z.object({
   .refine((value) => !value.background || value.idempotencyKey, { message: "A background job needs an idempotency key" });
 type Body = z.infer<typeof requestSchema>;
 
+const wordMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const fileResponse = (bytes: Uint8Array, name: string, type: string, inline = false) => new Response(Buffer.from(bytes), {
   headers: {
@@ -96,7 +97,17 @@ async function produce(userClient: SupabaseClient, body: Body, origin: string, u
     await log("zip", pack.fileName, pack.bytes);
     return { kind: "file", bytes: pack.bytes, name: pack.fileName, mime: "application/zip", warning: pack.tooLarge ? "The data package is larger than 25 MB; choose fewer photos or the option without photos." : "" };
   }
-  const rendered = await renderServerReport(built, { readFileBytes });
+  let rendered;
+  try {
+    rendered = await renderServerReport(built, { readFileBytes });
+  } catch (error) {
+    // The converter only makes the PDF; the Word file does not wait for it.
+    if (body.output !== "docx" || !(error instanceof ConverterUnavailableError)) throw error;
+    const bytes = await renderServerWord(built, { readFileBytes });
+    const name = model.meta.fileName("docx");
+    await log("docx", name, bytes);
+    return { kind: "file", bytes, name, mime: wordMime };
+  }
   const limit = (model.type.targetMb ?? 25) * 1024 * 1024;
   const warning = rendered.pdf.byteLength > limit || rendered.docx.byteLength > limit ? `The report is larger than ${model.type.targetMb} MB; choose thumbnails or fewer photos.` : "";
   if (body.output === "issue") {
@@ -119,7 +130,7 @@ async function produce(userClient: SupabaseClient, body: Body, origin: string, u
   const bytes = asWord ? rendered.docx : rendered.pdf;
   const name = model.meta.fileName(asWord ? "docx" : "pdf");
   await log(body.output === "preview" ? "preview" : asWord ? "docx" : "pdf", name, bytes);
-  return { kind: "file", bytes, name, mime: asWord ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf", inline: body.output === "preview", warning, ms: rendered.ms };
+  return { kind: "file", bytes, name, mime: asWord ? wordMime : "application/pdf", inline: body.output === "preview", warning, ms: rendered.ms };
 }
 
 const failureText = (error: unknown) => (error instanceof ConverterUnavailableError ? "The PDF service is not available right now; try again in a moment." : error instanceof Error ? error.message : String((error as { message?: unknown } | null)?.message ?? error));

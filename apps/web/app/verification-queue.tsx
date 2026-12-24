@@ -1,21 +1,24 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Camera, CheckCircle2, CircleDashed, ClipboardCheck, FileText, History, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, CheckCircle2, CircleDashed, ClipboardCheck, Download, FileText, History, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
 
 const resultIcons = { pass: <CheckCircle2 size={15} />, partial: <CircleDashed size={15} />, further_action: <AlertTriangle size={15} />, fail: <XCircle size={15} /> };
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { LoadError } from "@/app/load-error";
 import { SectionNav } from "@/app/section-nav";
 import { useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { locateCoordinates } from "@/lib/browser/geolocation";
-import { loadProjectFileObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
+import { libraryDayKey } from "@/lib/media/photo-library.mjs";
+import { downloadProjectFile, loadProjectFileObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
 import { loadPortalSnapshot, loadRecordFiles } from "@/lib/portal/portal-data";
 import { buildVerificationQueue, verificationResultLabels } from "@/lib/verification/verification-model.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 import { statusText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type QueueItem = {
   key: string;
@@ -146,7 +149,7 @@ export function VerificationWorkspace({
   const needle = search.trim().toLowerCase();
   const filter = (items: QueueItem[]) => items.filter((item) => !needle || `${item.code} ${item.title} ${placeOf(item)} ${buildingName(item.buildingId)} ${partyName(item.partyId)}`.toLowerCase().includes(needle));
   const history = (historyQuery.data?.verifications ?? []).filter((row) => !needle || `${row.record_code ?? ""} ${row.comment ?? ""}`.toLowerCase().includes(needle));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = libraryDayKey(new Date());
 
   const sections = [
     { id: "dashboard", label: text("Verification dashboard", "Verificatiedashboard"), count: queue.all.length },
@@ -173,8 +176,8 @@ export function VerificationWorkspace({
               <span className="ui-list-row__meta">{[statusText(item.status, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="portal-row-side">
-              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Record openen")}</button> : null}
-              {canVerify(item) ? <button className="ui-button ui-button--primary ui-button--sm" type="button" onClick={() => setOpenKey(item.key)}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
+              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Registratie openen")}</button> : null}
+              {canVerify(item) ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setOpenKey(item.key)}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
             </span>
           </div>
         ))}
@@ -188,6 +191,7 @@ export function VerificationWorkspace({
   else if (section === "history" ? historyQuery.isLoading : portalQuery.isLoading || (section === "dashboard" && historyQuery.isLoading)) {
     body = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading verification…", "Verificatie laden…")}</p>;
   }
+  else if (section === "history" && historyQuery.isError) body = <LoadError message={text("The verification history could not be loaded.", "De verificatiehistorie kon niet worden geladen.")} retry={() => void historyQuery.refetch()} />;
   else if (section === "history") {
     body = (
       <section className="ui-panel">
@@ -195,7 +199,7 @@ export function VerificationWorkspace({
         {history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Record", "Record")}</th><th>{text("Result", "Resultaat")}</th><th>{text("Verifier", "Verificateur")}</th><th>{text("Location", "Locatie")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
+              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Record", "Registratie")}</th><th>{text("Result", "Resultaat")}</th><th>{text("Verifier", "Verificateur")}</th><th>{text("Location", "Locatie")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
               <tbody>
                 {history.map((row) => (
                   <tr key={row.id}>
@@ -215,7 +219,7 @@ export function VerificationWorkspace({
     );
   } else if (section === "dashboard") {
     const done = historyQuery.data?.verifications ?? [];
-    const todayDone = done.filter((row) => row.verified_at.slice(0, 10) === today);
+    const todayDone = done.filter((row) => libraryDayKey(row.verified_at) === today);
     body = (
       <>
         <div className="rapid-entries">
@@ -234,8 +238,8 @@ export function VerificationWorkspace({
         <div className="portal-stats" role="list">
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.all.length}</span><span className="ui-stat__label">{text("Waiting for verification", "Wacht op verificatie")}</span></div>
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></div>
-          <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></div>
-          <div className={`ui-stat portal-stat${done.filter((row) => row.result !== "pass").length ? " portal-stat--amber" : ""}`} role="listitem"><span className="ui-stat__value">{done.filter((row) => row.result !== "pass").length}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></div>
+          <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></div>
+          <div className={`ui-stat portal-stat${done.filter((row) => row.result !== "pass").length ? " portal-stat--amber" : ""}`} role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : done.filter((row) => row.result !== "pass").length}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></div>
         </div>
         <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>{list(queue.all.slice(0, 10), text("Nothing is waiting for verification.", "Er wacht niets op verificatie."))}</section>
       </>
@@ -253,6 +257,7 @@ export function VerificationWorkspace({
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
       <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
+      {portalQuery.isError && !["specs", "compliance", "history"].includes(section) ? <LoadError message={text("Contractor evidence could not be loaded. This list is not complete.", "Het bewijs van de aannemer kon niet worden geladen. Deze lijst is niet volledig.")} retry={() => void portalQuery.refetch()} /> : null}
       <div className="portal-section">{body}</div>
       {openItem ? <VerifyDialog client={client} projectId={projectId} item={openItem} buildingName={placeOf(openItem)} defaultBuildingId={openItem.buildingId ?? buildings[0]?.id ?? ""} parties={parties} close={() => setOpenKey(null)} /> : null}
     </section>
@@ -260,16 +265,19 @@ export function VerificationWorkspace({
 }
 
 function EvidenceImage({ client, fileId, name }: { client: SupabaseClient; fileId: string; name: string }) {
+  const { text } = useLanguage();
   const [source, setSource] = useState("");
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     let url = "";
     void loadProjectFileObjectUrl(client, fileId).then((value) => {
       url = value;
       if (active) setSource(value); else URL.revokeObjectURL(value);
-    }).catch(() => undefined);
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
   }, [client, fileId]);
+  if (failed) return <span className="field-warning">{text("This photo could not be loaded.", "Deze foto kon niet worden geladen.")}</span>;
   // A private object URL cannot pass through the Next image optimizer.
   // eslint-disable-next-line @next/next/no-img-element
   return source ? <img className="verify-evidence-image" src={source} alt={name} /> : null;
@@ -301,14 +309,14 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
       // What the contractor sent through the portal (note and files), also for a record whose portal item moved it here.
       const snapshot = await loadPortalSnapshot(client, projectId, isShare
         ? { recordType: item.sourceRecordType, recordId: item.sourceRecordId }
-        : { recordType: item.recordType, recordId: item.recordId }).catch(() => null);
-      const shareIds = new Set(isShare ? [item.recordId] : snapshot?.shares.map((share) => share.id) ?? []);
-      const portalFiles = (snapshot?.shareFiles ?? []).filter((row) => shareIds.has(row.share_id) && row.source === "response")
-        .map((row) => snapshot?.files.get(row.file_id)).filter(Boolean) as EvidenceFile[];
-      const last = (snapshot?.events ?? []).filter((event) => shareIds.has(event.share_id) && event.actor_side === "contractor" && event.comment).at(-1);
+        : { recordType: item.recordType, recordId: item.recordId });
+      const shareIds = new Set(isShare ? [item.recordId] : snapshot.shares.map((share) => share.id));
+      const portalFiles = snapshot.shareFiles.filter((row) => shareIds.has(row.share_id) && row.source === "response")
+        .map((row) => snapshot.files.get(row.file_id)).filter(Boolean) as EvidenceFile[];
+      const last = snapshot.events.filter((event) => shareIds.has(event.share_id) && event.actor_side === "contractor" && event.comment).at(-1);
       const recordFiles = isShare ? [] : await loadRecordFiles(client, projectId, item.recordType, item.recordId) as EvidenceFile[];
       const files = [...new Map([...recordFiles, ...portalFiles].map((file) => [file.id, file])).values()];
-      const summary = isShare ? snapshot?.shares.find((share) => share.id === item.recordId)?.visible_summary ?? "" : "";
+      const summary = isShare ? snapshot.shares.find((share) => share.id === item.recordId)?.visible_summary ?? "" : "";
       return { files, note: last?.comment ?? summary, fromContractor: Boolean(last) };
     },
   });
@@ -319,8 +327,8 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
     try {
       const controller = new AbortController();
       setCoordinates(await locateCoordinates(controller.signal));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+    } catch {
+      setError(text("Your location could not be read. Type the place in the field next to it.", "Je locatie kon niet worden bepaald. Typ de plaats in het veld ernaast."));
     }
   };
   const addPhotos = async (files: FileList | null) => {
@@ -331,7 +339,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
         const uploaded = await uploadProjectFile(client, { projectId, buildingId: defaultBuildingId, category: "evidence", file, onProgress: setProgress });
         setPhotos((current) => [...current, { id: uploaded.fileId, name: file.name }]);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : String(caught));
+        setError(`${file.name}: ${userFacingError(caught, text)}`);
       } finally {
         setProgress(null);
       }
@@ -339,6 +347,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
   };
   const save = async () => {
     if (!result) { setError(text("Choose the result.", "Kies het resultaat.")); return; }
+    if (result === "pass" && !evidence.isSuccess) { setError(text("The evidence has not been loaded yet. Look at it before you give a pass.", "Het bewijs is nog niet geladen. Bekijk het voordat je goedkeurt.")); return; }
     if (result !== "pass" && comment.trim().length < 3) { setError(text("Describe what is not in order.", "Beschrijf wat niet in orde is.")); return; }
     setBusy(true); setError("");
     try {
@@ -359,7 +368,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
       ]);
       close();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String((caught as { message?: string })?.message ?? caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -377,14 +386,19 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
           {buildingName ? <div><dt>{text("Location", "Locatie")}</dt><dd>{buildingName}</dd></div> : null}
         </dl>
         {evidence.data?.note ? <p className="portal-summary">{evidence.data.fromContractor ? <strong>{text("Contractor: ", "Aannemer: ")}</strong> : null}{evidence.data.note}</p> : null}
-        {evidence.data?.files.length ? (
-          <section className="portal-detail-section"><h3>{text("Evidence", "Bewijs")}</h3>
-            <ul className="portal-files">{evidence.data.files.map((file) => <li key={file.id}>
-              {file.mime_type?.startsWith("image/") ? <EvidenceImage client={client} fileId={file.id} name={file.original_name} /> : null}
-              <span><Camera size={14} /> {file.original_name}</span>
-            </li>)}</ul>
-          </section>
-        ) : null}
+        <section className="portal-detail-section"><h3>{text("Evidence", "Bewijs")}</h3>
+          {evidence.data?.files.length ? (
+            <ul className="portal-files">{evidence.data.files.map((file) => {
+              const isImage = file.mime_type?.startsWith("image/");
+              return <li key={file.id}>
+                {isImage ? <EvidenceImage client={client} fileId={file.id} name={file.original_name} /> : null}
+                <span>{isImage ? <Camera size={14} /> : <FileText size={14} />} {file.original_name}</span>
+                {isImage ? null : <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, file.id, file.original_name).catch((caught) => setError(`${file.original_name}: ${userFacingError(caught, text)}`))}><Download size={14} /> {text("Download", "Downloaden")}</button>}
+              </li>;
+            })}</ul>
+          ) : evidence.isError ? <LoadError message={text("The evidence could not be loaded.", "Het bewijs kon niet worden geladen.")} retry={() => void evidence.refetch()} />
+            : <p className="record-list-empty" role="status">{evidence.isLoading ? text("Loading evidence…", "Bewijs laden…") : text("No evidence attached.", "Geen bewijs toegevoegd.")}</p>}
+        </section>
         <section className="portal-detail-section">
           <h3>{text("Result", "Resultaat")}</h3>
           <div className="portal-steps" role="radiogroup" aria-label={text("Result", "Resultaat")}>
@@ -420,7 +434,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
                   <label className="form-field"><span>{text("Due", "Uiterlijk")}</span><input type="date" value={followUp.due} onChange={(event) => setFollowUp((current) => ({ ...current, due: event.target.value }))} /></label>
                   <label className="form-field"><span>{text("Priority", "Prioriteit")}</span>
                     <select value={followUp.priority} onChange={(event) => setFollowUp((current) => ({ ...current, priority: event.target.value }))}>
-                      <option value="low">{text("Low", "Laag")}</option><option value="normal">{text("Normal", "Normaal")}</option><option value="high">{text("High", "Hoog")}</option><option value="critical">{text("Critical", "Kritiek")}</option>
+                      <option value="low">{text("Low", "Laag")}</option><option value="normal">{text("Medium", "Middel")}</option><option value="high">{text("High", "Hoog")}</option><option value="critical">{text("Critical", "Kritiek")}</option>
                     </select>
                   </label>
                 </div>
@@ -456,7 +470,7 @@ export function ActionCategoryField({ client, actionId, value, changed }: { clie
         const next = event.target.value;
         setError("");
         const result = await client.rpc("set_project_action_category", { p_action_id: actionId, p_category: next });
-        if (result.error) { setError(result.error.message); return; }
+        if (result.error) { setError(userFacingError(result.error, text)); return; }
         setCurrent(next);
         changed();
       }}>

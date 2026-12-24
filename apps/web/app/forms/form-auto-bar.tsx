@@ -64,7 +64,7 @@ export function autoBarItems({
     { key: "record-id", label: idLabel, value: idValue, note: idNote },
     { key: "event-at", label: dateLabel, value: dateValue },
     { key: "by", label: byLabel, value: byValue },
-    { key: "status", label: statusLabel ?? text("Status", "Status"), value: statusValue, note: statusNote ?? text("by workflow", "door workflow") },
+    { key: "status", label: statusLabel ?? text("Status", "Status"), value: statusValue, note: statusNote ?? text("by workflow", "automatisch") },
   ];
 }
 

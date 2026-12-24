@@ -165,6 +165,12 @@ async function uploadDrawingAndCreatePin(page: Page, findingTitle: string) {
   const drawingButton = page.locator(".drawing-file-list button").filter({ hasText: drawingName }).first();
   await expect(drawingButton).toBeVisible({ timeout: 90_000 });
   await drawingButton.click();
+  // A record chosen from "Not on a drawing yet" is marked, and the screen says which one the next tap places.
+  const unplaced = page.locator(".drawing-unplaced-list > button").first();
+  const unplacedCode = await unplaced.locator("strong").innerText();
+  await unplaced.click();
+  await expect(unplaced).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".visual-stage-help")).toContainText(unplacedCode);
 
   await openWorkspaceHome(page);
   await page.locator('[data-workspace-destination="issues"]').click();

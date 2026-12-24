@@ -136,6 +136,21 @@ test("an Issue takes building and level from the drawing and keeps its pin", asy
     await surface.click({ position: { x: 120, y: 160 } });
     await expect(block.locator(".sheet-drawing-location-summary")).toContainText(`A-${stamp}`, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
+  // A pin is stored as a share of the surface, so the surface has the shape of the sheet on every screen. With bars around
+  // the sheet, a pin placed on a phone showed on another spot on a laptop.
+  const viewport = page.viewportSize()!;
+  for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(size);
+    await expect(async () => {
+      const [shown, sheet] = await surface.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const canvas = element.querySelector("canvas")!;
+        return [box.width / box.height, canvas.width / canvas.height];
+      });
+      expect(Math.abs(shown / sheet - 1)).toBeLessThan(0.02);
+    }).toPass({ timeout: 30_000 });
+  }
+  await page.setViewportSize(viewport);
   // "Change" opens the form's own pickers, which hold what the drawing gave: the level of the drawing.
   await block.getByRole("button", { name: "Change building or level" }).click();
   await expect(block.locator("#finding-location")).toHaveValue(floorId);

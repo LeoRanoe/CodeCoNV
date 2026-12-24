@@ -97,3 +97,17 @@ test("open from before: records opened earlier and still open are added once and
   assert.equal(next.visual_captures, snapshot.visual_captures);
   assert.equal(snapshot.findings.length, 1, "the snapshot itself is not changed");
 });
+
+test("open from before: the project day decides, and an unknown opening date is not an older one", async () => {
+  const { addOpenFromBefore } = await import("../lib/reports/report-builder.mjs");
+  const next = addOpenFromBefore({ findings: [], inspections: [] }, {
+    findings: [
+      // 22:30 on 15 November in Paramaribo.
+      { id: "evening", status: "open", created_at: "2026-11-16T01:30:00Z" },
+      { id: "same-day", status: "open", created_at: "2026-11-16T03:30:00Z" },
+    ],
+    inspections: [{ id: "undated", status: "planned" }],
+  }, "2026-11-16");
+  assert.deepEqual(next.findings.map((row) => row.id), ["evening"]);
+  assert.deepEqual(next.inspections, []);
+});

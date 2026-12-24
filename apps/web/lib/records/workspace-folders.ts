@@ -15,7 +15,7 @@ export const workspaceFolders: WorkspaceFolder[] = [
   { id: "workforce", icon: "workforce", en: "Workforce", nl: "Workforce", kind: "workforce" },
   { id: "delay-report", icon: "delay_report", en: "Project Delay Report (PDR)", nl: "Vertragingsrapport (PDR)", kind: "register:delay_report" },
   { id: "issues", icon: "issue", en: "Issues", nl: "Issues", kind: "finding" },
-  { id: "hse", icon: "hse", en: "HSE", nl: "HSE", kind: "hse" },
+  { id: "hse", icon: "hse", en: "HSE", nl: "HSE", kind: "hse:observation" },
   { id: "materials-delivery", icon: "delivery", en: "Materials delivery", nl: "Materiaallevering", kind: "register:delivery" },
   { id: "inspections", icon: "inspection", en: "Inspections", nl: "Inspecties", kind: "inspection" },
   { id: "technical-instructions", icon: "technical_instruction", en: "Technical instructions", nl: "Technische instructies", kind: "register:technical_instruction" },
@@ -25,3 +25,6 @@ export const workspaceFolders: WorkspaceFolder[] = [
   { id: "hse-incident", icon: "hse_incident", en: "HSE incident", nl: "HSE-incident", kind: "hse:incident" },
   { id: "agreements-made", icon: "agreement", en: "Agreements Made", nl: "Gemaakte afspraken", kind: "register:agreement" },
 ];
+
+/** The name on a tile: a long Dutch word may break with a hyphen between its parts, for the narrow tiles of a phone. */
+export const tileName = (name: string) => name.replace(/Werkzaam(?=heden)|Vertragings(?=rapport)|Materiaal(?=levering)/g, "$&\u00AD");

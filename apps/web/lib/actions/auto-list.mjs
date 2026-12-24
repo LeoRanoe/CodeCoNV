@@ -5,6 +5,7 @@
  * approved or verified. The rules are the table "Records that appear automatically in Actions".
  * Pure functions over the project snapshot; the screen is the "Follow-up" view of the action centre.
  */
+import { siteDay } from "../reports/day-overview.ts";
 import { formTabOrder } from "../forms/record-defaults.mjs";
 import { buildFormLog, formLogLabels, isClosedStatus } from "../records/form-logs.mjs";
 
@@ -153,7 +154,8 @@ export function autoActionRows(snapshot, { now } = {}) {
 export const autoActionViews = ["all", "overdue", "week", "contractor", "supervision", "pm"];
 
 export function inView(row, view, todayIso) {
-  const today = dayOf(todayIso ?? new Date().toISOString());
+  // A moment counts on the site day it falls on, not on the UTC day.
+  const today = siteDay(todayIso ?? new Date().toISOString());
   if (view === "overdue") return Boolean(row.due) && row.due < today;
   if (view === "week") {
     if (!row.due || row.due < today) return false;

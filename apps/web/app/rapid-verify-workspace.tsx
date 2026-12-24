@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/app/load-error";
 import { SectionNav } from "@/app/section-nav";
 import {
   AlertTriangle,
@@ -16,16 +17,19 @@ import {
   X,
 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { copyText } from "@/lib/browser/clipboard";
 import { extractPdfPages } from "@/lib/rapid-verify/pdf-pages.mjs";
 import { compareSpecificationValues } from "@/lib/rapid-verify/compare-values.mjs";
 import { normalizeEvidence, searchDocuments, searchTerms } from "@/lib/rapid-verify/search.mjs";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
+import { statusMeta } from "@/lib/documents/document-register.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
 import { loadProjectFileBlob } from "@/lib/storage/gateway";
 import type { FileRecord } from "@/lib/supabase/operations";
+import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { SpecComplianceCheck, type ComplianceRecord } from "@/app/spec-compliance-check";
 
 type IndexedPage = {
@@ -72,17 +76,59 @@ export async function indexFile(file: File, signal: AbortSignal, onProgress: (pa
   return { id, name: file.name, kind: "pdf", pages };
 }
 
+type FileRevision = { revision: string; status: string; superseded: boolean };
+
+/** The register revision behind every file, so a source or a stored check names the revision that was really used. */
+export async function loadFileRevisions(client: SupabaseClient, projectId: string) {
+  const result = await pageAll((from: number, to: number) => client.from("project_document_revisions").select("file_id,revision,review_status,superseded_at").eq("project_id", projectId).order("id").range(from, to), 100000);
+  if (result.error) throw result.error;
+  return new Map<string, FileRevision>(((result.data ?? []) as Array<{ file_id: string; revision: string; review_status: string; superseded_at: string | null }>).map((row) => [row.file_id, { revision: row.revision, status: row.superseded_at ? "superseded" : row.review_status, superseded: Boolean(row.superseded_at) }]));
+}
+
+const indexErrors: Record<string, string> = {
+  "Choose a non-empty document up to 25 MB.": "Kies een document met inhoud, tot 25 MB.",
+  "Only PDF or plain text sources are supported.": "Alleen pdf of platte tekst kan als bron worden gebruikt.",
+  "This file contains binary data, not plain text.": "Dit bestand bevat geen platte tekst.",
+  "Text source is empty or too large. Split it first.": "De tekst is leeg of te groot. Splits het bestand eerst.",
+  "This file is not a PDF document.": "Dit bestand is geen pdf.",
+  "Document text is too large. Split the document first.": "De tekst van dit document is te groot. Splits het document eerst.",
+  "This PDF has no searchable text. Add a text or OCR export.": "Deze pdf heeft geen doorzoekbare tekst. Voeg een tekst- of OCR-versie toe.",
+};
+
+function indexError(caught: unknown, text: (english: string, dutch: string) => string) {
+  const message = caught instanceof Error ? caught.message : "";
+  if (indexErrors[message]) return text(message, indexErrors[message]);
+  const pages = message.match(/^PDF contains more than (\d+) pages/)?.[1];
+  return pages ? text(message, `De pdf heeft meer dan ${pages} pagina's. Splits het document eerst.`) : text("This file could not be read.", "Dit bestand kon niet worden gelezen.");
+}
+
 export function RapidVerifyWorkspace({
+  projectId,
   projectName,
   projectFiles = [],
   client,
 }: {
+  projectId: string;
   projectName: string;
   projectFiles?: FileRecord[];
-  client?: SupabaseClient;
+  client: SupabaseClient;
 }) {
-  const { text } = useLanguage();
-  const canAddSources = useProjectPermissions().can("files.manage");
+  const { language, text } = useLanguage();
+  const permissions = useProjectPermissions();
+  const canAddSources = permissions.can("files.manage");
+  const canReadRegister = permissions.can("documents.read");
+  const revisionQuery = useQuery({
+    queryKey: ["compliance-revisions", projectId, projectFiles.length],
+    queryFn: () => loadFileRevisions(client, projectId),
+    enabled: canReadRegister,
+  });
+  /** Revision and status in the register: a source is not approved because it can be searched. */
+  const standing = (fileId: string) => {
+    if (!canReadRegister || !revisionQuery.data) return "";
+    const revision = revisionQuery.data.get(fileId);
+    return revision ? `rev ${revision.revision} · ${statusMeta(revision.status)[language]}` : text("Not in the document register", "Niet in het documentregister");
+  };
+  const [showAllFiles, setShowAllFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"question" | "compare">("question");
   const [documents, setDocuments] = useState<IndexedDocument[]>([]);
@@ -122,7 +168,7 @@ export function RapidVerifyWorkspace({
         const name = source.file?.name ?? source.record!.original_name;
         setProgress(`${position + 1} / ${Math.min(25, sources.length)} · ${name}`);
         try {
-          const blob = source.file ?? await loadProjectFileBlob(client!, source.record!.id);
+          const blob = source.file ?? await loadProjectFileBlob(client, source.record!.id);
           controller.signal.throwIfAborted();
           const file = source.file ?? new File([blob], name, { type: source.record!.mime_type });
           const indexed = await indexFile(file, controller.signal, (page, total) => {
@@ -138,10 +184,10 @@ export function RapidVerifyWorkspace({
           if (source.record) setProjectSourceIds((current) => ({ ...current, [source.record!.id]: indexed.id }));
         } catch (caught) {
           if (controller.signal.aborted) return;
-          failures.push(`${name}: ${caught instanceof Error ? caught.message : "Indexing failed"}`);
+          failures.push(`${name}: ${indexError(caught, text)}`);
         }
       }
-      if (sources.length > 25) failures.push("Only the first 25 sources were processed. Add the remaining sources separately.");
+      if (sources.length > 25) failures.push(text("25 sources are read at a time. Add the rest next.", "Er worden 25 bronnen per keer gelezen. Voeg daarna de rest toe."));
       if (mountedRef.current) setError(failures.join(" · "));
     } finally {
       if (indexingRef.current === controller) indexingRef.current = null;
@@ -149,9 +195,14 @@ export function RapidVerifyWorkspace({
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
+  /** An indexed document is known by its content; the project file it was read from carries the revision. */
+  const standingOf = (documentId: string) => {
+    const fileId = Object.keys(projectSourceIds).find((id) => projectSourceIds[id] === documentId);
+    return fileId ? standing(fileId) : "";
+  };
   const receiveFiles = (files: FileList | null) => indexSources(files ? [...files].map((file) => ({ file })) : []);
   const addProjectFile = async (file: FileRecord) => {
-    if (!client || indexingRef.current) return;
+    if (indexingRef.current) return;
     setLoadingProjectFileId(file.id);
     await indexSources([{ record: file }]);
   };
@@ -161,7 +212,6 @@ export function RapidVerifyWorkspace({
     && (file.mime_type === "application/pdf" || file.mime_type.startsWith("text/") || /\.(pdf|txt|md)$/i.test(file.original_name)),
   );
   const indexExistingSources = async () => {
-    if (!client) return;
     await indexSources(availableProjectFiles.filter((file) => !projectSourceIds[file.id] || !documents.some((document) => document.id === projectSourceIds[file.id])).map((record) => ({ record })));
   };
 
@@ -230,11 +280,13 @@ export function RapidVerifyWorkspace({
           {availableProjectFiles.length ? (
             <div className="rapid-project-library">
               <span>{text("Available in Project Docs", "Beschikbaar in Project Docs")}</span>
-              <button className="rapid-index-all" type="button" disabled={busy || availableProjectFiles.every((file) => documents.some((document) => document.id === projectSourceIds[file.id]))} onClick={() => void indexExistingSources()}><BookOpenCheck size={14} /><span><strong>{text("Use existing sources", "Gebruik bestaande bronnen")}</strong><small>{text("Index approved PDFs and text files", "Indexeer goedgekeurde pdf's en tekstbestanden")}</small></span></button>
-              {availableProjectFiles.slice(0, 8).map((file) => {
+              <button className="rapid-index-all" type="button" disabled={busy || availableProjectFiles.every((file) => documents.some((document) => document.id === projectSourceIds[file.id]))} onClick={() => void indexExistingSources()}><BookOpenCheck size={14} /><span><strong>{text("Use existing sources", "Gebruik bestaande bronnen")}</strong><small>{text("PDFs and text files, whatever their status", "Pdf's en tekstbestanden, ongeacht hun status")}</small></span></button>
+              {revisionQuery.isError ? <LoadError message={text("Revision and status could not be loaded.", "Revisie en status konden niet worden geladen.")} retry={() => void revisionQuery.refetch()} /> : null}
+              {(showAllFiles ? availableProjectFiles : availableProjectFiles.slice(0, 8)).map((file) => {
                 const indexed = documents.some((document) => document.id === projectSourceIds[file.id]);
-                return <button className={indexed ? "indexed" : ""} type="button" disabled={indexed || busy} onClick={() => void addProjectFile(file)} key={file.id}><FileText size={14} /><span><strong>{file.original_name}</strong><small>{indexed ? text("Indexed", "Geïndexeerd") : text("Use as source", "Gebruik als bron")}</small></span>{loadingProjectFileId === file.id ? <Loader2 className="spin" size={13} /> : indexed ? <CheckCircle2 size={13} /> : <Plus size={13} />}</button>;
+                return <button className={indexed ? "indexed" : ""} type="button" disabled={indexed || busy} onClick={() => void addProjectFile(file)} key={file.id}><FileText size={14} /><span><strong>{file.original_name}</strong><small>{[standing(file.id), indexed ? text("Indexed", "Geïndexeerd") : text("Use as source", "Gebruik als bron")].filter(Boolean).join(" · ")}</small></span>{loadingProjectFileId === file.id ? <Loader2 className="spin" size={13} /> : indexed ? <CheckCircle2 size={13} /> : <Plus size={13} />}</button>;
               })}
+              {!showAllFiles && availableProjectFiles.length > 8 ? <button type="button" onClick={() => setShowAllFiles(true)}><FileText size={14} /><span><strong>{text(`Show ${availableProjectFiles.length - 8} more`, `Nog ${availableProjectFiles.length - 8} tonen`)}</strong></span><Plus size={13} /></button> : null}
             </div>
           ) : null}
           <div className="rapid-source-list">
@@ -305,7 +357,7 @@ export function RapidVerifyWorkspace({
           <div className="rapid-results">
             {results.map((result) => (
               <article key={`${result.documentId}:${result.page}`}>
-                <header><span>{result.document} · {text("page", "pagina")} {result.page}</span><button type="button" onClick={() => { void copyText(result.excerpt).catch(() => setError(text("Copy failed. Select the passage and copy manually.", "Kopiëren mislukt. Selecteer de passage en kopieer handmatig."))); }} aria-label={text("Copy passage", "Kopieer passage")}><Copy size={14} /></button></header>
+                <header><span>{[result.document, standingOf(result.documentId), `${text("page", "pagina")} ${result.page}`].filter(Boolean).join(" · ")}</span><button type="button" onClick={() => { void copyText(result.excerpt).catch(() => setError(text("Copy failed. Select the passage and copy manually.", "Kopiëren mislukt. Selecteer de passage en kopieer handmatig."))); }} aria-label={text("Copy passage", "Kopieer passage")}><Copy size={14} /></button></header>
                 <p>{result.excerpt}</p>
               </article>
             ))}
@@ -344,7 +396,7 @@ export function RapidVerifyHome({ projectName, projectFiles = [], client, projec
         <button className={`ui-button ui-button--${view === "compliance" ? "secondary" : "quiet"} ui-button--md`} type="button" role="tab" aria-selected={view === "compliance"} onClick={() => setView("compliance")}>{text("Start spec compliance check", "Bestekcontrole starten")}</button>
       </div>}
       {view === "sources"
-        ? <RapidVerifyWorkspace projectName={projectName} projectFiles={projectFiles} client={client} />
+        ? <RapidVerifyWorkspace projectId={projectId} projectName={projectName} projectFiles={projectFiles} client={client} />
         : <SpecComplianceCheck client={client} projectId={projectId} projectFiles={projectFiles} records={records} buildingId={buildingId} currentUserName={currentUserName} canVerify={canVerify} />}
     </div>
   );

@@ -123,8 +123,6 @@ input[type="radio"],
   :root:root :is(main, [role="dialog"]) :is(button, select, summary):not([class*="marker"], [class*="pin"], .sketch-colors button, .sr-only, .record-severity) { min-height: var(--control-h-lg); }
   :root:root :is(main, [role="dialog"]) button:not([class*="marker"], [class*="pin"], .sketch-colors button, .sr-only, .record-severity) { min-width: var(--control-h-lg); }
   :root:root :is(main, [role="dialog"]) input:is([type="text"], [type="search"], [type="email"], [type="number"], [type="date"], [type="time"], [type="color"], :not([type])) { min-height: var(--control-h-lg); }
-  :root:root .workforce-row .counter-control { grid-template-columns: repeat(3, var(--control-h-lg)); }
-  :root:root .workforce-row .counter-control button { height: var(--control-h-lg); width: var(--control-h-lg); }
   .workspace-search-filters select,
   .workspace-search-filters input { min-height: var(--control-h-lg); }
 }

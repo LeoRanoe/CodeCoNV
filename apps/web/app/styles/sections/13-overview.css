@@ -339,33 +339,6 @@
   padding: 0;
   text-align: left;
 }
-
-.evidence-placeholder {
-  background:
-    var(--paper);
-  border-radius: var(--radius-control);
-  color: rgba(255, 255, 255, .86);
-  display: grid;
-  height: 64px;
-  overflow: hidden;
-  place-items: center;
-  position: relative;
-}
-
-.evidence-placeholder::before,
-.evidence-placeholder::after {
-  border: 1px solid rgba(255, 255, 255, .14);
-  content: "";
-  inset: 21px -20px -20px 31px;
-  position: absolute;
-  transform: rotate(17deg);
-}
-
-.evidence-placeholder.tone-2 { background-color: var(--ink-700); }
-.evidence-placeholder.tone-3 { background-color: var(--ink-700); }
-.evidence-placeholder.tone-4 { background-color: var(--ink-700); }
-.evidence-placeholder svg { position: relative; z-index: 1; }
-.evidence-placeholder i { bottom: 5px; font-size: var(--text-xs); font-style: normal; position: absolute; right: 7px; z-index: 1; }
 .overview-evidence-grid strong,
 .overview-evidence-grid small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -397,25 +370,7 @@
 .overview-weather small { display: block; }
 .overview-weather strong { color: var(--ink-900); font-size: var(--text-xl); }
 .overview-weather small { color: var(--ink-600); font-size: var(--text-xs); }
-.overview-weather-status { align-items: center; background: var(--canvas); border-radius: var(--radius-pill); color: var(--ink-700); display: flex; font-size: var(--text-xs); gap: var(--space-1); padding: 6px var(--space-2); }
-
-.overview-plan-placeholder,
-.action-plan-preview {
-  background: var(--ink-50);
-  border: 1px solid var(--ink-200);
-  border-radius: var(--radius-sm);
-  height: 108px;
-  overflow: hidden;
-  padding: 0;
-  position: relative;
-  width: 100%;
-}
-
-.plan-mass {
-  background: rgba(255, 255, 255, .7);
-  border: 2px solid var(--ink-500);
-  position: absolute;
-}
+.overview-weather-status { align-items: center; background: var(--canvas); border-radius: var(--radius-sm); color: var(--ink-700); display: flex; font-size: var(--text-xs); gap: var(--space-1); padding: 6px var(--space-2); }
 .overview-site-meta { align-items: center; color: var(--ink-600); display: flex; font-size: var(--text-xs); justify-content: space-between; margin-top: 9px; }
 .overview-site-meta span { align-items: center; display: flex; gap: 5px; }
 .overview-site-meta strong { color: var(--ink-900); }

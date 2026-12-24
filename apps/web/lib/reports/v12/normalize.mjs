@@ -107,7 +107,7 @@ export function normalizeSnapshot(snapshot) {
   };
 
   for (const row of list(snapshot.attendance)) {
-    if (text(row.entry_type || "workforce") !== "workforce") continue;
+    if (text(row.entry_type || "workforce") !== "workforce" || number(row.headcount) === 0) continue;
     const spec = object(row.spec);
     const record = base("workforce", row, spec, {
       recordId: workforceNumber.get(String(row.day_report_id)) || spec.record_id || row.entry_number,

@@ -73,12 +73,10 @@ async function seedAction() {
   });
   if (created.error) throw created.error;
   const action = created.data as { id: string };
-  const shared = await client.rpc("share_to_portal", {
-    p_project_id: project.id, p_audience: "contractor", p_party_id: party.id, p_record_type: "action", p_record_id: action.id,
-    p_title: actionTitle, p_summary: "Clear the slab and report complete with a photo.", p_requested_action: "implement",
-    p_priority: "normal", p_due_at: new Date(Date.now() + 2 * 86_400_000).toISOString(), p_file_ids: [], p_contact_user_id: null,
-  });
+  // The app itself puts a new action for a contractor in that contractor's portal.
+  const shared = await client.from("portal_shares").select("requested_action, status").eq("record_id", action.id).eq("party_id", party.id).single();
   if (shared.error) throw shared.error;
+  expect(shared.data).toEqual({ requested_action: "implement", status: "assigned" });
   return action.id;
 }
 
@@ -102,7 +100,8 @@ test("the main menu follows the client's mind map and the overview shows every p
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     await page.locator(".mobile-module-sheet").getByRole("button", { name: "Close" }).click();
   }
-  const panels = page.locator(".overview-panels");
+  await expect(page.getByLabel("Charts of this project", { exact: true })).toBeVisible();
+  const panels = page.getByLabel("Project overview", { exact: true });
   await expect(panels).toBeVisible();
   for (const heading of ["Progress", "Quality", "HSE", "Inspections", "Verification", "Contractors", "Documents"]) {
     await expect(panels.getByRole("heading", { name: heading, exact: true })).toBeVisible();

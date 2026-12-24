@@ -11,10 +11,6 @@
   .workspace-launcher-tile,
   .overview-metric,
   .ui-tabs > button,
-  .admin-tabs > button,
-  .daily-work-tabs > button,
-  .report-section-tabs > button,
-  .operation-tabs > button,
   .action-type-tabs > button,
   .project-document-tabs > button {
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease;
@@ -24,10 +20,6 @@
   .workspace-launcher-tile:active,
   .overview-metric:active,
   .ui-tabs > button:active,
-  .admin-tabs > button:active,
-  .daily-work-tabs > button:active,
-  .report-section-tabs > button:active,
-  .operation-tabs > button:active,
   .action-type-tabs > button:active,
   .project-document-tabs > button:active { transform: scale(0.97); }
 }

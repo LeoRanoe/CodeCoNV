@@ -5,6 +5,7 @@ import { anchorChecklistLibrary, legacyAnchorPrompts } from "@/lib/checklists/an
 import { normalizeExternalShareToken } from "@/lib/external-share/token.mjs";
 import { schemaFeatureMissing } from "@/lib/supabase/schema-compatibility.mjs";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { todayOnSite } from "@/lib/reports/day-overview";
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import type { SpecConfiguration } from "@/lib/forms/spec-forms";
 
@@ -47,6 +48,7 @@ export type ChecklistLibraryTemplate = {
 
 export type Inspection = {
   id: string;
+  created_at?: string;
   building_id: string;
   /** All buildings this one numbered record belongs to; the first remains building_id. */
   building_ids?: string[];
@@ -221,6 +223,7 @@ export type HseEvent = {
 
 export type RegisterEntry = {
   id: string;
+  created_at?: string;
   building_id: string | null;
   building_ids?: string[];
   location_node_id: string | null;
@@ -677,6 +680,30 @@ export async function ensureProjectDayReport(
   return request;
 }
 
+export type ReportWorkflow = { reportVersions: ReportVersion[]; reportReviews: ReportReview[]; reportSignatures: ReportSignature[]; reportDistributions: ReportDistribution[] };
+
+/** The fixed versions, reviews, declarations and distributions of one day report. */
+export async function loadReportWorkflow(client: SupabaseClient, reportId: string): Promise<ReportWorkflow> {
+  const [versions, reviews, signatures, distributions] = await Promise.all([
+    client.from("report_versions").select("id,revision,sha256,snapshot,signed_at,created_at").eq("day_report_id", reportId).order("revision", { ascending: false }),
+    client.from("report_reviews").select("id,decision,comment,created_at").eq("day_report_id", reportId).order("created_at", { ascending: false }),
+    client.from("report_signatures").select("id,report_version_id,signer_name,signer_role,declaration,legal_level,signed_at,signature_image").eq("day_report_id", reportId).order("signed_at", { ascending: false }),
+    client.from("report_distributions").select("id,recipient_name,recipient_address,channel,status,sent_at").eq("day_report_id", reportId).order("created_at", { ascending: false }),
+  ]);
+  // The written signature on a report version is new; without that column the report
+  // history still has to load.
+  const signatureResult = schemaFeatureMissing(signatures.error, ["signature_image"])
+    ? await client.from("report_signatures").select("id,report_version_id,signer_name,signer_role,declaration,legal_level,signed_at").eq("day_report_id", reportId).order("signed_at", { ascending: false })
+    : signatures;
+  [versions, reviews, signatureResult, distributions].forEach((result) => fail(result.error));
+  return {
+    reportVersions: (versions.data ?? []) as ReportVersion[],
+    reportReviews: (reviews.data ?? []) as ReportReview[],
+    reportSignatures: (signatureResult.data ?? []) as ReportSignature[],
+    reportDistributions: (distributions.data ?? []) as ReportDistribution[],
+  };
+}
+
 export async function loadProjectOperations(
   client: SupabaseClient,
   projectId: string,
@@ -687,11 +714,11 @@ export async function loadProjectOperations(
   const [templateResult, libraryResult, inspectionResult, findingResult, findingProgressResult, hseResult, registerResult, boqProgressResult, fileResult, settingsResult, backupResult, locationResult, readinessResult, visualCaptureResult, visualAnnotationResult, drawingPinResult, drawingMarkupResult, mediaFolderResult, externalShareResult, dayReportResult, fileLinkResult, dailyWorkResult, recordBuildingResult, attendanceResult] = await Promise.all([
     client.from("checklist_templates").select("id,project_id,module,code,name,description,version_number,status").or(`project_id.is.null,project_id.eq.${projectId}`).order("name"),
     client.from("checklist_library_templates").select("code,module,category,name,description,prompts,sort_order").eq("active", true).order("sort_order"),
-    pageAll((from, to) => client.from("inspections").select("id,building_id,location_node_id,template_id,inspection_number,title,status,planned_at,started_at,completed_at,executed_by,signed_by,signed_at,signature_image,spec").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 10000),
+    pageAll((from, to) => client.from("inspections").select("id,building_id,location_node_id,template_id,inspection_number,title,status,planned_at,started_at,completed_at,executed_by,signed_by,signed_at,signature_image,spec,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 10000),
     pageAll((from, to) => client.from("findings").select("id,building_id,location_node_id,finding_number,finding_type,title,description,severity,priority,status,responsible_party_id,assigned_user_id,due_at,cause,proposed_correction,final_measure,issue_management,verified_by,verified_at,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("finding_progress_updates").select("id,finding_id,progress_percent,disposition,note,inspected_at,created_at").eq("project_id", projectId).order("inspected_at", { ascending: false }).order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("hse_events").select(`${hseSignedColumns},${hseExtraColumns}`).eq("project_id", projectId).order("occurred_at", { ascending: false }).order("id").range(from, to), 10000),
-    pageAll((from, to) => client.from("project_register_entries").select("id,building_id,location_node_id,register_type,entry_number,title,status,occurred_at,due_at,details,signed_by,signed_at,signature_image,version").eq("project_id", projectId).order("occurred_at", { ascending: false }).order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("project_register_entries").select("id,building_id,location_node_id,register_type,entry_number,title,status,occurred_at,due_at,details,signed_by,signed_at,signature_image,version,created_at").eq("project_id", projectId).order("occurred_at", { ascending: false }).order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("boq_progress_updates").select("id,register_entry_id,building_id,progress_percent,quantity_completed,note,recorded_at,created_at").eq("project_id", projectId).order("recorded_at", { ascending: false }).order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("files").select("id,building_id,folder_id,original_name,mime_type,size_bytes,category,status,document_code,created_at").eq("project_id", projectId).neq("status", "deleted").order("created_at", { ascending: false }).order("id").range(from, to), 20000),
     client.from("project_settings").select("id,project_id,report_prefix,default_language,max_file_size_mb,notification_lead_hours,email_notifications_enabled,push_notifications_enabled,retention_days,branding,modules,signing_workflow,configuration_status,default_shift_start,default_shift_end,disciplines,finding_deadlines,report_sections,default_units,required_location_depth,report_header,report_footer").eq("project_id", projectId).maybeSingle(),
@@ -708,7 +735,7 @@ export async function loadProjectOperations(
     pageAll((from, to) => client.from("file_links").select("id,file_id,record_type,record_id,relationship,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 50000),
     pageAll((from, to) => client.from("day_closeouts").select("id,building_id,day_report_id,day_summary,work_ongoing,work_performed,progress_percent,delay_cause,delay_hours,delay_reason,contractor_company,contractor_signed_by,contractor_signed_at,contractor_signature_image,signed_by,signed_at,signature_image,tomorrow_plan,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("record_buildings").select("record_type,record_id,building_id").eq("project_id", projectId).order("id").range(from, to), 50000),
-    pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,entry_type,signed_by,spec,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,entry_type,signed_by,spec,created_at").eq("project_id", projectId).gt("headcount", 0).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
   ]);
   // The specification's project settings and the restricted incident data (readable with
   // hse.manage only) are newer than the rest; a database or a role without them reads nothing.
@@ -721,14 +748,14 @@ export async function loadProjectOperations(
   // Visitors and the signature arrived with later migrations; a database behind them still
   // lists the counted crew, and one without access to the table simply shows no history.
   const attendanceCoreResult = attendanceResult.error && schemaFeatureMissing(attendanceResult.error, ["entry_type", "signed_by", "spec"])
-    ? await pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 20000)
+    ? await pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,created_at").eq("project_id", projectId).gt("headcount", 0).order("created_at", { ascending: false }).order("id").range(from, to), 20000)
     : attendanceResult;
   const compatibleAttendanceResult = attendanceCoreResult.error ? { data: [], error: null } : attendanceCoreResult;
   const registerWithoutSignatureResult = schemaFeatureMissing(registerResult.error, ["signed_by", "signed_at", "signature_image"])
-    ? await client.from("project_register_entries").select("id,building_id,location_node_id,register_type,entry_number,title,status,occurred_at,due_at,details").eq("project_id", projectId).order("occurred_at", { ascending: false }).limit(5000)
+    ? await client.from("project_register_entries").select("id,building_id,location_node_id,register_type,entry_number,title,status,occurred_at,due_at,details,created_at").eq("project_id", projectId).order("occurred_at", { ascending: false }).limit(5000)
     : registerResult;
   const compatibleRegisterResult = schemaFeatureMissing(registerWithoutSignatureResult.error, ["location_node_id"])
-    ? await client.from("project_register_entries").select("id,building_id,register_type,entry_number,title,status,occurred_at,due_at,details").eq("project_id", projectId).order("occurred_at", { ascending: false }).limit(5000)
+    ? await client.from("project_register_entries").select("id,building_id,register_type,entry_number,title,status,occurred_at,due_at,details,created_at").eq("project_id", projectId).order("occurred_at", { ascending: false }).limit(5000)
     : registerWithoutSignatureResult;
   // Retention tier and record counts arrive with the automated-backup migration. A database
   // that has not run it yet must still show its backup history, without those two columns.
@@ -739,7 +766,7 @@ export async function loadProjectOperations(
   // The signature on an inspection and the HSE heading are new columns; a database that
   // has not run that migration yet still has to load its records.
   const compatibleInspectionResult = schemaFeatureMissing(inspectionResult.error, ["signed_by", "signed_at", "signature_image", "spec"])
-    ? await client.from("inspections").select("id,building_id,location_node_id,template_id,inspection_number,title,status,planned_at,started_at,completed_at").eq("project_id", projectId).order("created_at", { ascending: false }).limit(100)
+    ? await client.from("inspections").select("id,building_id,location_node_id,template_id,inspection_number,title,status,planned_at,started_at,completed_at,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).limit(100)
     : inspectionResult;
   // The twelve boxes of the client's HSE screen are newer still, so the load steps back
   // one column set at a time instead of failing on the first database that is behind.
@@ -810,20 +837,9 @@ export async function loadProjectOperations(
     : { data: [], error: null };
   fail(itemResult.error);
 
-  const reportFilters = reportId
-    ? await Promise.all([
-        client.from("report_versions").select("id,revision,sha256,snapshot,signed_at,created_at").eq("day_report_id", reportId).order("revision", { ascending: false }),
-        client.from("report_reviews").select("id,decision,comment,created_at").eq("day_report_id", reportId).order("created_at", { ascending: false }),
-        client.from("report_signatures").select("id,report_version_id,signer_name,signer_role,declaration,legal_level,signed_at,signature_image").eq("day_report_id", reportId).order("signed_at", { ascending: false }),
-        client.from("report_distributions").select("id,recipient_name,recipient_address,channel,status,sent_at").eq("day_report_id", reportId).order("created_at", { ascending: false }),
-      ])
-    : [];
-  // The written signature on a report version is new; without that column the report
-  // history still has to load.
-  const signatureResult = reportId && schemaFeatureMissing(reportFilters[2]?.error ?? null, ["signature_image"])
-    ? await client.from("report_signatures").select("id,report_version_id,signer_name,signer_role,declaration,legal_level,signed_at").eq("day_report_id", reportId).order("signed_at", { ascending: false })
-    : reportFilters[2];
-  [reportFilters[0], reportFilters[1], signatureResult, reportFilters[3]].forEach((result) => fail(result?.error ?? null));
+  const reportWorkflow = reportId
+    ? await loadReportWorkflow(client, reportId)
+    : { reportVersions: [], reportReviews: [], reportSignatures: [], reportDistributions: [] };
   const items = (itemResult.data ?? []) as ChecklistItem[];
   const recordBuildings = (compatibleRecordBuildingResult.data ?? []) as RecordBuilding[];
   const inspectionRows = (compatibleInspectionResult.data ?? []) as Inspection[];
@@ -901,10 +917,7 @@ export async function loadProjectOperations(
       spec_configuration: specConfiguration,
     } as ProjectSettings : null,
     backupRuns: (compatibleBackupResult.data ?? []) as BackupRun[],
-    reportVersions: (reportFilters[0]?.data ?? []) as ReportVersion[],
-    reportReviews: (reportFilters[1]?.data ?? []) as ReportReview[],
-    reportSignatures: (signatureResult?.data ?? []) as ReportSignature[],
-    reportDistributions: (reportFilters[3]?.data ?? []) as ReportDistribution[],
+    ...reportWorkflow,
     dayReports: (compatibleDayReportResult.data ?? []) as unknown as DayReportSummary[],
     locationNodes: (locationResult.data ?? []) as LocationNode[],
     productionReadiness: (readinessResult.data ?? []) as ProductionReadinessItem[],
@@ -1754,7 +1767,8 @@ export async function updateRegisterRecord(client: SupabaseClient, input: {
     building_id: input.buildingId,
     location_node_id: input.locationNodeId || null,
     title: input.title.trim(),
-    due_at: input.dueAt || null,
+    // The end of the chosen day on site, as createRegisterEntry stores it.
+    due_at: input.dueAt ? `${input.dueAt}T23:59:59-03:00` : null,
     details: { ...input.details, location_node_id: input.locationNodeId || null },
     signed_by: input.signature?.name || null,
     signed_at: input.signature?.signedAt || null,
@@ -2448,7 +2462,7 @@ async function sha256Hex(bytes: Uint8Array) {
 export async function downloadManualBackup(client: SupabaseClient, organizationId: string, projectId: string | null) {
   const rateLimit = await client.rpc("consume_security_rate_limit", { p_action_code: "manual_backup", p_max_requests: 5, p_window_minutes: 60 });
   fail(rateLimit.error);
-  if (rateLimit.data !== true) throw new Error("De exportlimiet is bereikt. Probeer het over een uur opnieuw.");
+  if (rateLimit.data !== true) throw new Error("Too many backup downloads. Try again in an hour");
   const result = await client.rpc("create_manual_backup_export", { p_organization_id: organizationId, p_project_id: projectId, p_idempotency_key: `manual:${crypto.randomUUID()}` });
   fail(result.error);
   const manifest = result.data as Record<string, unknown>;
@@ -2457,7 +2471,7 @@ export async function downloadManualBackup(client: SupabaseClient, organizationI
   const sha256 = await sha256Hex(bytes);
   const verified = await client.rpc("verify_manual_backup_export", { p_backup_run_id: manifest.backup_run_id, p_sha256: sha256, p_size_bytes: bytes.byteLength });
   fail(verified.error);
-  downloadBlob(new Blob([text], { type: "application/json" }), `codeco-${projectId ? "project" : "organisation"}-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  downloadBlob(new Blob([text], { type: "application/json" }), `codeco-${projectId ? "project" : "organisation"}-backup-${todayOnSite()}.json`);
   return {
     manifest,
     sha256,
@@ -2470,7 +2484,7 @@ export async function downloadManualBackup(client: SupabaseClient, organizationI
 export async function validateBackupDryRun(client: SupabaseClient, file: File) {
   const rateLimit = await client.rpc("consume_security_rate_limit", { p_action_code: "restore_dry_run", p_max_requests: 10, p_window_minutes: 60 });
   fail(rateLimit.error);
-  if (rateLimit.data !== true) throw new Error("De restoretestlimiet is bereikt. Probeer het later opnieuw.");
+  if (rateLimit.data !== true) throw new Error("Too many restore tests. Try again later");
   const manifest = JSON.parse(await file.text()) as Record<string, unknown>;
   const result = await client.rpc("dry_run_backup_restore", { p_manifest: manifest });
   fail(result.error);

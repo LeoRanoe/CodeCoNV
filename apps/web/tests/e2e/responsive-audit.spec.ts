@@ -29,11 +29,11 @@ const fixture = `<main style="padding:12px">
   <div class="project-document-tabs">
     ${["All documents", "Drawings", "Renders", "BOQ", "Technical specs", "Contracts"].map((label) => `<button type="button"><span><strong>${label}</strong><small>12 items</small></span></button>`).join("")}
   </div>
-  <nav class="daily-work-tabs">
-    ${["Works ongoing", "Works completed", "Delays"].map((label) => `<button type="button"><span><strong>${label}</strong><small>3 days</small></span></button>`).join("")}
-  </nav>
-  <div class="workspace-module-groups">
-    ${[1, 2, 3].map((index) => `<div class="workspace-module-group"><h3>Group ${index}</h3><p>A list of modules that belongs in one column on a phone.</p></div>`).join("")}
+  <div class="section-nav section-nav--segmented">
+    ${["Works ongoing", "Works completed", "Delays"].map((label) => `<button type="button"><span class="section-nav__label">${label}</span><span class="section-nav__count">3</span></button>`).join("")}
+  </div>
+  <div class="overview-panels">
+    ${[1, 2, 3].map((index) => `<section class="ui-panel"><h2>Panel ${index}</h2><p>A panel of figures that belongs in one column on a phone.</p></section>`).join("")}
   </div>
   <section class="workspace-launcher-grid client-workspace-grid">
     ${Array.from({ length: 10 }, (_, index) => `<button class="workspace-launcher-tile ui-list-row" data-workspace-destination="fixture-${index}"><strong>Long workspace destination ${index + 1}</strong><span class="workspace-launcher-count">3</span></button>`).join("")}
@@ -49,6 +49,15 @@ const fixture = `<main style="padding:12px">
       </div>
       <span class="task-status">in progress</span>
     </article>`).join("")}
+    <article class="record-row record-row-clickable" id="long-labels">
+      <span class="action-icon"></span>
+      <div><strong>Cast-in anchors</strong><span>INS-2026-0003</span></div>
+      <div class="record-row-actions">
+        ${["Bekijken", "Checklist invullen", "Intrekken"].map((label) => `<button class="ui-button ui-button--secondary ui-button--sm" type="button"><svg width="14" height="14"></svg> ${label}</button>`).join("")}
+        <div class="record-row-extra">${["Export", "Export data"].map((label) => `<button class="ui-button ui-button--secondary ui-button--sm" type="button"><svg width="14" height="14"></svg> ${label}</button>`).join("")}</div>
+      </div>
+      <span class="task-status">in progress</span>
+    </article>
   </div>
   <div class="punchlist-command">
     <div class="punchlist-stages">
@@ -75,11 +84,13 @@ type Measurements = {
   searchFilterColumns: number;
   documentFilterColumns: number;
   documentTabsDisplay: string;
-  moduleGroupColumns: number;
+  panelColumns: number;
   moduleColumns: number;
   clippedModuleLabels: number;
   actionRowCount: number;
   actionsHeight: number;
+  /** Row buttons whose words run past the edge or whose icon is squeezed away. */
+  squeezedRowButtons: number;
   dotEscapesRow: boolean;
   dotHeight: number;
   clippedStageLabels: number;
@@ -116,18 +127,23 @@ async function measure(page: import("@playwright/test").Page, html: string): Pro
       searchFilterColumns: columns(".workspace-search-filters"),
       documentFilterColumns: columns(".project-document-filters"),
       documentTabsDisplay: getComputedStyle(document.querySelector(".project-document-tabs")!).display,
-      moduleGroupColumns: columns(".workspace-module-groups"),
+      panelColumns: columns(".overview-panels"),
       moduleColumns: columns(".client-workspace-grid"),
       clippedModuleLabels: [...document.querySelectorAll(".workspace-launcher-grid .workspace-launcher-tile > strong")]
         .filter((label) => label.scrollWidth > label.clientWidth + 1).length,
       actionRowCount: new Set(actionButtons.map((button) => Math.round(button.getBoundingClientRect().y))).size,
       actionsHeight: actions?.getBoundingClientRect().height ?? 0,
+      squeezedRowButtons: [...document.querySelectorAll("#long-labels button")].filter((button) => {
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        return words.getBoundingClientRect().right > button.getBoundingClientRect().right - 4 || button.querySelector("svg")!.getBoundingClientRect().width < 14;
+      }).length,
       dotEscapesRow: !dotBox || !rowBox ? true : dotBox.top < rowBox.top - 1 || dotBox.bottom > rowBox.bottom + 1,
       dotHeight: dotBox?.height ?? 0,
       clippedStageLabels: [...document.querySelectorAll(".punchlist-stages > div small")]
         .filter((label) => label.scrollWidth > label.clientWidth + 1).length,
       shortTargets: [
-        ...document.querySelectorAll(".workspace-launcher-tile, .project-document-tabs > button, .daily-work-tabs button, .record-row-actions button"),
+        ...document.querySelectorAll(".workspace-launcher-tile, .project-document-tabs > button, .section-nav--segmented > button, .record-row-actions button"),
       ].filter((element) => element.getBoundingClientRect().height < 36).length,
       workforceCountGap: !cardBox || !countBox ? Number.POSITIVE_INFINITY : cardBox.right - countBox.right,
       // The step number and the count sit on one line with the title between them; when the
@@ -151,7 +167,7 @@ for (const size of widths) {
     if (size.phone) {
       expect(seen.searchFilterColumns, `search filters at ${size.width}px`).toBe(1);
       expect(seen.documentFilterColumns, `document filters at ${size.width}px`).toBe(1);
-      expect(seen.moduleGroupColumns, `module groups at ${size.width}px`).toBe(1);
+      expect(seen.panelColumns, `overview panels at ${size.width}px`).toBe(1);
     } else {
       expect(seen.searchFilterColumns, `search filters at ${size.width}px`).toBeGreaterThan(1);
       expect(seen.documentFilterColumns, `document filters at ${size.width}px`).toBeGreaterThan(1);
@@ -167,6 +183,8 @@ for (const size of widths) {
     // The three row actions share one line rather than becoming three stacked buttons.
     expect(seen.actionRowCount, `action rows at ${size.width}px`).toBe(1);
     expect(seen.actionsHeight, `actions height at ${size.width}px`).toBeLessThan(120);
+
+    expect(seen.squeezedRowButtons, `row buttons with cut-off words or icon at ${size.width}px`).toBe(0);
 
     // A dot in the unplaced list stays inside its row instead of escaping as a map pin.
     expect(seen.dotEscapesRow, `unplaced dot escapes its row at ${size.width}px`).toBe(false);

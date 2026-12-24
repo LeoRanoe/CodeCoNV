@@ -4,6 +4,7 @@ import { Camera, Download, ExternalLink, FileText, Folder, FolderPlus, Grid3X3, 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm, askText } from "@/app/ask-dialog";
 import { BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
 import { photoFiles, photoTitle, photoUploadDescription, PhotoEvidenceList, samePhotoFile, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
@@ -49,6 +50,7 @@ import { StoredPhotoDetail } from "@/app/stored-photo-detail";
 import { createMediaFolder, createVisualCapture, ensureMediaFolder, linkFileToRecord, updateMediaFolder, updateProjectFile, updateVisualCaptureDetails, updateVisualCaptureStack, type FileRecord, type MediaFolder, type OperationSnapshot } from "@/lib/supabase/operations";
 import { statusText } from "@/lib/status-labels";
 import { loadProjectThumbnailUrl, useNearViewport } from "@/lib/images/thumbnail";
+import { userFacingError } from "@/lib/user-facing-error";
 
 function automaticTitle(filename: string) {
   const title = filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
@@ -60,6 +62,9 @@ function humanSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** A day report has a plain date, which is already the day in Suriname; the other records have a moment. */
+const recordDay = (value: string) => value.length > 10 ? libraryDayKey(value) : value;
 
 function SecureImage({ client, file, large = false }: { client: SupabaseClient; file: FileRecord; large?: boolean }) {
   const { text } = useLanguage();
@@ -205,7 +210,7 @@ export function MediaLibraryWorkspace({
     const normalizedQuery = normalizeRecordCode(assetQuery);
     const queryMatches = !assetQuery.trim() || `${file.document_code ?? ""} ${file.original_name}`.toLocaleLowerCase(locale).includes(assetQuery.trim().toLocaleLowerCase(locale)) || normalizeRecordCode(file.document_code).includes(normalizedQuery);
     const kindMatches = !assetKind || file.category === assetKind || (assetKind === "photo" && file.mime_type.startsWith("image/"));
-    const date = file.created_at.slice(0, 10);
+    const date = libraryDayKey(file.created_at);
     if (assetsMode && (!queryMatches || !kindMatches || (assetStatus && file.status !== assetStatus) || (assetDateFrom && date < assetDateFrom) || (assetDateTo && date > assetDateTo))) return false;
     if (originFilter === "all") return true;
     const origins = originResolver.origins(file.id);
@@ -448,10 +453,7 @@ export function MediaLibraryWorkspace({
       // From here the files are in the device queue, whatever the connection does next.
       return true;
     } catch (error) {
-      setFieldError(error instanceof Error ? error.message : text(
-        "The field file could not be stored on this device.",
-        "Het veldbestand kon niet op dit apparaat worden opgeslagen.",
-      ));
+      setFieldError(userFacingError(error, text, text("The field file could not be stored on this device.", "Het veldbestand kon niet op dit apparaat worden opgeslagen.")));
       await reloadQueue().catch(() => undefined);
       return false;
     }
@@ -603,8 +605,8 @@ export function MediaLibraryWorkspace({
       return (!assetQuery.trim() || words.includes(assetQuery.trim().toLocaleLowerCase(locale)) || normalizeRecordCode(record.code).includes(normalizedQuery))
         && (!assetKind || assetKind === record.kind)
         && (!assetStatus || record.status === assetStatus)
-        && (!assetDateFrom || record.date.slice(0, 10) >= assetDateFrom)
-        && (!assetDateTo || record.date.slice(0, 10) <= assetDateTo)
+        && (!assetDateFrom || recordDay(record.date) >= assetDateFrom)
+        && (!assetDateTo || recordDay(record.date) <= assetDateTo)
         && (!libraryBuildingId || !record.buildingIds.length || record.buildingIds.includes(libraryBuildingId));
     }).sort((left, right) => {
       const leftExact = normalizedQuery && normalizeRecordCode(left.code) === normalizedQuery ? 0 : 1;
@@ -613,24 +615,32 @@ export function MediaLibraryWorkspace({
     }).slice(0, 250);
   }, [assetDateFrom, assetDateTo, assetKind, assetQuery, assetStatus, data.dayReports, data.findings, data.hseEvents, data.inspections, data.registerEntries, libraryBuildingId, locale]);
 
+  const transfer = (operation: Promise<unknown>) => {
+    setFieldError("");
+    void operation.catch(() => setFieldError(text("The file could not be opened. Check the connection and try again.", "Het bestand kon niet worden geopend. Controleer de verbinding en probeer opnieuw.")));
+  };
+
   const renameFile = async (file: FileRecord) => {
-    const name = window.prompt(text("New file name", "Nieuwe bestandsnaam"), file.original_name)?.trim();
+    const [name] = await askText({ title: text("Rename file", "Bestand hernoemen"), action: text("Rename", "Hernoemen"), fields: [{ label: text("New file name", "Nieuwe bestandsnaam"), value: file.original_name, minimum: 1 }] }) ?? [];
     if (!name || name === file.original_name) return;
     await run(() => updateProjectFile(client, file.id, { name }), text("Asset renamed.", "Middel hernoemd."));
   };
 
   const softDeleteFiles = async (targets: FileRecord[]) => {
-    if (!targets.length || !window.confirm(text(`Move ${targets.length} asset(s) out of the active library?`, `${targets.length} middel(en) uit de actieve bibliotheek halen?`))) return;
-    const okay = await run(() => Promise.all(targets.map((file) => updateProjectFile(client, file.id, { status: "deleted" }))), text("Assets withdrawn from the library.", "Middelen uit de bibliotheek ingetrokken."));
+    if (!targets.length || !await askConfirm({ title: text(`Remove ${targets.length} file(s) from the library?`, `${targets.length} bestand(en) uit de bibliotheek verwijderen?`), action: text("Remove", "Verwijderen"), danger: true })) return;
+    const okay = await run(() => Promise.all(targets.map((file) => updateProjectFile(client, file.id, { status: "deleted" }))), text("Removed from the library.", "Uit de bibliotheek verwijderd."));
     if (okay) setSelectedIds([]);
   };
 
   const describeFiles = async (targets: FileRecord[]) => {
     if (!targets.length) return;
     const firstCapture = data.visualCaptures.find((capture) => capture.file_id === targets[0]?.id);
-    const title = window.prompt(text("Shared title", "Gedeelde titel"), firstCapture?.title ?? automaticTitle(targets[0]?.original_name ?? ""))?.trim();
-    if (!title) return;
-    const description = window.prompt(text("Shared description", "Gedeelde omschrijving"), firstCapture?.description ?? "") ?? "";
+    const answers = await askText({ title: text(`Describe ${targets.length} photo(s)`, `${targets.length} foto('s) omschrijven`), action: text("Save", "Opslaan"), fields: [
+      { label: text("Shared title", "Gedeelde titel"), value: firstCapture?.title ?? automaticTitle(targets[0]?.original_name ?? ""), minimum: 1 },
+      { label: text("Shared description", "Gedeelde omschrijving"), value: firstCapture?.description ?? "" },
+    ] });
+    if (!answers) return;
+    const [title, description] = answers;
     await run(() => Promise.all(targets.map(async (file) => {
       const capture = data.visualCaptures.find((item) => item.file_id === file.id);
       if (capture && !capture.derived_from_file) return updateVisualCaptureDetails(client, capture.id, { title, description });
@@ -653,9 +663,12 @@ export function MediaLibraryWorkspace({
     if (targets.length < 2) return;
     const first = targets[0]!;
     const firstCapture = data.visualCaptures.find((capture) => capture.file_id === first.id);
-    const title = window.prompt(text("Shared stack title", "Gedeelde stapeltitel"), firstCapture?.title ?? automaticTitle(first.original_name))?.trim();
-    if (!title) return;
-    const description = window.prompt(text("Shared stack description", "Gedeelde stapelomschrijving"), firstCapture?.description ?? "") ?? "";
+    const answers = await askText({ title: text(`Make one stack of ${targets.length} photos`, `Eén stapel maken van ${targets.length} foto's`), action: text("Make one stack", "Maak één stapel"), fields: [
+      { label: text("Shared stack title", "Gedeelde stapeltitel"), value: firstCapture?.title ?? automaticTitle(first.original_name), minimum: 1 },
+      { label: text("Shared stack description", "Gedeelde stapelomschrijving"), value: firstCapture?.description ?? "" },
+    ] });
+    if (!answers) return;
+    const [title, description] = answers;
     const stackId = crypto.randomUUID();
     const capturedAt = firstCapture?.captured_at ?? first.created_at;
     const okay = await run(() => Promise.all(targets.map(async (file) => {
@@ -704,7 +717,7 @@ export function MediaLibraryWorkspace({
   };
 
   const renameFolder = async (folder: MediaFolder) => {
-    const name = window.prompt(text("New folder name", "Nieuwe mapnaam"), folder.name)?.trim();
+    const [name] = await askText({ title: text("Rename folder", "Map hernoemen"), action: text("Rename", "Hernoemen"), fields: [{ label: text("New folder name", "Nieuwe mapnaam"), value: folder.name, minimum: 1 }] }) ?? [];
     if (!name || name === folder.name) return;
     await run(() => updateMediaFolder(client, folder.id, { name }), text("Folder renamed.", "Map hernoemd."));
   };
@@ -724,7 +737,7 @@ export function MediaLibraryWorkspace({
   };
 
   const archiveFolder = async (folder: MediaFolder) => {
-    if (!window.confirm(text(`Archive folder ${folder.name}? Its files stay available under All.`, `Map ${folder.name} archiveren? De bestanden blijven onder Alles beschikbaar.`))) return;
+    if (!await askConfirm({ title: text(`Archive folder ${folder.name}?`, `Map ${folder.name} archiveren?`), note: text("Its files stay available under All.", "De bestanden blijven onder Alles beschikbaar."), action: text("Archive", "Archiveren") })) return;
     const okay = await run(() => updateMediaFolder(client, folder.id, { status: "archived" }), text("Folder archived; no file was deleted.", "Map gearchiveerd; er is geen bestand verwijderd."));
     if (okay && folderId === folder.id) setFolderId("all");
   };
@@ -744,9 +757,9 @@ export function MediaLibraryWorkspace({
           anybody has said what the picture is for. */}
       {canAddMedia ? (
       <div className="media-choice-bar" role="group" aria-label={assetsMode ? text("Add a project asset", "Voeg een projectmiddel toe") : text("Add photos", "Voeg foto's toe")}>
-        <button className="media-choice primary" type="button" onClick={() => { setKind("photo"); cameraInputRef.current?.click(); }}>
+        <button className={`media-choice${assetsMode ? " primary" : ""}`} type="button" onClick={() => { setKind("photo"); cameraInputRef.current?.click(); }}>
           <span><Camera size={20} /></span>
-          <span><strong>{text("Take photo", "Maak foto")}</strong></span>
+          <span><strong>{text("Take photo", "Foto maken")}</strong></span>
         </button>
         <button className="media-choice" type="button" onClick={() => { setKind("photo"); photoImportRef.current?.click(); }}>
           <span><Upload size={19} /></span>
@@ -953,8 +966,8 @@ export function MediaLibraryWorkspace({
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void moveSelected()}><Folder size={15} /> {text("Move", "Verplaatsen")}</button>
           <label><span>{text("Link to record", "Koppel aan registratie")}</span><select value={recordTarget} onChange={(event) => setRecordTarget(event.target.value)}><option value="">{text("Choose a record", "Kies een registratie")}</option>{recordTargets.map((target) => <option value={target.value} key={target.value}>{target.label}</option>)}</select></label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!recordTarget || !organizationId} onClick={() => void linkSelected()}><Link2 size={15} /> {text("Link", "Koppelen")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => selectedFiles.forEach((file) => void downloadProjectFile(client, file.id, file.original_name))}><Download size={15} /> {text("Download", "Downloaden")}</button>
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Withdraw", "Intrekken")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => selectedFiles.forEach((file) => transfer(downloadProjectFile(client, file.id, file.original_name)))}><Download size={15} /> {text("Download", "Downloaden")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
         </div> : null}
       </div> : null}
       {!assetsMode && selectedFiles.length ? (
@@ -973,19 +986,19 @@ export function MediaLibraryWorkspace({
             </>
           ) : null}
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={selectedFiles.length < 2} onClick={() => void stackSelectedPhotos()}><ImageIcon size={15} /> {text("Make one stack", "Maak één stapel")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Delete", "Verwijderen")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
           <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setSelectedIds([]); setRecordTarget(""); }}>{text("Cancel selection", "Selectie stoppen")}</button>
         </div>
       ) : null}
       {fieldNotice && queue.length ? <div className="operation-alert warning" role="status"><HardDrive size={17} /> {fieldNotice}</div> : null}
       {fieldError ? <div className="operation-alert error" role="alert"><HardDrive size={17} /> {fieldError}</div> : null}
 
-      {queue.length ? <div className="offline-queue"><div><strong>{queue.length} {text("upload(s) waiting to be sent", "upload(s) wachten op verzending")}</strong><span>{!online ? text("Sent when you're online.", "Wordt verstuurd zodra je online bent.") : savingData && connectionIsMetered() ? text("Automatic sync is paused on this metered connection.", "Automatische synchronisatie is gepauzeerd op deze databundel.") : text("Automatic synchronization is active.", "Automatische synchronisatie is actief.")}</span></div><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!online || syncing} onClick={() => void run(() => synchronize(true, true), text("Offline uploads synchronized.", "Offline uploads gesynchroniseerd.")).then((sent) => { if (sent) setFieldError(""); })}>{syncing ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />} {text("Send now", "Nu verzenden")}</button><div className="offline-queue-list">{queue.map((upload) => <span className={upload.lastError ? "failed" : ""} key={upload.id}><ImageIcon size={14} /><b>{upload.fileName}</b><small title={upload.lastError ?? undefined}>{upload.lastError ? text("Sending failed · tap Send now", "Verzenden mislukt · tik op Nu verzenden") : humanSize(upload.queuedSize)}{!upload.lastError && upload.compressed ? ` · ${Math.round((1 - upload.queuedSize / upload.originalSize) * 100)}% bespaard` : ""}</small><button type="button" aria-label={text("Remove queued upload", "Verwijder wachtende upload")} onClick={() => { if (window.confirm(text("Remove this unsynchronized field file from this device?", "Dit niet-gesynchroniseerde veldbestand van dit apparaat verwijderen?"))) void removeOfflineUpload(upload.id).then(reloadQueue); }}><Trash2 size={14} /></button></span>)}</div></div> : null}
+      {queue.length ? <div className="offline-queue"><div><strong>{text(`${queue.length} upload(s) waiting to be sent`, `${queue.length} upload(s) nog te verzenden`)}</strong><span>{!online ? text("Sent when you're online.", "Wordt verstuurd zodra je online bent.") : savingData && connectionIsMetered() ? text("Automatic sync is paused on this metered connection.", "Automatische synchronisatie is gepauzeerd op deze databundel.") : text("Automatic synchronization is active.", "Automatische synchronisatie is actief.")}</span></div><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!online || syncing} onClick={() => void run(() => synchronize(true, true), text("Offline uploads synchronized.", "Offline uploads gesynchroniseerd.")).then((sent) => { if (sent) setFieldError(""); })}>{syncing ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />} {text("Send now", "Nu verzenden")}</button><div className="offline-queue-list">{queue.map((upload) => <span className={upload.lastError ? "failed" : ""} key={upload.id}><ImageIcon size={14} /><b>{upload.fileName}</b><small title={upload.lastError ?? undefined}>{upload.lastError ? text("Sending failed · tap Send now", "Verzenden mislukt · tik op Nu verzenden") : humanSize(upload.queuedSize)}{!upload.lastError && upload.compressed ? ` · ${Math.round((1 - upload.queuedSize / upload.originalSize) * 100)}% ${text("saved", "bespaard")}` : ""}</small><button type="button" aria-label={text("Remove queued upload", "Verwijder wachtende upload")} onClick={() => void askConfirm({ title: text(`Remove ${upload.fileName} from this device?`, `${upload.fileName} van dit apparaat verwijderen?`), note: text("It has not been sent and cannot be restored.", "Het bestand is niet verstuurd en kan niet worden hersteld."), action: text("Remove", "Verwijderen"), danger: true }).then((sure) => { if (sure) void removeOfflineUpload(upload.id).then(reloadQueue); })}><Trash2 size={14} /></button></span>)}</div></div> : null}
 
 
       {assetsMode && assetRecords.length ? <section className="asset-record-library" aria-label={text("Project reports and forms", "Projectrapporten en formulieren")}>
         <header><div><strong>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")}</strong></div><b>{assetRecords.length}</b></header>
-        <div className="asset-record-grid">{assetRecords.map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.title}</strong><small>{statusText(record.status, text)} · {record.date.slice(0, 10)}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
+        <div className="asset-record-grid">{assetRecords.map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.title}</strong><small>{statusText(record.status, text)} · {recordDay(record.date)}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
       </section> : null}
 
       {/* The pictures stand under the day they were taken, newest day first: that is the
@@ -1023,7 +1036,7 @@ export function MediaLibraryWorkspace({
               title: capture?.title ?? "",
               kindLabel: capture?.capture_type === "panorama" ? "360°" : file.mime_type.startsWith("image/") ? text("Photo", "Foto") : text("File", "Bestand"),
               formatDate: (value: string) => value ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "America/Paramaribo" }).format(new Date(value)) : "",
-            })}</strong><span>{[capture?.capture_number, capture?.location_label || libraryBuildingName, assetsMode ? folder?.name ?? text("Unfiled", "Zonder map") : "", stack.files.length > 1 ? text(`${stack.files.length} frames`, `${stack.files.length} beelden`) : humanSize(file.size_bytes)].filter(Boolean).join(" · ")}</span><span className="media-origin-chips">{origins.length ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>) : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een record gekoppeld")}</em>}</span></div><span className="media-file-actions"><button type="button" onClick={() => void openProjectFile(client, file.id, file.original_name)} aria-label={text("Open file", "Bestand openen")}><ExternalLink size={15} /></button><button type="button" onClick={() => void downloadProjectFile(client, file.id, file.original_name)} aria-label={text("Download file", "Bestand downloaden")}><Download size={15} /></button>{assetsMode ? <button type="button" onClick={() => void renameFile(file)} aria-label={text("Rename file", "Bestand hernoemen")}><Pencil size={15} /></button> : null}<button type="button" onClick={() => void softDeleteFiles(stack.files)} aria-label={text("Delete", "Verwijderen")}><Trash2 size={15} /></button></span></article>;
+            })}</strong><span>{[capture?.capture_number, capture?.location_label || libraryBuildingName, assetsMode ? folder?.name ?? text("Unfiled", "Zonder map") : "", stack.files.length > 1 ? text(`${stack.files.length} frames`, `${stack.files.length} beelden`) : humanSize(file.size_bytes)].filter(Boolean).join(" · ")}</span><span className="media-origin-chips">{origins.length ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>) : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een registratie gekoppeld")}</em>}</span></div><span className="media-file-actions"><button type="button" onClick={() => transfer(openProjectFile(client, file.id, file.original_name))} aria-label={text("Open file", "Bestand openen")}><ExternalLink size={15} /></button><button type="button" onClick={() => transfer(downloadProjectFile(client, file.id, file.original_name))} aria-label={text("Download file", "Bestand downloaden")}><Download size={15} /></button>{assetsMode ? <button type="button" onClick={() => void renameFile(file)} aria-label={text("Rename file", "Bestand hernoemen")}><Pencil size={15} /></button> : null}<button type="button" onClick={() => void softDeleteFiles(stack.files)} aria-label={text("Delete", "Verwijderen")}><Trash2 size={15} /></button></span></article>;
         })}
       </div>
         </section>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { codeText, optionText, priorityText, recordStatusLabels, recordTypeLabels, severityText, statusText, typeText } from "../lib/status-labels.ts";
+import { codeText, optionText, priorityText, recordStatusLabels, recordTypeLabels, severityText, signoffStatusText, statusText, stepText, typeText } from "../lib/status-labels.ts";
 
 const nl = (_english, dutch) => dutch;
 const en = (english) => english;
@@ -63,4 +63,31 @@ test("no screen prints a stored status, type, priority or severity code directly
     // viewedRecord is the already-translated view of a record, not the stored row.
     assert.ok(!/>\{(?!viewedRecord\.)[a-zA-Z]+\.(priority|severity|status)\}</.test(source),`${name} prints a stored priority, severity or status as it is stored`);
   }
+});
+
+test("the sign-off status and every history step are written in the chosen language", () => {
+  assert.equal(signoffStatusText("Returned for Correction", nl), "Teruggestuurd ter correctie");
+  assert.equal(signoffStatusText("Returned for Correction", en), "Returned for Correction");
+  assert.equal(signoffStatusText("Not submitted", nl), "Niet ingediend");
+  assert.equal(signoffStatusText(null, nl), "—");
+  // The actions the database accepts in the sign-off, portal, document and verification histories.
+  for (const code of ["submit", "acknowledge", "review", "approve", "accept", "reject", "return", "respond", "resubmit", "verify", "close", "withdraw", "reopen", "witness",
+    "assign", "publish", "comment", "submit_evidence", "mark_complete", "request_clarification", "supersede", "add_files", "download", "release", "withdraw_release",
+    "register", "revision", "status", "update", "link", "unlink", "share", "reinstate", "pass", "fail", "partial", "further_action"]) {
+    assert.notEqual(stepText(code, nl).toLowerCase(), code.replaceAll("_", " "), `step ${code} has no Dutch label`);
+  }
+});
+
+test("the help calls every module by the name on its tile, in both languages", async () => {
+  const tiles = await readFile(new URL("../app/project-workspace-home.tsx", import.meta.url), "utf8");
+  const help = await readFile(new URL("../app/visual-walkthrough.tsx", import.meta.url), "utf8");
+  const forms = [...help.matchAll(/\{ tile: "([^"]+)", name: w\("([^"]+)", "([^"]+)"\)/g)];
+  assert.equal(forms.length, 15);
+  for (const [, tile, english, dutch] of forms) {
+    const label = tiles.match(new RegExp(`id: "${tile}",[\\s\\S]*?label: (?:text\\("([^"]+)", "([^"]+)"\\)|"([^"]+)")`));
+    assert.ok(label, `${tile} is a tile`);
+    const plain = (name) => name.replace(/ \([A-Z]+\)$/, "");
+    assert.deepEqual([english, dutch], [plain(label[1] ?? label[3]), plain(label[2] ?? label[3])], tile);
+  }
+  for (const word of ["Records & Photos", "Project Documents"]) assert.ok(!new RegExp(`w\\("[^"]*", "[^"]*${word}`).test(help), `${word} in a Dutch text`);
 });

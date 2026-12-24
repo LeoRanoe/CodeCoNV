@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
 import { useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
@@ -148,8 +149,11 @@ export function PhotoMarkupPad({
   close,
   save,
   context = {},
+  markedBefore = 0,
 }: {
   file: File;
+  /** How many numbers the picture already carries from an earlier round; the new ones count on from there. */
+  markedBefore?: number;
   close: () => void;
   save: (result: PhotoMarkupResult) => void;
   context?: PhotoMarkupContext;
@@ -215,7 +219,7 @@ export function PhotoMarkupPad({
   };
 
   const describeMarker = useCallback((marker: Marker, index: number): PhotoMarkupNote => ({
-    number: index + 1,
+    number: markedBefore + index + 1,
     label: marker.label.trim(),
     description: marker.description.trim(),
     tone: marker.tone,
@@ -230,7 +234,7 @@ export function PhotoMarkupPad({
     responsiblePartyName: parties.find((party) => party.id === marker.responsiblePartyId)?.label ?? "",
     xRatio: marker.xRatio,
     yRatio: marker.yRatio,
-  }), [buildings, context.locations, parties]);
+  }), [buildings, context.locations, markedBefore, parties]);
 
   // The drawing lives on top of the photo at the size the photo happens to be shown, so every
   // point is stored as a ratio and repainted whenever that size changes.
@@ -404,7 +408,7 @@ export function PhotoMarkupPad({
         context2d.strokeStyle = "#ffffff";
         context2d.stroke();
         context2d.fillStyle = "#ffffff";
-        context2d.fillText(String(index + 1), x, y + metrics.fontSize * 0.04);
+        context2d.fillText(String(markedBefore + index + 1), x, y + metrics.fontSize * 0.04);
       });
 
       // Nothing but the numbers and the drawing goes onto the picture. What the numbers mean
@@ -419,13 +423,13 @@ export function PhotoMarkupPad({
       const marked = new File([blob], markedPhotoName(file.name), { type: "image/jpeg", lastModified: file.lastModified });
       save({
         file: marked,
-        summary: photoMarkupSummary(markers.map((marker) => ({ label: marker.label }))),
+        summary: photoMarkupSummary(notes),
         report: photoMarkupReport(notes, {
           severityLabels: shortSeverity,
           responsibleLabel: text("Responsible", "Verantwoordelijke"),
         }),
         notes,
-        markerCount: markers.length,
+        markerCount: markedBefore + markers.length,
       });
     } catch {
       if (!mountedRef.current) return;
@@ -451,7 +455,11 @@ export function PhotoMarkupPad({
 
   return (
     <ModalLayer>
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target !== event.currentTarget) return;
+      if (empty) { close(); return; }
+      void askConfirm({ title: text("Discard the new marks on this photo?", "De nieuwe markeringen op deze foto weggooien?"), action: text("Discard marks", "Markeringen weggooien"), danger: true }).then((discard) => { if (discard) close(); });
+    }}>
       <section className="modal photo-markup-modal" role="dialog" aria-modal="true" aria-labelledby="photo-markup-title">
         <header className="modal-header">
           <div>
@@ -547,9 +555,9 @@ export function PhotoMarkupPad({
                 onPointerUp={(event) => { event.stopPropagation(); endOnStage(); }}
                 onPointerCancel={endOnStage}
                 onClick={(event) => { event.stopPropagation(); setSelected({ kind: "marker", id: marker.id }); }}
-                aria-label={marker.label.trim() || `${text("Marker", "Marker")} ${index + 1}`}
+                aria-label={marker.label.trim() || `${text("Marker", "Marker")} ${markedBefore + index + 1}`}
                 key={marker.id}
-              >{index + 1}</button>
+              >{markedBefore + index + 1}</button>
             ))}
             </div>
           </div>
@@ -558,7 +566,7 @@ export function PhotoMarkupPad({
           {activeMarker ? (
             <div className="photo-markup-editor">
               <div className="photo-markup-editor-heading">
-                <span className="record-number">{text("Marker", "Marker")} {markers.findIndex((marker) => marker.id === activeMarker.id) + 1}</span>
+                <span className="record-number">{text("Marker", "Marker")} {markedBefore + markers.findIndex((marker) => marker.id === activeMarker.id) + 1}</span>
                 <button className="field-clear-button" type="button" onClick={removeSelected}><Trash2 size={13} /> {text("Remove marker", "Marker verwijderen")}</button>
               </div>
               <div className="quick-issue-presets" aria-label={text("Choose what is wrong here", "Kies wat hier mis is")}>
@@ -674,7 +682,7 @@ export function PhotoMarkupPad({
                     return (
                       <li key={marker.id}>
                         <button type="button" onClick={() => setSelected({ kind: "marker", id: marker.id })}>
-                          <span className="photo-markup-list-number" style={{ ["--markup-tone" as string]: photoMarkupToneColors[marker.tone] }}>{index + 1}</span>
+                          <span className="photo-markup-list-number" style={{ ["--markup-tone" as string]: photoMarkupToneColors[marker.tone] }}>{note.number}</span>
                           <span>
                             <strong>{note.label || text("No description yet", "Nog geen omschrijving")}</strong>
                             <small>{[shortSeverity[marker.severity], photoMarkupPlacement(note)].filter(Boolean).join(" · ")}</small>
@@ -764,7 +772,7 @@ export function MarkPhotoButton({ onClick, markerCount, compact }: { onClick: ()
     >
       <MapPin size={compact ? 13 : 15} />
       {marked
-        ? text(`${markerCount} marked · edit`, `${markerCount} gemarkeerd · aanpassen`)
+        ? text(`${markerCount} marked · Add marks`, `${markerCount} gemarkeerd · Markeringen toevoegen`)
         : text("Mark on photo", "Markeer op foto")}
     </button>
   );

@@ -103,7 +103,7 @@ test("a client reads and signs; nothing offers to write", async ({ page }, testI
   const desktop = testInfo.project.name === "desktop-office";
 
   // The overview does not offer to start or answer the day, nor to take a photo.
-  await expect(page.getByRole("button", { name: "Day log" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Day log", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Check report" })).toHaveCount(0);
   await expect(page.locator(".quick-add-side, .mobile-nav-button.quick")).toHaveCount(0);
 
@@ -136,7 +136,7 @@ test("a contractor works in the contractor portal, never in the supervisor works
 
 test("a supervisor keeps every control a supervisor needs", async ({ page }) => {
   await signInAs(page, supervisorEmail!, supervisorPassword!);
-  await expect(page.getByRole("button", { name: "Day log" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Day log", exact: true })).toBeVisible();
   await goTo(page, "Actions");
   await expect(page.getByRole("button", { name: /New action/ })).toBeVisible();
   await openWorkspaceModule(page, "Project Docs");
@@ -162,7 +162,7 @@ test("a contractor who types the Reports address lands back on the overview, wit
 
 test("Management offers a contractor and a client only what their role may do", async ({ page }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The address check does not depend on the viewport.");
-  const admin = ["Team and access", "Project rules", "Structure and parties", "Continuity controls", "Manage tasks", "Assign follow-up", "Manage employees"];
+  const admin = ["Team and access", "Project rules", "Structure and parties", "Backups", "Manage tasks", "Assign follow-up", "Manage employees"];
 
   await signInAs(page, contractorEmail!, contractorPassword!);
   await page.goto(addressOf(page, "meer"));

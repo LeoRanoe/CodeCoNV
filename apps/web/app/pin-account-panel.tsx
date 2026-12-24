@@ -4,7 +4,9 @@ import { Check, KeyRound, Loader2, Lock, UserPlus } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 import { validAccessToken } from "@/lib/supabase/access-token";
 
 type PinAccount = {
@@ -33,6 +35,26 @@ const roleFor: Record<Kind, Array<{ code: string; en: string; nl: string }>> = {
   ],
 };
 
+/** The route answers in Dutch. */
+const englishFor: Record<string, string> = {
+  "Accountbeheer is niet geconfigureerd.": "Account management is not configured.",
+  "Aanmelden is vereist.": "Sign in first.",
+  "Je sessie is verlopen.": "Your session has expired. Sign in again.",
+  "Alleen een beheerder kan portaalaccounts aanmaken.": "Only an administrator can create portal accounts.",
+  "Alleen een beheerder kan een pincode wijzigen.": "Only an administrator can change a PIN.",
+  "De beveiligingslimiet kon niet worden gecontroleerd.": "The security limit could not be checked. Try again.",
+  "Te veel wijzigingen aan accounts. Probeer het later opnieuw.": "Too many account changes. Try again later.",
+  "Het account kon niet worden aangemaakt.": "The account could not be created.",
+  "Deze naam is al in gebruik. Kies een andere naam.": "This name is already in use. Choose another name.",
+  "Het account is niet aangemaakt. Controleer project, organisatie en rol.": "The account was not created. Check the project, organisation and role.",
+  "De pincode kon niet worden gewijzigd.": "The PIN could not be changed.",
+};
+
+function callError(caught: unknown, text: (english: string, dutch: string) => string) {
+  const dutch = caught instanceof Error ? caught.message : "";
+  return englishFor[dutch] ? text(englishFor[dutch], dutch) : userFacingError(caught, text);
+}
+
 async function call(client: SupabaseClient, method: "POST" | "PATCH", body: unknown) {
   const response = await fetch("/api/admin/pin-accounts", {
     method,
@@ -40,7 +62,7 @@ async function call(client: SupabaseClient, method: "POST" | "PATCH", body: unkn
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => null) as { error?: string } | null;
-  if (!response.ok) throw new Error(data?.error ?? "Opslaan is niet gelukt.");
+  if (!response.ok) throw new Error(data?.error ?? "");
 }
 
 /**
@@ -110,7 +132,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
       await accountsQuery.refetch();
       changed();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Saving did not work.", "Opslaan is niet gelukt."));
+      setError(callError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -126,7 +148,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
       setPinEdit(null);
       await accountsQuery.refetch();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("Saving did not work.", "Opslaan is niet gelukt."));
+      setError(callError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -181,9 +203,9 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
         </form>
       )}
 
-      <div className="member-list-heading"><span><h3>{text("PIN accounts", "Pincode-accounts")}</h3><p>{accounts.length} {text("account(s)", "account(s)")}</p></span></div>
+      <div className="member-list-heading"><span><h3>{text("PIN accounts", "Pincode-accounts")}</h3><p>{text(`${accounts.length} account(s)`, `${accounts.length} account(s)`)}</p></span></div>
       {accountsQuery.isLoading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
-      {accountsQuery.error ? <p className="access-message error" role="alert">{text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")}</p> : null}
+      {accountsQuery.error ? <LoadError message={text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")} retry={() => void accountsQuery.refetch()} /> : null}
       <div className="member-list">
         {accounts.map((account) => (
           <div className="member-access-card" key={account.userId}>
@@ -193,9 +215,10 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
                 <strong>{account.loginName}</strong>
                 <span>{[account.partyName, account.projectName].filter(Boolean).join(" · ")}</span>
                 <small>{account.roleName ?? ""}{account.lastLoginAt ? ` · ${text("last sign-in", "laatst aangemeld")} ${new Date(account.lastLoginAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Paramaribo" })}` : ` · ${text("not signed in yet", "nog niet aangemeld")}`}</small>
+                {account.locked ? <small>{text("Too many wrong PINs. Set a new PIN to unlock the account.", "Te vaak een verkeerde pincode. Stel een nieuwe pincode in om het account te ontgrendelen.")}</small> : null}
               </span>
               <span className="member-access-controls">
-                {account.locked ? <span className="task-status"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ${account.status === "active" ? "green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
+                {account.locked ? <span className="task-status ui-status-badge"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ui-status-badge ${account.status === "active" ? "ui-status-badge--green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}><KeyRound size={15} /> {text("New PIN", "Nieuwe pincode")}</button>
               </span>
             </article>

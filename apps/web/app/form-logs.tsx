@@ -9,6 +9,7 @@ import { useLanguage } from "@/lib/i18n";
 import {
   buildFormLog,
   filterFormLog,
+  formatLogCell,
   formLogCsv,
   formLogFilters,
   formLogLabels,
@@ -16,6 +17,7 @@ import {
   formLogTotals,
   periodRange,
 } from "@/lib/records/form-logs.mjs";
+import { projectRecordDay } from "@/lib/records/record-directory.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 
 type Row = { id: string; cells: Record<string, string>; status: string; record: Record<string, unknown> };
@@ -126,10 +128,10 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
     search ? `${text("Search", "Zoeken")}: ${search}` : "",
   ].filter(Boolean).join(" · ");
   const getReport = () => {
-    const report = formLogReport({ ...log, columns: visible } as never, rows as never[], { language: lang, filtersText, generatedAt: new Date().toLocaleString(lang === "nl" ? "nl-NL" : "en-GB") });
+    const report = formLogReport({ ...log, columns: visible } as never, rows as never[], { language: lang, filtersText, generatedAt: formatLogCell(new Date().toISOString(), locale) });
     return report as { title: string; metadata: string[]; headers: string[]; rows: string[][] };
   };
-  const filename = `${form}-log-${nowIso.slice(0, 10)}`;
+  const filename = `${form}-log-${projectRecordDay(nowIso)}`;
   const counts = useMemo(() => {
     const byForm: Record<string, number> = {};
     for (const key of formTabOrder) byForm[key] = (buildFormLog(snapshot, key, { now: nowIso }).rows as unknown[]).length;
@@ -140,7 +142,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
     <section className="form-logs" data-form-logs>
       <div className="form-log-types" role="tablist" aria-label={text("Form logs", "Logboeken")}>
         {formTabOrder.map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={key === form} className={`form-log-type${key === form ? " is-selected" : ""}`} onClick={() => { setForm(key); setExtra({}); setSort(null); }}>
+          <button key={key} type="button" role="tab" aria-selected={key === form} className={`form-log-type${key === form ? " is-selected" : ""}`} onClick={() => { setForm(key); setExtra({}); setDiscipline(""); setSort(null); }}>
             {(formLogLabels as Record<string, { en: string; nl: string }>)[key][lang]}<span>{counts[key]}</span>
           </button>
         ))}
@@ -219,7 +221,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
                 <tr key={row.id}>
                   {visible.map((column, index) => (
                     <td key={column.key}>
-                      {index === 0 ? <button className="text-link" type="button" onClick={() => openRecord(openTabFor[form] ?? "registers", form === "workforce" ? row.id.split(":")[0] : row.id)}>{row.cells[column.key] || "—"}</button> : (row.cells[column.key] || "—")}
+                      {index === 0 ? <button className="text-link" type="button" onClick={() => openRecord(openTabFor[form] ?? "registers", form === "workforce" ? row.id.split(":")[0] : row.id)}>{formatLogCell(row.cells[column.key], locale) || "—"}</button> : (formatLogCell(row.cells[column.key], locale) || "—")}
                     </td>
                   ))}
                 </tr>

@@ -254,7 +254,7 @@
 .asset-folder-control.depth-1 { margin-left: 10px; }
 .asset-folder-control.depth-2 { margin-left: var(--space-5); }
 .asset-folder-control.depth-3 { margin-left: 30px; }
-.asset-folder-move { border: 0; border-left: 1px solid var(--border); background: var(--paper); color: var(--muted); font-size: var(--text-xs); max-width: 92px; min-height: 38px; padding: 0 var(--space-1); }
+.asset-folder-move { border: 0; border-left: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: var(--text-xs); max-width: 92px; min-height: 38px; padding: 0 var(--space-1); }
 .asset-library-controls { display: grid; gap: var(--space-3); margin: 14px 0; }
 .photo-stack-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: 14px 0; padding: 10px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--paper); }
 .asset-library-filters,
@@ -417,9 +417,6 @@
   .project-document-filters input,
   .project-document-filters select { min-height: 44px; min-width: 0; width: 100%; }
 
-  /* A module group is a list of modules; two lists side by side on a phone is neither. */
-  .workspace-module-groups { grid-template-columns: minmax(0, 1fr); }
-
   /* The document tabs read in order and there are six of them: scroll, do not wrap. */
   .project-document-tabs {
     display: flex;
@@ -434,9 +431,6 @@
     min-width: 145px;
     scroll-snap-align: start;
   }
-
-  /* Three daily-work tabs in two columns leaves one stranded; let them size themselves. */
-  .daily-work-tabs { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
   /* The drawing's own chrome: five tools, a colour, a line width and a seven-colour
      legend stacked into five rows before the drawing itself began. On a phone the tools

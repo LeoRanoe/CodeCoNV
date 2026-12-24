@@ -51,7 +51,7 @@ export function permissionsFrom(codes: readonly string[] | undefined): ProjectPe
 }
 
 /** Loads the permission codes for one project; remembers the last answer per account and project. */
-export function useProjectPermissionsQuery(client: SupabaseClient | null, userId: string | null | undefined, projectId: string | null | undefined): ProjectPermissions {
+export function useProjectPermissionsQuery(client: SupabaseClient | null, userId: string | null | undefined, projectId: string | null | undefined): ProjectPermissions & { loading: boolean } {
   const enabled = Boolean(client && userId && projectId);
   const query = useQuery({
     queryKey: ["project-permissions", userId ?? null, projectId ?? null],
@@ -76,7 +76,8 @@ export function useProjectPermissionsQuery(client: SupabaseClient | null, userId
   // the database itself (a PostgREST or Postgres error code) means the permissions cannot be confirmed.
   const errorCode = (query.error as unknown as { code?: unknown } | null)?.code;
   const failedOnline = query.isError && typeof errorCode === "string" && errorCode.length > 0;
-  return useMemo(() => (failedOnline ? readOnlyPermissions : permissionsFrom(query.data)), [failedOnline, query.data]);
+  const loading = query.isLoading;
+  return useMemo(() => ({ ...(failedOnline ? readOnlyPermissions : permissionsFrom(query.data)), loading }), [failedOnline, loading, query.data]);
 }
 
 export function ProjectPermissionsProvider({ value, children }: { value: ProjectPermissions; children: ReactNode }) {

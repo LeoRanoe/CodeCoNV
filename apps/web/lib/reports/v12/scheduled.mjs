@@ -24,11 +24,13 @@ export function scheduledType(payload) {
 /**
  * G05 · v1.2 §2: a scheduled report is the saved template, exactly as the builder would make it by hand: the same
  * sections, photo mode and limit, language, anonymising and form selection (the filters are applied to the snapshot).
+ * A template saved in the period builder holds its form selection as `forms` instead of `v12.forms`.
  * @param {Record<string, any>} template  report_templates.settings
  * @param {Record<string, any>} [settings]  the project's report settings
  */
 export function scheduledOptions(template = {}, settings = {}) {
   const v12 = template.v12 ?? {};
+  const forms = v12.forms ?? (template.v12 ? undefined : template.forms);
   return {
     language: v12.language ?? template.language ?? settings.language ?? "en",
     ...(template.photoMode ? { photoMode: template.photoMode } : {}),
@@ -36,7 +38,7 @@ export function scheduledOptions(template = {}, settings = {}) {
     ...(v12.maxPhotosPerRecord != null ? { maxPhotosPerRecord: v12.maxPhotosPerRecord } : {}),
     ...(v12.photosPerPage ? { photosPerPage: v12.photosPerPage } : {}),
     ...(v12.anonymize ? { anonymize: true } : {}),
-    ...(Array.isArray(v12.forms) ? { forms: v12.forms } : {}),
+    ...(Array.isArray(forms) ? { forms } : {}),
   };
 }
 

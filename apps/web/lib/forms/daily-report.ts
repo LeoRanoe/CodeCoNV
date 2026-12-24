@@ -6,19 +6,19 @@ export function createProjectStartSchema(language: "en" | "nl" = "en") {
   const text = (english: string, dutch: string) => language === "en" ? english : dutch;
   return z
   .object({
-    weatherCondition: z.enum(["sunny", "partly_cloudy", "cloudy", "rain", "heavy_rain"]),
-    temperatureC: z.number().min(15, text("Check the temperature", "Controleer de temperatuur")).max(50, text("Check the temperature", "Controleer de temperatuur")),
-    windCondition: z.enum(["calm", "moderate", "strong"]),
+    weatherCondition: z.enum(["sunny", "partly_cloudy", "cloudy", "rain", "heavy_rain"], text("Choose the weather", "Kies het weer")),
+    temperatureC: z.number(text("Fill in the temperature", "Vul de temperatuur in")).min(15, text("Check the temperature", "Controleer de temperatuur")).max(50, text("Check the temperature", "Controleer de temperatuur")),
+    windCondition: z.enum(["calm", "moderate", "strong"], text("Choose the wind", "Kies de wind")),
     shiftStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, text("Use hh:mm", "Gebruik uu:mm")),
     shiftEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, text("Use hh:mm", "Gebruik uu:mm")),
     plannedWork: z.string().trim().min(3, text("Choose the planned work", "Kies de geplande werkzaamheden")),
     // Empty until the supervisor fills it in: an invented default is not a plan.
     expectedWorkers: z.number().int().min(0).max(10000).nullable(),
-    inspectionPlanned: yesNoSchema,
-    highRiskWork: yesNoSchema,
-    concreteWork: yesNoSchema,
-    workPermit: z.enum(["available", "missing", "not_required"]),
-    drawingStatus: z.enum(["approved", "missing", "not_required"]),
+    inspectionPlanned: z.enum(["yes", "no"], text("Choose whether an inspection is planned", "Kies of er een inspectie gepland is")),
+    highRiskWork: z.enum(["yes", "no"], text("Choose whether there is high-risk work", "Kies of er hoog-risicowerk is")),
+    concreteWork: z.enum(["yes", "no"], text("Choose whether concrete work is planned", "Kies of er betonwerk gepland is")),
+    workPermit: z.enum(["available", "missing", "not_required"], text("Choose the work permit", "Kies de werkvergunning")),
+    drawingStatus: z.enum(["approved", "missing", "not_required"], text("Choose the working drawing", "Kies de werktekening")),
     drawingIssueReported: z.boolean(),
     riskNotes: z.string().trim().max(600).optional(),
   })

@@ -32,7 +32,7 @@ import {
   nextStepFor,
 } from "@/lib/actions/action-center.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
-import type { ProjectParty } from "@/lib/supabase/data";
+import { reportDateInSuriname, type ProjectParty } from "@/lib/supabase/data";
 import { statusText, typeText, priorityText } from "@/lib/status-labels";
 
 type ProjectActionItem = {
@@ -208,7 +208,7 @@ export function ProjectActionCenter({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, data.findings, data.registerEntries, parties, resolveUserName, text]);
 
-  const followUpCount = useMemo(() => (autoActionRows({ ...data, buildings, parties } as unknown as Record<string, unknown>, { now: new Date().toISOString() }) as unknown[]).length, [data, buildings, parties]);
+  const followUpCount = useMemo(() => (autoActionRows({ ...data, buildings, parties } as unknown as Record<string, unknown>, { now: reportDateInSuriname() }) as unknown[]).length, [data, buildings, parties]);
   const mine = useMemo(() => items.filter((item) => Boolean(currentUserId) && item.ownerUserId === currentUserId), [currentUserId, items]);
   // Somebody who has work of their own starts on it: that is the question the page exists
   // to answer. Somebody without assigned work would only see an empty page, so they start
@@ -290,7 +290,7 @@ export function ProjectActionCenter({
 
   const ownerLabel = (item: UnifiedItem) => {
     if (currentUserId && item.ownerUserId === currentUserId) return text("Yours", "Van jou");
-    return item.ownerLabel || text("Nobody yet", "Nog niemand");
+    return item.ownerLabel || (item.ownerUserId ? text("Name not available", "Naam niet beschikbaar") : text("Nobody yet", "Nog niemand"));
   };
 
   const typeTabs: Array<{ id: ActionType; label: string }> = [

@@ -55,11 +55,14 @@ export async function GET(request: Request) {
     readFileBytes: storedFileReader(admin),
     onError: (event: string, error: unknown) => logEvent("error", "cron", event, { requestId, error }),
   });
+  // A1: whoever opened the day hears in the app what is still missing after the shift.
+  const reminders = await admin.rpc("remind_unfinished_days");
+  if (reminders.error) logEvent("error", "cron", "day_reminder_failed", { requestId, error: reminders.error });
   let email: unknown = null;
   try {
     email = await sendPendingNotificationEmails(admin);
   } catch (error) {
     logEvent("error", "cron", "report_schedule_email_failed", { requestId, error });
   }
-  return json({ schedulesRun: due.data ?? 0, ...deliveries, email });
+  return json({ schedulesRun: due.data ?? 0, ...deliveries, dayReminders: reminders.data ?? 0, email });
 }

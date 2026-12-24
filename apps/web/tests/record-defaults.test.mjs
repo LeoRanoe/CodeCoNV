@@ -73,3 +73,11 @@ test("the workflow has no review stage and only the Change Order is approved by 
   assert.deepEqual(allowedWorkflowMoves("change_order", "Pending PM Approval"), ["Approved", "Rejected", "Returned"]);
   assert.equal(canMoveWorkflow("change_order", "Draft", "Approved"), false);
 });
+
+test("a workday start without answers is refused, question by question", async () => {
+  const { createProjectStartSchema } = await import("../lib/forms/daily-report.ts");
+  const result = createProjectStartSchema("en").safeParse({ shiftStart: "07:00", shiftEnd: "16:00", plannedWork: "Formwork", expectedWorkers: null, drawingIssueReported: false, riskNotes: "" });
+  assert.equal(result.success, false);
+  assert.deepEqual(result.error.issues.map((issue) => issue.path[0]).sort(), ["concreteWork", "drawingStatus", "highRiskWork", "inspectionPlanned", "temperatureC", "weatherCondition", "windCondition", "workPermit"]);
+  assert.ok(result.error.issues.every((issue) => /^(Choose|Fill in)/.test(issue.message)));
+});

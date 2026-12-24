@@ -29,7 +29,7 @@
 }
 
 .media-card > div {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 
 .media-code-chip {
@@ -63,7 +63,7 @@
 .rapid-project-library > button {
   background: var(--paper);
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   border-radius: 0;
 }
 

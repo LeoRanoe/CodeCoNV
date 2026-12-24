@@ -5,6 +5,7 @@ import { CalendarClock, Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { addReportDays, reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
+import { userFacingError } from "@/lib/user-facing-error";
 
 /** The builder's settings that a template keeps (Word 11.1: "Save as template"). */
 export type ReportBuilderSettings = {
@@ -86,11 +87,11 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
     return result;
   }, [client, projectId]);
   const applyTemplates = useCallback((result: Awaited<ReturnType<typeof fetchTemplates>>) => {
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     const rows = (result.data ?? []) as Template[];
     setTemplates(rows);
     onChanged?.(rows.map((row) => ({ id: row.id, name: row.name })));
-  }, [onChanged]);
+  }, [onChanged, text]);
   const load = useCallback(async () => { applyTemplates(await fetchTemplates()); }, [fetchTemplates, applyTemplates]);
   useEffect(() => {
     let alive = true;
@@ -108,7 +109,7 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
       ? await client.from("report_templates").update({ settings: current }).eq("id", existing.id)
       : await client.from("report_templates").insert({ project_id: projectId, name: trimmed, settings: current });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setName("");
     await load();
   };
@@ -117,7 +118,7 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
     setBusy(true);
     const result = await client.from("report_templates").delete().eq("id", id);
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     await load();
   };
 
@@ -196,7 +197,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     setError("");
     const result = await client.rpc("retry_report_delivery", { p_delivery_id: delivery.id });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     const fresh = await fetchDeliveries();
     if (!fresh.error) setDeliveries((fresh.data ?? []) as unknown as Delivery[]);
   };
@@ -209,9 +210,9 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     return client.from("report_schedules").select("id,name,template_id,frequency,weekday,day_of_month,run_time,recipient_user_ids,publish_to_client,active").eq("project_id", projectId).order("name");
   }, [client, projectId]);
   const applySchedules = useCallback((result: Awaited<ReturnType<typeof fetchSchedules>>) => {
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setSchedules((result.data ?? []) as Schedule[]);
-  }, []);
+  }, [text]);
   const load = useCallback(async () => { applySchedules(await fetchSchedules()); }, [fetchSchedules, applySchedules]);
   useEffect(() => {
     let alive = true;
@@ -235,7 +236,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
       publish_to_client: publish && canPublish,
     });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(userFacingError(result.error, text)); return; }
     setName("");
     setRecipients([]);
     await load();
@@ -245,7 +246,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     setBusy(true);
     const result = await client.from("report_schedules").update({ active: !schedule.active }).eq("id", schedule.id);
     setBusy(false);
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(userFacingError(result.error, text));
     await load();
   };
 
@@ -253,7 +254,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     setBusy(true);
     const result = await client.from("report_schedules").delete().eq("id", id);
     setBusy(false);
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(userFacingError(result.error, text));
     await load();
   };
 
@@ -289,13 +290,15 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
       {deliveries.length ? (
         <div className="report-deliveries" data-report-deliveries>
           <h3>{text("Recent deliveries", "Recente verzendingen")}</h3>
+          <p className="form-helper">{text("Send again puts the report in the queue. It goes out with the next run, at 08:00 or 18:00.", "Opnieuw versturen zet het rapport in de wachtrij. Het gaat mee met de volgende ronde, om 08:00 of 18:00.")}</p>
           <ul>
             {deliveries.map((delivery) => {
               const schedule = schedules.find((item) => item.id === delivery.report_schedule_runs?.schedule_id);
               return (
                 <li key={delivery.id} data-delivery-status={delivery.status}>
                   <strong>{schedule?.name ?? text("Schedule", "Planning")}</strong>
-                  <span>{delivery.report_schedule_runs ? `${delivery.report_schedule_runs.period_start}${delivery.report_schedule_runs.period_end !== delivery.report_schedule_runs.period_start ? ` – ${delivery.report_schedule_runs.period_end}` : ""} · ` : ""}{delivery.recipient_email ?? "–"} · {deliveryStatus(delivery.status)}{delivery.status === "failed" ? ` (${delivery.attempts}×)` : ""}</span>
+                  <span>{delivery.report_schedule_runs ? `${delivery.report_schedule_runs.period_start}${delivery.report_schedule_runs.period_end !== delivery.report_schedule_runs.period_start ? ` – ${delivery.report_schedule_runs.period_end}` : ""} · ` : ""}{delivery.recipient_email ?? "–"} · {deliveryStatus(delivery.status)}{delivery.status === "failed" ? ` (${delivery.attempts}×)${delivery.attempts < 3 ? ` · ${text("tried again automatically with the next run", "wordt met de volgende ronde automatisch opnieuw geprobeerd")}` : ""}` : ""}</span>
+                  {delivery.status === "sent" && schedule?.publish_to_client ? <small>{text("Check this report, then publish it to the Client Portal.", "Controleer dit rapport en publiceer het daarna in het Client Portal.")}</small> : null}
                   {delivery.failure_reason && delivery.status !== "sent" ? <small>{delivery.failure_reason}</small> : null}
                   {canEdit && (delivery.status === "failed" || delivery.status === "waiting") ? (
                     <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void sendAgain(delivery)}><RotateCcw size={14} /> {text("Send again", "Opnieuw versturen")}</button>
@@ -311,7 +314,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
           <label className="form-field"><span>{text("Name", "Naam")}</span><input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
           <label className="form-field"><span>{text("Template", "Sjabloon")}</span>
             <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
-              <option value="">{text("Current choice", "Huidige keuze")}</option>
+              <option value="">{text("Standard report", "Standaardrapport")}</option>
               {templates.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}
             </select>
           </label>

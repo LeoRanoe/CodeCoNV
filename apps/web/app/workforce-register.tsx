@@ -15,6 +15,7 @@ import { useLanguage } from "@/lib/i18n";
 import { FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
 import {
+  removedWorkforceRows,
   workforceHeadcount,
 } from "@/lib/forms/workforce.mjs";
 
@@ -191,6 +192,8 @@ type WorkforceDraft = {
   visitorsByBuilding: Record<string, VisitorRow[]>;
   note: string;
   signature: HandwrittenSignature | null;
+  /** The stored lines the form showed per building; missing in drafts from before removals were saved. */
+  storedByBuilding?: Record<string, WorkforceRow[]>;
 };
 
 /**
@@ -241,7 +244,7 @@ export function WorkforceForm({
   /** Returns the crew of the last workday that had one, or null when there is none yet. */
   copyPreviousWorkday: (buildingId?: string) => Promise<{ reportDate: string; rows: WorkforceRow[] } | null>;
   save: (
-    perBuilding: Array<{ buildingId: string; rows: WorkforceRow[]; visitors: VisitorRow[] }>,
+    perBuilding: Array<{ buildingId: string; rows: WorkforceRow[]; visitors: VisitorRow[]; removed: Array<{ partyId: string; discipline: string }> }>,
     note: string,
     signature: HandwrittenSignature | null,
   ) => boolean | void | Promise<boolean | void>;
@@ -266,6 +269,7 @@ export function WorkforceForm({
     // was really counted comes back.
     () => ({ [firstBuildingId]: initialRows.filter((row) => row.count > 0) }),
   );
+  const [storedByBuilding, setStoredByBuilding] = useState(rowsByBuilding);
   const [visitorsByBuilding, setVisitorsByBuilding] = useState<Record<string, VisitorRow[]>>(
     () => ({ [firstBuildingId]: initialVisitors }),
   );
@@ -284,6 +288,7 @@ export function WorkforceForm({
       if (cancelled) return;
       if (draft) {
         setRowsByBuilding((current) => ({ ...current, ...draft.value.rowsByBuilding }));
+        setStoredByBuilding(draft.value.storedByBuilding ?? {});
         setVisitorsByBuilding((current) => ({ ...current, ...draft.value.visitorsByBuilding }));
         setNote(draft.value.note ?? "");
         setSignature(draft.value.signature ?? null);
@@ -299,13 +304,15 @@ export function WorkforceForm({
     if (draftState === "loading" || saving || readOnly) return;
     if (!draftArmed.current) { draftArmed.current = true; return; }
     const timer = window.setTimeout(() => {
-      void saveFormDraft<WorkforceDraft>(draftKey, { rowsByBuilding, visitorsByBuilding, note, signature });
+      void saveFormDraft<WorkforceDraft>(draftKey, { rowsByBuilding, visitorsByBuilding, note, signature, storedByBuilding });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [draftKey, draftState, note, readOnly, rowsByBuilding, saving, signature, visitorsByBuilding]);
+  }, [draftKey, draftState, note, readOnly, rowsByBuilding, saving, signature, storedByBuilding, visitorsByBuilding]);
   const discardDraft = () => {
     void clearFormDraft(draftKey);
-    setRowsByBuilding({ [firstBuildingId]: initialRows.filter((row) => row.count > 0) });
+    const stored = { [firstBuildingId]: initialRows.filter((row) => row.count > 0) };
+    setRowsByBuilding(stored);
+    setStoredByBuilding(stored);
     setVisitorsByBuilding({ [firstBuildingId]: initialVisitors });
     setNote(initialNote);
     setSignature(null);
@@ -321,8 +328,11 @@ export function WorkforceForm({
     building,
     count: workforceHeadcount((rowsByBuilding[building.id] ?? rowsForBuilding(building.id)).filter(completeWorkforceRow)),
   }));
+  const removedRows = (id: string) => removedWorkforceRows(storedByBuilding[id] ?? [], (rowsByBuilding[id] ?? []).filter(completeWorkforceRow));
+  // A building whose stored crew was taken off the form is saved too, or the old count would stay.
   const filledBuildings = buildings.filter((building) => (rowsByBuilding[building.id] ?? []).some(completeWorkforceRow)
-    || (visitorsByBuilding[building.id] ?? []).length > 0);
+    || (visitorsByBuilding[building.id] ?? []).length > 0
+    || removedRows(building.id).length > 0);
   // The deviation is judged on the day as a whole: a crew moved from one building to the
   // other is not a shortage, and comparing per building would call it one twice.
   const total = buildingTotals.reduce((sum, entry) => sum + entry.count, 0);
@@ -335,7 +345,7 @@ export function WorkforceForm({
   const showVisitors = parties.length > 0 && visitors.length > 0;
 
   const addVisitor = () => {
-    const party = parties.find((item) => item.id === visitorDraft.partyId);
+    const party = parties.find((item) => item.id === visitorDraft.partyId) ?? parties[0];
     const visitorName = visitorDraft.visitorName.trim();
     if (!party || visitorName.length < 2) return;
     setVisitors([...visitors, {
@@ -355,9 +365,10 @@ export function WorkforceForm({
     setPreviousDay(undefined);
     // What was already typed for this building stays; only a building never opened before
     // is filled from what the day already had recorded for it.
-    setRowsByBuilding((current) => current[nextBuildingId]
-      ? current
-      : { ...current, [nextBuildingId]: rowsForBuilding(nextBuildingId).filter((row) => row.count > 0) });
+    if (rowsByBuilding[nextBuildingId]) return;
+    const stored = rowsForBuilding(nextBuildingId).filter((row) => row.count > 0);
+    setRowsByBuilding((current) => ({ ...current, [nextBuildingId]: stored }));
+    setStoredByBuilding((current) => ({ ...current, [nextBuildingId]: stored }));
   };
 
   // The last workday is loaded as soon as the screen opens, not only when the button is
@@ -401,8 +412,10 @@ export function WorkforceForm({
       buildingId: building.id,
       rows: mergeWorkforceRows(rowsByBuilding[building.id] ?? []),
       visitors: visitorsByBuilding[building.id] ?? [],
+      removed: removedRows(building.id),
     })), note, signature);
     if (result !== false) {
+      setStoredByBuilding(Object.fromEntries(Object.entries(rowsByBuilding).map(([id, rows]) => [id, mergeWorkforceRows(rows)])));
       // Confirmed: the count is the record now, not a draft. The form stays open for a
       // correction later in the day, which starts a new draft only when something changes.
       await clearFormDraft(draftKey);
@@ -431,14 +444,14 @@ export function WorkforceForm({
   const today = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date());
   const saveDraftNow = () => {
     draftArmed.current = true;
-    void saveFormDraft<WorkforceDraft>(draftKey, { rowsByBuilding, visitorsByBuilding, note, signature });
+    void saveFormDraft<WorkforceDraft>(draftKey, { rowsByBuilding, visitorsByBuilding, note, signature, storedByBuilding });
   };
 
   return (
     <RecordFormShell
       title={text("Who is on site today?", "Wie is er vandaag op de bouwplaats?")}
       icon={formIcons.workforce}
-      status={readOnly ? text("Read only", "Alleen lezen") : undefined}
+      status={readOnly ? text("Read only", "Alleen-lezen") : undefined}
       busy={busy}
       overlay={signing.dialog}
       className="wide sectioned-record-form workforce-form"

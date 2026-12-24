@@ -54,6 +54,7 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   await start.click();
   const questions = page.locator(".checklist-question");
   await expect(questions.first()).toBeVisible();
+  const code = (await page.locator(".inspection-form").first().innerText()).match(/\S+-INS-\d{4}-\d{4}/)![0];
   const total = await questions.count();
 
   // The generic per-point instruction is gone.
@@ -80,7 +81,7 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
 
   // Back to the inspection: the same checklist is resumed with the answers still there.
   await openInspections(page);
-  await page.getByRole("button", { name: /Fill in checklist/ }).first().click();
+  await page.locator(".record-row").filter({ hasText: code }).getByRole("button", { name: /Fill in checklist/ }).click();
   await expect(questions.first()).toBeVisible();
   await expect(questions.first().getByLabel("No", { exact: true })).toBeChecked();
   await expect(questions.first().locator(".checklist-remark")).toHaveValue("Two operators without a helmet.");
@@ -119,4 +120,22 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   await openInspections(page);
   const row = page.locator("main").getByText(/signed by Supervisor Alpha/).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
+
+  // A finished inspection can still be corrected; its answers are fixed.
+  await page.locator(".record-row").filter({ hasText: code }).locator(".record-row-edit").click();
+  // Its own status, not "In progress".
+  await expect(page.locator(".inspection-form .form-auto-bar")).toContainText("Failed");
+  await expect(questions.first().getByLabel("No", { exact: true })).toBeChecked();
+  await expect(questions.first().getByLabel("Yes", { exact: true })).toBeDisabled();
+  await complete.click();
+  await expect(page.getByText("Inspection updated.")).toBeVisible({ timeout: 30_000 });
+  expect(answerRequests).toEqual(["save_inspection_responses"]);
+
+  // A2: the rejected inspection offers a re-inspection with its checklist, location and classification filled in.
+  await page.locator(".record-row").filter({ hasText: /signed by Supervisor Alpha/ }).first().getByRole("button", { name: "Start re-inspection" }).click();
+  await expect(start).toBeEnabled();
+  await expect(page.locator("[data-spec-field='exact_location'] input").first()).toHaveValue("Level 1, grid B / 2");
+  await start.click();
+  await expect(questions).toHaveCount(total);
+  await expect(page.locator(".checklist-progress")).not.toContainText(`${total} / ${total}`);
 });

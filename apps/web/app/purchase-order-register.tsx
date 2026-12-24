@@ -8,6 +8,7 @@ import { useLanguage } from "@/lib/i18n";
 import { materialCategories, materialGroups, sharedUnits } from "@/lib/forms/spec-catalogue";
 import { purchaseOrderLinkSpec } from "@/lib/forms/link-prefill.mjs";
 import { createRegisterEntry } from "@/lib/supabase/operations";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type Entry = { id: string; register_type: string; status: string; entry_number: string; details: { spec?: Record<string, string> } | null };
 type Party = { id: string; name: string };
@@ -74,7 +75,7 @@ export function PurchaseOrderRegister({ client, projectId, canEdit }: { client: 
       // The delivery form reads the orders from the shared project snapshot.
       await queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusy(false);
     }

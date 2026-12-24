@@ -93,7 +93,6 @@
 
 .main-content { padding: var(--page-pad-top) var(--page-pad-x) calc(72px + var(--mobile-nav-height)); }
 .secondary-header,
-.workspace-header,
 .action-center-hero { padding-top: 0; padding-bottom: 0; margin-bottom: var(--space-5); min-height: 0; }
 .secondary-header h1,
 .action-center-hero h1 { font-size: var(--text-2xl); line-height: 1.2; }
@@ -174,7 +173,11 @@
 @media not all and (max-width: 1024px) {
   .project-overview .overview-hero { align-items: end; }
   .project-overview .overview-hero-copy { flex: 1 1 380px; min-width: 0; }
-  .project-overview .overview-hero-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+  /* A fixed width: the Start button takes its room from the search field instead of pushing the row to a second line. */
+  .project-overview .overview-hero-actions { flex: 0 1 640px; justify-content: flex-end; }
+  .project-overview .overview-hero-actions .overview-search { flex: 0 1 280px; min-width: 0; }
+  .project-overview .overview-hero-actions .overview-search input { min-width: 0; width: 100%; }
+  .project-overview .overview-hero-actions > button { flex: none; }
 }
 .project-overview .overview-hero h1 { font-size: var(--text-2xl); line-height: 1.2; }
 
@@ -268,17 +271,9 @@
 .sectioned-record-context > div > small { color: var(--ink-600); font-size: var(--text-xs); }
 .sectioned-record-context > div > strong { font-size: var(--text-sm); }
 .sectioned-record-context > div > span { color: var(--ink-600); font-size: var(--text-xs); }
-
-.sectioned-record-context + .sectioned-record-columns { border-top: 0; margin-top: 0; padding-top: 0; }
-.sectioned-record-columns { gap: var(--space-6) var(--space-7); }
-.sectioned-record-column { display: grid; gap: var(--space-6); align-content: start; }
 .record-section { display: grid; gap: var(--space-3); }
 .record-section + .record-section { border-top: 1px solid var(--line); padding-top: var(--space-5); }
 .record-section > h3 { font-size: var(--text-lg); margin: 0; }
-@container (max-width: 980px) {
-  .sectioned-record-columns { grid-template-columns: minmax(0, 1fr); }
-  .sectioned-record-column + .sectioned-record-column { border-top: 1px solid var(--line); padding-top: var(--space-5); }
-}
 
 .record-form-sections { display: grid; gap: var(--space-6); }
 .record-form-section { display: grid; gap: var(--space-4); }
@@ -420,7 +415,6 @@
 
 .operation-form > .operation-form-heading,
 .record-form-shell > .record-form-heading { margin: 0; min-height: 0; }
-.sectioned-record-columns { border-top: 0; }
 .record-form-sections .building-multi-picker,
 .sectioned-record-form .building-multi-picker { max-width: none; width: 100%; }
 
@@ -462,6 +456,17 @@
 .drawing-upload-strip > .upload-progress { grid-column: 1 / -1; }
 .drawing-markup-toolbar,
 .drawing-pin-legend { gap: var(--space-2); padding-block: var(--space-2); }
+.drawing-pin-legend { padding-inline: var(--space-3); }
+.visual-stage-help { padding-inline: var(--space-3); }
+/* The list has a maximum height; without this its rows are squeezed to the button height and the text is cut. */
+.drawing-unplaced-list { grid-auto-rows: max-content; }
+/* The panel closes the list; a line under the last row points at nothing. */
+.portal-list > .ui-list-row:last-child,
+.management-attention-list > :last-child,
+.management-control-list > :last-child { border-block-end: 0; }
+.overview-weather-status { white-space: nowrap; }
+.portal-main > .section-nav--menu { margin-block-end: var(--space-4); }
+.sheet-location > * + .location-block-detail { margin-block-start: var(--space-3); }
 .drawing-canvas-frame,
 .drawing-canvas-surface { min-height: max(420px, calc(100dvh - 300px)); }
 @media (max-width: 1280px) {
@@ -491,7 +496,6 @@
 @media (max-width: 640px) { .action-type-chips > button.empty:not(.active) { display: none; } }
 .action-type-chips { overflow: visible; }
 /* The first section starts right under the line of facts; it needs no second rule. */
-.sectioned-record-column:first-child > .record-section:first-child { border-top: 0; padding-top: 0; }
 .workspace-support-strip { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding-top: var(--space-4); }
 .workspace-support-strip > * { margin: 0; }
 /* The frame count and the Open hint each have their own corner. */
@@ -582,9 +586,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 /* Responsible party, then the name, one below the other. */
 .record-responsible-fields { display: grid; gap: var(--space-3); }
 
-/* The NCR's escalation box lines up with the date beside it. */
-.ncr-escalation-field { align-content: end; min-height: 100%; }
-
 /* Lessons learned: four numbered questions, one below the other. */
 .numbered-question-list { display: grid; gap: var(--space-4); }
 .numbered-question-number {
@@ -660,9 +661,9 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .day-overview-block > h3 > svg { color: var(--muted); flex: none; }
 .day-overview-block > h3 > b { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
 .day-overview-workforce p { margin: 0; }
-.day-overview-workforce dl { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; }
-.day-overview-workforce dl > div { display: flex; gap: var(--space-3); justify-content: space-between; }
-.day-overview-workforce dd { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); margin: 0; }
+.day-overview-workforce > dl { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; }
+.day-overview-workforce > dl > div { display: flex; gap: var(--space-3); justify-content: space-between; }
+.day-overview-workforce > dl dd { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); margin: 0; }
 .day-overview-photos {
   display: grid;
   gap: var(--space-3);
@@ -746,7 +747,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .spec-choice { align-items: flex-start; display: flex; gap: var(--space-2); min-height: 44px; }
 .spec-choice input { flex: none; height: 20px; margin-top: 2px; width: 20px; }
 .spec-other { margin-top: var(--space-3); }
-.spec-prompts { color: var(--muted); font-size: var(--text-sm); margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 
 .signoff-state { display: grid; gap: var(--space-3) var(--space-5); grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin: 0 0 var(--space-3); }
 .signoff-state dt { color: var(--muted); font-size: var(--text-sm); }
@@ -755,7 +755,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .signoff-history p { margin: var(--space-1) 0 0; }
 .signoff-meta { color: var(--muted); font-size: var(--text-sm); }
 .signoff-signature { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); display: block; margin-top: var(--space-2); max-height: 72px; max-width: 220px; }
-.signoff-action { border-top: 1px solid var(--border); display: grid; gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); }
+.signoff-action { border-top: 1px solid var(--line); display: grid; gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); }
 /* Close / Verify / Approve: the fields the action carries, and the log line that records them. */
 .signoff-outcome { display: grid; gap: var(--space-3); }
 .signoff-outcome .signoff-outcome-wide { grid-column: 1 / -1; }
@@ -764,8 +764,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .signoff-outcome-log dt { color: var(--muted); }
 .signoff-outcome-log dt::after { content: ":"; }
 .signoff-outcome-log dd { margin: 0; overflow-wrap: anywhere; }
-.workforce-row-spec { display: flex; flex-direction: column; gap: var(--space-2); grid-column: 1 / -1; order: 10; }
-.workforce-row-spec select { min-height: 44px; min-width: 0; width: 100%; }
 .record-spec-facts { display: grid; gap: var(--space-2) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin: var(--space-3) 0; }
 .record-spec-facts dt { color: var(--muted); font-size: var(--text-sm); }
 .record-spec-facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -844,20 +842,6 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .register-line > label:nth-child(3) { grid-column: auto; }
 .register-line .register-line-remove,
 .workforce-add .workforce-add-button { grid-column: auto; justify-self: start; }
-.sectioned-record-columns { align-items: stretch; display: flex; flex-direction: column; }
-.sectioned-record-columns .sectioned-record-column { display: contents; }
-.sectioned-record-columns .record-order-1 { order: 1; }
-.sectioned-record-columns .record-order-2 { order: 2; }
-.sectioned-record-columns .record-order-3 { order: 3; }
-.sectioned-record-columns .record-order-4 { order: 4; }
-.sectioned-record-columns .record-order-5 { order: 5; }
-.sectioned-record-columns .record-order-6 { order: 6; }
-.sectioned-record-columns .record-order-7 { order: 7; }
-.sectioned-record-columns .record-order-8 { order: 8; }
-.sectioned-record-columns .record-order-9 { order: 9; }
-.sectioned-record-columns .record-order-10 { order: 10; }
-.sectioned-record-columns .record-order-11 { order: 11; }
-.sectioned-record-columns .record-order-12 { order: 12; }
 
 /* The microphone a free-text field gets while it has the focus (dictation-layer.tsx). */
 .dictation-layer { position: fixed; z-index: 40; }
@@ -907,11 +891,11 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 
 /* Planned inspections (Management of who carries out what): one row per inspection, facts under the title. */
 .planned-inspection-list { display: grid; gap: var(--space-3); list-style: none; margin: var(--space-3) 0 0; padding: 0; }
-.planned-inspection-list > li { border-top: 1px solid var(--border); display: grid; gap: var(--space-2); padding-top: var(--space-3); }
+.planned-inspection-list > li { border-top: 1px solid var(--line); display: grid; gap: var(--space-2); padding-top: var(--space-3); }
 .planned-inspection-list > li:first-child { border-top: 0; padding-top: 0; }
 .planned-inspection-list > li > div:first-child { display: grid; gap: var(--space-1); }
 .planned-inspection-list > li > button { justify-self: start; }
-.inspection-plan-details { border-top: 1px solid var(--border); display: grid; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); }
+.inspection-plan-details { border-top: 1px solid var(--line); display: grid; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); }
 .inspection-plan-details > summary { cursor: pointer; font-weight: var(--weight-semibold); }
 
 /* Developer specification v5.0 (25-11-2026): the auto bar at the top of every form and the two attachment buttons. */
@@ -920,7 +904,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .form-auto-bar-item:first-child { border-left: 0; }
 .form-auto-bar-item small { align-items: center; color: var(--ink-700); display: flex; font-size: var(--text-xs); gap: var(--space-2); }
 .form-auto-bar-item strong { color: var(--ink-950); font-size: var(--text-md); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.form-auto-tag { background: var(--green-soft); border-radius: var(--radius-pill); color: var(--green); font-size: var(--text-xs); font-weight: var(--weight-bold); padding: 0 var(--space-2); }
+.form-auto-tag { background: var(--ink-100); border-radius: var(--radius-control); color: var(--ink-700); display: inline-block; font-size: var(--text-xs); font-weight: var(--weight-normal); padding: 0 var(--space-2); white-space: nowrap; }
 .form-auto-note { color: var(--ink-700); font-weight: var(--weight-normal); }
 @media (max-width: 640px) {
   .form-auto-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1209,7 +1193,9 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* OPUS-F27. A portal row on a phone: the states stand under the title instead of beside it (the title was squeezed to a
    90 px column, one word per line). */
 @media (max-width: 640px) {
-  .portal-row { grid-template-columns: minmax(0, 1fr); }
+  .portal-row,
+  .portal-task,
+  .verification-row { grid-template-columns: minmax(0, 1fr); }
   .portal-row-side { justify-content: flex-start; }
 }
 
@@ -1238,7 +1224,9 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .workspace-section-controls--form > .workspace-module-create { order: 3; }
   .workspace-section-controls--form > .workspace-module-create:only-of-type { margin-left: auto; }
   main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; width: 1px; }
-  main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading .record-heading-draft { display: none; }
+  main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading :is(.record-back-button, .record-heading-draft, .record-sync-chip:not(.offline)) { display: none; }
+  /* A button in the folded heading (Photo library, Discard draft) shows itself while the keyboard is on it. */
+  main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading:focus-within { background: var(--paper); clip: auto; height: auto; margin: 0; overflow: visible; right: 0; top: 0; width: auto; z-index: 2; }
 }
 
 /* OPUS-D02. A segmented control is as wide as its words (mockup 02: Shift, Weather): the options shared the row in equal
@@ -1251,6 +1239,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* OPUS-D03. The Location card of mockups 02-15: a "Drawing" dropdown with the drawing under it, not a list of every
    drawing of the building. */
 .drawing-inline-select { margin: 0 0 var(--space-3); }
+/* A field inside another field: only its name is bold, not its answer and hint. */
+.form-field label.form-field { font-weight: var(--weight-normal); }
 .drawing-inline-select small { color: var(--ink-700); font-size: var(--text-xs); }
 .drawing-location-inline:not(:has(.drawing-canvas-surface)) { min-height: 0; }
 
@@ -1370,12 +1360,15 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .form-auto-bar .form-auto-bar-input { box-sizing: border-box; max-width: 100%; min-width: 0; }
 @media (max-width: 1024px) {
   .form-auto-bar .form-auto-bar-input, .spec-slider input[type="range"] { min-height: var(--control-h-lg); }
+  /* A date with its time is wider than a quarter of a tablet; without this it covers the name beside it. */
+  .form-auto-bar:has(.form-auto-bar-input) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .form-auto-bar .form-auto-bar-input { font-size: var(--text-sm); }
 }
 /* A phone's date box cannot shrink below its own fields: the date takes a row of its own in the auto bar. */
 @media (max-width: 640px) {
+  .form-auto-bar:has(.form-auto-bar-input) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-auto-bar-item[data-auto-bar-item="event-at"]:has(.form-auto-bar-input) { border-left: 0; border-top: 1px solid var(--ink-300); grid-column: 1 / -1; grid-row: 2; }
   .form-auto-bar:has(.form-auto-bar-input) > .form-auto-bar-item:nth-child(n + 3) { grid-row: 3; }
   .form-auto-bar:has(.form-auto-bar-input) > .form-auto-bar-item:nth-child(3) { border-left: 0; }
@@ -1403,9 +1396,6 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 .workforce-sheet .workforce-total { background: var(--green-soft); border-radius: var(--radius-md); justify-content: flex-end; padding: var(--space-3) var(--space-4); }
 .workforce-sheet .workforce-total > span:first-child { color: var(--ink-900); font-size: var(--text-md); }
 .workforce-sheet .workforce-total > strong { color: var(--ink-950); font-size: var(--text-2xl); }
-.workforce-sheet .workforce-deviation-list { display: grid; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
-.workforce-sheet .workforce-deviation-list li { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-sm); }
-.workforce-sheet .workforce-deviation-list svg { color: var(--signal-dark); }
 .workforce-remarks textarea { field-sizing: content; min-height: var(--control-h-md); }
 .workforce-visitors > summary { cursor: pointer; font-size: var(--text-sm); font-weight: var(--weight-semibold); min-height: var(--control-h-md); padding-block: var(--space-2); }
 .workforce-visitor-row { align-items: center; border-bottom: 1px solid var(--line); display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr) auto auto; padding: var(--space-2) 0; }
@@ -1579,7 +1569,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 }
 /* Overview panels: a two-line title keeps its open arrow beside it, and the contractor table's headers wrap instead of
    being cut ("Awaitin…"). */
-.overview-extra-panel .ui-panel__heading { flex-wrap: nowrap; align-items: flex-start; }
+.overview-extra-panel .ui-panel__heading { flex-wrap: nowrap; }
 .overview-extra-panel .ui-panel__heading h2 { min-width: 0; }
 .overview-extra-panel .ui-panel__heading > .ui-button { flex: none; }
 .overview-extra-panel .portal-table th { vertical-align: bottom; white-space: normal; }
@@ -1668,3 +1658,370 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 /* Management attention rows open the findings list, like the High-risk findings count above them. */
 .management-attention-list > button.ui-list-row { align-items: center; color: inherit; cursor: pointer; display: flex; font: inherit; gap: var(--space-3); text-align: start; width: 100%; }
 .management-attention-list > button.ui-list-row:hover { background: var(--ink-50); }
+
+/* ---- Visual finish 23-12-2026: same layout, calmer surface ------------------------------
+   Orange is left to the current selection and the primary action; numbers, tags and signature
+   boxes in forms are ink. One radius pair, one row rule, one label weight, quiet top bar. */
+
+h1, h2, h3 { letter-spacing: -.01em; }
+
+/* Top bar: only "Take photo" keeps an outline; the rest is a row of quiet controls. */
+.topbar .live-weather-chip:not(.attention),
+.topbar .storage-state.saved,
+.topbar .storage-state.idle,
+.topbar .top-actions .field-guide-trigger,
+.portal-top-actions .field-guide-trigger,
+.portal-top-actions > .icon-button,
+.topbar .top-actions > .icon-button { background: transparent; border-color: transparent; }
+.portal-top-actions .field-guide-trigger { border-radius: var(--radius-control); }
+.topbar .live-weather-chip:not(.attention):hover,
+.topbar .storage-state.saved:hover,
+.topbar .storage-state.idle:hover,
+.topbar .top-actions .field-guide-trigger:hover,
+.portal-top-actions .field-guide-trigger:hover,
+.portal-top-actions > .icon-button:hover,
+.topbar .top-actions > .icon-button:hover { background: var(--ink-100); border-color: transparent; }
+
+/* Overview: the key figures are one ruled strip, the weather is a plain panel. */
+.project-overview .overview-metrics { gap: 0; }
+.project-overview .overview-metrics > .overview-metric { border-block: 0; border-inline-end: 0; border-radius: 0; }
+.project-overview .overview-metrics > .overview-metric:first-child { border-inline-start: 0; }
+.project-overview .overview-metrics > .overview-metric:focus-visible { outline-offset: -3px; }
+@media (max-width: 1024px) {
+  .project-overview .overview-metrics > .overview-metric:nth-child(odd) { border-inline-start: 0; }
+  .project-overview .overview-metrics > .overview-metric:nth-child(-n+2) { border-block-end: 1px solid var(--line); }
+}
+.project-overview .overview-site-panel { background: var(--paper); border-color: var(--ink-300); }
+.project-overview .overview-site-panel .overview-weather-register > span { background: transparent; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; padding-inline: 0; }
+.overview-fact:last-child { border-block-end: 0; }
+
+/* The steps of the day carry their name; an icon alone said nothing on a phone. */
+.project-overview .overview-day-action {
+  align-items: center;
+  display: inline-flex;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  gap: var(--space-2);
+  justify-content: center;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+  width: auto;
+}
+@media (max-width: 640px) {
+  .project-overview .overview-hero-actions:has(.overview-day-action) { display: flex; flex-wrap: wrap; }
+  .project-overview .overview-hero-actions:has(.overview-day-action) .overview-search { flex: 1 0 100%; }
+  .project-overview .overview-day-action { flex: 1 1 0; gap: var(--space-1); padding-inline: var(--space-2); }
+}
+
+/* Workspace tiles: a count that is zero steps back, a real count stands out. */
+.workspace-launcher-grid .workspace-launcher-icon { color: var(--ink-700); }
+.workspace-launcher-grid .workspace-launcher-count.is-zero { background: transparent; color: var(--ink-600); font-weight: var(--weight-normal); }
+.workspace-launcher-grid .workspace-launcher-arrow { color: var(--ink-600); }
+
+/* Forms: orange no longer marks numbers, tags or empty signature boxes. */
+.sheet-title-row { border: 1px solid var(--ink-300); }
+.sheet-title-row .sheet-slot-label, .sheet-title-row label { color: var(--ink-800); }
+.sheet-section-number { background: var(--ink-800); color: var(--paper); }
+.sheet-role--supervision, .signature-field-badge--open { background: var(--ink-100); color: var(--ink-800); }
+.sheet-signoff .signature-field { border: 1px solid var(--ink-300); }
+.sheet-signoff .contractor-signature-field { border: 1px dashed var(--ink-400); }
+.sheet-signoff .contractor-signature-field > .signature-field { border: 0; }
+.sheet-slot-label { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.form-field input::placeholder, .form-field textarea::placeholder { color: var(--ink-600); }
+/* One selected look for chips and segments. */
+.choice-tiles--segmented .choice-tile.is-chosen { background: var(--signal-soft); color: var(--signal-dark); }
+.record-form-actions, .record-form-footer { border-top: 1px solid var(--ink-500); }
+/* The shell around the numbered cards was a card around cards. The padding stays: it decides the columns. */
+.operation-form.record-form-shell:has(.sheet-card),
+.records-folders.ui-panel { background: transparent; border-color: transparent; }
+.photo-record-signoff { border: 0; padding: 0; }
+
+/* Lists: one light row rule, record numbers in ink (red is a status). */
+.management-attention-list > .ui-list-row,
+.management-control-list button { border-bottom-color: var(--line); }
+.form-log-table .text-link { color: var(--ink-900); font-weight: var(--weight-semibold); margin-top: 0; }
+.form-log-table th[aria-sort="ascending"] button::after { content: " ↑"; }
+.form-log-table th[aria-sort="descending"] button::after { content: " ↓"; }
+
+/* Empty screens: a small drawing above the sentence. Decorative, so it lives here and not in the markup. */
+.empty-list-state.visual-empty,
+.day-overview > .empty-list-state { align-content: center; border: 1px solid var(--line); background: var(--paper); gap: var(--space-2); padding-block: var(--space-6); }
+.empty-list-state.visual-empty::before,
+.day-overview > .empty-list-state::before,
+.action-center-empty::before,
+.project-document-empty::before {
+  background: url("/illustrations/empty-camera.webp") center / contain no-repeat;
+  content: "";
+  height: 132px;
+  width: 190px;
+}
+.drawing-workspace-shell .empty-list-state.visual-empty::before { background-image: url("/illustrations/empty-drawing.webp"); }
+.day-overview > .empty-list-state::before { background-image: url("/illustrations/empty-frame.webp"); }
+.action-center-empty::before { background-image: url("/illustrations/empty-checklist.webp"); }
+.project-document-empty::before { background-image: url("/illustrations/empty-archive.webp"); }
+.empty-list-state.visual-empty strong,
+.day-overview > .empty-list-state strong,
+.action-center-empty strong,
+.project-document-empty strong { color: var(--ink-900); font-size: var(--text-md); }
+.action-center-empty,
+.project-document-empty {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+.action-center-empty > svg,
+.project-document-empty > span { display: none; }
+.project-overview .overview-purposeful-empty { background: transparent; border: 0; padding: var(--space-2) 0; }
+.project-overview .overview-purposeful-empty strong { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-normal); }
+
+.access-card.auth-card { border-color: var(--line); }
+
+/* A pin is stored as a share of this surface, so the surface must have the sheet's own proportions. A minimum
+   height letterboxed the sheet and put the pin somewhere else on every other screen size. */
+.drawing-canvas-surface { min-height: 0; }
+
+/* Create report: these rows sit in a 12-column grid and take the full width of it. */
+.period-report-card > :is(.report-presets, .report-scope-filters, .report-preview) { grid-column: 1 / -1; min-width: 0; }
+
+/* The camera button still carried the margins it had in the sidebar: the top bar grew 20px as soon as it appeared. */
+.topbar .quick-add-side { margin: 0; }
+.project-overview .overview-activity-panel { background: var(--paper); }
+.project-overview .overview-activity-panel .overview-panel-heading h2 { color: var(--ink-900); font-size: var(--text-lg); }
+.project-overview .overview-site-panel .overview-weather-register { column-gap: var(--space-5); row-gap: 0; }
+
+/* ---- Site document 23-12-2026: the finish of a drawing sheet, on the same layout -----------
+   A page title stands on an ink rule. Tiles, counts and filters are one ruled sheet instead of loose boxes.
+   A status is a stamp: outlined, square, in its own colour. Numbers are large and tabular. */
+
+::selection { background: var(--signal-soft); color: var(--ink-950); }
+input, textarea { caret-color: var(--signal-dark); }
+
+/* Page titles: the head of the sheet. */
+.secondary-header.ui-page-header,
+.workspace-launcher-toolbar.ui-page-header,
+.project-overview .overview-hero { border-block-end: 2px solid var(--ink-900); border-radius: 0; padding-block-end: var(--space-3); }
+
+/* Module tiles: one white sheet. Lines between the tiles would only show beside an empty last cell. */
+.workspace-launcher-grid.client-workspace-grid.client-workspace-grid {
+  background: var(--paper);
+  border: 1px solid var(--ink-300);
+  border-radius: var(--radius-card);
+  gap: 0;
+  overflow: hidden;
+}
+:root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 76px;
+}
+:root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row:hover { background: var(--ink-50); }
+:root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row:active { background: var(--signal-soft); }
+:root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row:focus-visible { outline-offset: -3px; }
+.workspace-launcher-grid .workspace-launcher-icon .module-icon { display: block; height: 40px; max-width: none; object-fit: contain; width: 40px; }
+.workspace-launcher-grid .workspace-launcher-tile .workspace-launcher-count {
+  background: transparent;
+  color: var(--ink-950);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+  min-width: 2ch;
+  padding: 0;
+  text-align: end;
+}
+.workspace-launcher-grid .workspace-launcher-tile .workspace-launcher-count.is-zero { color: var(--ink-600); font-size: var(--text-md); font-weight: var(--weight-normal); }
+@media (max-width: 640px) {
+  :root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row { column-gap: var(--space-2); min-height: 68px; }
+  .workspace-launcher-grid .workspace-launcher-icon .module-icon { height: 32px; width: 32px; }
+  .workspace-launcher-grid .workspace-launcher-tile .workspace-launcher-count { font-size: var(--text-lg); min-width: 1ch; }
+}
+
+/* Counts that filter (Actions) and key figures (Management) are the same ruled strip as on the Overview. */
+.action-center-summary,
+.management-overview .management-kpis {
+  background: var(--paper);
+  border: 1px solid var(--ink-300);
+  border-radius: var(--radius-card);
+  gap: 0;
+  overflow: hidden;
+}
+.action-center-summary.action-center-summary > button,
+.management-overview .management-kpis.management-kpis > button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: var(--rule-cell);
+}
+.action-center-summary.action-center-summary > button:hover,
+.management-overview .management-kpis.management-kpis > button:hover { background: var(--ink-50); }
+.action-center-summary.action-center-summary > button.active { background: var(--signal-soft); box-shadow: var(--rule-chosen); }
+.action-center-summary > button:focus-visible,
+.management-overview .management-kpis > button:focus-visible { outline-offset: -3px; }
+.action-center-summary > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 1024px) { .action-center-summary > button:last-child:nth-child(odd) { grid-column: auto; } }
+.management-overview .management-kpis > button strong,
+.management-overview .management-kpis > button.healthy strong { color: var(--ink-950); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.management-overview .management-kpis > button.healthy strong::before {
+  background: var(--green);
+  border-radius: var(--radius-pill);
+  content: "";
+  display: inline-block;
+  height: 10px;
+  margin-inline-end: var(--space-2);
+  width: 10px;
+}
+
+/* Status stamps. */
+.ui-status-badge.ui-status-badge,
+.task-status.task-status,
+.document-status.document-status,
+.report-state-pill.report-state-pill,
+.overview-day-state.overview-day-state {
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  padding: 3px var(--space-2);
+  white-space: nowrap;
+}
+.form-auto-tag, .signature-field-badge, .workspace-code-chip { border-radius: var(--radius-control); }
+
+/* Select fields: the arrow of the app instead of the one of the browser, and room for it. */
+:root:root select:not([multiple], [size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234a5a66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right var(--space-3) center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  padding-inline-end: 36px;
+  text-overflow: ellipsis;
+}
+
+/* A primary action that waits for an answer is grey but readable: it is a button, not a gap. */
+.ui-button--primary.ui-button--primary:disabled { background: var(--ink-200); border-color: var(--ink-400); color: var(--ink-700); }
+.ui-button:not(:disabled):active { transform: translateY(1px); }
+
+/* The dot sits on the bell. */
+.topbar .icon-button .notification-dot,
+.portal-shell .icon-button .notification-dot { height: 11px; inset: calc(50% - 12px) calc(50% - 12px) auto auto; width: 11px; }
+
+/* Phone bar: the camera is ink on white, so it is found on every screen; orange stays for the one next step. */
+@media (max-width: 1024px) {
+  .mobile-nav-button.quick.has-page-primary .mobile-plus,
+  body:has(.overview-start-button) .mobile-nav-button.quick .mobile-plus { background: var(--ink-900); color: var(--paper); }
+}
+
+/* Overview: what stands below the day's records waits for them, so nothing moves under a finger that is about to tap. */
+.overview-day-state.is-unknown,
+.overview-day-action.is-unknown,
+.overview-primary-grid.is-waiting .overview-activity-panel,
+.overview-primary-grid.is-waiting + .overview-secondary-grid { visibility: hidden; }
+@media (max-width: 1024px) { .overview-primary-grid.is-waiting .overview-priority-panel { visibility: hidden; } }
+
+/* Overview: a panel without records is as tall as its sentence. */
+.overview-work-panel { min-height: 7.5rem; }
+.overview-activity-panel { min-height: 6.5rem; }
+.project-overview .overview-metric .ui-stat__value { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.project-overview .overview-panel-heading { border-block-end: 1px solid var(--line); padding-block-end: var(--space-2); }
+
+/* Forms: the number and title of a section stand on a hairline, like the clause of a report. */
+.sheet-section-title { border-block-end: 1px solid var(--line); padding-block-end: var(--space-2); }
+.sheet-section-number { border-radius: var(--radius-control); }
+
+/* Reports: number and state belong together. */
+.report-header-state { align-items: center; display: flex; flex-direction: row; gap: var(--space-3); }
+
+/* Portal preview: the explanation keeps its distance from the panels around it. */
+.portal-view-as + .portal-note { margin-block: var(--space-2) var(--space-3); }
+
+/* A finger that starts on the sheet still scrolls the page. */
+.drawing-location-inline .drawing-canvas-surface { touch-action: pan-y; }
+
+/* Chips are cut like the other controls. A pill is left to the sidebar count and the dots. */
+.choice-tiles--chips.choice-tiles--chips .choice-tile,
+.action-type-chips.action-type-chips > button,
+.day-overview-recent.day-overview-recent button,
+.building-multi-options.building-multi-options label,
+.workforce-buildings.workforce-buildings button { border-radius: var(--radius-control); }
+
+/* "Auto" says where a value comes from. Eight grey pills in a row said it louder than the value. */
+.form-auto-bar .form-auto-tag { background: transparent; color: var(--ink-600); padding: 0; }
+.workforce-sheet .workforce-total { background: var(--ink-50); border-block-start: 2px solid var(--ink-900); border-radius: 0; }
+
+/* A search box is one field: the input inside it has no background of its own. */
+.document-register-search,
+.action-center-search { background: var(--paper); border-color: var(--ink-500); }
+.document-register-search:focus-within,
+.action-center-search:focus-within { border-color: var(--ink-900); }
+:root:root .document-register-search input:not([type="checkbox"], [type="radio"]),
+:root:root .action-center-search input:not([type="checkbox"], [type="radio"]) { background: transparent; border: 0; }
+
+/* Actions: rows on paper with a hairline. What is late says so in red text; the row itself stays white. */
+.unified-action-list.unified-action-list > button,
+.unified-action-list.unified-action-list > button.overdue { background: var(--paper); border-block-end: 1px solid var(--line); }
+.unified-action-list.unified-action-list > button:hover { background: var(--ink-50); }
+.action-focus-card > header > span { background: transparent; color: var(--red); }
+.action-escalation-list { gap: 0; }
+.action-escalation-list.action-escalation-list > li > button { background: transparent; border: 0; border-block-end: 1px solid var(--line); border-radius: 0; padding-inline: 0; }
+.action-escalation-list.action-escalation-list > li > button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Management: panels share one outline. */
+.external-submission-center.external-submission-center,
+.company-task-assignment.company-task-assignment { border-color: var(--ink-300); }
+
+/* A page without a way back has the title size of the other pages, on a phone as well. */
+.workspace-section-controls:not(:has(.workspace-back-button)) .workspace-current-module h1 { font-size: var(--text-2xl); }
+
+/* A draft is not done: its stamp is ink. Green waits for what is approved or saved. */
+.workspace-section-controls--form > .workspace-form-state,
+.report-state-pill.report-state-pill.draft { background: var(--ink-50); border: 1px solid var(--ink-500); border-radius: var(--radius-control); color: var(--ink-800); }
+
+.building-selection-grid + .optional-text-entry { margin-block-start: var(--space-4); }
+
+/* A placeholder that does not fit ends in an ellipsis instead of half a letter. */
+input:placeholder-shown { text-overflow: ellipsis; }
+
+@media (max-width: 640px) {
+  /* The save bar stays in view on a phone, so it takes as little of the form as its buttons need. */
+  .record-form-actions { padding-block: var(--space-2); row-gap: var(--space-1); }
+}
+
+/* Overview charts: flat bars in ink, red only for what is late or critical, and every figure written beside its bar. */
+.overview-panels > .overview-panel-wide { grid-column: span 2; }
+@media (max-width: 1024px) { .overview-panels > .overview-panel-wide { grid-column: auto; } }
+/* The charts keep their height while they load, so nothing below them moves. */
+.overview-charts { margin-block: 0 var(--space-5); }
+.overview-charts > .ui-panel { min-block-size: 250px; }
+/* The rule under the title is enough; the first row brings no second one. */
+.overview-work-list > button:first-child,
+.overview-activity-list > button:first-child { border-block-start: 0; }
+/* In the page itself the button stands after its fields; it only floats inside a form window. */
+.day-overview .signoff-action .record-form-actions { position: static; }
+.day-overview .signoff-panel { margin-block-start: var(--space-3); }
+/* Set per bar: its part of the highest value. */
+.chart-columns i,
+.chart-rows__bar { --share: 0; }
+.chart-columns,
+.chart-rows { list-style: none; margin: 0; padding: 0; }
+.chart-columns { block-size: 176px; border-block-end: 1px solid var(--line); display: grid; gap: var(--space-1); grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.chart-columns li { align-items: center; block-size: 100%; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; justify-content: flex-end; min-inline-size: 0; position: relative; }
+/* 48px is the figure above the bar and the date below it. */
+.chart-columns i { background: var(--ink-600); block-size: calc((100% - 48px) * var(--share)); border-radius: var(--radius-sm) var(--radius-sm) 0 0; flex: none; inline-size: min(28px, 80%); }
+.chart-columns b { color: var(--ink-900); font-size: var(--text-sm); line-height: 24px; }
+.chart-columns small { color: var(--muted); font-size: var(--text-sm); line-height: 24px; }
+.chart-columns li[data-today] small { color: var(--ink-900); font-weight: var(--weight-bold); }
+.chart-rows { display: grid; gap: var(--space-4); }
+.chart-rows li { display: grid; gap: var(--space-1); }
+.chart-rows--inline li { align-items: center; gap: var(--space-3); grid-template-columns: 5.5rem minmax(0, 1fr) 2.5rem; }
+.chart-rows--inline b { font-variant-numeric: tabular-nums; text-align: end; }
+.chart-rows__bar { block-size: 12px; display: flex; gap: 2px; inline-size: calc(100% * var(--share)); }
+.chart-rows__bar i { background: var(--ink-600); flex: 1 0 4px; }
+.chart-rows__bar i:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.chart-rows__bar i[data-late] { background: var(--red); }
+.chart-rows small { color: var(--muted); font-size: var(--text-sm); }
+.chart-rows small b { color: var(--red); }

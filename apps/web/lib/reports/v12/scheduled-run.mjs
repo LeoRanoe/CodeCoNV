@@ -44,22 +44,29 @@ export async function deliverScheduledReport(admin, delivery, { send, readFileBy
 
 /**
  * @param {any} admin
- * @param {{ send: (message: any) => Promise<unknown>, readFileBytes?: (file: any) => Promise<Uint8Array | null>, env?: Record<string, string | undefined>, now?: Date, limit?: number, onError?: (event: string, error: unknown) => void }} io
+ * @param {{ send: (message: any) => Promise<unknown>, readFileBytes?: (file: any) => Promise<Uint8Array | null>, env?: Record<string, string | undefined>, now?: Date, limit?: number, retryAfter?: number, onError?: (event: string, error: unknown) => void }} io
  * @returns {Promise<{ reportsSent: number, reportsFailed: number, reportsWaiting: number }>}
  */
-export async function processReportDeliveries(admin, { send, readFileBytes, env = process.env, now = new Date(), limit = 20, onError = () => {} }) {
+export async function processReportDeliveries(admin, { send, readFileBytes, env = process.env, now = new Date(), limit = 20, retryAfter = 5_000, onError = () => {} }) {
   if (!converterUrl(env)) {
     const held = await admin.rpc("hold_report_deliveries", { p_reason: waitingForConverter });
     if (held.error) onError("report_delivery_hold_failed", held.error);
     return { reportsSent: 0, reportsFailed: 0, reportsWaiting: Number(held.data ?? 0) };
   }
-  let reportsSent = 0;
-  let reportsFailed = 0;
-  const claimed = await admin.rpc("claim_report_deliveries", { p_limit: limit });
-  if (claimed.error) onError("report_delivery_claim_failed", claimed.error);
-  for (const delivery of claimed.data ?? []) {
-    if (await deliverScheduledReport(admin, delivery, { send, readFileBytes, env, now })) reportsSent += 1;
-    else reportsFailed += 1;
+  // A short fault at the mail or conversion service is tried once more in the same run; the next run is ten hours later.
+  // Not when the first round already took half of the time a run gets.
+  const started = Date.now();
+  const outcome = new Map();
+  for (let round = 0; round < 2; round += 1) {
+    if (round) {
+      if (![...outcome.values()].includes(false) || Date.now() - started > 55_000) break;
+      await new Promise((resolve) => { setTimeout(resolve, retryAfter); });
+    }
+    const claimed = await admin.rpc("claim_report_deliveries", { p_limit: limit });
+    if (claimed.error) onError("report_delivery_claim_failed", claimed.error);
+    for (const delivery of claimed.data ?? []) outcome.set(delivery.id, await deliverScheduledReport(admin, delivery, { send, readFileBytes, env, now }));
   }
+  const reportsSent = [...outcome.values()].filter(Boolean).length;
+  const reportsFailed = outcome.size - reportsSent;
   return { reportsSent, reportsFailed, reportsWaiting: 0 };
 }

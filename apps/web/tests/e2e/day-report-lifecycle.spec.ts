@@ -78,6 +78,14 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   // Nothing is filled in for the supervisor: the expected crew is entered, not assumed.
   await expect(dialog(page).getByLabel("Expected workforce")).toHaveValue("");
   await dialog(page).getByLabel("Expected workforce").fill("12");
+  // The live weather may or may not answer; every other question waits for its answer.
+  for (const [question, answer] of [["What is the weather?", "sunny"], ["Wind", "calm"]] as const) await dialog(page).getByLabel(question).selectOption(answer);
+  await dialog(page).getByLabel("Temperature").fill("30");
+  for (const question of ["Inspection planned?", "Concrete work planned?", "High-risk work?"]) {
+    await expect(dialog(page).getByLabel(question)).toHaveValue("");
+    await dialog(page).getByLabel(question).selectOption("no");
+  }
+  for (const question of ["Work permit", "Approved working drawing"]) await dialog(page).getByLabel(question).selectOption("not_required");
   await dialog(page).getByRole("button", { name: "Start daily report centrally" }).click();
   await expect(page.getByRole("button", { name: "Start today" })).toHaveCount(0);
 
@@ -107,7 +115,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
 
   // 3. The day log, for both buildings, on its own workspace page.
   await openModule(page, "Overview");
-  await page.getByRole("button", { name: "Day log" }).click();
+  await page.getByRole("button", { name: "Day log", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today on site" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const dayLog = page.locator(".daily-log-form");
@@ -134,7 +142,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await openSection(page, /Review & sign/);
   await page.getByLabel("Review comment").fill("Workforce, day log and the start of both buildings match the site.");
   await page.getByRole("button", { name: /Approve and freeze/ }).click();
-  await expect(page.getByText(/approved and frozen/i)).toBeVisible();
+  await expect(page.getByText("Report approved. This version can no longer be changed.")).toBeVisible();
   await page.getByRole("button", { name: "Sign now" }).click();
   await drawSignature(page);
   await page.getByRole("button", { name: "Record signed declaration" }).click();

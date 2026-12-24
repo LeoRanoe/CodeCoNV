@@ -8,6 +8,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // One at a time by default: many specs share the records of one project. The audits are safe side by side (--workers=2).
   workers: 1,
   reporter: [["list"], ["html", { open: "never", outputFolder: "test-results/report" }]],
   outputDir: "test-results/artifacts",
@@ -24,9 +25,11 @@ export default defineConfig({
       : {},
     locale: "en-US",
     timezoneId: "America/Paramaribo",
-    trace: "retain-on-failure",
+    // Recording every test and throwing it away when it passes slowed the whole run down. A retry records; a local run asks
+    // for it with --trace on.
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: "on-first-retry",
   },
   projects: [
     {

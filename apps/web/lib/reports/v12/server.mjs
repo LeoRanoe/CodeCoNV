@@ -20,6 +20,7 @@ import { filterPeriodSnapshot } from "../../forms/spec-facets.ts";
 import { scopeReportSnapshot } from "../report-scope.mjs";
 import { specForms } from "../../forms/spec-forms.ts";
 import { addDays, projectDayOf } from "./format.mjs";
+import { pageAll } from "../../supabase/page-all.mjs";
 
 /**
  * The first day the snapshot reads: the project start (open items, days since LTI, previous period) and at least two
@@ -108,7 +109,7 @@ export async function buildServerReport(client, request) {
   const recordIds = [...(snapshot.findings ?? []), ...(snapshot.hse_events ?? []), ...(snapshot.inspections ?? []), ...(snapshot.register_entries ?? [])].map((row) => row.id);
   const signoffs = new Map();
   for (let index = 0; index < recordIds.length; index += 200) {
-    const rows = fail(await client.from("record_signoff_events").select("id,record_id,record_kind,action,actor_name,actor_role,actor_organization,signature_image,comments,return_reason,submitted_version,created_at,sequence_number,stage_role,details").eq("project_id", request.projectId).in("record_id", recordIds.slice(index, index + 200)).order("sequence_number")) ?? [];
+    const rows = fail(await pageAll((from, to) => client.from("record_signoff_events").select("id,record_id,record_kind,action,actor_name,actor_role,actor_organization,signature_image,comments,return_reason,submitted_version,created_at,sequence_number,stage_role,details").eq("project_id", request.projectId).in("record_id", recordIds.slice(index, index + 200)).order("sequence_number").order("id").range(from, to))) ?? [];
     for (const row of rows) signoffs.set(row.record_id, [...(signoffs.get(row.record_id) ?? []), row]);
   }
   const language = request.options?.language ?? settings.language ?? "en";
@@ -117,7 +118,7 @@ export async function buildServerReport(client, request) {
   const pins = new Map();
   const drawingFiles = new Map();
   if (type.record) {
-    const rows = fail(await client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,note,linked_record_id,status").eq("project_id", request.projectId).neq("status", "void")) ?? [];
+    const rows = fail(await pageAll((from, to) => client.from("drawing_pins").select("id,drawing_file_id,page_number,x_ratio,y_ratio,note,linked_record_id,status").eq("project_id", request.projectId).neq("status", "void").order("id").range(from, to))) ?? [];
     const fileIds = [...new Set(rows.map((row) => row.drawing_file_id))];
     const files = fileIds.length ? fail(await client.from("files").select("id,original_name,mime_type,storage_provider,storage_object_key,document_code").in("id", fileIds)) ?? [] : [];
     for (const file of files) drawingFiles.set(file.id, file);
@@ -129,9 +130,10 @@ export async function buildServerReport(client, request) {
   }
   let documents = [];
   if (type.id === "documents") {
-    const docs = fail(await client.from("project_documents").select("id,document_number,title,discipline,current_revision_id").eq("project_id", request.projectId).order("document_number")) ?? [];
+    const docs = fail(await pageAll((from, to) => client.from("project_documents").select("id,document_number,title,discipline,current_revision_id").eq("project_id", request.projectId).order("document_number").order("id").range(from, to))) ?? [];
     const revisionIds = docs.map((doc) => doc.current_revision_id).filter(Boolean);
-    const revisions = revisionIds.length ? fail(await client.from("project_document_revisions").select("id,revision,review_status,uploaded_at,issue_date").in("id", revisionIds)) ?? [] : [];
+    const revisions = [];
+    for (let index = 0; index < revisionIds.length; index += 200) revisions.push(...(fail(await client.from("project_document_revisions").select("id,revision,review_status,uploaded_at,issue_date").in("id", revisionIds.slice(index, index + 200))) ?? []));
     const byId = new Map(revisions.map((revision) => [revision.id, revision]));
     documents = docs.map((doc) => { const current = byId.get(doc.current_revision_id) ?? {}; return { number: doc.document_number, title: doc.title, discipline: doc.discipline, revision: current.revision, reviewStatus: current.review_status, received: String(current.uploaded_at ?? current.issue_date ?? "").slice(0, 10) }; })
       .filter((doc) => !request.period || !doc.received || doc.received <= request.period.end);
@@ -188,12 +190,25 @@ export function photoLoader(snapshot, readFileBytes, photoFiles) {
  * @param {{ readFileBytes?: (file: any) => Promise<Uint8Array | null>, env?: Record<string, string | undefined> }} [options]
  */
 export async function renderServerReport(built, { readFileBytes, env = process.env } = {}) {
-  const logo = built.settings.logo ?? (await defaultLogo());
-  const loadDrawing = async (block) => { const file = built.drawingFiles?.get(block.fileId); if (!file || !readFileBytes) return null; const bytes = await readFileBytes(file); return bytes ? { bytes, mime: file.mime_type } : null; };
-  const assets = await prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes, built.photoFiles), loadDrawing, font: env.REPORT_FONT_FAMILY || "Gadugi" });
+  const assets = await serverReportAssets(built, readFileBytes, env);
   const started = Date.now();
   const { docx, pdf } = await renderWordAndPdf(built.model, assets, { env });
   return { docx, pdf, assets, ms: Date.now() - started };
+}
+
+/**
+ * Only the Word file, for when the PDF service is down; Word fills in the page numbers of a table of contents itself.
+ * @param {any} built
+ * @param {any} [options]
+ */
+export async function renderServerWord(built, { readFileBytes, env = process.env } = {}) {
+  return renderReportDocx(built.model, await serverReportAssets(built, readFileBytes, env));
+}
+
+async function serverReportAssets(built, readFileBytes, env) {
+  const logo = built.settings.logo ?? (await defaultLogo());
+  const loadDrawing = async (block) => { const file = built.drawingFiles?.get(block.fileId); if (!file || !readFileBytes) return null; const bytes = await readFileBytes(file); return bytes ? { bytes, mime: file.mime_type } : null; };
+  return prepareReportAssets(built.model, { logo, loadPhoto: photoLoader(built.snapshot, readFileBytes, built.photoFiles), loadDrawing, font: env.REPORT_FONT_FAMILY || "Gadugi" });
 }
 
 /**

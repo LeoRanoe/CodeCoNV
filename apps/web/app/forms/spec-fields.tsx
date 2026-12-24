@@ -53,6 +53,9 @@ import { revisionRefId, revisionReferenceText, revisionStanding, statusMeta } fr
 
 type Text = (en: string, nl: string) => string;
 
+/** A label inside a sentence: small letters, but NCR and HSE stay capitals. */
+const lowerWords = (label: string) => label.replace(/\S+/g, (word) => /^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase());
+
 /** Lists up to this long are pictured tiles; longer lists stay a dropdown. */
 const maxTiles = 6;
 
@@ -112,9 +115,10 @@ export function SpecFields({
   useEffect(() => {
     if (!autoUserKey || !currentUser || disabled) return;
     onChange({ ...setSpecValue(form, values, autoUserKey, currentUser.name), [refKey(autoUserKey)]: `user:${currentUser.id}` });
-    // Only when the field is still empty; the user can change it afterwards.
+    // Only when the field is still empty; the user can change it afterwards. The values are watched too: a form that
+    // clears itself while it opens would otherwise keep the field empty.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoUserKey, currentUser?.id]);
+  }, [autoUserKey, currentUser?.id, rawValues]);
   // "Date default" rows start with today or now; the user may correct them.
   const nowKeys = fields.filter((field) => field.defaultsToNow && !values[field.key]).map((field) => field.key).join(",");
   useEffect(() => {
@@ -130,7 +134,7 @@ export function SpecFields({
     onChange(next);
     // Only for fields that are still empty.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nowKeys]);
+  }, [nowKeys, rawValues]);
   const layout = slots ? sheetLayouts[form] : undefined;
   if (!fields.length && !layout) return null;
   const set = (key: string, value: SpecValue) => onChange(setSpecValue(form, values, key, value));
@@ -338,7 +342,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   if (lockedByLink || followed || field.lockedWhen?.test(values)) {
     const lockedValue = many.map((item) => show(item)).join(", ");
     const source = lockedByLink ? text("From the purchase order", "Uit de inkooporder")
-      : followed ? text("From the linked record", "Uit het gekoppelde record")
+      : followed ? text("From the linked record", "Uit de gekoppelde registratie")
       : text(field.lockedWhen!.source.en, field.lockedWhen!.source.nl);
     return (
       <div className="form-field spec-field spec-readonly spec-locked" data-spec-readonly={field.key} data-spec-field={field.key}>
@@ -523,7 +527,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
     const parentField = field.parent && !String(values[field.parent] ?? "") ? specForms[form].find((item) => item.key === field.parent) : undefined;
     control = (
       <select id={id} value={single} required={required} disabled={disabled || Boolean(parentField && !options.length)} onChange={(event) => set(field.key, event.target.value)}>
-        <option value="">{parentField && !options.length ? text(`Filtered by ${parentField.label.en.toLowerCase()}`, `Gefilterd op ${parentField.label.nl.toLowerCase()}`) : text("Choose…", "Kies…")}</option>
+        <option value="">{parentField && !options.length ? text(`Filtered by ${lowerWords(parentField.label.en)}`, `Gefilterd op ${lowerWords(parentField.label.nl)}`) : text("Choose…", "Kies…")}</option>
         {options.map((option) => {
           const allowed = canChooseDecision(field, option.value, canDecide) || option.value === single;
           return <option key={option.value} value={option.value} disabled={!allowed}>{show(option.value)}{allowed ? "" : text(" · reviewer only", " · alleen beoordelaar")}</option>;
@@ -921,7 +925,7 @@ function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, d
       const options = directory.records.filter((record) => recordMatchesKinds(record, kinds));
       return wrap(
         <select id={id} value={value} required={required} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-          <option value="">{prompt.hint ? text("Link: " + prompt.hint, "Koppel: " + directory.translate(prompt.hint)) : text("Link a record", "Koppel een record")}</option>
+          <option value="">{prompt.hint ? text("Link: " + prompt.hint, "Koppel: " + directory.translate(prompt.hint)) : text("Link a record", "Koppel een registratie")}</option>
           {value && !options.some((record) => record.code === value) ? <option value={value}>{value}</option> : null}
           {options.map((record) => <option key={record.kind + ":" + record.id} value={record.code}>{record.code} · {record.title}</option>)}
         </select>,
@@ -931,7 +935,7 @@ function TechnicalAnswer({ id, prompt, step, value, onChange, text, directory, d
       return wrap(
         <>
           <input id={id} value={value} maxLength={200} required={required} disabled={disabled} placeholder={text("Name of the attached file", "Naam van het bijgevoegde bestand")} onChange={(event) => onChange(event.target.value)} />
-          <p className="form-helper">{text("Attach it under the photos / evidence of this record (" + (prompt.hint ?? "file") + ").", "Voeg het toe bij de foto's / het bewijs van dit record (" + (prompt.hint ? directory.translate(prompt.hint) : "bestand") + ").")}</p>
+          <p className="form-helper">{text("Attach it under the photos / evidence of this record (" + (prompt.hint ?? "file") + ").", "Voeg het toe bij de foto's / het bewijs van deze registratie (" + (prompt.hint ? directory.translate(prompt.hint) : "bestand") + ").")}</p>
         </>,
       );
     default:

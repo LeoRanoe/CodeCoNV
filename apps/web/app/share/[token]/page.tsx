@@ -67,7 +67,7 @@ export default async function SharedProjectRecord({ params }: { params: Promise<
           <ExternalSourceImage token={token} sourceNumber={record.source_number} />
         ) : null}
         <p>{record.summary}</p>
-        <div className="external-share-meta"><span><AlertTriangle size={16} /><b>Prioriteit</b>{labelFor(severityLabels, record.severity, "nl", "Normaal")}</span><span><CalendarDays size={16} /><b>Deadline</b>{date(record.due_at)}</span></div>
+        <div className="external-share-meta"><span><AlertTriangle size={16} /><b>Prioriteit</b>{labelFor(severityLabels, record.severity, "nl", "Middel")}</span><span><CalendarDays size={16} /><b>Deadline</b>{date(record.due_at)}</span></div>
         {/* An NCR asks the contractor for something specific, so the link shows what the
             engineer recommended before it asks for the corrective action. */}
         {record.record_kind === "ncr" ? (

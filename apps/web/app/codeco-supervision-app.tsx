@@ -42,19 +42,21 @@ import {
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { autoActionRows } from "@/lib/actions/auto-list.mjs";
+import { dayEntries } from "@/lib/records/today-entries.mjs";
+import { projectStartTargets } from "@/lib/forms/project-start-targets.mjs";
 import { loadProjectOperations } from "@/lib/supabase/operations";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import NextImage from "next/image";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { type DefaultValues, Controller, useForm, useWatch } from "react-hook-form";
 import { TimeField } from "@/app/time-field";
 import { ALL_BUILDINGS, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
-import { actionStatusLabels as canonicalActionStatusLabels, labelMap, priorityText } from "@/lib/status-labels";
+import { actionStatusLabels as canonicalActionStatusLabels, labelMap, priorityText, typeText } from "@/lib/status-labels";
 import { screenFromSearch, useScreenHistory, type AppScreen } from "@/lib/navigation/app-history";
 import { notificationRecordScreen } from "@/lib/notifications/record-link.mjs";
 import { DictateButton, appendDictation } from "@/app/dictate-button";
 import { photoTitle, photoUploadDescription, samePhotoFile, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
-import { ClientDashboard } from "@/app/client-dashboard";
+import { ClientDashboard, type SearchDestination } from "@/app/client-dashboard";
 import { PortalApp } from "@/app/portal-app";
 import { PinSignIn } from "@/app/pin-sign-in";
 import { PinAccountPanel } from "@/app/pin-account-panel";
@@ -65,6 +67,8 @@ import { ActionCategoryField, RecordVerifications } from "@/app/verification-que
 import { OverviewPanels } from "@/app/overview-panels";
 import { portalModeFor } from "@/lib/portal/portal-model.mjs";
 import { DailyLogForm } from "@/app/daily-log-modal";
+import { closeoutFromToday } from "@/lib/forms/closeout-from-today";
+import { dayReportFixed } from "@/lib/forms/day-log-rules";
 import { LiveWeatherChip } from "@/app/live-weather-chip";
 import { LocationPicker, locationBreadcrumb, type ProjectLocationOption } from "@/app/location-picker";
 import { FieldGuide } from "@/app/field-guide";
@@ -80,13 +84,14 @@ import { WorkforceForm } from "@/app/workforce-register";
 import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
 import { currentPushState, enablePushNotifications, type PushState } from "@/lib/notifications/push-client";
 import { prepareEvidencePhoto, forceSyncOfflineUploads, queueOfflineUpload, syncOfflineUploads } from "@/lib/offline/upload-queue";
-import { clearFormDraft, FORM_DRAFTS_CHANGED, formDraftKey, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
+import { FORM_DRAFTS_CHANGED, formDraftKey, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { DraftNotice } from "@/app/forms/draft-notice";
 import { cacheProjectDay, cacheWorkspace, getCachedProjectDay, getCachedWorkspace } from "@/lib/offline/workspace-cache";
 import { loadWithOfflineCache } from "@/lib/offline/query-cache";
 import { isPendingRecordId, listOfflineRecords, saveRecordOnlineOrQueue, syncOfflineRecords } from "@/lib/offline/record-queue";
-import { withPendingActions } from "@/lib/offline/pending-records";
+import { withPendingActions, withPendingRecords } from "@/lib/offline/pending-records";
+import { cacheProjectSnapshot, getCachedProjectSnapshot } from "@/lib/offline/project-cache";
 import { offlineQueryKeys } from "@/lib/offline/query-keys";
 import { getSessionWithOfflineFallback, storedSessionOnThisDevice } from "@/lib/supabase/offline-session";
 import { isSessionRejected } from "@/lib/supabase/session-rejection.mjs";
@@ -122,8 +127,8 @@ import {
   type InternalUserInviteAnswers,
 } from "@/lib/forms/users";
 import {
-  actionTransitionSchema,
-  projectActionSchema,
+  createActionTransitionSchema,
+  createProjectActionSchema,
   type ActionTransitionAnswers,
   type ProjectActionAnswers,
 } from "@/lib/forms/actions";
@@ -200,13 +205,15 @@ type EntryKind =
 
 type TimelineEntry = {
   id: string;
+  recordId: string;
+  /** The workspace module the record opens in. */
+  tab: SearchDestination;
   time: string;
   kind: EntryKind;
   title: string;
   detail: string;
   location: string;
   person: string;
-  badge: string;
   badgeTone?: "green" | "red";
 };
 
@@ -255,19 +262,6 @@ const navigation: { id: NavKey; label: string; icon: LucideIcon; badge?: string 
   { id: "meer", label: "Beheer", icon: Settings },
 ];
 
-const entryTitles: Record<string, string> = {
-  activity: "Activiteit",
-  inspection: "Inspectie",
-  finding: "Bevinding",
-  photo: "Foto",
-  action: "Actiepunt",
-  note: "Notitie",
-  hse: "HSE-registratie",
-  delivery: "Levering",
-  test: "Test / meting",
-  delay: "Vertraging",
-};
-
 const actionStatusLabels = labelMap(canonicalActionStatusLabels, "nl") as Record<ProjectAction["status"], string>;
 const actionStatusLabelsEnglish = labelMap(canonicalActionStatusLabels, "en") as Record<ProjectAction["status"], string>;
 
@@ -288,7 +282,7 @@ function actionDeadlineFromToday(days: number) {
   return `${deadline.getUTCFullYear()}-${String(deadline.getUTCMonth() + 1).padStart(2, "0")}-${String(deadline.getUTCDate()).padStart(2, "0")}T16:00`;
 }
 
-function currentDateLabel(locale = "en-US", date = new Date()) {
+function currentDateLabel(locale = "en-GB", date = new Date()) {
   const value = new Intl.DateTimeFormat(locale, {
     weekday: "long",
     day: "numeric",
@@ -358,12 +352,6 @@ function closeoutFromRow(row: Record<string, unknown> | null): DailyCloseoutAnsw
   };
 }
 
-function timelineKind(type: string): EntryKind {
-  if (type === "activity" || type === "inspection" || type === "finding" || type === "photo" || type === "action" || type === "note") return type;
-  if (type === "hse") return "finding";
-  return "note";
-}
-
 function disciplineForParty(type: string) {
   const labels: Record<string, string> = {
     supervisor: "Supervisie",
@@ -420,7 +408,7 @@ export function CodecoSupervisionApp() {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   /** Said once on the project list after a password was changed. */
-  const [accountNotice, setAccountNotice] = useState("");
+  const [accountNotice, setAccountNotice] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [passwordRecovery, setPasswordRecovery] = useState(
     () => typeof window !== "undefined" && window.location.hash.includes("type=recovery"),
   );
@@ -451,7 +439,6 @@ export function CodecoSupervisionApp() {
    * The record a workspace link sent the user to.
    */
   const [focusRecordId, setFocusRecordId] = useState("");
-  const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
   const [projectStartAnswers, setProjectStartAnswers] = useState<ProjectStartAnswers | null>(null);
   const [dailyCloseoutAnswers, setDailyCloseoutAnswers] = useState<DailyCloseoutAnswers | null>(null);
@@ -462,7 +449,8 @@ export function CodecoSupervisionApp() {
    */
   const [dayHydrated, setDayHydrated] = useState(false);
   const [selectedAction, setSelectedAction] = useState<ProjectAction | null>(null);
-  const [toast, setToast] = useState("");
+  const [toast, setToastState] = useState<ToastMessage | null>(null);
+  const setToast = useCallback((message: string, tone: ToastMessage["tone"] = "success") => setToastState({ message, tone }), []);
   /** Set while the user is deciding what happens to work that has not been sent yet. */
   const [signOutPrompt, setSignOutPrompt] = useState<{ unsent: number } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -515,50 +503,67 @@ export function CodecoSupervisionApp() {
       });
   }, [activeOrganizationId, canManageMembers, isOnline, queryClient, reportDate, session, supabase]);
 
+  const syncUserId = session?.user.id;
+  const syncProjectId = selectedProject?.id;
   useEffect(() => {
-    if (!supabase || !session || !selectedProject || !isOnline) return;
+    if (!supabase || !syncUserId || !syncProjectId || !isOnline) return;
+    const projectId = syncProjectId;
     let active = true;
-    const timer = window.setTimeout(() => {
-      // The registrations go first: a photo that belongs to one of them can only be
-      // linked once that record has a real number.
-      void syncOfflineRecords(supabase, selectedProject.id).then(async (recordResult) => {
+    let running = false;
+    // `retry` is the quiet run on the interval: the header already shows what still waits, so
+    // a failure that was reported once is not reported again every minute.
+    const send = async (retry: boolean) => {
+      if (running) return;
+      running = true;
+      try {
+        // The registrations go first: a photo that belongs to one of them can only be
+        // linked once that record has a real number.
+        const records = await syncOfflineRecords(supabase, projectId).catch(() => null);
         if (!active) return;
-        if (recordResult.synced > 0) {
+        if (records && (records.synced > 0 || records.failed > 0)) {
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["project-operations", selectedProject.id] }),
-            queryClient.invalidateQueries({ queryKey: ["project-day", selectedProject.id] }),
-            queryClient.invalidateQueries({ queryKey: ["offline-records", selectedProject.id] }),
+            queryClient.invalidateQueries({ queryKey: ["offline-records", projectId] }),
+            ...(records.synced > 0 ? [
+              queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] }),
+              queryClient.invalidateQueries({ queryKey: ["project-day", projectId] }),
+            ] : []),
           ]);
-          setToast(text(`${recordResult.synced} record(s) sent.`, `${recordResult.synced} registratie(s) verzonden.`));
         }
-      }).catch(() => undefined).finally(() => {
-      void syncOfflineUploads(supabase, selectedProject.id).then(async (result) => {
+        if (records?.synced) setToast(text(`${records.synced} record(s) sent.`, `${records.synced} registratie(s) verzonden.`));
+        if (records?.failed && !retry) setToast(text(
+          `${records.failed} record(s) not sent. They are still on this device. Open the connection status and tap Send now.`,
+          `${records.failed} registratie(s) niet verzonden. Ze staan nog op dit apparaat. Open de verbindingsstatus en tik op Nu verzenden.`,
+        ), "error");
+        const uploads = await syncOfflineUploads(supabase, projectId).catch(() => null);
         if (!active) return;
-        if (result.synced > 0) {
+        if (uploads?.synced) {
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["project-operations", selectedProject.id] }),
+            queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] }),
             queryClient.invalidateQueries({ queryKey: ["workspace"] }),
           ]);
         }
-        if (result.failed > 0) {
-          setToast(text(
-            `${result.failed} field upload(s) still need attention. Open Photos and tap Send now.`,
-            `${result.failed} veldupload(s) vragen nog aandacht. Open Foto’s en tik op Nu verzenden.`,
-          ));
-        }
-      }).catch(() => {
-        if (active) setToast(text(
+        if (retry) return;
+        if (!uploads) setToast(text(
           "Queued field photos remain safely on this device.",
           "Wachtende veldfoto’s blijven veilig op dit apparaat.",
-        ));
-      });
-      });
-    }, 350);
+        ), "error");
+        else if (uploads.failed) setToast(text(
+          `${uploads.failed} field upload(s) still need attention. Open Photos and tap Send now.`,
+          `${uploads.failed} veldupload(s) vragen nog aandacht. Open Foto’s en tik op Nu verzenden.`,
+        ), "error");
+      } finally {
+        running = false;
+      }
+    };
+    const timer = window.setTimeout(() => void send(false), 350);
+    // Both queues return at once when nothing waits, so an empty device costs no request.
+    const interval = window.setInterval(() => void send(true), 60_000);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      window.clearInterval(interval);
     };
-  }, [isOnline, queryClient, selectedProject, session, supabase, text]);
+  }, [isOnline, queryClient, setToast, supabase, syncProjectId, syncUserId, text]);
 
   const internalAccessQuery = useQuery({
     queryKey: ["internal-access", activeOrganizationId],
@@ -679,19 +684,33 @@ export function CodecoSupervisionApp() {
       : syncState === "saved"
         ? text("Saved centrally", "Centraal opgeslagen")
         : text("Live workspace · synchronized", "Live werkruimte · gesynchroniseerd");
-  // Word 9: "Counts per form are shown as badges in the left menu." The Actions item carries the number of
-  // submitted records that still need follow-up. It shares the cache of the workspace, so nothing loads twice.
+  // One copy of the project's records for the Actions badge (Word 9: "Counts per form are shown as badges in
+  // the left menu"), today's lines on the Overview and the report check. It shares the cache of the workspace,
+  // so nothing loads twice.
   const badgeReportId = dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null;
-  const followUpBadgeQuery = useQuery({
+  const projectRecordsQuery = useQuery({
     queryKey: ["project-operations", selectedProject?.id, badgeReportId],
     // Only after the day has loaded: the key then holds the final report id (one fetch, not two) and the
-    // overview paints its own data first instead of competing with this one.
-    enabled: Boolean(supabase && session && selectedProject && activeOrganizationId && dayQuery.isFetched && permissions.canAny("actions.read", "actions.create")),
+    // overview paints its own data first instead of competing with this one. A portal account has its own screen.
+    enabled: Boolean(supabase && session && selectedProject && activeOrganizationId && dayQuery.isFetched && permissions.known && !portalModeFor(permissions)),
     staleTime: 30_000,
-    queryFn: () => loadProjectOperations(supabase!, selectedProject!.id, activeOrganizationId!, badgeReportId),
-    select: (snapshot) => (autoActionRows(snapshot as unknown as Record<string, unknown>, { now: new Date().toISOString() }) as unknown[]).length,
+    queryFn: async () => {
+      try {
+        const snapshot = await loadProjectOperations(supabase!, selectedProject!.id, activeOrganizationId!, badgeReportId);
+        await cacheProjectSnapshot(selectedProject!.id, badgeReportId, snapshot).catch(() => undefined);
+        return snapshot;
+      } catch (error) {
+        const cached = await getCachedProjectSnapshot(selectedProject!.id, badgeReportId).catch(() => null);
+        if (cached) return cached;
+        throw error;
+      }
+    },
   });
-  const followUpBadge = followUpBadgeQuery.data ?? 0;
+  const projectRecords = projectRecordsQuery.data;
+  const followUpBadge = useMemo(
+    () => projectRecords ? (autoActionRows(projectRecords as unknown as Record<string, unknown>, { now: reportDate }) as unknown[]).length : 0,
+    [projectRecords, reportDate],
+  );
   // A module whose records the user may not read would only ever be an empty page.
   const navAllowed = (id: NavKey) => id === "acties" ? permissions.canAny("actions.read", "actions.create")
     : id === "projectdocs" ? permissions.canAny("documents.read", "files.read")
@@ -846,8 +865,9 @@ export function CodecoSupervisionApp() {
   }, []);
 
   useEffect(() => {
-    if (!toast) return;
-    const timeout = window.setTimeout(() => setToast(""), 3200);
+    // A confirmation goes by itself; an error stays until it has been read and closed.
+    if (toast?.tone !== "success") return;
+    const timeout = window.setTimeout(() => setToastState(null), 3200);
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
@@ -861,37 +881,10 @@ export function CodecoSupervisionApp() {
       setDailyCloseoutAnswers(closeout);
       setDayHydrated(true);
 
-      const buildingNameById = new Map((selectedProject?.buildings ?? []).map((building) => [building.id, building.name]));
-      const memberNameById = new Map((internalAccessQuery.data?.members ?? []).map((member) => [member.userId, member.displayName?.trim() || member.email]));
-      setEntries(day.registrations.map((row) => {
-      const type = String(row.registration_type);
-      const occurredAt = new Date(String(row.occurred_at));
-      const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" }).format(occurredAt);
-      const priorityLabel = String(row.priority) === "critical" ? text("Critical", "Kritiek") : String(row.priority) === "high" ? text("High", "Hoog") : text("Saved", "Opgeslagen");
-      return {
-        id: String(row.id),
-        time,
-        kind: timelineKind(type),
-        title: String(row.title),
-        detail: String(row.description ?? `${entryTitles[type] ?? "Registratie"} centraal opgeslagen.`),
-        location: [
-          buildingNameById.get(String(row.building_id)) ?? selectedBuilding.name,
-          locationBreadcrumb(projectLocationsQuery.data ?? [], String(row.location_node_id ?? "")),
-        ].filter(Boolean).join(" → "),
-        // The person who recorded it, not whoever is reading: another member's name when the
-        // directory is loaded, otherwise a neutral label rather than the reader's own name.
-        person: String(row.created_by ?? "") === session?.user.id
-          ? currentUserName
-          : memberNameById.get(String(row.created_by ?? "")) ?? text("Another team member", "Ander teamlid"),
-        badge: priorityLabel,
-        badgeTone: String(row.priority) === "critical" ? "red" : "green",
-      };
-      }));
-
       setAttendance(attendanceRowsForBuilding(day, selectedBuilding.id, text("Unknown party", "Onbekende partij"), configuredShiftStart, configuredShiftEnd));
     }, 0);
     return () => window.clearTimeout(hydration);
-  }, [configuredShiftEnd, configuredShiftStart, currentUserName, dayQuery.data, internalAccessQuery.data?.members, locale, projectLocationsQuery.data, selectedBuilding, selectedProject, session?.user.id, text]);
+  }, [configuredShiftEnd, configuredShiftStart, dayQuery.data, selectedBuilding, text]);
 
   useEffect(() => {
     if (!supabase || !session || !selectedProject) return;
@@ -939,12 +932,37 @@ export function CodecoSupervisionApp() {
     enabled: Boolean(selectedProject),
   });
   const dayActions = withPendingActions(dayQuery.data?.actions ?? [], pendingRecordsQuery.data ?? []);
+  /** What was recorded today, from the records themselves; null while they are not known yet. */
+  const entries = useMemo<TimelineEntry[] | null>(() => {
+    if (!projectRecords) return null;
+    const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" });
+    return dayEntries(withPendingRecords(projectRecords, pendingRecordsQuery.data ?? []), reportDate, selectedProject?.buildings ?? []).map((row) => {
+      const label = row.type === "day_log" ? text("Day log", "Daglog") : row.type === "workforce" ? text("Workforce", "Workforce") : typeText(row.type, text);
+      return {
+        id: row.id,
+        recordId: row.recordId,
+        tab: row.tab as SearchDestination,
+        time: row.at ? time.format(new Date(row.at)) : "",
+        kind: row.kind as EntryKind,
+        title: row.title || label,
+        detail: row.headcount !== undefined
+          ? `${row.headcount} ${row.headcount === 1 ? text("person", "persoon") : text("people", "personen")}`
+          : row.note || [row.number, row.title ? label : ""].filter(Boolean).join(" · "),
+        location: row.location,
+        person: row.person,
+        badgeTone: row.critical ? "red" : "green",
+      };
+    });
+  }, [locale, pendingRecordsQuery.data, projectRecords, reportDate, selectedProject?.buildings, text]);
   /**
-   * Without a connection the header says what is true: registrations written now are kept
-   * on this device and counted here. It used to say "not saved" even while they were.
+   * The header says what is true: registrations that are still on this device are counted here,
+   * with and without a connection. A sending that failed used to read as "synchronized".
    */
   const waitingOnDevice = (pendingRecordsQuery.data ?? []).length;
-  const storageStatus = isOnline
+  const waitingOnline = isOnline && waitingOnDevice > 0 && (syncState === "idle" || syncState === "saved");
+  const storageStatus = waitingOnline
+    ? text(`${waitingOnDevice} waiting on this device`, `${waitingOnDevice} ${waitingOnDevice === 1 ? "registratie wacht" : "registraties wachten"} op dit apparaat`)
+    : isOnline
     ? onlineStorageStatus
     : waitingOnDevice
       ? text(
@@ -965,7 +983,7 @@ export function CodecoSupervisionApp() {
   ): Promise<T | null> => {
     if (!isOnline && !options.offlineCapable) {
       setSyncState("error");
-      setToast(text("No connection. Your input stays in this form.", "Geen verbinding. Je invoer blijft in dit formulier."));
+      setToast(text("No connection. Your input stays in this form.", "Geen verbinding. Je invoer blijft in dit formulier."), "error");
       return null;
     }
     const queuedBefore = selectedProject ? (await listOfflineRecords(selectedProject.id).catch(() => [])).length : 0;
@@ -990,7 +1008,7 @@ export function CodecoSupervisionApp() {
     } catch (error) {
       setSyncState("error");
       lastSaveErrorRef.current = userFacingError(error, text);
-      setToast(lastSaveErrorRef.current);
+      setToast(lastSaveErrorRef.current, "error");
       return null;
     }
   };
@@ -1014,11 +1032,11 @@ export function CodecoSupervisionApp() {
     // A photo that cannot be used is named, never dropped without a word.
     const { photos: captured, refused } = await prepareCameraPhotos(files);
     if (!captured.length) {
-      if (refused.length) setToast(photoRefusalMessage(refused, text));
+      if (refused.length) setToast(photoRefusalMessage(refused, text), "error");
       return;
     }
     if (!selectedProject || !selectedBuilding) {
-      setToast(text("Choose a project and building first.", "Kies eerst een project en gebouw."));
+      setToast(text("Choose a project and building first.", "Kies eerst een project en gebouw."), "error");
       return;
     }
     // The camera button and the Photos tile are one way of taking photos: the photo lands in
@@ -1033,7 +1051,7 @@ export function CodecoSupervisionApp() {
     setPendingQuickPhotos(captured);
     setToast(refused.length
       ? `${text("Photo added. Describe it and save.", "Foto toegevoegd. Omschrijf en sla op.")} ${photoRefusalMessage(refused, text)}`
-      : text("Photo added. Describe it and save.", "Foto toegevoegd. Omschrijf en sla op."));
+      : text("Photo added. Describe it and save.", "Foto toegevoegd. Omschrijf en sla op."), refused.length ? "error" : "success");
     openWorkspaceModule("files");
     setModal(null);
   };
@@ -1064,7 +1082,7 @@ export function CodecoSupervisionApp() {
     setExternalSubmissionIntent(false);
     setMobileMenuOpen(false);
     setActiveNav(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
   useEffect(() => { navigateRef.current = navigate; });
 
@@ -1086,7 +1104,6 @@ export function CodecoSupervisionApp() {
    * one project can ever be read under the name of another while its own day is loading.
    */
   const resetProjectScopedState = useCallback(() => {
-    setEntries([]);
     setAttendance([]);
     setProjectStartAnswers(null);
     setDailyCloseoutAnswers(null);
@@ -1243,7 +1260,7 @@ export function CodecoSupervisionApp() {
     if (!project) {
       // A link to a project this account cannot open (or that no longer exists) says so,
       // instead of landing on the project list as if nothing had been asked.
-      setAccountNotice(text("That project is not available to this account. Choose one from the list.", "Dat project is niet beschikbaar voor dit account. Kies een project uit de lijst."));
+      setAccountNotice({ message: text("That project is not available to this account. Choose one from the list.", "Dat project is niet beschikbaar voor dit account. Kies een project uit de lijst."), tone: "error" });
       return;
     }
     applyScreen(fromUrl);
@@ -1274,11 +1291,11 @@ export function CodecoSupervisionApp() {
         .eq("id", deliveryLink.id).maybeSingle();
       if (cancelled) return;
       if (data?.source_id) applyScreen(notificationRecordScreen(deliveryLink.project, data.source_type, data.source_id, notificationPortalMode));
-      else setToast(text("This notification is unavailable to this account.", "Deze melding is niet beschikbaar voor dit account."));
+      else setToast(text("This notification is unavailable to this account.", "Deze melding is niet beschikbaar voor dit account."), "error");
       setDeliveryLink(null);
     })();
     return () => { cancelled = true; };
-  }, [applyScreen, deliveryLink, notificationPermissionsKnown, notificationPortalMode, notificationProjectId, notificationUserId, supabase, text, workspaceQuery.data]);
+  }, [applyScreen, deliveryLink, notificationPermissionsKnown, notificationPortalMode, notificationProjectId, notificationUserId, setToast, supabase, text, workspaceQuery.data]);
 
   const focusedAction = useQuery({
     queryKey: ["notification-action", notificationProjectId, focusRecordId, notificationUserId],
@@ -1290,6 +1307,19 @@ export function CodecoSupervisionApp() {
     },
   });
   const actionDetail = modal === "action_detail" ? selectedAction : activeNav === "acties" && focusRecordId ? focusedAction.data : null;
+
+  const openProjectAction = (actionId: string) => {
+    const action = dayActions.find((item) => item.id === actionId);
+    if (!action) return;
+    // An action that is still waiting on the device has no central record to
+    // update yet; opening its detail would offer buttons that cannot work.
+    if (isPendingRecordId(action.id)) {
+      setToast(text("Not sent yet. It opens after sending.", "Nog niet verzonden. Opent na verzending."), "error");
+      return;
+    }
+    setSelectedAction(action);
+    setModal("action_detail");
+  };
 
   const openProjectStartForAllBuildings = () => {
     setContextBuildingId(ALL_BUILDINGS);
@@ -1348,7 +1378,7 @@ export function CodecoSupervisionApp() {
   };
 
   const startProject = async (buildings: BuildingContext[], answers: ProjectStartAnswers) => {
-    if (!supabase || !selectedProject || !buildings.length) return;
+    if (!supabase || !selectedProject || !buildings.length) return false;
     const saved = await runSynced(
       () => Promise.all(buildings.map((building) => saveProjectStart(supabase, {
         projectId: selectedProject.id,
@@ -1358,7 +1388,7 @@ export function CodecoSupervisionApp() {
       }))),
       text("Project start saved.", "Projectstart opgeslagen."),
     );
-    if (!saved) return;
+    if (!saved) return false;
     if (buildings.some((building) => building.id === selectedBuilding?.id)) setProjectStartAnswers(answers);
     // Back to where the start was asked for: the overview, or the day log that needed the
     // weather. Jumping to the overview left a half-written day log behind.
@@ -1367,6 +1397,7 @@ export function CodecoSupervisionApp() {
       queryClient.invalidateQueries({ queryKey: ["project-day", selectedProject.id, reportDate] }),
       queryClient.invalidateQueries({ queryKey: ["workspace", session?.user.id] }),
     ]);
+    return true;
   };
 
   if (!isSupabaseConfigured || !supabase) {
@@ -1393,7 +1424,7 @@ export function CodecoSupervisionApp() {
           });
           if (result.error) throw result.error;
           setPasswordRecovery(false);
-          setAccountNotice(text("Password changed.", "Wachtwoord gewijzigd."));
+          setAccountNotice({ message: text("Password changed.", "Wachtwoord gewijzigd."), tone: "success" });
           if (!deliveryLink) window.history.replaceState(null, "", window.location.pathname);
           setSession((current) => current ? { ...current, user: result.data.user } : current);
         }}
@@ -1418,7 +1449,7 @@ export function CodecoSupervisionApp() {
   }
 
   if (workspaceQuery.isError || !workspaceQuery.data) {
-    return <AppStateScreen title={text("Workspace unavailable", "Werkruimte niet beschikbaar")} copy={workspaceQuery.error instanceof Error ? workspaceQuery.error.message : text("The central data could not be loaded.", "De centrale gegevens konden niet worden geladen.")} action={() => void workspaceQuery.refetch()} />;
+    return <AppStateScreen title={text("Workspace unavailable", "Werkruimte niet beschikbaar")} copy={userFacingError(workspaceQuery.error, text, text("The central data could not be loaded.", "De centrale gegevens konden niet worden geladen."))} action={() => void workspaceQuery.refetch()} />;
   }
 
   if (workspaceQuery.data.organizations.length === 0) {
@@ -1452,6 +1483,10 @@ export function CodecoSupervisionApp() {
   }
 
   if (workspaceQuery.data.projects.length === 0) {
+    // Only someone who may create projects can finish the setup; the database refuses anyone else.
+    if (!workspaceQuery.data.manageableOrganizationIds.includes(workspaceQuery.data.organizations[0].id)) {
+      return <AccessPendingScreen email={session.user.email ?? ""} signOut={() => void performSignOut({ discardUnsent: false })} />;
+    }
     return (
       <ProjectSetupScreen
         organizationName={workspaceQuery.data.organizations[0].name}
@@ -1464,7 +1499,7 @@ export function CodecoSupervisionApp() {
             text("Project created.", "Project aangemaakt."),
           );
           if (saved) await queryClient.invalidateQueries({ queryKey: ["workspace", session.user.id] });
-          return Boolean(saved);
+          return saved ? true : (lastSaveErrorRef.current || false);
         }}
         signOut={() => void performSignOut({ discardUnsent: false })}
       />
@@ -1521,6 +1556,11 @@ export function CodecoSupervisionApp() {
     );
   }
 
+  // Until the first answer it is not known whether this is a portal account, which must never see the supervisor's screen.
+  if (permissions.loading) {
+    return <AppStateScreen title={text("Opening project", "Project openen")} copy={text("Loading your access…", "Je toegang laden…")} loading />;
+  }
+
   // Taking a photo files a record and a file; a reader (the client) does neither.
   const canRecord = permissions.canAny("records.create", "files.manage");
   const projectName = selectedProject?.name ?? "Project";
@@ -1535,11 +1575,12 @@ export function CodecoSupervisionApp() {
   const contextBuilding = contextIsAllBuildings
     ? null
     : selectedProject?.buildings.find((building) => building.id === contextBuildingId) ?? selectedBuilding;
-  const contextProjectStartAnswers = contextIsAllBuildings
+  const projectStartFor = (buildingId: string | undefined) => buildingId === ALL_BUILDINGS
     ? null
-    : contextBuilding?.id === selectedBuilding?.id
+    : buildingId === selectedBuilding?.id
       ? projectStartAnswers
-      : projectStartFromRow(dayQuery.data?.startChecks.find((row) => row.building_id === contextBuilding?.id) ?? null);
+      : projectStartFromRow(dayQuery.data?.startChecks.find((row) => row.building_id === buildingId) ?? null);
+  const allStartTargets: BuildingContext[] = projectStartTargets(selectedProject?.buildings ?? [], dayQuery.data?.startChecks ?? []);
 
   /**
    * The working report is built by the server from the rows as they are now, the same way the
@@ -1560,7 +1601,7 @@ export function CodecoSupervisionApp() {
    * Until the day has loaded they wait, so a form never opens empty and stays empty.
    */
   const dailyForms: DailyFormRenderers = {
-    renderDayLog: ({ focus, today, close, openModule, openWorkforce }) => {
+    renderDayLog: ({ focus, todayFor, close, openModule, openWorkforce }) => {
       if (!selectedProject || !selectedBuilding) return null;
       if (!dayQuery.data || !dayHydrated) return <p className="form-helper" role="status"><Loader2 className="spin" size={15} /> {text("Loading today…", "Vandaag laden…")}</p>;
       return (
@@ -1568,13 +1609,15 @@ export function CodecoSupervisionApp() {
         // A day that turns out to be saved already opens again with what was saved.
         key={`${selectedBuilding.id}:${focus ?? "day"}:${dailyCloseoutAnswers ? "saved" : "new"}`}
         focus={focus}
-        today={today}
+        todayFor={todayFor}
         openModule={openModule}
         buildings={selectedProject.buildings}
         defaultBuildingId={selectedBuilding.id}
         buildingName={buildingName}
         projectStartAnswers={projectStartAnswers}
         initialCloseout={dailyCloseoutAnswers}
+        closeoutFor={(logBuildingId) => closeoutFromRow(dayQuery.data?.closeouts.find((row) => row.building_id === logBuildingId) ?? null)}
+        locked={dayReportFixed(dayQuery.data?.report?.status)}
         attendanceTotal={projectAttendanceTotal}
         parties={dayQuery.data?.parties ?? []}
         busy={syncState === "saving"}
@@ -1598,7 +1641,8 @@ export function CodecoSupervisionApp() {
                 report,
                 projectId: selectedProject.id,
                 buildingId: logBuildingId,
-                answers,
+                // The quality and safety lines are the building's own, also when one log covers several.
+                answers: { ...answers, ...closeoutFromToday(todayFor(logBuildingId)) },
                 // Works ongoing is one text box: it must not overwrite what the same building's
                 // closeout already says about everything else.
                 // Works completed likewise writes only what was finished and the plan for tomorrow.
@@ -1654,7 +1698,7 @@ export function CodecoSupervisionApp() {
           }, text("Daily log saved and linked to today's report.", "Daglog opgeslagen en aan het dagrapport van vandaag gekoppeld."));
           if (!saved) return false;
           queuedDailyLogPhotos.current.clear();
-          if (photosUnconfirmed) setToast(photosUnconfirmed);
+          if (photosUnconfirmed) setToast(photosUnconfirmed, "error");
           if (targetBuildingIds.includes(selectedBuilding.id)) setDailyCloseoutAnswers(answers);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: ["project-day", selectedProject.id, reportDate] }),
@@ -1736,6 +1780,7 @@ export function CodecoSupervisionApp() {
                     spec: row.spec,
                   })),
                   signature: signature ? { name: signature.name, signedAt: signature.signedAt, image: signature.image } : null,
+                  removed: entry.removed,
                 });
                 if (entry.visitors.length) {
                   await saveAttendance(supabase, {
@@ -1803,7 +1848,7 @@ export function CodecoSupervisionApp() {
           />
         ) : null}
         {/* A link that is not this account's says so here too; the portal returns before the shared toast below. */}
-        {toast ? <div className="toast" role="status" aria-live="polite"><CheckCircle2 size={18} /> {toast}</div> : null}
+        <Toast toast={toast} close={() => setToastState(null)} />
       </ProjectPermissionsProvider>
     );
   }
@@ -1937,7 +1982,7 @@ export function CodecoSupervisionApp() {
             <LanguageSwitcher compact />
             {/* The connection chip is the way into the offline copy: it is where a
                 supervisor already looks when the connection is the question. */}
-            <button className={`storage-state ${syncState}`} type="button" title={storageStatus} onClick={() => setModal("offline")} aria-label={`${storageStatus}. ${text("Offline availability", "Offline beschikbaarheid")}`}>{syncState === "error" || !isOnline ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />} <span>{storageStatus}</span></button>
+            <button className={`storage-state ${waitingOnline ? "waiting" : syncState}`} type="button" title={storageStatus} onClick={() => setModal("offline")} aria-label={`${storageStatus}. ${text("Offline availability", "Offline beschikbaarheid")}`}>{syncState === "error" || !isOnline || waitingOnline ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />} <span>{storageStatus}</span></button>
             <button className={`icon-button management-button ${activeNav === "meer" ? "active" : ""}`} type="button" aria-label={text("Open management and settings", "Open beheer en instellingen")} title={text("Management and settings", "Beheer en instellingen")} onClick={() => navigate("meer")}><Settings size={17} /></button>
             <button className="icon-button" type="button" aria-label={`${text("Notifications", "Meldingen")}${unreadNotificationCount ? `, ${unreadNotificationCount} ${text("unread", "ongelezen")}` : ""}`} onClick={() => setModal("notifications")}>
               <Bell size={17} />
@@ -1969,7 +2014,9 @@ export function CodecoSupervisionApp() {
           ) : activeNav === "vandaag" ? (
             <>
             <ClientDashboard
-              entries={entries}
+              entries={entries ?? []}
+              entriesState={entries ? "ready" : projectRecordsQuery.isError || dayQuery.isError ? "failed" : "loading"}
+              retryEntries={() => { if (dayQuery.isError) void dayQuery.refetch(); void projectRecordsQuery.refetch(); }}
               actions={dayActions}
               actionsLoaded={dayQuery.isSuccess || Boolean(dayQuery.data)}
               recentPhotos={recentPhotosQuery.data ?? []}
@@ -1983,19 +2030,35 @@ export function CodecoSupervisionApp() {
               projectId={selectedProject!.id}
               reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
               openActions={() => navigate("acties")}
+              openAction={openProjectAction}
               openWorkspace={() => navigate("project")}
               openDailyQuestions={() => selectedBuilding && openDayLog()}
               openProjectStart={() => selectedBuilding && openProjectStartForAllBuildings()}
               openReportCheck={() => setModal("report")}
-              dayStarted={Boolean(projectStartAnswers)}
+              // Unknown until the day has loaded, so a started day never offers Start for a moment.
+              dayStarted={Boolean(projectStartAnswers) || Boolean(dayQuery.data?.startChecks.some((row) => row.building_id === selectedBuilding?.id)) || (dayQuery.isLoading ? null : false)}
               // A record found from the overview opens in its own module, on that record —
               // the same route the action centre already uses to point at one.
               openRecord={(tab, recordId) => {
                 openWorkspaceModule(tab);
                 setFocusRecordId(recordId);
               }}
+              charts={(
+              <OverviewPanels
+                part="charts"
+                client={supabase}
+                projectId={selectedProject!.id}
+                organizationId={activeOrganizationId!}
+                reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
+                parties={dayQuery.data?.parties ?? []}
+                actions={dayActions}
+                openModule={(tab) => openWorkspaceModule(tab)}
+                openNav={(nav) => navigate(nav)}
+              />
+              )}
             />
             <OverviewPanels
+              part="panels"
               client={supabase}
               projectId={selectedProject!.id}
               organizationId={activeOrganizationId!}
@@ -2040,18 +2103,7 @@ export function CodecoSupervisionApp() {
               onInitialCameraFilesConsumed={() => setPendingQuickPhotos([])}
               dailyForms={dailyForms}
               projectActions={dayActions}
-              openProjectAction={(actionId) => {
-                const action = dayActions.find((item) => item.id === actionId);
-                if (!action) return;
-                // An action that is still waiting on the device has no central record to
-                // update yet; opening its detail would offer buttons that cannot work.
-                if (isPendingRecordId(action.id)) {
-                  setToast(text("Not sent yet. It opens after sending.", "Nog niet verzonden. Opent na verzending."));
-                  return;
-                }
-                setSelectedAction(action);
-                setModal("action_detail");
-              }}
+              openProjectAction={openProjectAction}
               createProjectAction={() => setModal("action_create")}
               openProjectArea={(tab, recordId) => {
                 // "submissions" is Management deliberately unlocking the contractor
@@ -2235,7 +2287,8 @@ export function CodecoSupervisionApp() {
             if (!saved) return false;
             setModal(null);
             navigate("acties");
-            await queryClient.invalidateQueries({ queryKey: ["project-day", selectedProject.id, reportDate] });
+            // The form drops its draft on this answer; the new list may arrive after it.
+            void queryClient.invalidateQueries({ queryKey: ["project-day", selectedProject.id, reportDate] });
             return true;
           }}
         />
@@ -2260,7 +2313,8 @@ export function CodecoSupervisionApp() {
       {actionDetail ? (
         <ActionDetailModal
           action={actionDetail}
-          partyName={dayQuery.data?.parties.find((party) => party.id === actionDetail.owner_party_id)?.name ?? "Niet toegewezen"}
+          canMove={permissions.can("actions.manage") || actionDetail.owner_user_id === session.user.id}
+          partyName={dayQuery.data?.parties.find((party) => party.id === actionDetail.owner_party_id)?.name ?? text("Not assigned", "Niet toegewezen")}
           locationNodes={projectLocationsQuery.data ?? []}
           updates={(dayQuery.data?.actionUpdates ?? []).filter((update) => update.action_id === actionDetail.id)}
           portalPanel={selectedProject ? (
@@ -2278,7 +2332,7 @@ export function CodecoSupervisionApp() {
           transition={async (nextStatus, note) => {
             const saved = await runSynced(
               () => transitionProjectAction(supabase, { actionId: actionDetail.id, nextStatus, note }),
-              `Actie is centraal bijgewerkt naar ${actionStatusLabels[nextStatus].toLowerCase()}.`,
+              text(`Action updated to ${actionStatusLabelsEnglish[nextStatus].toLowerCase()}.`, `Actie bijgewerkt naar ${actionStatusLabels[nextStatus].toLowerCase()}.`),
             );
             if (!saved) return false;
             if (modal === "action_detail") setSelectedAction(saved);
@@ -2303,14 +2357,14 @@ export function CodecoSupervisionApp() {
           openDayLog={openDayLog}
           openProjectStart={() => { setModal(null); openProjectStartForAllBuildings(); }}
           onDownload={async () => {
-            const snapshot = await buildDraftReportSnapshot().catch((caught) => { setToast(userFacingError(caught, text)); return null; });
+            const snapshot = await buildDraftReportSnapshot().catch((caught) => { setToast(userFacingError(caught, text), "error"); return null; });
             if (!snapshot) return;
             const { downloadDailyReportPdf } = await import("@/lib/reports/daily-report-pdf");
             await downloadDailyReportPdf(snapshot);
             setToast(text("Draft PDF generated.", "Concept-PDF gemaakt."));
           }}
           onDownloadDocx={async () => {
-            const snapshot = await buildDraftReportSnapshot().catch((caught) => { setToast(userFacingError(caught, text)); return null; });
+            const snapshot = await buildDraftReportSnapshot().catch((caught) => { setToast(userFacingError(caught, text), "error"); return null; });
             if (!snapshot) return;
             const { downloadDailyReportDocx } = await import("@/lib/reports/daily-report-docx");
             await downloadDailyReportDocx(snapshot);
@@ -2319,12 +2373,12 @@ export function CodecoSupervisionApp() {
           onSubmit={async () => {
             const reportId = dayQuery.data?.report?.id;
             if (!reportId) {
-              setToast(text("Start the day report before submitting it.", "Start eerst het dagrapport voordat je het indient."));
+              setToast(text("Start the day report before submitting it.", "Start eerst het dagrapport voordat je het indient."), "error");
               return;
             }
             const saved = await runSynced(
               () => submitReportForReview(supabase, String(reportId)),
-              text("The day report has been submitted for review.", "Het dagrapport is gereed voor review gezet."),
+              text("The day report has been submitted for review.", "Het dagrapport is ter beoordeling ingediend."),
             );
             if (!saved) return;
             setModal(null);
@@ -2334,7 +2388,6 @@ export function CodecoSupervisionApp() {
       ) : null}
       {modal === "project_start" && selectedProject && (contextBuilding || contextIsAllBuildings) ? (
         <ProjectStartForm
-          key={contextBuildingId ?? "none"}
           project={selectedProject}
           buildingId={contextIsAllBuildings ? ALL_BUILDINGS : contextBuilding!.id}
           buildingName={contextIsAllBuildings ? text("All buildings", "Alle gebouwen") : contextBuilding!.name}
@@ -2343,11 +2396,11 @@ export function CodecoSupervisionApp() {
           defaultShiftStart={configuredShiftStart}
           defaultShiftEnd={configuredShiftEnd}
           close={() => { setModal(null); setContextBuildingId(null); }}
-          initialAnswers={contextProjectStartAnswers}
+          answersFor={projectStartFor}
+          targetNames={contextIsAllBuildings && allStartTargets.length < selectedProject.buildings.length ? allStartTargets.map((building) => building.name) : []}
           save={async (answers) => {
-            const targetBuildings = contextIsAllBuildings ? selectedProject.buildings : [contextBuilding!];
-            await startProject(targetBuildings, answers);
-            setContextBuildingId(null);
+            const targetBuildings = contextIsAllBuildings ? allStartTargets : [contextBuilding!];
+            if (await startProject(targetBuildings, answers)) setContextBuildingId(null);
           }}
         />
       ) : null}
@@ -2360,13 +2413,13 @@ export function CodecoSupervisionApp() {
           projects={workspaceQuery.data.projects.filter((project) => project.organizationId === activeOrganizationId)}
           access={internalAccessQuery.data ?? null}
           loading={internalAccessQuery.isLoading}
-          loadError={internalAccessQuery.error instanceof Error ? internalAccessQuery.error.message : ""}
+          loadError={internalAccessQuery.error ? userFacingError(internalAccessQuery.error, text, text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")) : ""}
           reload={() => void internalAccessQuery.refetch()}
           currentUserId={session.user.id}
           invite={async (answers) => {
             const saved = await runSynced(
               () => inviteInternalUser(supabase, answers),
-              `Uitnodiging is verzonden naar ${answers.email}.`,
+              text(`Invitation sent to ${answers.email}.`, `Uitnodiging is verzonden naar ${answers.email}.`),
             );
             if (!saved) return false;
             await internalAccessQuery.refetch();
@@ -2375,7 +2428,7 @@ export function CodecoSupervisionApp() {
           changeStatus={async (userId, nextStatus, reason) => {
             const saved = await runSynced(
               () => setInternalUserAccessStatus(supabase, activeOrganizationId, userId, nextStatus, reason),
-              nextStatus === "active" ? "Interne toegang opnieuw geactiveerd." : nextStatus === "suspended" ? "Interne toegang tijdelijk opgeschort." : "Interne toegang definitief ingetrokken.",
+              nextStatus === "active" ? text("Internal access reactivated.", "Interne toegang opnieuw geactiveerd.") : nextStatus === "suspended" ? text("Internal access suspended.", "Interne toegang tijdelijk opgeschort.") : text("Internal access permanently revoked.", "Interne toegang definitief ingetrokken."),
             );
             if (!saved) return false;
             await internalAccessQuery.refetch();
@@ -2397,6 +2450,7 @@ export function CodecoSupervisionApp() {
         <ManageBuildingsModal
           buildings={selectedProject.buildings}
           close={() => setModal(null)}
+          canAddBuilding={permissions.can("project.configure")}
           addBuilding={addBuilding}
         />
       ) : null}
@@ -2442,16 +2496,27 @@ export function CodecoSupervisionApp() {
             setUnsavedPhotos(null);
             setModal(null);
           }}><ArrowLeft size={14} /> {unsavedPhotos.count === 1 ? text("Back to the photo", "Terug naar de foto") : text("Back to the photos", "Terug naar de foto's")}</button>
-          <button className="entry-resume-dismiss" type="button" onClick={() => {
-            void clearFormDraft(formDraftKey(unsavedPhotos.tab === "files" ? "library-photos" : "quick-photo", selectedProject.id));
-            setUnsavedPhotos(null);
-          }} aria-label={unsavedPhotos.count === 1 ? text("Discard this photo", "Deze foto weggooien") : text("Discard these photos", "Deze foto's weggooien")}><X size={14} /></button>
+          <button className="entry-resume-dismiss" type="button" onClick={() => setUnsavedPhotos(null)} aria-label={text("Hide", "Verbergen")}><X size={14} /></button>
         </div>
       ) : null}
       <div className="sr-only" role="status" aria-live="polite">{connectivityNote}</div>
-      {toast ? <div className={`toast ${syncState === "error" ? "error" : ""}`} role={syncState === "error" ? "alert" : "status"} aria-live={syncState === "error" ? "assertive" : "polite"}>{syncState === "error" ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />} {toast}</div> : null}
+      <Toast toast={toast} close={() => setToastState(null)} />
     </div>
     </ProjectPermissionsProvider>
+  );
+}
+
+type ToastMessage = { message: string; tone: "success" | "error" };
+
+function Toast({ toast, close }: { toast: ToastMessage | null; close: () => void }) {
+  const { text } = useLanguage();
+  if (!toast) return null;
+  const failed = toast.tone === "error";
+  return (
+    <div className={`toast${failed ? " error" : ""}`} role={failed ? "alert" : "status"} aria-live={failed ? "assertive" : "polite"}>
+      {failed ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />} {toast.message}
+      {failed ? <button className="toast-dismiss" type="button" onClick={close} aria-label={text("Close message", "Melding sluiten")}><X size={16} /></button> : null}
+    </div>
   );
 }
 
@@ -2632,7 +2697,7 @@ function PasswordSetupScreen({
     try {
       await save(answers);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : text("The password could not be saved.", "Het wachtwoord kon niet worden opgeslagen."));
+      setError(userFacingError(caught, text, text("The password could not be saved.", "Het wachtwoord kon niet worden opgeslagen.")));
     } finally {
       setBusy(false);
     }
@@ -2725,8 +2790,8 @@ function ProjectSetupScreen({
   embedded?: boolean;
   close?: () => void;
 }) {
-  const { text } = useLanguage();
-  const localizedProjectSetupSchema = useMemo(() => createProjectSetupSchema(), []);
+  const { language, text } = useLanguage();
+  const localizedProjectSetupSchema = useMemo(() => createProjectSetupSchema(language), [language]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { register, handleSubmit, control, formState: { errors } } = useForm<ProjectSetupAnswers>({
@@ -2778,12 +2843,12 @@ function ProjectSetupScreen({
         <h1>{embedded ? text("Create configured project", "Maak geconfigureerd project") : text("First project and building", "Eerste project en gebouw")}</h1><p>{embedded ? text("Configure before activation", "Configureer vóór activatie") : text("Step 2 of 2", "Stap 2 van 2")}</p>
         <form className="access-form setup-form two-columns" onSubmit={handleSubmit(submit)} noValidate>
           <label className="form-field"><span>{text("Project code", "Projectcode")}</span><input {...register("code")} />{errors.code ? <small className="field-error">{errors.code.message}</small> : null}</label>
-          <label className="form-field"><span>{text("Project name", "Projectnaam")}</span><input {...register("name")} /></label>
-          <label className="form-field"><span>{text("Location", "Locatie")}</span><input {...register("location")} /></label>
-          <label className="form-field"><span>{text("Client", "Opdrachtgever")}</span><input {...register("clientName")} /></label>
-          <label className="form-field"><span>{text("Building code", "Gebouwcode")}</span><input {...register("buildingCode")} /></label>
-          <label className="form-field"><span>{text("Building name", "Gebouwnaam")}</span><input {...register("buildingName")} /></label>
-          <label className="form-field wide"><span>{text("Main contractor", "Hoofdaannemer")}</span><input {...register("contractorName")} /></label>
+          <label className="form-field"><span>{text("Project name", "Projectnaam")}</span><input {...register("name")} />{errors.name ? <small className="field-error">{errors.name.message}</small> : null}</label>
+          <label className="form-field"><span>{text("Location", "Locatie")}</span><input {...register("location")} />{errors.location ? <small className="field-error">{errors.location.message}</small> : null}</label>
+          <label className="form-field"><span>{text("Client", "Opdrachtgever")}</span><input {...register("clientName")} />{errors.clientName ? <small className="field-error">{errors.clientName.message}</small> : null}</label>
+          <label className="form-field"><span>{text("Building code", "Gebouwcode")}</span><input {...register("buildingCode")} />{errors.buildingCode ? <small className="field-error">{errors.buildingCode.message}</small> : null}</label>
+          <label className="form-field"><span>{text("Building name", "Gebouwnaam")}</span><input {...register("buildingName")} />{errors.buildingName ? <small className="field-error">{errors.buildingName.message}</small> : null}</label>
+          <label className="form-field wide"><span>{text("Main contractor", "Hoofdaannemer")}</span><input {...register("contractorName")} />{errors.contractorName ? <small className="field-error">{errors.contractorName.message}</small> : null}</label>
           <details className="optional-text-entry wide" open>
             <summary>{text("Buildings and exact location structure", "Gebouwen en exacte locatiestructuur")}</summary>
             <div className="form-grid two-columns">
@@ -2819,6 +2884,7 @@ function ProjectSetupScreen({
             {[["enableWorkforce", text("Workforce", "Workforce")], ["enableInspections", text("Inspections", "Inspecties")], ["enableQuality", text("Issues & NCR", "Issues & NCR")], ["enableHse", "HSE"], ["enableDocuments", text("Documents and formal registers", "Documenten en formele registers")], ["enableVisualEvidence", text("Photos, 360° and pointers", "Foto's, 360° en pointers")]].map(([field, label]) => <label className="confirmation-check" key={field}><input type="checkbox" {...register(field as "enableWorkforce" | "enableInspections" | "enableQuality" | "enableHse" | "enableDocuments" | "enableVisualEvidence")} /><span><strong>{label}</strong></span></label>)}
           </fieldset>
           {error ? <p className="access-message error wide" role="alert">{error}</p> : null}
+          <FormErrors className="wide" errors={errors} />
           <button className="ui-button ui-button--primary ui-button--md access-submit wide" type="submit" disabled={busy}>{busy ? <Loader2 className="spin" size={16} /> : <ArrowRight size={16} />}{text("Validate configuration and create project", "Valideer configuratie en maak project")}</button>
         </form>
       </section>
@@ -2847,7 +2913,7 @@ function ContextSelection({
   /** Only a user who holds projects.create is offered the button; the database refuses anyone else. */
   canCreateProject: boolean;
   /** A one-time confirmation above the list, such as "Password changed." */
-  notice?: string;
+  notice: { message: string; tone: "success" | "error" } | null;
   currentUserName: string;
   storageStatus: string;
   isOnline: boolean;
@@ -2879,7 +2945,7 @@ function ContextSelection({
         </div>
 
         <section className="context-heading">
-          <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className="access-message success" role="status">{notice}</p> : null}</div>
+          <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className={`access-message ${notice.tone}`} role="status">{notice.message}</p> : null}</div>
           {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md portfolio-cta" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New configured project", "Nieuw geconfigureerd project")}</button> : null}
         </section>
         {/* No portfolio counters here: this screen only has to answer "which project am I
@@ -2909,6 +2975,13 @@ function ContextSelection({
   );
 }
 
+/** Every refused field in one line above the button, also for a field inside a closed section. */
+function FormErrors({ errors, className = "" }: { errors: Record<string, { message?: string } | undefined>; className?: string }) {
+  const { text } = useLanguage();
+  const messages = Object.values(errors).map((error) => error?.message).filter(Boolean);
+  return messages.length ? <p className={`field-error ${className}`.trim()} role="alert">{text("Not complete yet", "Nog niet compleet")}: {messages.join(" · ")}</p> : null;
+}
+
 function ProjectStartForm({
   project,
   buildingId,
@@ -2919,7 +2992,8 @@ function ProjectStartForm({
   defaultShiftEnd,
   close,
   save,
-  initialAnswers,
+  answersFor,
+  targetNames,
 }: {
   project: ProjectContext;
   buildingId: string;
@@ -2929,44 +3003,48 @@ function ProjectStartForm({
   defaultShiftStart: string;
   defaultShiftEnd: string;
   close: () => void;
-  save: (answers: ProjectStartAnswers) => void | Promise<void>;
-  initialAnswers: ProjectStartAnswers | null;
+  save: (answers: ProjectStartAnswers) => Promise<void>;
+  /** The start check already recorded today for a building, or null. */
+  answersFor: (buildingId: string) => ProjectStartAnswers | null;
+  /** The buildings that will be written when that is not every building of the project. */
+  targetNames: string[];
 }) {
   const { language, locale, text } = useLanguage();
   const localizedProjectStartSchema = useMemo(() => createProjectStartSchema(language), [language]);
+  const [busy, setBusy] = useState(false);
+  /** The recorded answers this form was filled with; null for a new start check. */
+  const [initialAnswers, setInitialAnswers] = useState(() => answersFor(buildingId));
+  // Nothing is answered in advance: a start check that was never filled in must not read as one that was.
+  const emptyAnswers: DefaultValues<ProjectStartAnswers> = {
+    shiftStart: defaultShiftStart,
+    shiftEnd: defaultShiftEnd,
+    plannedWork: "",
+    expectedWorkers: null,
+    drawingIssueReported: false,
+    riskNotes: "",
+  };
   const {
     register,
     handleSubmit,
     control,
     setValue,
     getValues,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<ProjectStartAnswers>({
     resolver: zodResolver(localizedProjectStartSchema),
     mode: "onBlur",
-    defaultValues: initialAnswers ?? {
-      weatherCondition: "partly_cloudy",
-      temperatureC: 31,
-      windCondition: "moderate",
-      shiftStart: defaultShiftStart,
-      shiftEnd: defaultShiftEnd,
-      plannedWork: "",
-      expectedWorkers: null,
-      inspectionPlanned: "yes",
-      highRiskWork: "no",
-      concreteWork: "yes",
-      workPermit: "not_required",
-      drawingStatus: "approved",
-      drawingIssueReported: false,
-      riskNotes: "",
-    },
+    defaultValues: initialAnswers ?? emptyAnswers,
   });
   const answers = useWatch({ control });
   const [automaticWeather, setAutomaticWeather] = useState<CurrentProjectWeather | null>(null);
   const [weatherLoadState, setWeatherLoadState] = useState<"idle" | "loading" | "ready" | "failed">(
     initialAnswers ? "idle" : "loading",
   );
+  /** A reading that arrives after another building was chosen must not overwrite its recorded weather. */
+  const weatherRequest = useRef(0);
   const loadAutomaticWeather = useCallback(async () => {
+    const request = ++weatherRequest.current;
     setWeatherLoadState("loading");
     try {
       const client = getSupabaseBrowserClient();
@@ -2980,21 +3058,44 @@ function ProjectStartForm({
       if (!response.ok || !("condition" in payload)) {
         throw new Error("weather-unavailable");
       }
+      if (request !== weatherRequest.current) return;
       setAutomaticWeather(payload);
       setValue("weatherCondition", payload.condition, { shouldDirty: true, shouldValidate: true });
       setValue("temperatureC", payload.temperatureC, { shouldDirty: true, shouldValidate: true });
       setValue("windCondition", payload.windCondition, { shouldDirty: true, shouldValidate: true });
       setWeatherLoadState("ready");
     } catch {
-      setWeatherLoadState("failed");
+      if (request === weatherRequest.current) setWeatherLoadState("failed");
     }
   }, [project.location, setValue]);
 
+  const loadWeatherOnOpen = useRef(!initialAnswers);
   useEffect(() => {
-    if (initialAnswers) return;
+    if (!loadWeatherOnOpen.current) return;
     const timer = window.setTimeout(() => void loadAutomaticWeather(), 0);
     return () => window.clearTimeout(timer);
-  }, [initialAnswers, loadAutomaticWeather]);
+  }, [loadAutomaticWeather]);
+
+  const changeBuilding = (nextBuildingId: string) => {
+    const recorded = answersFor(nextBuildingId);
+    if (recorded) {
+      weatherRequest.current += 1;
+      reset(recorded);
+      setWeatherLoadState("idle");
+    } else if (initialAnswers && !isDirty) {
+      reset(emptyAnswers);
+      void loadAutomaticWeather();
+    }
+    // Otherwise what was typed stays: the new building has nothing recorded that it would replace.
+    setInitialAnswers(recorded);
+    onChangeBuilding(nextBuildingId);
+  };
+
+  const submit = async (answers: ProjectStartAnswers) => {
+    setBusy(true);
+    await save(answers);
+    setBusy(false);
+  };
 
   const automation = getProjectStartAutomation(answers, undefined, language);
   const selectedWork = String(answers.plannedWork ?? "").split("; ").filter(Boolean);
@@ -3028,12 +3129,13 @@ function ProjectStartForm({
         </header>
 
       <div className="modal-body project-start-layout">
-        <form className="project-start-form" onSubmit={handleSubmit(save, () => {
+        <form className="project-start-form" onSubmit={handleSubmit(submit, () => {
           // The first refused field can be a screen above the button that was pressed; a press
           // that seems to do nothing is the worst answer, so bring the reason into view.
           window.requestAnimationFrame(() => document.querySelector<HTMLElement>(".project-start-form .field-error")?.scrollIntoView({ block: "center" }));
         })} noValidate>
-          <BuildingPicker id="project-start-building" buildings={buildings} value={buildingId} onChange={onChangeBuilding} allowAll />
+          <BuildingPicker id="project-start-building" buildings={buildings} value={buildingId} onChange={changeBuilding} allowAll />
+          {targetNames.length ? <p className="form-helper" role="status">{text(`Saved for ${targetNames.join(", ")}. The other buildings already have a start check.`, `Wordt opgeslagen voor ${targetNames.join(", ")}. De andere gebouwen hebben al een startcontrole.`)}</p> : null}
           <section className="form-section-card">
             <header><span className="form-section-number">1</span><span><strong>{text("Weather and working hours", "Weer en werktijden")}</strong></span></header>
             <div className={`automatic-weather-status ${weatherLoadState}`}>
@@ -3045,6 +3147,8 @@ function ProjectStartForm({
                     ? text(`Automatically loaded · ${automaticWeather.resolvedLocation}`, `Automatisch geladen · ${automaticWeather.resolvedLocation}`)
                     : initialAnswers
                       ? text("Saved weather for this workday", "Opgeslagen weer voor deze werkdag")
+                      : weatherLoadState === "idle"
+                      ? text("Weather as filled in below", "Weer zoals hieronder ingevuld")
                       : text("Automatic source unavailable · check the fields below", "Automatische bron niet beschikbaar · controleer de velden hieronder")}</strong>
                 <small>{weatherLoadState === "ready" && automaticWeather
                   ? text(`${automaticWeather.source} · wind ${automaticWeather.windSpeedKph} km/h · humidity ${automaticWeather.relativeHumidityPercent}%`, `${automaticWeather.source} · wind ${automaticWeather.windSpeedKph} km/u · luchtvochtigheid ${automaticWeather.relativeHumidityPercent}%`)
@@ -3053,9 +3157,9 @@ function ProjectStartForm({
               {!initialAnswers ? <button type="button" onClick={() => void loadAutomaticWeather()} disabled={weatherLoadState === "loading"}><RefreshCw size={15} /> {text("Refresh", "Vernieuw")}</button> : null}
             </div>
             <div className="form-grid three-columns">
-              <label className="form-field"><span>{text("What is the weather?", "Wat is het weer?")}</span><select {...register("weatherCondition")}><option value="sunny">{text("Sunny", "Zonnig")}</option><option value="partly_cloudy">{text("Partly cloudy", "Licht bewolkt")}</option><option value="cloudy">{text("Cloudy", "Bewolkt")}</option><option value="rain">{text("Rain", "Regen")}</option><option value="heavy_rain">{text("Heavy rain", "Zware regen")}</option></select></label>
+              <label className="form-field"><span>{text("What is the weather?", "Wat is het weer?")}</span><select {...register("weatherCondition")} defaultValue="" aria-invalid={Boolean(errors.weatherCondition)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="sunny">{text("Sunny", "Zonnig")}</option><option value="partly_cloudy">{text("Partly cloudy", "Licht bewolkt")}</option><option value="cloudy">{text("Cloudy", "Bewolkt")}</option><option value="rain">{text("Rain", "Regen")}</option><option value="heavy_rain">{text("Heavy rain", "Zware regen")}</option></select>{errors.weatherCondition ? <small className="field-error">{errors.weatherCondition.message}</small> : null}</label>
               <label className="form-field"><span>{text("Temperature", "Temperatuur")}</span><span className="input-with-unit"><input type="number" {...register("temperatureC", { valueAsNumber: true })} /><em>°C</em></span>{errors.temperatureC ? <small className="field-error">{errors.temperatureC.message}</small> : null}</label>
-              <label className="form-field"><span>{text("Wind", "Wind")}</span><select {...register("windCondition")}><option value="calm">{text("Calm", "Kalm")}</option><option value="moderate">{text("Moderate", "Matig")}</option><option value="strong">{text("Strong", "Sterk")}</option></select></label>
+              <label className="form-field"><span>{text("Wind", "Wind")}</span><select {...register("windCondition")} defaultValue="" aria-invalid={Boolean(errors.windCondition)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="calm">{text("Calm", "Kalm")}</option><option value="moderate">{text("Moderate", "Matig")}</option><option value="strong">{text("Strong", "Sterk")}</option></select>{errors.windCondition ? <small className="field-error">{errors.windCondition.message}</small> : null}</label>
               <label className="form-field"><span>{text("Shift start", "Start werktijd")}</span><Controller control={control} name="shiftStart" render={({ field }) => <TimeField label={text("Shift start", "Start werktijd")} value={field.value ?? ""} onChange={field.onChange} />} />{errors.shiftStart ? <small className="field-error">{errors.shiftStart.message}</small> : null}</label>
               <label className="form-field"><span>{text("Shift end", "Einde werktijd")}</span><Controller control={control} name="shiftEnd" render={({ field }) => <TimeField label={text("Shift end", "Einde werktijd")} value={field.value ?? ""} onChange={field.onChange} />} />{errors.shiftEnd ? <small className="field-error">{errors.shiftEnd.message}</small> : null}</label>
               <div className="form-field"><label htmlFor="expected-workers">{text("Expected workforce", "Verwachte bezetting")}</label><span className="input-with-unit"><input id="expected-workers" type="number" min={0} inputMode="numeric" {...register("expectedWorkers", { setValueAs: (value) => value === "" || value === null || value === undefined ? null : Number(value) })} /><em>{text("people", "personen")}</em></span><span className="period-date-presets">{[10, 20, 30, 40, 50].map((count) => <button type="button" onClick={() => setValue("expectedWorkers", count, { shouldDirty: true, shouldValidate: true })} key={count}>{count}</button>)}</span></div>
@@ -3071,17 +3175,17 @@ function ProjectStartForm({
                 <summary>{text("Other planned work · optional", "Andere werkzaamheden · optioneel")}</summary>
                 <label className="form-field"><span>{text("Other work", "Overig werk")}</span><textarea rows={3} {...register("plannedWork")} /><DictateButton onText={(transcript) => setValue("plannedWork", appendDictation(getValues("plannedWork") ?? "", transcript), { shouldDirty: true, shouldValidate: true })} /></label>
               </details>
-              <label className="form-field"><span>{text("Inspection planned?", "Inspectie gepland?")}</span><select {...register("inspectionPlanned")}><option value="yes">{text("Yes", "Ja")}</option><option value="no">{text("No", "Nee")}</option></select></label>
-              <label className="form-field"><span>{text("Concrete work planned?", "Betonwerk gepland?")}</span><select {...register("concreteWork")}><option value="yes">{text("Yes", "Ja")}</option><option value="no">{text("No", "Nee")}</option></select></label>
-              <label className="form-field"><span>{text("High-risk work?", "Hoog-risicowerk?")}</span><select {...register("highRiskWork")}><option value="no">{text("No", "Nee")}</option><option value="yes">{text("Yes", "Ja")}</option></select></label>
-              <label className="form-field"><span>{text("Work permit", "Werkvergunning")}</span><select {...register("workPermit")}><option value="available">{text("Available", "Aanwezig")}</option><option value="not_required">{text("Not required", "Niet vereist")}</option><option value="missing">{text("Missing", "Ontbreekt")}</option></select></label>
+              <label className="form-field"><span>{text("Inspection planned?", "Inspectie gepland?")}</span><select {...register("inspectionPlanned")} defaultValue="" aria-invalid={Boolean(errors.inspectionPlanned)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="yes">{text("Yes", "Ja")}</option><option value="no">{text("No", "Nee")}</option></select>{errors.inspectionPlanned ? <small className="field-error">{errors.inspectionPlanned.message}</small> : null}</label>
+              <label className="form-field"><span>{text("Concrete work planned?", "Betonwerk gepland?")}</span><select {...register("concreteWork")} defaultValue="" aria-invalid={Boolean(errors.concreteWork)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="yes">{text("Yes", "Ja")}</option><option value="no">{text("No", "Nee")}</option></select>{errors.concreteWork ? <small className="field-error">{errors.concreteWork.message}</small> : null}</label>
+              <label className="form-field"><span>{text("High-risk work?", "Hoog-risicowerk?")}</span><select {...register("highRiskWork")} defaultValue="" aria-invalid={Boolean(errors.highRiskWork)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="no">{text("No", "Nee")}</option><option value="yes">{text("Yes", "Ja")}</option></select>{errors.highRiskWork ? <small className="field-error">{errors.highRiskWork.message}</small> : null}</label>
+              <label className="form-field"><span>{text("Work permit", "Werkvergunning")}</span><select {...register("workPermit")} defaultValue="" aria-invalid={Boolean(errors.workPermit)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="available">{text("Available", "Aanwezig")}</option><option value="not_required">{text("Not required", "Niet vereist")}</option><option value="missing">{text("Missing", "Ontbreekt")}</option></select>{errors.workPermit ? <small className="field-error">{errors.workPermit.message}</small> : null}</label>
             </div>
           </section>
 
           <section className="form-section-card">
             <header><span className="form-section-number">3</span><span><strong>{text("Documents and expected risks", "Documenten en verwachte risico’s")}</strong></span></header>
             <div className="form-grid two-columns">
-              <label className="form-field"><span>{text("Approved working drawing", "Goedgekeurde werktekening")}</span><select {...register("drawingStatus")}><option value="approved">{text("Current revision available", "Actuele revisie aanwezig")}</option><option value="not_required">{text("Not required", "Niet vereist")}</option><option value="missing">{text("Missing / uncertain", "Ontbreekt / onzeker")}</option></select></label>
+              <label className="form-field"><span>{text("Approved working drawing", "Goedgekeurde werktekening")}</span><select {...register("drawingStatus")} defaultValue="" aria-invalid={Boolean(errors.drawingStatus)}><option value="" disabled>{text("Choose", "Kies")}</option><option value="approved">{text("Current revision available", "Actuele revisie aanwezig")}</option><option value="not_required">{text("Not required", "Niet vereist")}</option><option value="missing">{text("Missing / uncertain", "Ontbreekt / onzeker")}</option></select>{errors.drawingStatus ? <small className="field-error">{errors.drawingStatus.message}</small> : null}</label>
               <div className="quick-issue-presets wide" aria-label={text("Choose expected risks", "Kies verwachte risico's")}>{riskOptions.map((option) => <button className={selectedRisks.includes(option) ? "active" : ""} type="button" aria-pressed={selectedRisks.includes(option)} onClick={() => toggleRisk(option)} key={option}>{option}</button>)}</div>
               <details className="optional-text-entry wide">
                 <summary>{text("Other risk · optional", "Ander risico · optioneel")}</summary>
@@ -3094,9 +3198,9 @@ function ProjectStartForm({
           </section>
 
           <div className="project-start-submit">
-            {Object.values(errors).some((error) => error?.message) ? <p className="field-error" role="alert">{text("Not complete yet", "Nog niet compleet")}: {Object.values(errors).map((error) => error?.message).filter(Boolean).join(" · ")}</p> : null}
+            <FormErrors errors={errors} />
             <span><ShieldCheck size={15} /> {text("Saving completes only after central confirmation.", "Opslaan is pas voltooid na centrale bevestiging.")}</span>
-            <button className="ui-button ui-button--primary ui-button--md" type="submit">{text("Start daily report centrally", "Dagrapport centraal starten")} <ArrowRight size={15} /></button>
+            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy}>{text("Start daily report centrally", "Dagrapport centraal starten")} {busy ? <Loader2 className="spin" size={15} /> : <ArrowRight size={15} />}</button>
           </div>
         </form>
 
@@ -3130,7 +3234,7 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
       await enablePushNotifications(client);
       setPushState("active");
     } catch (error) {
-      setPushError(error instanceof Error ? error.message : text("Push activation failed.", "Push activeren is mislukt."));
+      setPushError(userFacingError(error, text, text("Push activation failed.", "Push activeren is mislukt.")));
       setPushState(await currentPushState());
     } finally {
       setPushBusy(false);
@@ -3220,6 +3324,7 @@ function UserAdminModal({
   const [inviteStep, setInviteStep] = useState<1 | 2 | 3>(1);
   const [invitedEmail, setInvitedEmail] = useState("");
   const [memberError, setMemberError] = useState("");
+  const [memberNotice, setMemberNotice] = useState("");
   const [memberAction, setMemberAction] = useState<{ userId: string; nextStatus: "active" | "suspended" | "revoked"; reason: string } | null>(null);
   const [roleEdit, setRoleEdit] = useState<{ userId: string; projectId: string; roleCode: string; reason: string } | null>(null);
   const { register, handleSubmit, control, reset, setValue, trigger, getValues, formState: { errors } } = useForm<InternalUserInviteAnswers>({
@@ -3307,10 +3412,11 @@ function UserAdminModal({
     if (!memberAction || memberAction.reason.trim().length < 5) return;
     setBusy(true);
     setMemberError("");
+    setMemberNotice("");
     const saved = await changeStatus(memberAction.userId, memberAction.nextStatus, memberAction.reason.trim());
     if (saved) {
       setMemberAction(null);
-      setSuccess(text("Access status saved.", "Toegangsstatus opgeslagen."));
+      setMemberNotice(text("Access status saved.", "Toegangsstatus opgeslagen."));
     } else {
       setMemberError(text("The access status could not be changed.", "De toegangsstatus kon niet worden gewijzigd."));
     }
@@ -3321,10 +3427,11 @@ function UserAdminModal({
     if (!roleEdit || roleEdit.reason.trim().length < 5) return;
     setBusy(true);
     setMemberError("");
+    setMemberNotice("");
     const saved = await changeProjectRole(roleEdit.userId, roleEdit.projectId, roleEdit.roleCode, roleEdit.reason.trim());
     if (saved) {
       setRoleEdit(null);
-      setSuccess(text("Project rights were updated and audited.", "Projectrechten zijn aangepast en geaudit."));
+      setMemberNotice(text("Project rights were updated and audited.", "Projectrechten zijn aangepast en geaudit."));
     } else {
       setMemberError(text("The project rights could not be updated.", "De projectrechten konden niet worden aangepast."));
     }
@@ -3364,10 +3471,11 @@ function UserAdminModal({
           {activePanel === "pin" ? <PinAccountPanel client={client} defaultProjectId={currentProjectId} organizationId={organizationId} projects={projects} changed={reload} /> : null}
 
           {activePanel === "members" ? <section className="internal-members" aria-labelledby="members-heading">
-            <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{access?.members.length ?? 0} {text("account(s) with organization or project access", "account(s) met organisatie- of projecttoegang")}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}>{text("Reload", "Opnieuw laden")}</button> : null}</div>
+            <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{text(`${access?.members.length ?? 0} account(s) with organization or project access`, `${access?.members.length ?? 0} account(s) met organisatie- of projecttoegang`)}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}>{text("Reload", "Opnieuw laden")}</button> : null}</div>
             {loading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
             {loadError ? <p className="access-message error" role="alert">{loadError}</p> : null}
             {memberError ? <p className="access-message error" role="alert">{memberError}</p> : null}
+            {memberNotice ? <p className="access-message success" role="status">{memberNotice}</p> : null}
             {!loading && !loadError && access?.members.length === 0 ? <div className="empty-list-state"><Users size={22} /><strong>{text("No accounts yet", "Nog geen accounts")}</strong></div> : null}
             <div className="member-list">
               {access?.members.map((member) => {
@@ -3380,7 +3488,7 @@ function UserAdminModal({
                   <article className="member-row">
                     <span className="avatar">{initials(member.displayName || member.email)}</span>
                     <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{isPinAccountEmail(member.email) ? text("Signs in with name and PIN", "Meldt aan met naam en pincode") : member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
-                    <span className="member-access-controls"><span className={`task-status ${member.membershipStatus === "active" && member.accessStatus === "active" ? "green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}>{text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}>{text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--quiet ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}>{text("Revoke", "Intrekken")}</button></span> : null}</span>
+                    <span className="member-access-controls"><span className={`task-status ui-status-badge ${member.membershipStatus === "active" && member.accessStatus === "active" ? "ui-status-badge--green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}>{text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}>{text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--quiet ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}>{text("Revoke", "Intrekken")}</button></span> : null}</span>
                   </article>
                   {member.projectRoles.map((projectRole) => <div className="member-project-permission" key={`${member.userId}:${projectRole.projectId}:${projectRole.roleCode}`}>
                     <span><KeyRound size={14} /><span><strong>{projectRole.projectName}</strong><small>{projectRole.roleName} · {text(roleAccessCopy[projectRole.roleCode]?.[0] ?? "Controlled project role", roleAccessCopy[projectRole.roleCode]?.[1] ?? "Gecontroleerde projectrol")}</small></span></span>
@@ -3405,7 +3513,7 @@ function UserAdminModal({
  */
 function notificationTitle(stored: string, text: (english: string, dutch: string) => string) {
   const exact: Record<string, string> = {
-    "Dagrapport wacht op review": text("Daily report waiting for review", "Dagrapport wacht op review"),
+    "Dagrapport wacht op review": text("Daily report waiting for review", "Dagrapport wacht op beoordeling"),
     "Automatische back-up mislukt": text("Automatic backup failed", "Automatische back-up mislukt"),
   };
   if (exact[stored]) return exact[stored];
@@ -3448,14 +3556,15 @@ function ActionCreateModal({
   close: () => void;
   save: (answers: ProjectActionAnswers, buildingId: string, locationNodeId?: string) => Promise<boolean>;
 }) {
-  const { text } = useLanguage();
+  const { language, text } = useLanguage();
+  const localizedActionSchema = useMemo(() => createProjectActionSchema(language), [language]);
   const [busy, setBusy] = useState(false);
   const [buildingId, setBuildingId] = useState(() => resolveDefaultBuildingId(buildings, defaultBuildingId));
   const [locationNodeId, setLocationNodeId] = useState("");
   const defaultParty = parties.find((party) => party.type === "contractor")?.id ?? parties[0]?.id ?? "";
   const defaultEmployee = employees[0]?.userId ?? "";
   const { register, handleSubmit, setValue, getValues, reset, control, formState: { errors } } = useForm<ProjectActionAnswers>({
-    resolver: zodResolver(projectActionSchema),
+    resolver: zodResolver(localizedActionSchema),
     defaultValues: {
       title: "",
       description: "",
@@ -3465,6 +3574,10 @@ function ActionCreateModal({
       priority: "normal",
     },
   });
+  // The form can open before the parties have loaded; the default follows when they arrive.
+  useEffect(() => {
+    if (defaultParty && !getValues("ownerPartyId")) setValue("ownerPartyId", defaultParty);
+  }, [defaultParty, getValues, setValue]);
   const actionTemplates: Array<Pick<ProjectActionAnswers, "title" | "description" | "priority">> = [
     { title: text("Complete unfinished work", "Onvolledig werk afronden"), description: text("Complete the remaining work and provide visible proof for verification.", "Rond het resterende werk af en lever zichtbaar bewijs voor verificatie."), priority: "normal" },
     { title: text("Repair visible defect", "Zichtbaar gebrek herstellen"), description: text("Repair the recorded defect and report it ready for CODECO verification.", "Herstel het vastgelegde gebrek en meld het gereed voor CODECO-verificatie."), priority: "high" },
@@ -3488,6 +3601,7 @@ function ActionCreateModal({
     setValue("description", template.description, { shouldDirty: true, shouldValidate: true });
     setValue("priority", template.priority, { shouldDirty: true, shouldValidate: true });
   };
+  const locationMissing = buildingId !== ALL_BUILDINGS && requiredLocationDepth !== "building" && !locationNodeId;
   const submit = async (answers: ProjectActionAnswers) => {
     setBusy(true);
     const saved = await save(answers, buildingId, locationNodeId || undefined);
@@ -3518,13 +3632,17 @@ function ActionCreateModal({
             <label className="form-field"><span>{text("Responsible party *", "Verantwoordelijke partij *")}</span><select {...register("ownerPartyId")} disabled={parties.length === 0}><option value="">{text("Choose party", "Kies partij")}</option>{parties.map((party) => <option value={party.id} key={party.id}>{party.name}</option>)}</select>{errors.ownerPartyId ? <small className="field-error">{errors.ownerPartyId.message}</small> : null}</label>
             <label className="form-field"><span>{text("Assigned company employee", "Toegewezen bedrijfsmedewerker")}</span><select {...register("ownerUserId")} disabled={employees.length === 0}><option value="">{text("Not assigned yet", "Nog niet toegewezen")}</option>{employees.map((employee) => <option value={employee.userId} key={employee.userId}>{employee.displayName || employee.email} · {[...employee.organizationRoles.map((role) => role.name), ...employee.projectRoles.filter((role) => role.projectId).map((role) => role.roleName)][0] ?? text("Employee", "Medewerker")}</option>)}</select>{errors.ownerUserId ? <small className="field-error">{errors.ownerUserId.message}</small> : null}{employees.length === 0 ? <small className="form-helper">{text("No active employees in this project yet. The action stays with you until one is assigned.", "Nog geen actieve medewerkers in dit project. De actie blijft bij jou tot er iemand is toegewezen.")}</small> : null}</label>
             <div className="form-field"><label htmlFor="action-deadline">Deadline *</label><input id="action-deadline" type="datetime-local" {...register("dueAt")} />{errors.dueAt ? <small className="field-error">{errors.dueAt.message}</small> : null}<span className="period-date-presets">{[[0, text("Today", "Vandaag")], [1, text("Tomorrow", "Morgen")], [3, text("3 days", "3 dagen")], [7, text("7 days", "7 dagen")]].map(([days, label]) => <button type="button" onClick={() => setValue("dueAt", actionDeadlineFromToday(Number(days)), { shouldDirty: true, shouldValidate: true })} key={String(label)}>{label}</button>)}</span></div>
-            <label className="form-field"><span>{text("Priority", "Prioriteit")}</span><select {...register("priority")}><option value="low">{text("Low", "Laag")}</option><option value="normal">{text("Normal", "Normaal")}</option><option value="high">{text("High", "Hoog")}</option><option value="critical">{text("Critical", "Kritiek")}</option></select></label>
+            <label className="form-field"><span>{text("Priority", "Prioriteit")}</span><select {...register("priority")}><option value="low">{text("Low", "Laag")}</option><option value="normal">{text("Medium", "Middel")}</option><option value="high">{text("High", "Hoog")}</option><option value="critical">{text("Critical", "Kritiek")}</option></select></label>
           </div>
+          <FormErrors errors={errors} />
+          {parties.length === 0
+            ? <p className="form-helper">{text("This project has no parties yet. Add one before assigning an action.", "Dit project heeft nog geen partijen. Voeg er een toe voordat je een actie toewijst.")}</p>
+            : locationMissing ? <p className="form-helper">{text("Choose the exact location to save this action.", "Kies de exacte locatie om deze actie op te slaan.")}</p> : null}
           <div className="modal-actions">
             {/* Cancel closes the form. "Back" used to open a hidden sheet of record types that
                 each already have a workspace tile. */}
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}>{text("Cancel", "Annuleren")}</button>
-            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || parties.length === 0 || (buildingId !== ALL_BUILDINGS && requiredLocationDepth !== "building" && !locationNodeId)}>{busy ? <Loader2 className="spin" size={14} /> : <Check size={14} />} {text("Save and assign", "Opslaan en toewijzen")}</button>
+            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || parties.length === 0 || locationMissing}>{busy ? <Loader2 className="spin" size={14} /> : <Check size={14} />} {text("Save and assign", "Opslaan en toewijzen")}</button>
           </div>
         </form>
       </section>
@@ -3534,6 +3652,7 @@ function ActionCreateModal({
 
 function ActionDetailModal({
   action,
+  canMove,
   partyName,
   locationNodes,
   updates,
@@ -3542,6 +3661,8 @@ function ActionDetailModal({
   transition,
 }: {
   action: ProjectAction;
+  /** The database lets the assigned person and whoever manages actions change the status. */
+  canMove: boolean;
   partyName: string;
   locationNodes: ProjectLocationOption[];
   updates: ActionUpdate[];
@@ -3553,8 +3674,9 @@ function ActionDetailModal({
   const statusLabels = language === "en" ? actionStatusLabelsEnglish : actionStatusLabels;
   const [busy, setBusy] = useState(false);
   const nextStatus = nextActionStatus[action.status];
+  const localizedTransitionSchema = useMemo(() => createActionTransitionSchema(language), [language]);
   const { register, handleSubmit, reset, setValue, getValues, formState: { errors } } = useForm<ActionTransitionAnswers>({
-    resolver: zodResolver(actionTransitionSchema),
+    resolver: zodResolver(localizedTransitionSchema),
     defaultValues: { note: "" },
   });
   const submit = async ({ note }: ActionTransitionAnswers) => {
@@ -3571,7 +3693,7 @@ function ActionDetailModal({
     accepted: [text("Action received and scheduled.", "Actie ontvangen en ingepland."), text("Action accepted; required resources are available.", "Actie geaccepteerd; benodigde middelen zijn beschikbaar.")],
     in_progress: [text("Execution has started.", "Uitvoering is gestart."), text("Work is in progress according to plan.", "Werk is volgens planning in uitvoering.")],
     ready_for_verification: [text("Work completed and ready for verification.", "Werk uitgevoerd en gereed voor verificatie."), text("Measure completed; evidence is available.", "Maatregel uitgevoerd; bewijs is beschikbaar.")],
-    verified: [text("Work checked and accepted.", "Werk gecontroleerd en akkoord."), text("Completion verified against the acceptance criterion.", "Uitvoering getoetst aan het acceptatiecriterium en akkoord.")],
+    verified: [text("Work checked and accepted.", "Werk gecontroleerd en akkoord."), text("Checked: the work is done as agreed.", "Gecontroleerd: het werk is gedaan zoals afgesproken.")],
   };
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
@@ -3582,8 +3704,8 @@ function ActionDetailModal({
         </header>
         <div className="modal-body action-detail-body">
           <div className="action-detail-summary">
-            <span className={`task-status ${action.priority === "critical" ? "red" : ""}`}>{priorityText(action.priority, text)}</span>
-            <span className={`task-status ${action.status === "verified" ? "green" : ""}`}>{statusLabels[action.status]}</span>
+            <span className={`task-status ui-status-badge ${action.priority === "critical" ? "ui-status-badge--red" : ""}`}>{priorityText(action.priority, text)}</span>
+            <span className={`task-status ui-status-badge ${action.status === "verified" ? "ui-status-badge--green" : ""}`}>{statusLabels[action.status]}</span>
             <p>{action.description}</p>
           </div>
           <div className="action-status-flow" aria-label={text("Action status", "Actiestatus")}>
@@ -3594,12 +3716,14 @@ function ActionDetailModal({
             })}
           </div>
           <section className="action-history">
-            <h3>{text("Immutable history", "Onveranderbare historie")}</h3>
+            <h3>{text("History", "Historie")}</h3>
             {updates.length === 0 ? <p>{text("No history loaded yet.", "Nog geen historie geladen.")}</p> : updates.map((update) => (
               <article key={update.id}><span className="timeline-dot" /><div><strong>{update.update_type === "status" && update.to_status ? statusLabels[update.to_status as ProjectAction["status"]] : text("Created", "Aangemaakt")}</strong><p>{update.message}</p><time>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(update.created_at))}</time></div></article>
             ))}
           </section>
-          {nextStatus ? (
+          {nextStatus && !canMove ? (
+            <p className="form-helper">{text("Only the assigned person or someone who manages actions can change the status.", "Alleen de toegewezen persoon of iemand die acties beheert kan de status wijzigen.")}</p>
+          ) : nextStatus ? (
             <form className="action-transition-form" onSubmit={handleSubmit(submit)} noValidate>
               <div className="quick-issue-presets" aria-label={text("Choose a standard status note", "Kies een standaard statusnotitie")}>{(transitionChoices[nextStatus] ?? []).map((choice) => <button type="button" onClick={() => setValue("note", choice, { shouldDirty: true, shouldValidate: true })} key={choice}>{choice}</button>)}</div>
               {errors.note ? <small className="field-error">{text("Choose a standard status note or enter a different note.", "Kies een standaard statusnotitie of voer een andere notitie in.")}</small> : null}
@@ -3768,10 +3892,12 @@ function ProjectSwitcherModal({
 function ManageBuildingsModal({
   buildings,
   close,
+  canAddBuilding,
   addBuilding,
 }: {
   buildings: BuildingContext[];
   close: () => void;
+  canAddBuilding: boolean;
   /** True when the building was added; otherwise false or the reason it was refused. */
   addBuilding: (input: { code: string; name: string; description: string }) => Promise<boolean | string>;
 }) {
@@ -3812,11 +3938,11 @@ function ManageBuildingsModal({
           <div className="building-selection-grid">
             {buildings.map((building) => (
               <div className="building-selection-card" key={building.id}>
-                <span className="building-selection-copy"><strong>{building.name}</strong><small>{building.description}</small></span>
+                <span className="building-selection-copy"><strong>{building.name}</strong><small>{building.description === "Projectgebouw" ? text("Project building", "Projectgebouw") : building.description}</small></span>
               </div>
             ))}
           </div>
-          <details className="optional-text-entry full">
+          {canAddBuilding ? <details className="optional-text-entry full">
             <summary>{text("Add a new building", "Nieuw gebouw toevoegen")}</summary>
             <div className="form-grid two-columns">
               <label className="form-field"><span>{text("Building code *", "Gebouwcode *")}</span><input value={code} onChange={(event) => { setCode(event.target.value); setBuildingError(""); }} placeholder={text("e.g. TOWER-B", "bijv. TOREN-B")} /></label>
@@ -3825,7 +3951,7 @@ function ManageBuildingsModal({
             </div>
             {buildingError ? <p className="field-error" role="alert">{buildingError}</p> : null}
             <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || code.trim().length < 1 || name.trim().length < 2} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <Plus size={15} />} {text("Add building", "Gebouw toevoegen")}</button>
-          </details>
+          </details> : null}
         </div>
       </section>
     </div>
@@ -3850,7 +3976,8 @@ function ReportModal({
   onSubmit,
 }: {
   close: () => void;
-  entries: TimelineEntry[];
+  /** Today's records; null while they could not be read, so no count is shown. */
+  entries: TimelineEntry[] | null;
   attendanceTotal: number;
   /** Open critical findings of the project, from the records; undefined when it is not known. */
   criticalFindings?: number;
@@ -3919,8 +4046,10 @@ function ReportModal({
             <strong>{text("In this report", "In dit rapport")}</strong>
             <p>{[
               `${attendanceTotal} ${attendanceTotal === 1 ? text("person", "persoon") : text("people", "personen")}`,
-              `${entries.length} ${text("daily records", "dagregistraties")}`,
-              `${entries.filter((entry) => entry.kind === "inspection").length} ${text("inspections", "inspecties")}`,
+              ...(entries ? [
+                `${entries.length} ${text("daily records", "dagregistraties")}`,
+                `${entries.filter((entry) => entry.kind === "inspection").length} ${text("inspections", "inspecties")}`,
+              ] : []),
               ...(criticalFindings === undefined ? [] : [`${criticalFindings} ${text("open critical", "open kritiek")}`]),
             ].join(" · ")}</p>
             {dailyCloseoutAnswers?.daySummary ? <p>{dailyCloseoutAnswers.daySummary}</p> : null}
@@ -3929,7 +4058,7 @@ function ReportModal({
             <span className={`report-check-status ${missing ? "is-incomplete" : "is-complete"}`}>{missing ? text(`${missing} item(s) still need completion`, `${missing} onderdeel${missing > 1 ? "en" : ""} nog aanvullen`) : text("All checks passed", "Alle controles geslaagd")}</span>
             <div className="report-action-buttons">
               <ReportDownloadButtons disabled={missing > 0} onDownloadPdf={onDownload} onDownloadWord={onDownloadDocx} />
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={missing > 0 || submitted} onClick={onSubmit}>{submitted ? text("Submitted", "Ingediend") : text("Ready for review", "Gereed voor review")} <ArrowRight size={14} /></button>
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={missing > 0 || submitted} onClick={onSubmit}>{submitted ? text("Submitted", "Ingediend") : text("Ready for review", "Klaar voor beoordeling")} <ArrowRight size={14} /></button>
             </div>
           </div>
         </div>

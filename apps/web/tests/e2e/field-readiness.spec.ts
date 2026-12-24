@@ -155,7 +155,7 @@ test("mobile workspace keeps daily work within two taps and action uses the corr
   await bottomNav.getByRole("button", { name: "Actions", exact: true }).click();
   await page.getByRole("button", { name: /^(Add|New) action$/ }).click();
   await expect(page.getByRole("dialog", { name: /Create central action|Centrale actie maken/ })).toBeVisible();
-  await expect(page.getByRole("dialog").getByText(/Take photo|Maak foto/)).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText(/Take photo|Maak foto|Foto maken/)).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 

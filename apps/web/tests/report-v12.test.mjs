@@ -337,3 +337,18 @@ test("article before an initialism: 'an EBS power outage', 'a USD payment'", () 
   assert.equal(renderSentence(activeVariants(defaultLibrary, "D13").find((variant) => variant.letter === "B").text, { utility: "EBS power", outage_hours: "4" }), "Works were hindered by an EBS power outage lasting 4 hours.");
   assert.equal(renderSentence("a USD payment", {}), "a USD payment");
 });
+
+test("a Dutch report and its builder name every type and every section in Dutch", async () => {
+  const { reportTypes: types, reportTypeName, sectionWords } = await import("../lib/reports/v12/report-types.mjs");
+  // The same word in both languages.
+  const same = new Set(["HSE", "Scope", "Checklist", "Record", "Non-conformance", "Issue"]);
+  const english = types.flatMap((type) => [
+    ...(reportTypeName(type, "nl") === type.label && !same.has(type.label) ? [type.id] : []),
+    ...type.sections.filter((section) => {
+      const words = sectionWords(type, section, "nl");
+      return (words.title === section.title && !same.has(section.title)) || (section.empty && words.empty === section.empty);
+    }).map((section) => `${type.id}.${section.id}`),
+  ]);
+  assert.deepEqual(english, []);
+  assert.equal(sectionWords(types[0], types[0].sections[0], "en").title, types[0].sections[0].title);
+});

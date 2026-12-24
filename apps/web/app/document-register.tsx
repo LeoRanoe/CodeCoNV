@@ -4,6 +4,7 @@ import { AlertTriangle, Download, Eye, FileUp, Link2, Loader2, Plus, Search, X }
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
+import { LoadError } from "@/app/load-error";
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { useLanguage } from "@/lib/i18n";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
@@ -28,7 +29,9 @@ import {
 } from "@/lib/documents/document-register.mjs";
 import { saveSpecConfiguration, type OperationSnapshot } from "@/lib/supabase/operations";
 import { projectList, type SpecConfiguration } from "@/lib/forms/spec-forms";
+import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { parseGridLabels, type DrawingGrid } from "@/lib/forms/drawing-grid.mjs";
+import { userFacingError } from "@/lib/user-facing-error";
 
 type Party = { id: string; name: string; type: string };
 type Building = { id: string; name: string };
@@ -52,6 +55,14 @@ const toneClass: Record<string, string> = {
   blue: "ui-status-badge ui-status-badge--blue",
   neutral: "ui-status-badge portal-badge-neutral",
 };
+
+/** Two refusals of the register name what to do; the rest is described by its category. */
+function registerError(error: unknown, text: (english: string, dutch: string) => string) {
+  const message = String((error as { message?: unknown } | null)?.message ?? "");
+  if (message.startsWith("This revision already exists")) return text("This revision mark already exists. Enter the next one.", "Deze revisie bestaat al. Vul de volgende in.");
+  if (message.startsWith("A superseded revision keeps its status")) return text("The status of a superseded revision cannot be changed.", "De status van een vervangen revisie kan niet worden gewijzigd.");
+  return userFacingError(error, text);
+}
 
 function StatusBadge({ status, language }: { status: string; language: "en" | "nl" }) {
   const meta = statusMeta(status);
@@ -201,7 +212,7 @@ export function DocumentRegister({
             </div>
           </div>
           <div className="document-register-filters">
-            <label className="form-field"><span>{text("Discipline", "Discipline")}</span><select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+            <label className="form-field"><span>{text("Discipline", "Discipline")}</span><select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{specLabel(item, language)}</option>)}</select></label>
             <label className="form-field"><span>{text("Status", "Status")}</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{text("All", "Alle")}</option>{documentStatuses.map((item) => <option key={item.id} value={item.id}>{item[language]}</option>)}</select></label>
             <label className="form-field"><span>{text("Originator", "Opsteller")}</span><select value={originator} onChange={(event) => setOriginator(event.target.value)}><option value="">{text("All", "Alle")}</option>{originators.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
             <label className="form-field"><span>{text("Building", "Gebouw")}</span><select value={building} onChange={(event) => setBuilding(event.target.value)}><option value="">{text("All", "Alle")}</option>{buildings.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -220,7 +231,7 @@ export function DocumentRegister({
             </label>
           </div>
           {query.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={15} /> {text("Loading…", "Laden…")}</p> : query.isError ? (
-            <p className="field-warning" role="alert">{text("The register could not be loaded.", "Het register kon niet worden geladen.")}</p>
+            <LoadError message={text("The register could not be loaded.", "Het register kon niet worden geladen.")} retry={() => void query.refetch()} />
           ) : filtered.length ? (
             <div className="portal-table-wrap">
               <table className="portal-table document-register-table">
@@ -235,7 +246,7 @@ export function DocumentRegister({
                       <td><button className="portal-link" type="button" onClick={() => setOpenId(row.document.id)}>{row.document.title}</button>
                         <small className="portal-cell-meta">{row.document.originator_party_id ? partyName(row.document.originator_party_id) : row.document.originator_name ?? ""}{row.history.length > 1 ? ` · ${row.history.length} ${text("revisions", "revisies")}` : ""}</small></td>
                       <td>{folderName(row.document.folder_code)}</td>
-                      <td>{row.document.discipline ?? ""}</td>
+                      <td>{specLabel(row.document.discipline ?? "", language)}</td>
                       <td>{row.current?.revision ?? ""}{row.pending ? <small className="portal-cell-meta">{text(`rev ${row.pending.revision} ${statusMeta(row.pending.review_status).en.toLowerCase()}`, `rev ${row.pending.revision} ${statusMeta(row.pending.review_status).nl.toLowerCase()}`)}</small> : null}</td>
                       <td>{row.current ? <StatusBadge status={row.current.review_status} language={language} /> : null}</td>
                       <td>{day(row.current?.uploaded_at, locale)}</td>
@@ -268,14 +279,14 @@ export function DocumentRegister({
  * silently rewrites its discipline.
  */
 function DisciplineSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
-  const { text } = useLanguage();
+  const { text, language } = useLanguage();
   const older = value && !options.includes(value);
   return (
     <label className="form-field" data-document-field="discipline"><span>{text("Discipline", "Discipline")}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{text("None", "Geen")}</option>
-        {older ? <option value={value}>{value} · {text("older value, not on the project list", "oudere waarde, niet op de projectlijst")}</option> : null}
-        {options.map((item) => <option key={item} value={item}>{item}</option>)}
+        {older ? <option value={value}>{specLabel(value, language)} · {text("older value, not on the project list", "oudere waarde, niet op de projectlijst")}</option> : null}
+        {options.map((item) => <option key={item} value={item}>{specLabel(item, language)}</option>)}
       </select>
     </label>
   );
@@ -334,7 +345,7 @@ function RegisterDocumentDialog({ client, projectId, folders, parties, buildings
       }
       done(String(result.data));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String((caught as { message?: string })?.message ?? caught));
+      setError(registerError(caught, text));
     } finally {
       setBusy(false); setProgress(null);
     }
@@ -398,7 +409,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   const canSetLevel = permissions.can("documents.manage");
   const setDrawingLevel = async (levelId: string) => {
     const result = await client.rpc("set_document_level", { p_document_id: row.document.id, p_level_node_id: levelId || null });
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(registerError(result.error, text)); return; }
     changed();
   };
   useBackToClose(true, close);
@@ -420,7 +431,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
     setBusy(true); setError("");
     const result = await client.rpc("set_document_grid", { p_document_id: row.document.id, p_grid: clear ? null : { columns, rows, left: bound(grid.left), top: bound(grid.top), right: bound(grid.right), bottom: bound(grid.bottom) } });
     setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
+    if (result.error) { setError(registerError(result.error, text)); return; }
     setMode("");
     changed();
   };
@@ -432,7 +443,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   const [issueDate, setIssueDate] = useState("");
   const [transmittal, setTransmittal] = useState("");
   const [notes, setNotes] = useState("");
-  const [newStatus, setNewStatus] = useState("approved");
+  const [newStatus, setNewStatus] = useState("");
   const [comment, setComment] = useState("");
   const [linkRecord, setLinkRecord] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
@@ -456,7 +467,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   const run = async (operation: () => Promise<void>) => {
     setBusy(true); setError("");
     try { await operation(); setMode(""); setComment(""); refreshAll(); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : String((caught as { message?: string })?.message ?? caught)); }
+    catch (caught) { setError(registerError(caught, text)); }
     finally { setBusy(false); setProgress(null); }
   };
   const uploadRevision = (file: File) => run(async () => {
@@ -476,9 +487,11 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   });
   const setStatus = () => run(async () => {
     if (!reviewTarget) return;
+    if (!newStatus) throw new Error(text("Choose the new status.", "Kies de nieuwe status."));
     if (statusesNeedingReason.includes(newStatus) && comment.trim().length < 3) throw new Error(text("A reason is required.", "Een reden is verplicht."));
     const result = await client.rpc("set_project_document_revision_status", { p_revision_id: reviewTarget.id, p_status: newStatus, p_comment: comment });
     if (result.error) throw result.error;
+    setNewStatus("");
   });
   const recordOptions = [
     ...data.findings.map((item) => ({ key: `finding:${item.id}`, type: "finding", id: item.id, code: item.finding_number, title: item.title })),
@@ -487,7 +500,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   ];
   const link = (unlink: boolean, target?: { record_type: string; record_id: string; record_code: string | null }) => run(async () => {
     const option = target ? { type: target.record_type, id: target.record_id, code: target.record_code ?? "" } : recordOptions.find((item) => item.key === linkRecord);
-    if (!option) throw new Error(text("Choose a record.", "Kies een record."));
+    if (!option) throw new Error(text("Choose a record.", "Kies een registratie."));
     const result = await client.rpc("link_project_document", { p_document_id: row.document.id, p_record_type: option.type, p_record_id: option.id, p_record_code: option.code, p_unlink: unlink });
     if (result.error) throw result.error;
   });
@@ -513,8 +526,8 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               <small>{fileNames.get(row.current.file_id) ?? ""}{row.current.issue_date ? ` · ${day(row.current.issue_date, locale)}` : ""}{row.current.transmittal_ref ? ` · ${row.current.transmittal_ref}` : ""}</small>
             </div>
             <div className="document-current-actions">
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(String(caught?.message ?? caught)))}><Eye size={14} /> {text("Open", "Openen")}</button>
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(String(caught?.message ?? caught)))}><Download size={14} /> {text("Download", "Downloaden")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(userFacingError(caught, text)))}><Eye size={14} /> {text("Open", "Openen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, row.current!.file_id, fileNames.get(row.current!.file_id) ?? "document").catch((caught) => setError(userFacingError(caught, text)))}><Download size={14} /> {text("Download", "Downloaden")}</button>
             </div>
           </div>
         ) : null}
@@ -530,12 +543,12 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
               <small>{fileNames.get(row.pending.file_id) ?? ""}{row.pending.issue_date ? ` · ${day(row.pending.issue_date, locale)}` : ""}{row.pending.transmittal_ref ? ` · ${row.pending.transmittal_ref}` : ""}</small>
             </div>
             <div className="document-current-actions">
-              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.pending!.file_id, fileNames.get(row.pending!.file_id) ?? "document").catch((caught) => setError(String(caught?.message ?? caught)))}><Eye size={14} /> {text("Open", "Openen")}</button>
+              <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void openProjectFile(client, row.pending!.file_id, fileNames.get(row.pending!.file_id) ?? "document").catch((caught) => setError(userFacingError(caught, text)))}><Eye size={14} /> {text("Open", "Openen")}</button>
             </div>
           </div>
         ) : null}
         <dl className="portal-facts">
-          <div><dt>{text("Discipline", "Discipline")}</dt><dd>{row.document.discipline ?? "–"}</dd></div>
+          <div><dt>{text("Discipline", "Discipline")}</dt><dd>{specLabel(row.document.discipline ?? "–", language)}</dd></div>
           <div><dt>{text("Type", "Type")}</dt><dd>{documentTypes.find((item) => item.id === row.document.document_type)?.[language] ?? row.document.document_type ?? "–"}</dd></div>
           <div><dt>{text("Originator", "Opsteller")}</dt><dd>{row.document.originator_party_id ? partyName(row.document.originator_party_id) : row.document.originator_name ?? "–"}</dd></div>
           <div><dt>{text("Buildings", "Gebouwen")}</dt><dd>{row.document.building_ids.map(buildingName).filter(Boolean).join(", ") || "–"}</dd></div>
@@ -556,7 +569,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
           {canReview && reviewTarget && !reviewTarget.superseded_at ? <button className={`ui-button ui-button--sm ${mode === "status" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "status" ? "" : "status")}>{text("Review status", "Beoordelingsstatus")}</button> : null}
           {canManage ? <button className={`ui-button ui-button--sm ${mode === "details" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "details" ? "" : "details")}>{text("Edit details", "Gegevens wijzigen")}</button> : null}
           {canManage && row.document.document_type === "drawing" ? <button className={`ui-button ui-button--sm ${mode === "grid" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "grid" ? "" : "grid")}>{text("Drawing grid", "Stramien tekening")}</button> : null}
-          {canManage || permissions.can("records.edit") ? <button className={`ui-button ui-button--sm ${mode === "link" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Record koppelen")}</button> : null}
+          {canManage || permissions.can("records.edit") ? <button className={`ui-button ui-button--sm ${mode === "link" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Registratie koppelen")}</button> : null}
         </div>
         {mode === "revision" ? (
           <div className="portal-response-form">
@@ -613,15 +626,15 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
         {mode === "status" ? (
           <div className="portal-response-form">
             <label className="form-field"><span>{text("New status for revision", "Nieuwe status voor revisie")} {reviewTarget?.revision}</span>
-              <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>{reviewChoices.map((id) => <option key={id} value={id}>{statusMeta(id)[language]}</option>)}</select>
+              <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}><option value="">{text("Choose…", "Kies…")}</option>{reviewChoices.map((id) => <option key={id} value={id}>{statusMeta(id)[language]}</option>)}</select>
             </label>
-            <label className="form-field"><span>{statusesNeedingReason.includes(newStatus) ? text("Reason (required)", "Reden (verplicht)") : text("Review comment", "Opmerking beoordeling")}</span><textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+            <label className="form-field"><span>{statusesNeedingReason.includes(newStatus) ? text("Reason (required)", "Reden (verplicht)") : text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
             <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void setStatus()}>{busy ? <Loader2 className="spin" size={15} /> : null} {text("Save status", "Status opslaan")}</button></div>
           </div>
         ) : null}
         {mode === "link" ? (
           <div className="portal-response-form">
-            <label className="form-field"><span>{text("Record", "Record")}</span>
+            <label className="form-field"><span>{text("Record", "Registratie")}</span>
               <select value={linkRecord} onChange={(event) => setLinkRecord(event.target.value)}><option value="">{text("Choose…", "Kies…")}</option>{recordOptions.map((item) => <option key={item.key} value={item.key}>{item.code} · {item.title}</option>)}</select>
             </label>
             <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !linkRecord} onClick={() => void link(false)}><Link2 size={15} /> {text("Link", "Koppelen")}</button></div>
@@ -641,7 +654,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
                     <td><StatusBadge status={item.review_status} language={language} />{item.superseded_by ? <small className="portal-cell-meta">{text("by", "door")} {row.history.find((other) => other.id === item.superseded_by)?.revision ?? ""}</small> : null}</td>
                     <td>{day(item.uploaded_at, locale)}<small className="portal-cell-meta">{names.get(item.uploaded_by) ?? ""}</small></td>
                     <td>{item.reviewed_at ? <>{day(item.reviewed_at, locale)}<small className="portal-cell-meta">{names.get(item.reviewed_by ?? "") ?? ""}{item.review_comment ? ` · ${item.review_comment}` : ""}</small></> : "–"}</td>
-                    <td><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, item.file_id, fileNames.get(item.file_id) ?? `revision-${item.revision}`).catch((caught) => setError(String(caught?.message ?? caught)))}><Download size={14} /> <span className="sr-only">{text("Download revision", "Revisie downloaden")} {item.revision}</span></button></td>
+                    <td><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => void downloadProjectFile(client, item.file_id, fileNames.get(item.file_id) ?? `revision-${item.revision}`).catch((caught) => setError(userFacingError(caught, text)))}><Download size={14} /> <span className="sr-only">{text("Download revision", "Revisie downloaden")} {item.revision}</span></button></td>
                   </tr>
                 ))}
               </tbody>
@@ -650,7 +663,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
         </section>
 
         <section className="portal-detail-section">
-          <h3>{text("Related records", "Gerelateerde records")}</h3>
+          <h3>{text("Related records", "Gerelateerde registraties")}</h3>
           {eventsQuery.data?.links.length ? (
             <ul className="portal-files">
               {eventsQuery.data.links.map((item) => (
@@ -668,7 +681,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
                 </li>
               ))}
             </ul>
-          ) : <p className="record-list-empty">{text("No linked records.", "Geen gekoppelde records.")}</p>}
+          ) : <p className="record-list-empty">{text("No linked records.", "Geen gekoppelde registraties.")}</p>}
         </section>
 
         <PortalSharePanel client={client} projectId={projectId} recordType="document" recordId={row.document.id} recordTitle={row.document.title} parties={parties.map((party) => ({ ...party, party_type: party.type }))} />
@@ -732,7 +745,7 @@ export function DocumentSettings({ client, projectId, configuration }: {
       setMessage(text("Document settings saved.", "Documentinstellingen opgeslagen."));
       void queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(userFacingError(caught, text));
     } finally {
       setBusy(false);
     }

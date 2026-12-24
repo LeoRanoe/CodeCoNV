@@ -43,7 +43,7 @@ test("a record carries its own boxes and every signature written on it", () => {
   }, context);
   const section = (key) => document.sections.find((item) => item.key === key);
 
-  assert.equal(section("workforce").summary, "5 on site · 1 visitor(s)");
+  assert.equal(section("workforce").summary, "5 on site · 1 visitor");
   assert.deepEqual(section("workforce").table.rows, [["Main contractor · Masonry · Main building", "5"]]);
 
   const ncr = section("ncr").items[0];

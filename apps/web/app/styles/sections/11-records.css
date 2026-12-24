@@ -9,13 +9,6 @@
  * with the width of a phone.
  */
 .sectioned-record-form { container-type: inline-size; }
-.sectioned-record-columns {
-  align-items: start;
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.sectioned-record-column { display: grid; gap: 14px; }
 
 .record-section {
   background: var(--ink-025);
@@ -456,8 +449,6 @@
 @container (max-width: 780px) {
   /* A column of flex items keeps align-items: start from the two-column rule, which sizes
      every section to its own text: a page of ragged boxes. In one column they stretch. */
-  .sectioned-record-columns { align-items: stretch; display: flex; flex-direction: column; }
-  .sectioned-record-column { display: contents; }
   .record-order-1 { order: 1; }
   .record-order-2 { order: 2; }
   .record-order-3 { order: 3; }
@@ -475,8 +466,6 @@
 @media (max-width: 1024px) {
   /* A column of flex items keeps align-items: start from the two-column rule, which sizes
      every section to its own text: a page of ragged boxes. In one column they stretch. */
-  .sectioned-record-columns { align-items: stretch; display: flex; flex-direction: column; }
-  .sectioned-record-column { display: contents; }
   .record-order-1 { order: 1; }
   .record-order-2 { order: 2; }
   .record-order-3 { order: 3; }
@@ -542,9 +531,6 @@
 .workforce-buildings button.active { background: var(--signal-soft); border-color: var(--signal); color: var(--ink-900); font-weight: var(--weight-bold); }
 .workforce-buildings button > b { background: var(--paper); border-radius: var(--radius-pill); font-size: var(--text-xs); min-width: 24px; padding: 3px 7px; text-align: center; }
 
-.workforce-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
-.workforce-toolbar small { color: var(--muted); font-size: var(--text-xs); }
-
 .workforce-add {
   align-items: end;
   border-radius: var(--radius-sm);
@@ -578,7 +564,6 @@
   padding: var(--space-1) 7px;
 }
 .workforce-shift em { color: var(--ink-700); font-style: normal; }
-.workforce-shift-static { color: var(--muted); font-size: var(--text-xs); }
 .workforce-row-remove {
   align-items: center;
   background: none;
@@ -603,38 +588,6 @@
    and the running count are workforce's own. */
 .workforce-sections { gap: 0.85rem; }
 .workforce-section .record-form-section-body { gap: 0.75rem; }
-.workforce-section-count { align-items: center; display: inline-flex; gap: 9px; }
-.workforce-section-count > strong { font-size: var(--text-lg); line-height: 1; }
-.workforce-section-icon {
-  align-items: center;
-  border-radius: var(--radius-control);
-  display: flex;
-  flex: 0 0 auto;
-  height: 34px;
-  justify-content: center;
-  width: 34px;
-}
-
-/* §4.3: the totals the report is read by — per organisation and per trade. */
-.workforce-totals { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.workforce-totals > div { padding: 11px 13px; }
-.workforce-totals h4 { font-size: var(--text-xs); font-weight: var(--weight-bold); margin: 0 0 7px; }
-.workforce-totals dl { display: grid; gap: 5px; margin: 0; }
-.workforce-totals dl > div { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
-.workforce-totals dt { color: var(--ink-700); font-size: var(--text-xs); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workforce-totals dd { color: var(--ink-900); font-size: var(--text-xs); font-weight: var(--weight-bold); margin: 0; }
-
-/* The deviation and the sentence that explains it stand in one card, never apart. */
-.workforce-deviation-list { display: grid; gap: 7px; list-style: none; margin: 0; padding: 0; }
-.workforce-deviation-list li {
-  background: var(--signal-soft);
-  border-radius: var(--radius-sm);
-  display: grid;
-  gap: 2px;
-  padding: 9px var(--space-3);
-}
-.workforce-deviation-list strong { color: var(--signal-dark); font-size: var(--text-xs); }
-.workforce-deviation-list span { color: var(--ink-600); font-size: var(--text-xs); }
 
 @media (max-width: 640px) {
   /* One field per phone line, like every other form row in the app. Side by side, the
@@ -644,9 +597,6 @@
   /* The counter and the shift each get a full row rather than four columns on a phone. */
   .workforce-row { grid-template-columns: minmax(0, 1fr) auto; }
   .workforce-shift { grid-column: 1 / -1; }
-  /* Without this the counter stretches across the row it shares with the remove button
-     and reads as an empty input box. */
-  .workforce-row .counter-control { justify-self: start; }
 }
 
 .external-source-image { background: var(--ink-50); border-radius: var(--radius-md); max-height: 360px; object-fit: cover; width: 100%; }
@@ -780,25 +730,6 @@
 .controlled-document-context small { color: var(--ink-700); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: .05em; text-transform: uppercase; }
 .controlled-document-context strong { color: var(--ink-900); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; }
 .controlled-document-context span { color: var(--ink-600); font-size: var(--text-xs); }
-
-.controlled-document-dates {
-  background: var(--ink-025);
-  border: 1px solid var(--ink-500);
-  border-radius: var(--radius-md);
-  display: grid;
-  gap: var(--space-3);
-  padding: 14px;
-}
-.controlled-document-dates > header {
-  align-items: center;
-  display: flex;
-  gap: 9px;
-}
-.controlled-document-dates > header svg { color: var(--green); flex: 0 0 auto; }
-.controlled-document-dates > header div { display: grid; gap: 2px; }
-.controlled-document-dates > header strong { color: var(--ink-900); font-size: var(--text-xs); }
-.controlled-document-dates > header small { color: var(--ink-700); font-size: var(--text-xs); line-height: 1.4; }
-.controlled-document-dates > .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .controlled-document-register {
   border-top: 1px solid var(--ink-200);
   display: grid;
@@ -858,8 +789,7 @@
 .controlled-document-history small,
 .controlled-document-history p { color: var(--ink-600); font-size: var(--text-xs); line-height: 1.45; margin: 0; }
 .controlled-history-description,
-.controlled-history-attachments,
-.controlled-history-response { grid-column: 1 / -1; }
+.controlled-history-attachments { grid-column: 1 / -1; }
 .controlled-history-attachments { align-items: center; display: flex !important; flex-wrap: wrap; }
 .controlled-history-attachments > span { flex: 0 0 100%; }
 .controlled-history-attachments.empty { display: grid !important; }
@@ -888,32 +818,8 @@
 /* Daily work: the owner browses what runs, what is done and where time was lost. */
 .daily-work-register { display: grid; gap: 14px; }
 .daily-work-header-actions { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; }
-/* The view tabs take the row; the building filter sits beside them when there is room. */
-.daily-work-header-actions .daily-work-tabs { flex: 1 1 32rem; min-width: 0; }
-
-.daily-work-tabs { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 /* The label wraps in a narrow tile, and an icon centred against two lines of title plus a
    count reads as misaligned. It stays level with the first line of the label instead. */
-.daily-work-tabs button > svg { flex-shrink: 0; margin-top: 1px; }
-.daily-work-tabs button {
-  align-items: flex-start;
-  background: var(--paper);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  cursor: pointer;
-  display: flex;
-  gap: 10px;
-  padding: var(--space-3) 14px;
-  text-align: left;
-}
-.daily-work-tabs button span { display: grid; gap: 1px; min-width: 0; }
-.daily-work-tabs button small { color: var(--muted); font-size: var(--text-xs); }
-/* The current view is a selection, so it is marked the way every selection is: orange.
-   Green is kept for a record that is done. */
-.daily-work-tabs button:hover { border-color: var(--signal); }
-.daily-work-tabs button.active { background: var(--signal-soft); border-color: var(--signal); color: var(--ink-900); }
-.daily-work-tabs button.active small { color: var(--ink-700); }
 
 .management-header-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -936,29 +842,6 @@
 .daily-log-today p { color: var(--muted); font-size: var(--text-sm); margin: 0; }
 .daily-log-workforce .daily-log-readout { align-items: center; flex-wrap: wrap; justify-content: space-between; }
 
-/* Every photo of the day gets a thumbnail and a name; the report needs both. */
-.daily-log-photo-list { display: grid; gap: 9px; margin-top: var(--space-3); }
-.daily-log-photo-list > div {
-  align-items: center;
-  background: var(--canvas);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  display: grid;
-  gap: 11px;
-  grid-template-columns: 62px 1fr auto auto;
-  padding: 9px;
-}
-.daily-log-photo-list img { border-radius: var(--radius-xs); cursor: pointer; height: 62px; object-fit: cover; width: 62px; }
-.daily-log-photo-list .form-field { gap: var(--space-1); margin: 0; }
-.daily-log-photo-list .form-field span { font-size: var(--text-xs); }
-
-@media (max-width: 640px) {
-  .daily-log-photo-list > div { grid-template-columns: 52px 1fr auto; }
-  .daily-log-photo-list img { height: 52px; width: 52px; }
-  /* On a phone the marking button takes the full row under the photo name. */
-  .daily-log-photo-list .mark-photo-button { grid-column: 1 / -1; justify-content: center; }
-}
-
 .external-submission-notice { align-items: center; }
 .external-submission-notice button { margin-left: auto; white-space: nowrap; }
 .finding-required-action {
@@ -970,14 +853,9 @@
 }
 .finding-immediate-action { color: var(--ink-600); font-size: var(--text-xs); margin: 3px 0 0; }
 .issue-progress-form { background: var(--canvas); }
-.issue-escalation {
-  align-self: end;
-  min-height: 42px;
-}
 
 @media (max-width: 640px) {
   .external-choice-grid { grid-template-columns: 1fr; }
-  .controlled-document-dates > .form-grid { grid-template-columns: 1fr; }
   .controlled-document-history { grid-template-columns: 1fr; }
   .controlled-document-history > div { grid-column: 1; }
   .controlled-document-register-heading, .controlled-document-card-main { align-items: stretch; flex-direction: column; }
@@ -1087,36 +965,7 @@
 /* Like the record footer: above the fixed mobile navigation, not behind it. */
 .checklist-sticky-actions { background: rgba(255,255,255,.94); border-top: 1px solid var(--ink-100); bottom: var(--mobile-nav-height); margin: 0 -15px -15px; padding: 11px 15px calc(11px + max(0px, env(safe-area-inset-bottom) - var(--mobile-nav-height))); position: sticky; z-index: 3; }
 .start-checklist-button { justify-content: center; min-height: var(--control-h-xl); } /* same hero-CTA tier as .day-questions-button */
-
-.finding-photo-stack {
-  display: grid;
-  gap: var(--space-2);
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-}
-.finding-photo-stack article {
-  background: var(--paper);
-  border: 1px solid var(--ink-200);
-  border-radius: var(--radius-sm);
-  min-height: 92px;
-  overflow: hidden;
-  position: relative;
-}
-.finding-photo-stack img { display: block; height: 92px; object-fit: cover; width: 100%; }
 /* The picture and the name printed over it; the marking button lives underneath it. */
-.finding-photo-frame { display: block; position: relative; }
-.finding-photo-frame > span {
-  align-items: center;
-  background: linear-gradient(transparent, rgba(16,36,42,.86));
-  bottom: 0;
-  color: var(--paper);
-  display: flex;
-  gap: 5px;
-  left: 0;
-  padding: 22px 7px 7px;
-  position: absolute;
-  right: 0;
-}
-.finding-photo-stack .mark-photo-button { justify-content: center; margin: 7px; width: calc(100% - 14px); }
 /* With a caption the photo needs room for the text, so the tile grows and the field
    sits under the image instead of over it. */
 
@@ -1126,8 +975,6 @@
 /* Thumb targets up to a tablet: the small steppers and remove buttons of the registers, the shift
    inputs and the sync chip reach 44 px; the 33 x 35 stepper and the 38 px remove button did not. */
 @media (max-width: 1024px) {
-  .workforce-row .counter-control { grid-template-columns: 44px 44px 44px; }
-  .workforce-row .counter-control button { height: 44px; width: 44px; }
   .workforce-row .workforce-row-remove { height: 44px; width: 44px; }
   .workforce-shift input,
   .workforce-shift select { min-height: 44px; }

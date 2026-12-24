@@ -1,6 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -13,7 +14,9 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { useLanguage } from "@/lib/i18n";
+import { userFacingError } from "@/lib/user-facing-error";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import {
   clearOfflineCopy,
@@ -23,8 +26,8 @@ import {
   type OfflineSyncProgress,
   type OfflineSyncSummary,
 } from "@/lib/offline/full-sync";
-import { listOfflineRecords, syncOfflineRecords, type OfflineRecord } from "@/lib/offline/record-queue";
-import { listOfflineUploads, syncOfflineUploads, type OfflineUpload } from "@/lib/offline/upload-queue";
+import { listOfflineRecords, removeOfflineRecord, syncOfflineRecords, type OfflineRecord } from "@/lib/offline/record-queue";
+import { listOfflineUploads, removeOfflineUpload, syncOfflineUploads, type OfflineUpload } from "@/lib/offline/upload-queue";
 
 function humanSize(bytes: number) {
   if (!bytes) return "0 MB";
@@ -53,6 +56,7 @@ export function OfflineManagerModal({
   close: () => void;
 }) {
   const { locale, text } = useLanguage();
+  const queryClient = useQueryClient();
   useBackToClose(true, close);
   const [summary, setSummary] = useState<OfflineSyncSummary | null>(null);
   const [usage, setUsage] = useState({ files: 0, snapshots: 0, bytes: 0, quotaBytes: 0, usedBytes: 0 });
@@ -89,10 +93,18 @@ export function OfflineManagerModal({
     try {
       const records = await syncOfflineRecords(client, projectId);
       const uploads = await syncOfflineUploads(client, projectId, { force: true });
-      setNotice(text(
+      const sent = text(
         `${records.synced} record(s) and ${uploads.synced} file(s) sent.`,
         `${records.synced} registratie(s) en ${uploads.synced} bestand(en) verstuurd.`,
-      ));
+      );
+      // The queues are the answer: a run that was cut off counts nothing as failed.
+      const waiting = (await listOfflineRecords(projectId)).length + (await listOfflineUploads(projectId)).length;
+      if (waiting) {
+        setError(`${sent} ${text(
+          `${waiting} not sent. What is waiting stays safely on this device.`,
+          `${waiting} niet verstuurd. Wat wacht blijft veilig op dit apparaat.`,
+        )}`);
+      } else setNotice(sent);
     } catch {
       setError(text(
         "Not everything could be sent. What is waiting stays safely on this device.",
@@ -102,6 +114,28 @@ export function OfflineManagerModal({
       setSendingQueue(false);
       await refresh();
     }
+  };
+
+  /** A record the server keeps refusing would wait forever. Its photos cannot be sent without it, so they go too. */
+  const removeRecord = async (record: OfflineRecord) => {
+    const photos = waitingUploads.filter((upload) => upload.recordLink?.recordId === record.id || upload.findingGroup?.pendingRecordId === record.id);
+    const title = record.preview.title || text("Field record", "Veldregistratie");
+    if (!await askConfirm({
+      title: text(`Remove "${title}"${photos.length ? ` and its ${photos.length} photo(s)` : ""} from this device?`, `"${title}"${photos.length ? ` en de ${photos.length} bijbehorende foto('s)` : ""} van dit apparaat verwijderen?`),
+      note: text("It has not been sent and cannot be restored.", "De registratie is niet verstuurd en kan niet worden hersteld."),
+      action: text("Remove", "Verwijderen"),
+      danger: true,
+    })) return;
+    setError("");
+    setNotice("");
+    try {
+      for (const photo of photos) await removeOfflineUpload(photo.id);
+      await removeOfflineRecord(record.id);
+    } catch {
+      setError(text("The record could not be removed. Try again.", "De registratie kon niet worden verwijderd. Probeer het opnieuw."));
+    }
+    void queryClient.invalidateQueries({ queryKey: ["offline-records"] });
+    await refresh();
   };
 
   /** Says "removed" only after the device storage really is empty. */
@@ -139,6 +173,19 @@ export function OfflineManagerModal({
       abortRef.current?.abort();
     };
   }, [refresh]);
+
+  // The app also sends in the background; without this an open window keeps showing the list from before.
+  const { dataUpdatedAt } = useQuery({
+    queryKey: ["offline-records", projectId],
+    queryFn: () => listOfflineRecords(projectId),
+    networkMode: "always",
+    enabled: Boolean(projectId),
+  });
+  useEffect(() => {
+    if (!dataUpdatedAt) return;
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
+  }, [dataUpdatedAt, refresh]);
 
   const start = async () => {
     setError("");
@@ -237,16 +284,17 @@ export function OfflineManagerModal({
                   `${waitingRecords.length} record(s) and ${waitingUploads.length} file(s) waiting to be sent`,
                   `${waitingRecords.length} registratie(s) en ${waitingUploads.length} bestand(en) wachten op verzending`,
                 )}</strong>
-                <small>{text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Verstuurd zodra je online bent.")}</small>
+                <small>{text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.")}</small>
               </div>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!isOnline || sendingQueue} onClick={() => void sendQueue()}>
-                {sendingQueue ? <Loader2 className="spin" size={15} /> : <CloudUpload size={15} />} {text("Send now", "Nu versturen")}
+                {sendingQueue ? <Loader2 className="spin" size={15} /> : <CloudUpload size={15} />} {text("Send now", "Nu verzenden")}
               </button>
               <ul>
                 {waitingRecords.map((record) => (
                   <li key={record.id}>
                     <b>{record.preview.title || text("Field record", "Veldregistratie")}</b>
-                    <small>{record.lastError ?? text("waiting to be sent", "wacht op verzending")}</small>
+                    <small>{record.lastError ? userFacingError(new Error(record.lastError), text) : text("waiting to be sent", "wacht op verzending")}</small>
+                    {record.lastError ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" disabled={sendingQueue} onClick={() => void removeRecord(record)} aria-label={`${text("Remove", "Verwijderen")}: ${record.preview.title || text("Field record", "Veldregistratie")}`}><Trash2 size={14} /> {text("Remove", "Verwijderen")}</button> : null}
                   </li>
                 ))}
               </ul>
@@ -284,7 +332,7 @@ export function OfflineManagerModal({
             </ul>
             <h3>{text("What still needs a connection", "Waar nog verbinding voor nodig is")}</h3>
             <ul>
-              <li>{text("Changing a record that already exists: a status update, a verification, a signature or a decision on a contractor submission. This device cannot know what that record looks like right now.", "Een bestaand record wijzigen: een status bijwerken, verifiëren, ondertekenen of een besluit over een aannemersindiening. Dit apparaat kan niet weten hoe dat record er nu uitziet.")}</li>
+              <li>{text("Changing a record that already exists: a status update, a verification, a signature or a decision on a contractor submission. This device cannot know what that record looks like right now.", "Een bestaande registratie wijzigen: een status bijwerken, verifiëren, ondertekenen of een besluit over een aannemersindiening. Dit apparaat kan niet weten hoe die registratie er nu uitziet.")}</li>
               <li>{text("Filling in an inspection, importing a BOQ, and attaching a document file to a register item.", "Een inspectie invullen, een BOQ importeren en een documentbijlage aan een registeritem hangen.")}</li>
               <li>{text("Submitting or freezing the day report, sending a link to a contractor, push notifications and the weather.", "Het dagrapport indienen of vastzetten, een link naar een aannemer sturen, pushmeldingen en het weer.")}</li>
             </ul>

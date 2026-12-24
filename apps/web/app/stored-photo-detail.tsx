@@ -9,6 +9,7 @@ import { SpecFields } from "@/app/forms/spec-fields";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
 import { useLanguage } from "@/lib/i18n";
 import { userFacingError } from "@/lib/user-facing-error";
+import { keptPhotoSpec } from "@/lib/images/photo-spec.mjs";
 import { readableFileLabel } from "@/lib/media/photo-library.mjs";
 import { downloadProjectFile, loadProjectFileObjectUrl, openProjectFile } from "@/lib/storage/gateway";
 import { createFileOriginResolver } from "@/lib/supabase/file-origins";
@@ -131,17 +132,17 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
   // Photo purpose, discipline and related record (the specification's Photos form).
   const [photoSpec, setPhotoSpec] = useState<SpecValues>(() => (capture?.spec ?? {}) as SpecValues);
   const [originalError, setOriginalError] = useState("");
+  const [fileError, setFileError] = useState("");
   const photoSpecMissing = specMissing("photo", photoSpec, language);
   const photoSpecChanged = JSON.stringify(cleanSpecValues("photo", photoSpec)) !== JSON.stringify(cleanSpecValues("photo", (capture?.spec ?? {}) as SpecValues));
   const savePhotoClassification = () => {
     if (!capture) return;
-    const saved = capture.spec;
-    const values = {
-      ...cleanSpecValues("photo", photoSpec),
-      ...(saved?._original ? { _original: saved._original } : {}),
-      ...(saved?.original_capture_at ? { original_capture_at: saved.original_capture_at } : {}),
-    };
+    const values = { ...cleanSpecValues("photo", photoSpec), ...keptPhotoSpec(capture.spec) };
     void run(() => updateVisualCaptureSpec(client, capture.id, values), text("Photo classification saved.", "Fotoclassificatie opgeslagen."));
+  };
+  const transfer = (operation: Promise<unknown>) => {
+    setFileError("");
+    void operation.catch(() => setFileError(text("The file could not be opened. Check the connection and try again.", "Het bestand kon niet worden geopend. Controleer de verbinding en probeer opnieuw.")));
   };
   const markers = capture
     ? data.visualAnnotations.filter((annotation) => annotation.capture_id === capture.id && annotation.status === "active")
@@ -256,19 +257,20 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
             <strong>{text("Linked records", "Gekoppelde registraties")}</strong>
             <span className="media-origin-chips">{origins.length
               ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>)
-              : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een record gekoppeld")}</em>}</span>
+              : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een registratie gekoppeld")}</em>}</span>
           </div>
           {/* Release this photo to the client portal (21.1 Photos & Site Updates). */}
           <PortalSharePanel client={client} projectId={projectId} recordType="file" recordId={file.id} recordTitle={file.original_name.replace(/\.[^.]+$/, "")} defaultAudience="client" />
           {/* G08 · Rapportsjablonen §7.4 / §12.2: a photo record has Export and Export data like every other record. */}
           {capture?.capture_number ? <RecordReportExport client={client} projectId={projectId} recordId={capture.id} form="photo" /> : null}
+          {fileError ? <p className="field-error" role="alert">{fileError}</p> : null}
         </div>
 
         <footer className="modal-actions media-detail-actions">
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void downloadProjectFile(client, file.id, file.original_name)}><Download size={15} /> {text("Download", "Downloaden")}</button>
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void openProjectFile(client, file.id, file.original_name)}><ExternalLink size={15} /> {text("Open the file", "Bestand openen")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => transfer(downloadProjectFile(client, file.id, file.original_name))}><Download size={15} /> {text("Download", "Downloaden")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => transfer(openProjectFile(client, file.id, file.original_name))}><ExternalLink size={15} /> {text("Open file", "Bestand openen")}</button>
           {onDescribe && isImage ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => onDescribe(stackFiles)}><ScanLine size={15} /> {text(stackFiles.length > 1 ? "Describe stack" : "Describe photo", stackFiles.length > 1 ? "Stapel omschrijven" : "Foto omschrijven")}</button> : null}
-          {onDelete ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => onDelete(stackFiles)}><X size={15} /> {text(stackFiles.length > 1 ? "Delete stack" : "Delete", stackFiles.length > 1 ? "Stapel verwijderen" : "Verwijderen")}</button> : null}
+          {onDelete ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => onDelete(stackFiles)}><X size={15} /> {text(stackFiles.length > 1 ? "Remove stack" : "Remove", stackFiles.length > 1 ? "Stapel verwijderen" : "Verwijderen")}</button> : null}
           {isImage && openMarking ? (
             <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void markProblem()}>
               <ScanLine size={15} /> {markers.length ? text("Mark another problem", "Nog een probleem markeren") : text("Mark a problem on this photo", "Probleem op deze foto markeren")}

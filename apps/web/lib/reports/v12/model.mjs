@@ -12,7 +12,8 @@ import { computeKpis, previousPeriod, delayDays, utilityOf, isCustomsDelay, appr
 import { periodFacts } from "./facts.mjs";
 import { ruleBasedSummary, defaultThresholds, renderSentence, libraryFor } from "./sentences.mjs";
 import { signoffProfiles } from "../../forms/signoff.ts";
-import { reportTypeById } from "./report-types.mjs";
+import { reportTypeById, reportTypeName, sectionWords } from "./report-types.mjs";
+import { settlePlurals } from "../../plural.mjs";
 
 export const modelSchemaVersion = "codeco.report-model.v1";
 export const companyLine = "CODECO Construction Designers & Consultants N.V. · Paramaribo, Suriname";
@@ -334,8 +335,8 @@ function buildModel(input) {
     ctx.section = section.id;
     const blocks = (builders[type.id]?.[section.id] ?? builders.common[section.id] ?? (() => []))(ctx, summary).filter(Boolean);
     const hasContent = blocks.some((block) => block.kind !== "remark");
-    const nl = language === "nl" ? dutchSection[section.id] : null;
-    const out = { id: section.id, number: numbers.get(section.id), title: nl?.[0] ?? section.title, landscape: Boolean(section.landscape), blocks: hasContent || !section.empty ? blocks : [empty(nl?.[1] ?? section.empty)] };
+    const words = sectionWords(type, section, language);
+    const out = { id: section.id, number: numbers.get(section.id), title: words.title, landscape: Boolean(section.landscape), blocks: hasContent || !section.empty ? blocks : [empty(words.empty)] };
     const remark = String(options.remarks?.[section.id] ?? "").slice(0, 1000);
     if (remark.trim() && section.id !== "summary") out.blocks.push({ kind: "remark", text: remark });
     return out;
@@ -354,6 +355,7 @@ function buildModel(input) {
   const shortRecordId = recordReport ? (input.project.code && record.recordId.startsWith(projectPrefix) ? record.recordId.slice(projectPrefix.length) : record.recordId) : "";
   const periodForFile = recordReport ? shortRecordId : type.period === "week" ? isoWeekLabel(period.start) : type.period === "month" ? period.start.slice(0, 7) : period.start === period.end ? period.start : `${period.start}_${period.end}`;
 
+  const typeName = reportTypeName(type, language);
   return {
     schema: modelSchemaVersion,
     type: { id: type.id, label: type.label, slug: type.slug, source: type.source, record: recordReport, cover: type.cover, toc: type.toc, targetMb: type.targetMb },
@@ -361,8 +363,8 @@ function buildModel(input) {
       project: { id: input.project.id, name: input.project.name, code: input.project.code ?? "", client: input.project.client ?? missing, contractors: input.project.contractors?.length ? input.project.contractors : [missing] },
       period: { ...period, label: periodLabel }, record: record ? { id: record.id, recordId: record.recordId, form: record.form, title: record.title, status: record.status, version: record.version, link: recordLink(ctx, record) } : null,
       reportNumber: type.id === "daily" ? `DSR-${period.start.replace(/-/g, "")}` : recordReport ? record.recordId : "",
-      title: recordReport ? `${type.label} ${record.recordId}` : type.label,
-      headerRight: [input.project.name, recordReport ? `${type.label}` : type.label, recordReport ? record.recordId : periodLabel].join(" · "),
+      title: recordReport ? `${typeName} ${record.recordId}` : typeName,
+      headerRight: [input.project.name, typeName, recordReport ? record.recordId : periodLabel].join(" · "),
       version, issueDate: options.issueDate ?? today, generatedAt, generatedLabel: formatDateTime(generatedAt), cutoff, cutoffLabel: formatDate(cutoff),
       filters: describeFilters(options.filters), language,
       preparedBy: options.preparedBy?.name ? { ...options.preparedBy, name: anon.name(options.preparedBy.name, anonRole(options.preparedBy.role || "Supervisor")) } : null,
@@ -385,26 +387,6 @@ function buildModel(input) {
     anonymisation: anon.enabled ? anon.entries() : [],
   };
 }
-
-/** B1 optional Dutch report: section headings and the fixed empty-section sentence (§4.3). Field names stay Excel v5.0. */
-const geen = (items) => `Geen ${items} vastgelegd in deze periode.`;
-const dutchSection = {
-  summary: ["Samenvatting", null], weather: ["Weer en werktijd", geen("weergegevens")], workforce: ["Bezetting", geen("bezetting")],
-  works_ongoing: ["Werk in uitvoering", geen("werk in uitvoering")], works_completed: ["Afgerond werk", geen("afgerond werk")], materials: ["Materialen", geen("materiaalleveringen")],
-  inspections: ["Inspecties", geen("inspecties")], issues_hse: ["Issues, HSE en incidenten", geen("issues, HSE-observaties of incidenten")],
-  instructions: ["Instructies, NCR's, CO's, afspraken", geen("instructies, NCR's, change orders of afspraken")], delays: ["Vertragingen", geen("vertragingen")],
-  photos: ["Foto's", geen("foto's")], actions: ["Open acties", geen("open acties")], signature: ["Ondertekening", null], progress: ["Voortgang per activiteit / gebouw", geen("voortgang")],
-  quality: ["Kwaliteit: inspecties en NCR's", geen("inspecties of NCR's")], hse: ["HSE", geen("HSE-observaties of incidenten")], issues_ti: ["Issues en technische instructies", geen("issues of technische instructies")],
-  change_orders: ["Change orders", geen("change orders")], agreements: ["Gemaakte afspraken", geen("afspraken")], lookahead: ["Vooruitblik / open acties", geen("open acties")],
-  kpi_dashboard: ["KPI-overzicht", null], change_orders_agreements: ["Change orders en afspraken", geen("change orders of afspraken")], contractor_performance: ["Prestaties aannemers", geen("aannemersrecords")],
-  key_photos: ["Belangrijkste foto's", geen("foto's")], classification: ["Classificatie", null], description: ["Omschrijving", null], cost_time: ["Kosten- en tijdeffect", null],
-  instruction_status: ["Instructie en status", null], related: ["Gerelateerde records en bijlagen", "Geen gerelateerde records of bijlagen vastgelegd."], signoff_log: ["Ondertekeningslog", "Geen ondertekeningsacties vastgelegd."],
-  nonconformance: ["Non-conformance", null], containment: ["Beheersing en dispositie", null], root_cause: ["Grondoorzaak en corrigerende maatregel", null],
-  contractor_response: ["Reactie aannemer", "Geen reactie van de aannemer vastgelegd."], verification: ["Verificatie", "Geen verificatie vastgelegd."], photos_log: ["Foto's en ondertekeningslog", "Geen foto's of ondertekeningsacties vastgelegd."],
-  event: ["Beschrijving van de gebeurtenis", null], people: ["Personen en gevolgen", null], response: ["Reactie en melding", null], investigation: ["Onderzoek", null],
-  evidence_log: ["Bewijs en ondertekeningslog", "Geen bewijs of ondertekeningsacties vastgelegd."], scope: ["Scope", null], checklist: ["Checklist", "Geen checklistpunten vastgelegd."], result: ["Resultaat", null], follow_up: ["Opvolging", null],
-  fields: ["Record", null], documents: ["Documenten en openstaande indieningen", geen("documenten")],
-};
 
 export const brandColors = { heading1: "FFC000", heading2: "FFFF00", text: "000000", label: "E7E6E6", border: "A6A6A6", headerFooter: "595959", accent: "FFC000", green: "2E7D32", orange: "E07B00", red: "C62828" };
 
@@ -825,7 +807,7 @@ function periodPhotos(ctx, mode) {
   const selection = selectPhotos(ctx, photos);
   ctx.photoSelection = selection;
   const block = photoBlock(selection, ctx.options.photoMode === "large" ? "large" : mode);
-  return block ? [block, ...(selection.skipped ? [p(`${selection.skipped} more photo(s) are not shown because of the photo limit of this report; choose thumbnails or fewer photos per record to include them.`, { small: true })] : [])] : [];
+  return block ? [block, ...(selection.skipped ? [p(settlePlurals(`${selection.skipped} more photo(s) left out by the photo limit of this report; choose thumbnails or fewer photos per record to include them.`), { small: true })] : [])] : [];
 }
 
 function supervisorSignature(ctx) {

@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowRight, Camera, PenLine } from "lucide-react";
+import { ArrowRight, Camera, PenLine, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BuildingMultiPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
+import { ModalLayer } from "@/app/forms/modal-layer";
 import { RecordFormSection, RecordFormShell } from "@/app/forms/record-form-shell";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { formIcons } from "@/app/forms/form-icons";
@@ -14,6 +15,7 @@ import { useLanguage } from "@/lib/i18n";
 import type { DailyCloseoutAnswers, ProjectStartAnswers } from "@/lib/forms/daily-report";
 import { photoAccept, normalizeImageFile } from "@/lib/images/normalize-image";
 import { closeoutFromToday, type DayLogToday } from "@/lib/forms/closeout-from-today";
+import { buildingsReplaced, dayCovers, delayCovers } from "@/lib/forms/day-log-rules";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
 
 export type { DayLogToday };
@@ -22,6 +24,8 @@ import { signatureFromDetails } from "@/lib/signatures/handwritten-signature.mjs
 /** Everything typed, signed and photographed in the day log, as it is kept on the device. */
 type DailyLogDraft = {
   buildingIds: string[];
+  /** The building whose saved log the text started from; absent in a draft of an earlier version. */
+  loadedBuildingId?: string;
   log: DailyLogFields;
   photos: DailyLogPhoto[];
   daySignature: HandwrittenSignature | null;
@@ -42,6 +46,8 @@ type DailyLogFields = {
   testsMeasurements: string;
   risks: string;
 };
+
+type SignedContent = { signature: HandwrittenSignature; covers: string } | null;
 
 export type DayLogFocus = "delay" | "works_ongoing" | "works_completed";
 
@@ -71,9 +77,11 @@ export function DailyLogForm({
   defaultBuildingId,
   buildingName,
   projectStartAnswers,
-  initialCloseout,
+  initialCloseout: defaultCloseout,
+  closeoutFor,
+  locked,
   attendanceTotal,
-  today,
+  todayFor,
   parties,
   busy,
   draftKey,
@@ -88,10 +96,14 @@ export function DailyLogForm({
   defaultBuildingId: string;
   buildingName: string;
   projectStartAnswers: ProjectStartAnswers | null;
+  /** The saved day log of the default building; `closeoutFor` reads the one of any other building. */
   initialCloseout: DailyCloseoutAnswers | null;
+  closeoutFor: (buildingId: string) => DailyCloseoutAnswers | null;
+  /** The day report is approved, signed or sent: the day changes only through a revision. */
+  locked: boolean;
   /** The headcount from the Workforce register, shown here and written there. */
   attendanceTotal: number;
-  today: DayLogToday;
+  todayFor: (buildingId: string) => DayLogToday;
   parties: Array<{ id: string; name: string }>;
   busy: boolean;
   /** Where this day's unsaved log is kept on the device. */
@@ -115,44 +127,70 @@ export function DailyLogForm({
   const { locale, text } = useLanguage();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   // One day can cover several buildings; the log is written once per chosen building.
-  const defaultBuildingIds = () => {
-    const resolved = resolveDefaultBuildingId(buildings, defaultBuildingId);
-    return resolved ? [resolved] : [];
-  };
-  const [buildingIds, setBuildingIds] = useState<string[]>(defaultBuildingIds);
-  const buildingId = buildingIds[0] ?? resolveDefaultBuildingId(buildings, defaultBuildingId);
+  const defaultId = resolveDefaultBuildingId(buildings, defaultBuildingId);
+  const [buildingIds, setBuildingIds] = useState<string[]>(() => defaultId ? [defaultId] : []);
+  const buildingId = buildingIds[0] ?? defaultId;
+  /** The building whose saved log the fields started from. */
+  const [loadedBuildingId, setLoadedBuildingId] = useState(defaultId);
+  const closeoutOf = (id: string) => id === defaultId ? defaultCloseout : closeoutFor(id);
+  const shownBuildingId = buildingIds.length === 1 ? buildingIds[0] : loadedBuildingId;
+  const initialCloseout = closeoutOf(shownBuildingId);
+  const today = todayFor(shownBuildingId);
   const [photos, setPhotos] = useState<DailyLogPhoto[]>([]);
   // A sketch made on site travels with the day as a picture, next to the photos.
   const [sketching, setSketching] = useState(false);
 
-  const emptyLog = (): DailyLogFields => ({
-    constructionActivity: initialCloseout?.workOngoing ?? "",
-    workPerformed: initialCloseout?.workPerformed ?? "",
-    progressPercent: initialCloseout?.progressPercent ?? null,
-    adviceToContractor: initialCloseout?.communication ?? "",
-    delayCause: initialCloseout?.delayCause ?? "none",
-    delayHours: initialCloseout?.delayHours ?? 0,
-    delayReason: initialCloseout?.delayReason ?? "",
-    contractorCompany: initialCloseout?.contractorCompany ?? "",
-    tomorrowPlan: initialCloseout?.tomorrowPlan ?? "",
-    equipmentStatus: initialCloseout?.equipmentStatus ?? "",
-    testsMeasurements: initialCloseout?.testsMeasurements ?? "",
-    risks: initialCloseout?.risks ?? projectStartAnswers?.riskNotes ?? "",
+  const logOf = (closeout: DailyCloseoutAnswers | null): DailyLogFields => ({
+    constructionActivity: closeout?.workOngoing ?? "",
+    workPerformed: closeout?.workPerformed ?? "",
+    progressPercent: closeout?.progressPercent ?? null,
+    adviceToContractor: closeout?.communication ?? "",
+    delayCause: closeout?.delayCause ?? "none",
+    delayHours: closeout?.delayHours ?? 0,
+    delayReason: closeout?.delayReason ?? "",
+    contractorCompany: closeout?.contractorCompany ?? "",
+    tomorrowPlan: closeout?.tomorrowPlan ?? "",
+    equipmentStatus: closeout?.equipmentStatus ?? "",
+    testsMeasurements: closeout?.testsMeasurements ?? "",
+    risks: closeout?.risks ?? projectStartAnswers?.riskNotes ?? "",
   });
-  const [log, setLog] = useState<DailyLogFields>(emptyLog);
-  /** The supervisor who closed the day, signed on the day's own form. */
-  const initialDaySignature = () => signatureFromDetails(
-    initialCloseout?.signedBy,
-    initialCloseout?.signedAt,
-    initialCloseout?.signatureImage,
-  ) as HandwrittenSignature | null;
-  const initialContractorSignature = () => signatureFromDetails(
-    initialCloseout?.contractorSignedBy,
-    initialCloseout?.contractorSignedAt,
-    initialCloseout?.contractorSignatureImage,
-  ) as HandwrittenSignature | null;
-  const [daySignature, setDaySignature] = useState<HandwrittenSignature | null>(initialDaySignature);
-  const [contractorSignature, setContractorSignature] = useState<HandwrittenSignature | null>(initialContractorSignature);
+  /** What is stored for one building: its log and both signatures, each with the content it was written under. */
+  const savedContent = (id: string) => {
+    const closeout = closeoutOf(id);
+    const saved = logOf(closeout);
+    const day = signatureFromDetails(closeout?.signedBy, closeout?.signedAt, closeout?.signatureImage) as HandwrittenSignature | null;
+    const contractor = signatureFromDetails(closeout?.contractorSignedBy, closeout?.contractorSignedAt, closeout?.contractorSignatureImage) as HandwrittenSignature | null;
+    return {
+      log: saved,
+      day: day ? { signature: day, covers: dayCovers(saved, [id]) } : null,
+      contractor: contractor ? { signature: contractor, covers: delayCovers(saved, [id]) } : null,
+    };
+  };
+  const [log, setLog] = useState<DailyLogFields>(() => savedContent(defaultId).log);
+  const [daySigned, setDaySigned] = useState<SignedContent>(() => savedContent(defaultId).day);
+  const [contractorSigned, setContractorSigned] = useState<SignedContent>(() => savedContent(defaultId).contractor);
+  /** The supervisor who closed the day, signed on the day's own form. A later change asks for a new signature. */
+  const daySignature = daySigned?.covers === dayCovers(log, buildingIds) ? daySigned.signature : null;
+  const contractorSignature = contractorSigned?.covers === delayCovers(log, buildingIds) ? contractorSigned.signature : null;
+  const setDaySignature = (signature: HandwrittenSignature | null) => setDaySigned(signature ? { signature, covers: dayCovers(log, buildingIds) } : null);
+  const setContractorSignature = (signature: HandwrittenSignature | null) => setContractorSigned(signature ? { signature, covers: delayCovers(log, buildingIds) } : null);
+  const loadBuilding = (id: string) => {
+    const saved = savedContent(id);
+    setBuildingIds([id]);
+    setLoadedBuildingId(id);
+    setLog(saved.log);
+    setDaySigned(saved.day);
+    setContractorSigned(saved.contractor);
+  };
+  /** One other building opens its own saved log. Typed text or a new signature is never dropped for it: then the save asks. */
+  const chooseBuildings = (ids: string[]) => {
+    const saved = savedContent(loadedBuildingId);
+    const untouched = JSON.stringify(log) === JSON.stringify(saved.log)
+      && daySigned?.signature.signedAt === saved.day?.signature.signedAt
+      && contractorSigned?.signature.signedAt === saved.contractor?.signature.signedAt;
+    if (ids.length === 1 && ids[0] !== loadedBuildingId && untouched) loadBuilding(ids[0]);
+    else setBuildingIds(ids);
+  };
 
   const weatherLabel = projectStartAnswers
     ? `${({ sunny: text("Sunny", "Zonnig"), partly_cloudy: text("Partly cloudy", "Licht bewolkt"), cloudy: text("Cloudy", "Bewolkt"), rain: text("Rain", "Regen"), heavy_rain: text("Heavy rain", "Zware regen") } as Record<string, string>)[projectStartAnswers.weatherCondition]} · ${projectStartAnswers.temperatureC}°C`
@@ -202,11 +240,14 @@ export function DailyLogForm({
       if (draft) {
         const value = draft.value;
         const known = (value.buildingIds ?? []).filter((id) => buildings.some((building) => building.id === id));
-        if (known.length) setBuildingIds(known);
-        setLog((current) => ({ ...current, ...value.log }));
+        const chosen = known.length ? known : buildingIds;
+        const restored = { ...log, ...value.log };
+        setBuildingIds(chosen);
+        if (value.loadedBuildingId && buildings.some((building) => building.id === value.loadedBuildingId)) setLoadedBuildingId(value.loadedBuildingId);
+        setLog(restored);
         setPhotos(Array.isArray(value.photos) ? value.photos : []);
-        setDaySignature(value.daySignature ?? null);
-        setContractorSignature(value.contractorSignature ?? null);
+        setDaySigned(value.daySignature ? { signature: value.daySignature, covers: dayCovers(restored, chosen) } : null);
+        setContractorSigned(value.contractorSignature ? { signature: value.contractorSignature, covers: delayCovers(restored, chosen) } : null);
       }
       setDraftState(draft ? "restored" : "ready");
     });
@@ -224,17 +265,14 @@ export function DailyLogForm({
     if (!draftArmed.current) { draftArmed.current = true; return; }
     const timer = window.setTimeout(() => {
       if (savedRef.current) return;
-      void saveFormDraft<DailyLogDraft>(draftKey, { buildingIds, log, photos, daySignature, contractorSignature });
+      void saveFormDraft<DailyLogDraft>(draftKey, { buildingIds, loadedBuildingId, log, photos, daySignature, contractorSignature });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [buildingIds, contractorSignature, daySignature, draftKey, draftState, log, photos]);
+  }, [buildingIds, contractorSignature, daySignature, draftKey, draftState, loadedBuildingId, log, photos]);
   const discardDraft = () => {
     void clearFormDraft(draftKey);
-    setBuildingIds(defaultBuildingIds());
-    setLog(emptyLog());
+    loadBuilding(defaultId);
     setPhotos([]);
-    setDaySignature(initialDaySignature());
-    setContractorSignature(initialContractorSignature());
     setDraftState("ready");
   };
 
@@ -290,6 +328,7 @@ export function DailyLogForm({
   const summaryRequired = dayContextRequired || ongoingOnly;
   const performedRequired = dayContextRequired || completedOnly;
   const problems: string[] = [];
+  if (locked) problems.push(text("This day report is approved. Start a revision under Reports → Versions & history to change the day.", "Dit dagrapport is goedgekeurd. Start een revisie onder Rapporten → Versies & historie om de dag te wijzigen."));
   // The day report stands on the weather of the day; without the project start there is none,
   // and the database refuses the closeout. Saying so here beats a failed save.
   if (!workOnly && answers.weatherSummary.trim().length < 5) problems.push(text("Confirm the project start first: weather and working hours.", "Bevestig eerst de projectstart: weer en werktijden."));
@@ -336,6 +375,10 @@ export function DailyLogForm({
       <DictateButton onText={(transcript) => setLog((current) => ({ ...current, workPerformed: appendDictation(current.workPerformed, transcript) }))} />
     </label>
   );
+  // The one-field forms have no signature of their own, so they say what a change does to the one that is stored.
+  const signatureNote = workOnly && daySigned && JSON.stringify(log) !== JSON.stringify(savedContent(loadedBuildingId).log)
+    ? <p className="form-helper" role="status">{text("This day was signed. Saving this change removes that signature; sign again in the Day log.", "Deze dag was ondertekend. Deze wijziging opslaan verwijdert die handtekening; onderteken opnieuw in het Daglog.")}</p>
+    : null;
   const progressField = (
     <label className="form-field" key="progress">
       <span>{text("Progress", "Voortgang")} · {log.progressPercent === null ? text("not entered", "niet ingevuld") : `${log.progressPercent}%`}</span>
@@ -365,7 +408,7 @@ export function DailyLogForm({
             id="daily-log-building"
             buildings={buildings}
             value={buildingIds}
-            onChange={setBuildingIds}
+            onChange={chooseBuildings}
             hint={text("Saved once per building.", "Eén keer per gebouw opgeslagen.")}
           />
           {projectStartAnswers ? (
@@ -624,11 +667,12 @@ export function DailyLogForm({
     content: (
       <>
         {ongoingField}
+        {signatureNote}
         <BuildingMultiPicker
           id="daily-log-building"
           buildings={buildings}
           value={buildingIds}
-          onChange={setBuildingIds}
+          onChange={chooseBuildings}
           hint={text("Saved once per building.", "Eén keer per gebouw opgeslagen.")}
         />
       </>
@@ -644,11 +688,12 @@ export function DailyLogForm({
       content: (
         <>
           {completedField}
+          {signatureNote}
           <BuildingMultiPicker
             id="daily-log-building"
             buildings={buildings}
             value={buildingIds}
-            onChange={setBuildingIds}
+            onChange={chooseBuildings}
             hint={text("Saved once per building.", "Eén keer per gebouw opgeslagen.")}
           />
         </>
@@ -673,6 +718,10 @@ export function DailyLogForm({
     enabled: problems.length === 0 && ordered.some((block) => block.id === "signature"),
   });
 
+  const replaced = buildingsReplaced(buildingIds, loadedBuildingId, closeoutOf, answers, focus);
+  const replacedNames = replaced.map((id) => buildings.find((building) => building.id === id)?.name ?? "").join(", ");
+  const [confirmReplace, setConfirmReplace] = useState(false);
+
   return (
     <RecordFormShell
       code={`${text("Day log", "Daglog")} · ${todayLabel}`}
@@ -683,11 +732,32 @@ export function DailyLogForm({
           : completedOnly ? text("Record works completed", "Werkzaamheden afgerond vastleggen")
             : text("Today on site", "Vandaag op de bouwplaats")}
       status={initialCloseout ? text("Saved earlier today", "Eerder vandaag opgeslagen") : text("Draft", "Concept")}
-      validation={triedSave ? problems : []}
+      validation={locked ? problems.slice(0, 1) : triedSave ? problems : []}
       busy={busy}
       saveLabel={text("Save daily log", "Daglog opslaan")}
-      onSave={signing.request}
-      overlay={signing.dialog}
+      onSave={() => replaced.length && !problems.length ? setConfirmReplace(true) : signing.request()}
+      overlay={confirmReplace ? (
+        <ModalLayer>
+          <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setConfirmReplace(false)}>
+            <section className="modal sign-out-modal" role="alertdialog" aria-modal="true" aria-labelledby="replace-day-log-title" aria-describedby="replace-day-log-copy">
+              <header className="modal-header">
+                <div>
+                  <h2 id="replace-day-log-title">{text("Replace the saved day log?", "Opgeslagen daglog vervangen?")}</h2>
+                  <p id="replace-day-log-copy">{workOnly
+                    ? text(`${replacedNames}: this text was already recorded today. Saving replaces it with the text on this form.`, `${replacedNames}: deze tekst is vandaag al vastgelegd. Opslaan vervangt die door de tekst op dit formulier.`)
+                    : text(`${replacedNames}: a day log was already saved today. Saving replaces all of it, signatures included, with this form.`, `${replacedNames}: er is vandaag al een daglog opgeslagen. Opslaan vervangt alles daarvan, ook de handtekeningen, door dit formulier.`)}</p>
+                </div>
+                <button className="modal-close" type="button" onClick={() => setConfirmReplace(false)} aria-label={text("Close", "Sluiten")}><X size={18} /></button>
+              </header>
+              <footer className="modal-actions">
+                <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setConfirmReplace(false)}>{text("Back to the form", "Terug naar het formulier")}</button>
+                {buildingIds.length === 1 ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setConfirmReplace(false); loadBuilding(buildingIds[0]); }}>{text("Open the saved day log", "Opgeslagen daglog openen")}</button> : null}
+                <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => { setConfirmReplace(false); signing.request(); }}>{text("Replace", "Vervangen")}</button>
+              </footer>
+            </section>
+          </div>
+        </ModalLayer>
+      ) : signing.dialog}
       onCancel={close}
       className="wide sectioned-record-form daily-log-form"
       headerAside={draftState === "restored" ? (

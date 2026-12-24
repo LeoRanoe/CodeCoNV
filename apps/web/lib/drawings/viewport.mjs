@@ -62,6 +62,20 @@ export function pointerLiftPlacesPin({ tool, activePointerCount, gesture }) {
 }
 
 /**
+ * Where a held pin is now. It follows the finger from the place it was grabbed, so it never
+ * jumps under the fingertip, and within the tap distance it stays where it was.
+ */
+export function pinDragPoint(origin, start, current, bounds, scale) {
+  const x = current.x - start.x;
+  const y = current.y - start.y;
+  if (Math.hypot(x, y) <= tapSlopPixels) return origin;
+  return {
+    xRatio: Math.min(1, Math.max(0, origin.xRatio + x / (Math.max(1, bounds.width) * scale))),
+    yRatio: Math.min(1, Math.max(0, origin.yRatio + y / (Math.max(1, bounds.height) * scale))),
+  };
+}
+
+/**
  * Whether a pin that was touched actually has to be written back. Selecting a pin is a tap
  * on it, and a tap used to save the position it already had: a request and a confirmation
  * toast for a move that never happened.

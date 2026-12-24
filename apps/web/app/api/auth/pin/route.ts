@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { pinLoginSchema } from "@/lib/forms/pin-accounts";
+import { isPinAccountEmail, pinLoginSchema } from "@/lib/forms/pin-accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +39,8 @@ export async function POST(request: Request) {
   const user = await admin.auth.admin.getUserById(outcome.userId);
   const email = user.data.user?.email;
   if (user.error || !email) return json({ error: "unavailable" }, 503);
+  // A PIN never opens the account of someone who signs in with an own email address.
+  if (!isPinAccountEmail(email)) return json({ error: "inactive" }, 403);
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
   const tokenHash = link.data?.properties?.hashed_token;
   if (link.error || !tokenHash) return json({ error: "unavailable" }, 503);

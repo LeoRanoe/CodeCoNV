@@ -3,6 +3,8 @@
  * Pure functions on YYYY-MM-DD project-local days.
  */
 
+import { projectDayOf } from "./v12/format.mjs";
+
 export const reportPresets = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month"];
 
 const pad = (value) => String(value).padStart(2, "0");
@@ -83,6 +85,12 @@ const stillOpen = {
   inspections: (row) => ["planned", "in_progress", "failed", "ready_for_reinspection"].includes(row.status),
 };
 
+/** By project day; a record without a known opening date is never called an older one. */
+const openedBefore = (row, start) => {
+  const day = projectDayOf(row.created_at);
+  return day !== "" && day < start;
+};
+
 /**
  * The snapshot of a period plus what was opened earlier and is still open, each marked `details.carried_over`.
  * `open` holds the project's current records per kind; a record already in the period is not added twice.
@@ -98,7 +106,7 @@ export function addOpenFromBefore(snapshot, open, start) {
   for (const [kind, isOpen] of Object.entries(stillOpen)) {
     const present = new Set((snapshot[kind] ?? []).map((row) => row.id));
     const earlier = (open[kind] ?? [])
-      .filter((row) => row.id && !present.has(row.id) && isOpen(row) && String(row.created_at ?? "").slice(0, 10) < start)
+      .filter((row) => row.id && !present.has(row.id) && isOpen(row) && openedBefore(row, start))
       .map((row) => ({ ...row, details: { ...(row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details : {}), carried_over: "Open sinds vóór deze periode" } }));
     if (earlier.length) next[kind] = [...(snapshot[kind] ?? []), ...earlier];
   }

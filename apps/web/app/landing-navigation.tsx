@@ -50,14 +50,14 @@ export function LandingNavigation() {
 
       <div className="studio-mobile-overlay" id="studio-mobile-nav" aria-hidden={!open} inert={!open}>
         <nav aria-label="Mobile navigation">
-          {links.map(([label, href], index) => (
+          {links.map(([label, href]) => (
             <a href={href} key={href} onClick={() => setOpen(false)}>
-              <span>0{index + 1}</span>{label}<i className="studio-icon-arrow" aria-hidden="true" />
+              {label}<i className="studio-icon-arrow" aria-hidden="true" />
             </a>
           ))}
         </nav>
         <div className="studio-mobile-contact">
-          <p>Kwattaweg 717E · Paramaribo</p>
+          <p>Kwattaweg 717E, Paramaribo</p>
           <a href="mailto:info@codeconv.com">info@codeconv.com</a>
           <a href="tel:+5978554345">+597 855-4345</a>
         </div>

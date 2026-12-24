@@ -108,7 +108,7 @@ export type OfflineUpload = {
   recordLink?: {
     organizationId: string;
     /** A registration link keeps a photo taken inside a field record attached to it. */
-    recordType: "inspection" | "hse" | "registration" | "register_entry";
+    recordType: "finding" | "inspection" | "hse" | "registration" | "register_entry";
     recordId: string;
     relationship: "evidence";
   } | null;
@@ -452,8 +452,9 @@ async function syncOfflineUploadsUnlocked(
           relationship: upload.recordLink.relationship,
         });
         // A photo taken inside a field record is also site evidence, so it has to show up
-        // in Photos & folders with its context instead of only hanging off the record.
-        if (["registration", "register_entry"].includes(upload.recordLink.recordType) && (upload.kind === "photo" || upload.kind === "panorama")) {
+        // in Photos & folders with its context instead of only hanging off the record. A photo
+        // of the Photos form is a signed record of its own, whatever it is linked to.
+        if ((["registration", "register_entry"].includes(upload.recordLink.recordType) || upload.spec?.workflow_profile) && (upload.kind === "photo" || upload.kind === "panorama")) {
           await ensureVisualCapture(client, upload, stored.fileId);
         }
       } else if (upload.kind === "photo" || upload.kind === "panorama") {

@@ -27,11 +27,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
-import { queueOfflineUpload, syncOfflineUploads } from "@/lib/offline/upload-queue";
+import { forceSyncOfflineUploads, queueOfflineUpload } from "@/lib/offline/upload-queue";
 import { normalizeRecordCode } from "@/lib/records/record-directory.mjs";
 import { downloadProjectFile, loadProjectFileBlob } from "@/lib/storage/gateway";
 import { createMediaFolder, linkFileToRecord, updateProjectFile, type OperationSnapshot } from "@/lib/supabase/operations";
 import { statusText, typeText } from "@/lib/status-labels";
+import { userFacingError } from "@/lib/user-facing-error";
 import { DocumentRegister } from "@/app/document-register";
 
 type DocumentView = "register" | "all" | "drawings" | "renders" | "boq" | "specifications" | "contracts";
@@ -65,10 +66,11 @@ export function ProjectDocumentsHome({
   buildingId: string;
   buildings: BuildingOption[];
   busy: boolean;
-  run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
+  run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean>;
   openDrawings: () => void;
   openFiles: () => void;
-  openRegisters: () => void;
+  /** With an id: open that record. */
+  openRegisters: (recordId?: string) => void;
   createDocument: () => void;
 }) {
   const { locale, text } = useLanguage();
@@ -98,6 +100,7 @@ export function ProjectDocumentsHome({
   // The folder and upload steps open from "Upload file"; closed, the documents come first.
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [openError, setOpenError] = useState("");
+  const [shownCount, setShownCount] = useState(12);
   const [preview, setPreview] = useState<{ fileId: string; title: string; url: string; mimeType: string } | null>(null);
   useEffect(() => () => {
     if (preview?.url) URL.revokeObjectURL(preview.url);
@@ -110,6 +113,7 @@ export function ProjectDocumentsHome({
   const contracts = data.registerEntries.filter((entry) => entry.register_type === "contract");
   const controlled = data.registerEntries.filter((entry) => ["document", "drawing", "specification", "contract", "boq"].includes(entry.register_type));
   const folders = data.mediaFolders.filter((folder) => folder.status === "active");
+  const filtering = Boolean(query.trim() || dateFrom) || [folderFilter, buildingFilter, typeFilter].some((value) => value !== "all");
   const documentTypes = Array.from(new Set([...availableFiles.map((file) => file.category || "file"), ...controlled.map((entry) => entry.register_type)])).sort();
 
   const items = (() => {
@@ -190,9 +194,14 @@ export function ProjectDocumentsHome({
           compressed: false,
         });
       }
-      if (navigator.onLine) return syncOfflineUploads(client, projectId, { force: true });
-      return { synced: 0, failed: 0, paused: true };
-    }, text("Documents saved.", "Documenten opgeslagen."));
+      if (!navigator.onLine) return;
+      await forceSyncOfflineUploads(client, projectId, {
+        paused: text("Connection lost before the files were confirmed. They are still on this device and are sent once you are online.", "Verbinding verbroken vóór bevestiging van de bestanden. Ze staan nog op dit apparaat en worden verstuurd zodra je online bent."),
+        failed: (pendingCount) => text(`${pendingCount} file(s) not sent yet. They are still on this device; do not choose them again.`, `${pendingCount} bestand(en) nog niet verstuurd. Ze staan nog op dit apparaat; kies ze niet opnieuw.`),
+      });
+    }, () => navigator.onLine
+      ? text("Documents saved.", "Documenten opgeslagen.")
+      : text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent."));
     if (okay) setDragging(false);
   };
 
@@ -218,7 +227,7 @@ export function ProjectDocumentsHome({
 
   const openItem = async (item: (typeof items)[number]) => {
     if (item.source === "register") {
-      openRegisters();
+      openRegisters(item.id);
       return;
     }
     setOpeningFileId(item.id);
@@ -231,7 +240,7 @@ export function ProjectDocumentsHome({
         return { fileId: item.id, title: item.title, url, mimeType: blob.type || data.files.find((file) => file.id === item.id)?.mime_type || "" };
       });
     } catch (error) {
-      setOpenError(error instanceof Error ? error.message : text("The document could not be opened.", "Het document kon niet worden geopend."));
+      setOpenError(`${item.title}: ${userFacingError(error, text)}`);
     } finally {
       setOpeningFileId("");
     }
@@ -243,7 +252,7 @@ export function ProjectDocumentsHome({
         <div><h2>{text("Project document center", "Projectdocumentencentrum")}</h2><p>{text("Controlled project information", "Beheerde projectinformatie")}</p></div>
         <div className="project-documents-actions">
           {canManageFiles ? <button className={`ui-button ui-button--secondary ui-button--md${intakeOpen ? " active" : ""}`} type="button" aria-expanded={intakeOpen} aria-controls="project-document-upload" onClick={() => setIntakeOpen((open) => !open)}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button> : null}
-          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New controlled record", "Nieuw beheerd record")}</button> : null}
+          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New controlled record", "Nieuw beheerde registratie")}</button> : null}
         </div>
       </div>
 
@@ -288,10 +297,10 @@ export function ProjectDocumentsHome({
         <DocumentRegister initialDocumentId={focusRecordId} client={client} projectId={projectId} projectName={projectName} buildings={buildings} parties={parties} data={data} defaultBuildingId={buildingId} />
       ) : (
       <div className="project-document-browser">
-        {openError ? <div className="operation-alert error" role="alert">{openError}</div> : null}
+        {openError && !preview ? <div className="operation-alert error" role="alert">{openError}</div> : null}
         <header>
-          <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("visible records", "zichtbare records")}</span></div>
-          <label><Search size={15} /><span className="sr-only">{text("Search project documents", "Doorzoek projectdocumenten")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search name, type or status", "Zoek naam, type of status")} /></label>
+          <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("visible records", "zichtbare registraties")}</span></div>
+          <label><Search size={15} /><span className="sr-only">{text("Search project documents", "Zoeken in projectdocumenten")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search name, type or status", "Zoek naam, type of status")} /></label>
         </header>
         {/* Folded away on a phone so the documents themselves are what fills the screen. */}
         <details className="workspace-search-filters-block" open={docFiltersOpen} onToggle={(event) => setDocFiltersOpen(event.currentTarget.open)}>
@@ -305,23 +314,27 @@ export function ProjectDocumentsHome({
         </div>
         </details>
         <div className="project-document-list">
-          {items.length ? items.slice(0, 12).map((item) => (
+          {items.length ? items.slice(0, shownCount).map((item) => (
             <button type="button" disabled={openingFileId === item.id} onClick={() => void openItem(item)} key={`${item.source}:${item.id}`}>
               <span className={`document-type-icon ${item.type}`}>{item.source === "file" ? <FolderOpen size={18} /> : item.type === "boq" ? <DatabaseBackup size={18} /> : <FileText size={18} />}</span>
               <span><strong>{item.code ? `${item.code} · ` : ""}{item.title}</strong><small>{typeText(item.type, text)} · {item.folderId ? folders.find((folder) => folder.id === item.folderId)?.name : text("No folder", "Geen map")} · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(item.date))}</small></span>
               <span className={`document-status ${["approved", "closed", "available"].includes(item.status) ? "approved" : ""}`}>{statusText(item.status, text)}</span>
               <ArrowRight size={15} />
             </button>
-          )) : (
+          )) : filtering ? (
+            <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{text("No document matches these filters.", "Geen document voldoet aan deze filters.")}</strong></div></div>
+          ) : (
             <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{text("No documents in this category yet", "Nog geen documenten in deze categorie")}</strong></div><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={view === "drawings" || view === "renders" ? openFiles : createDocument}><Plus size={14} /> {text("Add first item", "Voeg eerste item toe")}</button></div>
           )}
         </div>
-        {items.length ? <button className="project-document-footer" type="button" onClick={openCurrent}>{text("Open the complete controlled workflow", "Open de volledige gecontroleerde workflow")} <ArrowRight size={14} /></button> : null}
+        {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}>{text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
+        {items.length ? <button className="project-document-footer" type="button" onClick={openCurrent}>{text("Open the document and its approval", "Open het document en de goedkeuring")} <ArrowRight size={14} /></button> : null}
       </div>
       )}
       {preview ? <div className="document-preview-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setPreview(null)}>
         <section className="document-preview-modal" role="dialog" aria-modal="true" aria-labelledby="document-preview-title">
-          <header><div><span>{text("Secure project document", "Beveiligd projectdocument")}</span><h3 id="document-preview-title">{preview.title}</h3></div><div><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void downloadProjectFile(client, preview.fileId, preview.title)}><Download size={15} /> {text("Download", "Downloaden")}</button><button className="modal-close" type="button" onClick={() => setPreview(null)} aria-label={text("Close document", "Sluit document")}><X size={18} /></button></div></header>
+          <header><div><span>{text("Secure project document", "Beveiligd projectdocument")}</span><h3 id="document-preview-title">{preview.title}</h3></div><div><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setOpenError(""); void downloadProjectFile(client, preview.fileId, preview.title).catch((caught) => setOpenError(`${preview.title}: ${userFacingError(caught, text)}`)); }}><Download size={15} /> {text("Download", "Downloaden")}</button><button className="modal-close" type="button" onClick={() => setPreview(null)} aria-label={text("Close document", "Sluit document")}><X size={18} /></button></div></header>
+          {openError ? <div className="operation-alert error" role="alert">{openError}</div> : null}
           <div className="document-preview-body">
             <DocumentPreview url={preview.url} mimeType={preview.mimeType} title={preview.title} />
             <div className="document-link-panel">

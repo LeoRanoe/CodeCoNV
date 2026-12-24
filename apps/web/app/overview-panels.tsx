@@ -1,15 +1,19 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
+import { LoadError } from "@/app/load-error";
+import { ContractorChart, PriorityChart, WorkersChart } from "@/app/overview-charts";
 import { useLanguage } from "@/lib/i18n";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/project-cache";
 import { loadProjectOperations } from "@/lib/supabase/operations";
 import { loadPortalSnapshot } from "@/lib/portal/portal-data";
+import { isOpenItem } from "@/lib/actions/action-center.mjs";
+import { isWorklistRegister, workItemFromAction, workItemFromFinding, workItemFromRegister } from "@/lib/actions/open-work.mjs";
 import { summarizeProject } from "@/lib/reports/project-summary.mjs";
 import { buildVerificationQueue } from "@/lib/verification/verification-model.mjs";
 
@@ -22,6 +26,7 @@ type Party = { id: string; name: string; type: string };
  * percentage without a schedule) is said to be missing, never invented.
  */
 export function OverviewPanels({
+  part,
   client,
   projectId,
   organizationId,
@@ -31,13 +36,15 @@ export function OverviewPanels({
   openModule,
   openNav,
 }: {
+  /** The charts stand under the figures at the top, the panels under the lists. Both read the same loaded project. */
+  part: "charts" | "panels";
   client: SupabaseClient;
   projectId: string;
   organizationId: string;
   reportId: string | null;
   parties: Party[];
-  actions: Array<{ id: string; status: string; due_at: string | null; owner_party_id?: string | null; action_category?: string | null; title: string; action_number: string }>;
-  openModule: (tab: "ncr" | "findings" | "hse" | "inspections" | "registers" | "documents") => void;
+  actions: Array<{ id: string; status: string; due_at: string | null; priority?: string | null; owner_party_id?: string | null; action_category?: string | null; title: string; action_number: string }>;
+  openModule: (tab: "ncr" | "findings" | "hse" | "inspections" | "registers" | "documents" | "workforce") => void;
   openNav: (nav: "acties" | "verify" | "meer" | "rapporten") => void;
 }) {
   const { locale, text } = useLanguage();
@@ -86,10 +93,19 @@ export function OverviewPanels({
   }) : null, [actions, data, documentsQuery.data, parties, portalQuery.data?.shares]);
   const queue = useMemo(() => data ? buildVerificationQueue({ findings: data.findings, inspections: data.inspections, registerEntries: data.registerEntries, actions, shares: portalQuery.data?.shares ?? [] }) : null, [actions, data, portalQuery.data?.shares]);
 
-  if (!summary || !queue) return null;
+  // The same reading of "open" as the action centre and the figures at the top of this screen.
+  const openWork = useMemo(() => [
+    ...actions.map(workItemFromAction),
+    ...(data?.findings ?? []).map(workItemFromFinding),
+    ...(data?.registerEntries ?? []).filter(isWorklistRegister).map(workItemFromRegister),
+  ].filter((item) => isOpenItem(item)), [actions, data]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(new Date());
+
+  if (part === "charts" && snapshotQuery.isError && !data) return null; // The panels below say so and offer a retry.
+  if (snapshotQuery.isError && !data) return <LoadError message={text("The project overview could not be loaded.", "Het projectoverzicht kon niet worden geladen.")} retry={() => void snapshotQuery.refetch()} />;
   const number = (value: number | null) => value === null ? "–" : String(value);
-  const panel = (title: string, open: () => void, children: ReactNode) => (
-    <section className="ui-panel overview-extra-panel">
+  const panel = (title: string, open: () => void, children: ReactNode, wide = false) => (
+    <section className={`ui-panel overview-extra-panel${wide ? " overview-panel-wide" : ""}`}>
       <div className="ui-panel__heading"><h2>{title}</h2><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={open} aria-label={`${text("Open", "Openen")}: ${title}`}><ArrowRight size={14} /></button></div>
       {children}
     </section>
@@ -97,6 +113,17 @@ export function OverviewPanels({
   const fact = (label: string, value: ReactNode, tone?: "red" | "amber", key?: string) => (
     <div key={key} className={`overview-fact${tone ? ` overview-fact--${tone}` : ""}`}><dt>{label}</dt><dd>{value}</dd></div>
   );
+
+  const waiting = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p>;
+  if (part === "charts") return (
+    <div className="overview-panels overview-charts" aria-label={text("Charts of this project", "Grafieken van dit project")}>
+      {panel(text("People on site, last 14 days", "Personen op de bouw, afgelopen 14 dagen"), () => openModule("workforce"), (
+        data ? <WorkersChart attendance={data.attendance ?? []} dayReports={data.dayReports ?? []} today={today} /> : waiting
+      ), true)}
+      {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
+    </div>
+  );
+  if (!summary || !queue) return null;
 
   return (
     <div className="overview-panels" aria-label={text("Project overview", "Projectoverzicht")}>
@@ -141,18 +168,11 @@ export function OverviewPanels({
         <dl className="overview-facts">
           {fact(text("Waiting for verification", "Wacht op verificatie"), String(queue.all.length), queue.all.length ? "amber" : undefined)}
           {fact(text("NCRs", "NCR's"), String(queue.ncr.length))}
-          {fact(text("Contractor evidence", "Bewijs aannemers"), String(queue.evidence.length))}
+          {fact(text("Contractor evidence", "Bewijs aannemer"), String(queue.evidence.length))}
         </dl>
       ))}
       {panel(text("Contractors", "Aannemers"), () => openNav("meer"), summary.contractors.length ? (
-        <div className="portal-table-wrap">
-          <table className="portal-table">
-            <thead><tr><th>{text("Contractor", "Aannemer")}</th><th>{text("Open", "Open")}</th><th>{text("Overdue", "Te laat")}</th><th>{text("Awaiting their response", "Wacht op hun reactie")}</th></tr></thead>
-            <tbody>{summary.contractors.map((row: { id: string; name: string; open: number; overdue: number; awaiting: number }) => (
-              <tr key={row.id}><td>{row.name}</td><td>{row.open}</td><td>{row.overdue}</td><td>{row.awaiting}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
+        <ContractorChart contractors={summary.contractors} />
       ) : <p className="record-list-empty">{text("No contractor has open items.", "Geen aannemer heeft open items.")}</p>)}
       {permissions.can("documents.read") ? panel(text("Documents", "Documenten"), () => openModule("documents"), (
         <>

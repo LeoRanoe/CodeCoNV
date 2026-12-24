@@ -6,7 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
  * Walks every module and every workspace destination at phone, tablet and desktop width and records what makes a screen
  * feel unstable: content that jumps after it has first been drawn (layout shift), sideways scrolling, text cut off by its
  * own box, controls on top of each other, targets too small for a thumb, and fixed bars that cover the last control.
- * The findings are written to test-results/ui-stability/findings.json (ONLY="Overview,Issues" narrows the walk, SHOTS=1
+ * The findings are written to test-results/ui-stability/findings-<size>.json (ONLY="Overview,Issues" narrows the walk, SHOTS=1
  * adds a full-page screenshot per screen). The test fails on any finding or on a layout shift above 0.05, so a regression
  * shows up the day it is made.
  */
@@ -135,7 +135,12 @@ const measure = (page: Page, touch: boolean) => page.evaluate((touchScreen) => {
   const fixed = Array.from(document.querySelectorAll<HTMLElement>("body *")).filter((element) => getComputedStyle(element).position === "fixed" && visible(element) && !element.closest("nextjs-portal") && !element.closest("[role=dialog], [role=alertdialog]") && !element.classList.contains("skip-link"));
   for (const bar of fixed) {
     const barRect = bar.getBoundingClientRect();
-    const covered = interactive.filter((element) => !bar.contains(element) && getComputedStyle(element).position !== "fixed" && element.getBoundingClientRect().bottom > barRect.top && element.getBoundingClientRect().top < barRect.bottom && element.getBoundingClientRect().right > barRect.left && element.getBoundingClientRect().left < barRect.right);
+    // Only the part that can be seen counts: what a scrolling list hides is reached by scrolling that list.
+    const covered = interactive.filter((element) => {
+      const rect = seen(element);
+      return !bar.contains(element) && getComputedStyle(element).position !== "fixed" && rect.width > 0 && rect.height > 0
+        && rect.bottom > barRect.top && rect.top < barRect.bottom && rect.right > barRect.left && rect.left < barRect.right;
+    });
     for (const element of covered) found.push({ kind: "covered-by-fixed", detail: `${label(element)} under ${label(bar)}` });
   }
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -164,7 +169,7 @@ async function signIn(page: Page) {
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({
-      condition: "clear", temperatureC: 29, apparentTemperatureC: 32, windCondition: "calm", windSpeedKph: 12, windGustKph: 18, precipitationMm: 0,
+      condition: "sunny", temperatureC: 29, apparentTemperatureC: 32, windCondition: "calm", windSpeedKph: 12, windGustKph: 18, precipitationMm: 0,
       relativeHumidityPercent: 80, weatherCode: 0, observedAt: new Date().toISOString(), resolvedLocation: "Paramaribo, Suriname", latitude: 5.85, longitude: -55.2, source: "Open-Meteo",
     }),
   }));
@@ -187,9 +192,11 @@ async function signIn(page: Page) {
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
 }
 
-test("every screen holds still and nothing sits on top of anything else", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-office", "This test sets all three widths itself.");
-  test.setTimeout(2_400_000);
+// One test per screen size, side by side: the sizes do not depend on each other.
+test.describe.configure({ mode: "parallel" });
+for (const viewport of viewports) test(`every screen holds still and nothing sits on top of anything else on a ${viewport.name}`, async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "This test sets the screen size itself.");
+  test.setTimeout(600_000);
   await signIn(page);
 
   const addresses: Array<{ name: string; search: string }> = [];
@@ -197,7 +204,9 @@ test("every screen holds still and nothing sits on top of anything else", async 
     const button = page.locator(".sidebar").getByRole("button", { name, exact: true });
     await button.click();
     await expect(button).toHaveClass(/active/);
-    await page.waitForTimeout(400);
+    // Overview is the start screen and has no nav= of its own.
+    await page.waitForURL(name === "Overview" ? /project=/ : /nav=/);
+    await expect.poll(() => addresses.some(({ search }) => search === new URL(page.url()).search), { message: `${name} should have its own address` }).toBe(false);
     addresses.push({ name, search: new URL(page.url()).search });
   }
   const workspace = addresses.find(({ name }) => name === "Workspace")!.search;
@@ -217,7 +226,17 @@ test("every screen holds still and nothing sits on top of anything else", async 
     await page.evaluate(() => { const w = window as unknown as { __cls: number; __shifts: string[] }; w.__cls = 0; w.__shifts = []; });
     await open();
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-    await page.waitForTimeout(1_200);
+    // Late content is what moves a screen, so wait for the requests and then until the page has kept its height.
+    await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      let height = -1; let still = 0; const from = performance.now();
+      const look = () => {
+        const now = document.documentElement.scrollHeight;
+        still = now === height ? still + 1 : 0; height = now;
+        if (still >= 4 || performance.now() - from > 1_500) resolve(); else setTimeout(look, 80);
+      };
+      look();
+    }));
     shift[key] = Math.round(((await page.evaluate(() => (window as unknown as { __cls: number }).__cls)) as number) * 1000) / 1000;
     consoleByScreen[key] = messages.splice(0);
     shiftSources[key] = await page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts);
@@ -228,26 +247,24 @@ test("every screen holds still and nothing sits on top of anything else", async 
     }
   };
 
-  for (const viewport of viewports) {
-    for (const item of addresses) {
-      await visit(`${item.name} · ${viewport.name}`, viewport, async () => {
-        await page.goto(`/supervisie${item.search}`, { waitUntil: "domcontentloaded" });
-        await page.waitForFunction(() => !document.querySelector(".access-form") && (document.querySelector("main")?.textContent?.length ?? 0) > 200, null, { timeout: 20_000 });
-      });
-    }
-    for (const tile of tiles) {
-      await visit(`${tile} · ${viewport.name}`, viewport, async () => {
-        await page.goto(`/supervisie${workspace}`, { waitUntil: "domcontentloaded" });
-        const entry = page.locator("main").getByRole("button", { name: new RegExp(`^(\\d+\\s*)?${tile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first();
-        await expect(entry, `${tile} should be on Workspace`).toBeVisible();
-        await entry.click();
-      });
-    }
+  for (const item of addresses) {
+    await visit(`${item.name} · ${viewport.name}`, viewport, async () => {
+      await page.goto(`/supervisie${item.search}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => !document.querySelector(".access-form") && (document.querySelector("main")?.textContent?.length ?? 0) > 200, null, { timeout: 20_000 });
+    });
+  }
+  for (const tile of tiles) {
+    await visit(`${tile} · ${viewport.name}`, viewport, async () => {
+      await page.goto(`/supervisie${workspace}`, { waitUntil: "domcontentloaded" });
+      const entry = page.locator("main").getByRole("button", { name: new RegExp(`^(\\d+\\s*)?${tile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first();
+      await expect(entry, `${tile} should be on Workspace`).toBeVisible();
+      await entry.click();
+    });
   }
 
   const directory = join(process.cwd(), "test-results", "ui-stability");
   await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, "findings.json"), JSON.stringify({ report, shift, shiftSources, consoleByScreen }, null, 2));
+  await writeFile(join(directory, `findings-${viewport.name}.json`), JSON.stringify({ report, shift, shiftSources, consoleByScreen }, null, 2));
   const findings = Object.entries(report).flatMap(([screen, list]) => list.map((finding) => `${screen}: ${finding.kind} ${finding.detail}`));
   const worst = Math.max(...Object.values(shift));
   console.log(`UI stability audit: ${Object.keys(report).length} screens, ${findings.length} findings, worst layout shift ${worst}`);

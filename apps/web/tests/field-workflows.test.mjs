@@ -44,6 +44,7 @@ import {
 } from "../lib/actions/action-center.mjs";
 import { exifImageDirection } from "../lib/images/exif-direction.mjs";
 import {
+  removedWorkforceRows,
   workforceByDiscipline,
   workforceByParty,
   workforceDeviations,
@@ -286,6 +287,9 @@ test("writes what was marked on a photo back into the record's own words", () =>
     + "3. Afwerking · Laag",
   );
   assert.equal(photoMarkupReport([{ label: "  " }]), "");
+  // A second round of marks on the same photo counts on from the numbers already drawn on it.
+  assert.equal(photoMarkupReport([{ number: 3, label: "Lekkage" }]), "3. Lekkage");
+  assert.equal(photoMarkupSummary([{ number: 3, label: "Lekkage" }, { number: 4, label: "Roest" }]), "3. Lekkage · 4. Roest");
 
   // A marked photo replaces the photo it came from instead of piling up new names.
   assert.equal(markedPhotoName("IMG_7112.jpeg"), "IMG_7112-marked.jpg");
@@ -956,6 +960,16 @@ test("on-site totals exclude absent crew but retain late arrivals and legacy row
   assert.equal(workforceHeadcount(rows), 6);
   assert.equal(workforceByParty(rows)[0].count, 6);
   assert.equal(workforceByDiscipline(rows)[0].count, 6);
+});
+
+test("a workforce line taken off the form, or moved to another trade, is reported as removed", () => {
+  const stored = [{ partyId: "a", discipline: "Mason", count: 4 }, { partyId: "a", discipline: "Carpenter", count: 2 }, { partyId: "b", discipline: "Mason", count: 1 }];
+  assert.deepEqual(removedWorkforceRows(stored, stored), []);
+  assert.deepEqual(removedWorkforceRows(stored, [{ ...stored[0], discipline: "Painter" }, stored[2]]), [
+    { partyId: "a", discipline: "Mason" }, { partyId: "a", discipline: "Carpenter" },
+  ]);
+  // Added by somebody else after the form opened: not on the form and not touched.
+  assert.deepEqual(removedWorkforceRows([], [stored[0]]), []);
 });
 
 test("totals the workforce per organisation and per trade, and signals a deviation", () => {
