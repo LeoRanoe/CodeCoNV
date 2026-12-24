@@ -123,6 +123,8 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
 
   // A finished inspection can still be corrected; its answers are fixed.
   await page.locator(".record-row").filter({ hasText: code }).locator(".record-row-edit").click();
+  // Its own status, not "In progress".
+  await expect(page.locator(".inspection-form .form-auto-bar")).toContainText("Failed");
   await expect(questions.first().getByLabel("No", { exact: true })).toBeChecked();
   await expect(questions.first().getByLabel("Yes", { exact: true })).toBeDisabled();
   await complete.click();

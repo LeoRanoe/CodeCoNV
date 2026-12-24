@@ -2745,6 +2745,7 @@ function ProjectOperations({
   const executorsQuery = useQuery({ queryKey: ["inspection-executors", projectId], queryFn: () => loadInspectionExecutors(client, projectId), enabled: permissions.can("inspections.manage") && tab === "inspections" });
   const inspectionExecutors = executorsQuery.data ?? [];
   const executorName = (userId: string | null | undefined) => (userId ? inspectionExecutors.find((person) => person.id === userId)?.name ?? (userId === currentUserId ? text("you", "u") : text("a colleague", "een collega")) : text("nobody yet", "nog niemand"));
+  const activeInspectionStatus = !activeInspection || inspectionOpen(activeInspection) ? text("In progress", "In uitvoering") : statusText(activeInspection.status, text);
   const planForColleague = async (executorId: string, plannedAt: string) => {
     const templateId = inspectionTemplateId || inspectionTemplates[0]?.id;
     const template = data.templates.find((item) => item.id === templateId);
@@ -4488,15 +4489,15 @@ function ProjectOperations({
       {tab === "inspections" ? (
         <section className="operation-panel">
           {activeInspection && activeTemplate ? (
-            <RecordFormShell code={activeInspection.inspection_number} title={activeInspection.title} icon={formIcons.inspection} status={text("In progress", "In uitvoering")} busy={busy} className="wide sectioned-record-form inspection-form">
+            <RecordFormShell code={activeInspection.inspection_number} title={activeInspection.title} icon={formIcons.inspection} status={activeInspectionStatus} busy={busy} className="wide sectioned-record-form inspection-form">
               <FormAutoBar items={autoBarItems({
                 idLabel: text("Inspection ID", "Inspectie-ID"),
                 idValue: activeInspection.inspection_number,
                 dateLabel: text("Inspection date/time", "Inspectiedatum/-tijd"),
-                dateValue: `${issueDateLabel} · ${issueTime}`,
+                dateValue: activeInspection.started_at ? formatDate(activeInspection.started_at, locale) : `${issueDateLabel} · ${issueTime}`,
                 byLabel: text("Inspected by", "Geïnspecteerd door"),
-                byValue: currentUserName,
-                statusValue: text("In progress", "In uitvoering"),
+                byValue: activeInspection.executed_by && activeInspection.executed_by !== currentUserId ? executorName(activeInspection.executed_by) : currentUserName,
+                statusValue: activeInspectionStatus,
                 text,
               })} />
               {/* Mockup 09: one page of numbered cards, Inspection, Location, Checklist, Result and Sign-off. */}
