@@ -38,10 +38,11 @@ import {
   Users,
   UserPlus,
   X,
-  type LucideIcon,
   Ban,
   Pencil,
   RotateCcw,
+  Save,
+  type LucideIcon,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { autoActionRows } from "@/lib/actions/auto-list.mjs";
@@ -2715,7 +2716,7 @@ function PasswordSetupScreen({
           <label className="form-field"><span>{text("New password", "Nieuw wachtwoord")}</span><input type="password" autoComplete="new-password" aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "new-password-error" : undefined} {...register("password")} />{errors.password ? <small className="field-error" id="new-password-error" role="alert">{errors.password.message}</small> : null}</label>
           <label className="form-field"><span>{text("Repeat password", "Herhaal wachtwoord")}</span><input type="password" autoComplete="new-password" aria-invalid={Boolean(errors.passwordConfirmation)} aria-describedby={errors.passwordConfirmation ? "new-password-confirmation-error" : undefined} {...register("passwordConfirmation")} />{errors.passwordConfirmation ? <small className="field-error" id="new-password-confirmation-error" role="alert">{errors.passwordConfirmation.message}</small> : null}</label>
           {error ? <p className="access-message error" role="alert">{error}</p> : null}
-          <button className="ui-button ui-button--primary ui-button--md access-submit" type="submit" disabled={busy}>{busy ? <Loader2 className="spin" size={16} /> : <Check size={16} />}{text("Save password", "Wachtwoord opslaan")}</button>
+          <button className="ui-button ui-button--primary ui-button--md access-submit" type="submit" disabled={busy}>{busy ? <Loader2 className="spin" size={16} /> : <Save size={16} />}{text("Save password", "Wachtwoord opslaan")}</button>
         </form>
       </section>
     </div>
@@ -3497,7 +3498,7 @@ function UserAdminModal({
                     <span><KeyRound size={14} /><span><strong>{projectRole.projectName}</strong><small>{projectRole.roleName} · {text(roleAccessCopy[projectRole.roleCode]?.[0] ?? "Controlled project role", roleAccessCopy[projectRole.roleCode]?.[1] ?? "Gecontroleerde projectrol")}</small></span></span>
                     {member.userId !== currentUserId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit({ userId: member.userId, projectId: projectRole.projectId, roleCode: projectRole.roleCode, reason: "" })}><Pencil size={15} aria-hidden="true" /> {text("Edit rights", "Rechten aanpassen")}</button> : null}
                   </div>)}
-                  {roleEdit?.userId === member.userId ? <div className="member-status-form role-editor"><label className="form-field"><span>{text("New project role", "Nieuwe projectrol")}</span><select value={roleEdit.roleCode} onChange={(event) => setRoleEdit({ ...roleEdit, roleCode: event.target.value })}>{projectRoles.map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select></label><label className="form-field"><span>{text("Reason for access change *", "Reden voor rechtenwijziging *")}</span><textarea rows={2} value={roleEdit.reason} onChange={(event) => setRoleEdit({ ...roleEdit, reason: event.target.value })} placeholder={text("Stored permanently in the access audit history", "Wordt blijvend opgeslagen in de toegangs-auditgeschiedenis")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || roleEdit.reason.trim().length < 5} onClick={() => void confirmProjectRole()}><ShieldCheck size={14} /> {text("Save least-privilege role", "Sla minimale rol op")}</button></div></div> : null}
+                  {roleEdit?.userId === member.userId ? <div className="member-status-form role-editor"><label className="form-field"><span>{text("New project role", "Nieuwe projectrol")}</span><select value={roleEdit.roleCode} onChange={(event) => setRoleEdit({ ...roleEdit, roleCode: event.target.value })}>{projectRoles.map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select></label><label className="form-field"><span>{text("Reason for access change *", "Reden voor rechtenwijziging *")}</span><textarea rows={2} value={roleEdit.reason} onChange={(event) => setRoleEdit({ ...roleEdit, reason: event.target.value })} placeholder={text("Stored permanently in the access audit history", "Wordt blijvend opgeslagen in de toegangs-auditgeschiedenis")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || roleEdit.reason.trim().length < 5} onClick={() => void confirmProjectRole()}><Save size={14} /> {text("Save least-privilege role", "Sla minimale rol op")}</button></div></div> : null}
                   {memberAction?.userId === member.userId ? <div className="member-status-form"><label className="form-field"><span>{text("Reason for", "Reden voor")} {memberAction.nextStatus === "active" ? text("reactivation", "heractivering") : memberAction.nextStatus === "suspended" ? text("suspension", "opschorting") : text("permanent revocation", "definitieve intrekking")} *</span><textarea rows={2} value={memberAction.reason} onChange={(event) => setMemberAction({ ...memberAction, reason: event.target.value })} placeholder={text("At least 5 characters; stored in the audit trail", "Minimaal 5 tekens; wordt in de audittrail bewaard")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setMemberAction(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || memberAction.reason.trim().length < 5} onClick={() => void confirmMemberAction()}>{busy ? <Loader2 className="spin" size={14} /> : <ShieldCheck size={14} />} {text("Confirm status", "Status bevestigen")}</button></div></div> : null}
                 </div>;
               })}
@@ -3645,7 +3646,7 @@ function ActionCreateModal({
             {/* Cancel closes the form. "Back" used to open a hidden sheet of record types that
                 each already have a workspace tile. */}
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
-            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || parties.length === 0 || locationMissing}>{busy ? <Loader2 className="spin" size={14} /> : <Check size={14} />} {text("Save and assign", "Opslaan en toewijzen")}</button>
+            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy || parties.length === 0 || locationMissing}>{busy ? <Loader2 className="spin" size={14} /> : <Save size={14} />} {text("Save and assign", "Opslaan en toewijzen")}</button>
           </div>
         </form>
       </section>

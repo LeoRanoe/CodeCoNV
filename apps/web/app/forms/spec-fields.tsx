@@ -2,7 +2,7 @@
 
 import { LocationDetailContext, LocationDrawingSinkContext, LocationGridSinkContext } from "@/app/forms/location-block";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Check, Lock, Plus, X, BookOpenCheck } from "lucide-react";
+import { Check, Lock, Plus, X, BookOpenCheck, Trash2 } from "lucide-react";
 import {
   activityGuide,
   activityTechnicalPrompts,
@@ -1009,7 +1009,7 @@ function SpecRows({ id, field, values, set, text, language, disabled, directory 
             </div>
             {row.action_id ? <p className="form-helper">{text("Action record created.", "Actie aangemaakt.")}</p> : null}
             {!field.rowsFrom && shown.length > 1 && !row.action_id ? (
-              <button type="button" className="ui-button ui-button--danger ui-button--sm" onClick={() => write(shown.filter((_, item) => item !== index))}><X size={14} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
+              <button type="button" className="ui-button ui-button--danger ui-button--sm" onClick={() => write(shown.filter((_, item) => item !== index))}><Trash2 size={14} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
             ) : null}
           </li>
         ))}

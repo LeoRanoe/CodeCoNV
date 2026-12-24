@@ -799,6 +799,10 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .spec-link-chip small { color: var(--muted); font-size: var(--text-sm); }
 .spec-configuration { display: grid; gap: var(--space-5); }
 .spec-configuration .spec-rows { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.spec-approvers > summary { align-items: center; cursor: pointer; display: flex; font-size: var(--text-sm); font-weight: var(--weight-semibold); gap: var(--space-2); min-height: 44px; }
+.spec-approvers > summary svg { color: var(--ink-700); flex: none; }
+.spec-approvers > summary::after { content: "+"; margin-inline-start: auto; }
+.spec-approvers[open] > summary::after { content: "\2212"; }
 .spec-config-values { display: grid; gap: var(--space-2); list-style: none; margin: var(--space-3) 0; padding: 0; }
 .spec-config-values .spec-choice span { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-normal); }
 .spec-config-values li { align-items: center; display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }

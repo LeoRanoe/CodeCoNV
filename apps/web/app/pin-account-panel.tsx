@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, KeyRound, Loader2, Lock, UserPlus, X } from "lucide-react";
+import { Check, KeyRound, Loader2, Lock, UserPlus, X, Save } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -225,7 +225,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
             {pinEdit?.userId === account.userId ? (
               <div className="member-status-form">
                 <label className="form-field"><span>{text("New PIN (4 to 8 digits)", "Nieuwe pincode (4 tot 8 cijfers)")}</span><input autoComplete="off" inputMode="numeric" maxLength={8} value={pinEdit.pin} onChange={(event) => setPinEdit({ ...pinEdit, pin: event.target.value.replace(/\D/g, "") })} /></label>
-                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin()}>{busy ? <Loader2 className="spin" size={14} /> : <KeyRound size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
+                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin()}>{busy ? <Loader2 className="spin" size={14} /> : <Save size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
               </div>
             ) : null}
           </div>

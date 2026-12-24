@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Download, ExternalLink, FileText, Folder, FolderPlus, Grid3X3, HardDrive, Image as ImageIcon, Link2, List, Loader2, Maximize2, Pencil, RefreshCw, ScanLine, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { Camera, Download, ExternalLink, FileText, Folder, FolderPlus, Grid3X3, HardDrive, Image as ImageIcon, Link2, List, Loader2, Maximize2, Pencil, RefreshCw, ScanLine, SlidersHorizontal, Trash2, Upload, X, Save } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -938,7 +938,7 @@ export function MediaLibraryWorkspace({
             </label>
             <div className="media-capture-review-actions">
               <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => { setPendingCapture([]); setPhotoDescription(""); setStackTitle(""); void writeDraft(() => clearFormDraft(libraryDraftKey)); }}><Trash2 size={15} aria-hidden="true" /> {text("Discard", "Verwijderen")}</button>
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePendingCapture()}><Upload size={15} /> {pendingCapture.length > 1 ? keepAsStack ? text("Save photo stack", "Fotostapel opslaan") : text(`Save ${pendingCapture.length} photos`, `${pendingCapture.length} foto's opslaan`) : text("Save with date", "Opslaan met datum")}</button>
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePendingCapture()}><Save size={15} /> {pendingCapture.length > 1 ? keepAsStack ? text("Save photo stack", "Fotostapel opslaan") : text(`Save ${pendingCapture.length} photos`, `${pendingCapture.length} foto's opslaan`) : text("Save with date", "Opslaan met datum")}</button>
             </div>
           </div>
         ) : null}

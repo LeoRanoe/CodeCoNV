@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMemo, useState } from "react";
-import { Plus, Save, X } from "lucide-react";
+import { Plus, Save, X, Trash2, Users } from "lucide-react";
 import { useSpecDirectory } from "@/app/forms/spec-directory";
 import { signoffProfiles } from "@/lib/forms/signoff";
 import {
@@ -157,8 +157,8 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
                 <label className="form-field"><span>{text("Approvals needed", "Benodigde goedkeuringen")}</span><input type="number" min={1} max={9} value={own.required_approvals ?? ""} placeholder="1" onChange={(event) => setStage(stage.number, { required_approvals: event.target.value ? Number(event.target.value) : undefined })} /></label>
                 <label className="form-field"><span>{text("Due in (days)", "Termijn (dagen)")}</span><input type="number" min={0} max={365} value={own.due_days ?? ""} onChange={(event) => setStage(stage.number, { due_days: event.target.value ? Number(event.target.value) : undefined })} /></label>
               </div>
-              <fieldset className="spec-choices">
-                <legend>{text("Named approvers (empty: any reviewer)", "Benoemde goedkeurders (leeg: elke beoordelaar)")}</legend>
+              <details className="spec-approvers">
+                <summary><Users size={16} aria-hidden="true" /> {text("Named approvers", "Benoemde goedkeurders")}: {people.filter((person) => (own.approver_user_ids ?? []).includes(person.id)).map((person) => person.name).join(", ") || text("any reviewer", "elke beoordelaar")}</summary>
                 <div className="spec-choice-list">
                   {people.map((person) => (
                     <label className="spec-choice" key={person.id}>
@@ -167,7 +167,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
                     </label>
                   ))}
                 </div>
-              </fieldset>
+              </details>
             </fieldset>
           );
         })}
@@ -189,7 +189,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
               <label className="form-field"><span>{text("Approver", "Goedkeurder")}</span><select value={delegation.from} onChange={(event) => setWorkflow({ delegations: (workflow.delegations ?? []).map((item, at) => at === index ? { ...item, from: event.target.value } : item) })}><option value="">—</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
               <label className="form-field"><span>{text("Delegated to", "Gedelegeerd aan")}</span><select value={delegation.to} onChange={(event) => setWorkflow({ delegations: (workflow.delegations ?? []).map((item, at) => at === index ? { ...item, to: event.target.value } : item) })}><option value="">—</option>{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
               <label className="form-field"><span>{text("Until", "Tot en met")}</span><input type="date" value={delegation.until ?? ""} onChange={(event) => setWorkflow({ delegations: (workflow.delegations ?? []).map((item, at) => at === index ? { ...item, until: event.target.value } : item) })} /></label>
-              <button type="button" className="ui-button ui-button--danger ui-button--sm" onClick={() => setWorkflow({ delegations: (workflow.delegations ?? []).filter((_, at) => at !== index) })}><X size={14} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
+              <button type="button" className="ui-button ui-button--danger ui-button--sm" onClick={() => setWorkflow({ delegations: (workflow.delegations ?? []).filter((_, at) => at !== index) })}><Trash2 size={14} aria-hidden="true" /> {text("Remove", "Verwijderen")}</button>
             </div>
           ))}
           <button type="button" className="ui-button ui-button--secondary ui-button--sm" onClick={() => setWorkflow({ delegations: [...(workflow.delegations ?? []), { from: "", to: "", until: "" }] })}><Plus size={14} aria-hidden="true" /> {text("Add a delegation", "Delegatie toevoegen")}</button>

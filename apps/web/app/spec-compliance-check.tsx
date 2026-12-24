@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2, ListChecks, Save, BookOpen, FileText, History } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2, ListChecks, Save, BookOpen, FileText, History, PenLine } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoadError } from "@/app/load-error";
@@ -466,7 +466,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
           />
           {error ? <p className="field-error" role="alert">{error}</p> : null}
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !ready} onClick={() => void save()}>
-            {busy ? <Loader2 className="spin" size={15} /> : <CheckCircle2 size={15} />} {text("Sign and store the check", "Controle ondertekenen en bewaren")}
+            {busy ? <Loader2 className="spin" size={15} /> : <PenLine size={15} />} {text("Sign and store the check", "Controle ondertekenen en bewaren")}
           </button>
           </section>
         </div>

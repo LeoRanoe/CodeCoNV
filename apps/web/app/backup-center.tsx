@@ -10,6 +10,7 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
+  Download,
 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMemo, useRef, useState } from "react";
@@ -231,7 +232,7 @@ export function BackupCenter({
               return result;
             }, text("Backup downloaded and verified.", "Back-up gedownload en geverifieerd."))}
           >
-            <DatabaseBackup size={15} /> {text("Download verified backup", "Download geverifieerde back-up")}
+            <Download size={15} /> {text("Download verified backup", "Download geverifieerde back-up")}
           </button>
         </article>
 

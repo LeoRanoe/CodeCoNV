@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X, Square } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Check, FileText, Loader2, MapPin, Search, Undo2, X, Square, Eraser } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { useLanguage } from "@/lib/i18n";
@@ -148,7 +148,7 @@ export function DrawingLocationPicker({
       {mode === "area" ? (
         <>
           <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea(area.slice(0, -1))}><Undo2 size={14} /> {text("Undo point", "Punt terug")}</button>
-          <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea([])}><X size={14} /> {text("Clear area", "Gebied wissen")}</button>
+          <button type="button" className="ui-button ui-button--quiet ui-button--md" disabled={!area.length} onClick={() => applyArea([])}><Eraser size={14} /> {text("Clear area", "Gebied wissen")}</button>
           <small role="status">{area.length >= 3
             ? text(`Area of ${area.length} points`, `Gebied van ${area.length} punten`)
             : text(`Tap the corners of the area (${area.length} of at least 3)`, `Tik de hoeken van het gebied aan (${area.length} van minstens 3)`)}</small>

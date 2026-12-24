@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Loader2, Plus, Save, Users, X, Trash2 } from "lucide-react";
+import { Copy, Loader2, Plus, Save, Users, X, Trash2, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { type HandwrittenSignature } from "@/app/signature-pad";
@@ -594,7 +594,7 @@ export function WorkforceForm({
             {readOnly ? null : <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={saveDraftNow}><Save size={14} /> {text("Save draft", "Concept opslaan")}</button>}
             {readOnly ? null : (
               <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || saving || stillNeeded.length > 0} onClick={signing.request}>
-                {busy || saving ? <Loader2 className="spin" size={15} /> : <Save size={15} />} {filledBuildings.length > 1
+                {busy || saving ? <Loader2 className="spin" size={15} /> : <PenLine size={15} />} {filledBuildings.length > 1
                   ? text(`Sign, submit & notify · ${filledBuildings.length} buildings`, `Ondertekenen, indienen & melden · ${filledBuildings.length} gebouwen`)
                   : text("Sign, submit & notify", "Ondertekenen, indienen & melden")}
               </button>

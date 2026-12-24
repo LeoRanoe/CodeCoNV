@@ -21,7 +21,7 @@ import {
   ShieldCheck,
   TimerReset,
   Wrench,
-  X,
+  Eraser,
 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
@@ -147,7 +147,7 @@ function SearchResults({
               : text(`${hitCount} result(s) for “${term}”`, `${hitCount} resultaat(en) voor “${term}”`)}
           </h2>
         </div>
-        <button type="button" onClick={clear}><X size={14} /> {text("Clear", "Wissen")}</button>
+        <button type="button" onClick={clear}><Eraser size={14} /> {text("Clear", "Wissen")}</button>
       </header>
 
       {/* The day's own records answer at once; the rest of the project follows when the
