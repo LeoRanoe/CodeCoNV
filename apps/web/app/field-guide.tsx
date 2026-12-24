@@ -123,11 +123,11 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       id: "today",
       icon: CloudSun,
       title: text("Start the workday", "Werkdag starten"),
-      summary: text("Project, building and weather are prepared for you.", "Project, gebouw en weer worden voor je klaargezet."),
+      summary: text("Choose your project and record how the day starts.", "Kies je project en leg vast hoe de dag begint."),
       steps: [
-        text("Choose the project and building you are standing in.", "Kies het project en gebouw waar je staat."),
-        text("The current weather loads automatically; only confirm the ready-made answers.", "Het actuele weer laadt automatisch; bevestig alleen de kant-en-klare antwoorden."),
-        text("Enter only real numbers such as workers or quantities.", "Vul alleen echte getallen in, zoals arbeiders of hoeveelheden."),
+        text("Check the project and building at the top of the screen.", "Controleer bovenaan het project en het gebouw."),
+        text("On Overview, tap Start today. The weather loads by itself; check it and change it if it differs on site.", "Tik bij Overzicht op Werkdag starten. Het weer wordt vanzelf geladen; controleer het en pas het aan als het op de bouw anders is."),
+        text("Fill in the working hours, the number of workers expected and the plan for today. Then tap Start daily report centrally.", "Vul de werktijden, het verwachte aantal mensen en de planning voor vandaag in. Tik daarna op Dagrapport centraal starten."),
       ],
       action: text("Open overview", "Open overzicht"),
       destination: "today",
@@ -136,12 +136,12 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       id: "photo",
       icon: Camera,
       title: text("Take a field photo", "Veldfoto maken"),
-      summary: text("Point, shoot and continue working.", "Richten, fotograferen en direct verder werken."),
+      summary: text("Take the photo, describe it and save.", "Maak de foto, omschrijf hem en sla op."),
       steps: [
-        text("Tap the Photo button at the bottom of the screen.", "Tik onderaan op de knop Foto."),
-        text("Take the photo. Project, building, time and the Daily progress folder are linked automatically.", "Maak de foto. Project, gebouw, tijd en de map Dagvoortgang worden automatisch gekoppeld."),
-        text("Tap the photo to mark the problem on the picture itself; the markings are saved into the photo.", "Tik op de foto om het probleem op de foto zelf aan te wijzen; de markeringen worden in de foto opgeslagen."),
-        text("No signal? The photo stays on this device and synchronizes when the connection returns.", "Geen bereik? De foto blijft op dit apparaat en synchroniseert zodra de verbinding terug is."),
+        text("Tap Photo at the bottom of the screen. On a computer, tap Take photo at the top.", "Tik onderaan op Foto. Op een computer tik je bovenaan op Foto maken."),
+        text("Choose what the photo is for and add a short description. Then save.", "Kies waarvoor de foto is en schrijf er kort bij wat je ziet. Sla daarna op."),
+        text("Tap the photo to mark the spot of the problem on it.", "Tik op de foto om aan te wijzen waar het probleem zit."),
+        text("With no signal the photo waits on your phone. It is sent when you are online again.", "Zonder bereik wacht de foto op je telefoon. Hij wordt verstuurd zodra je weer online bent."),
       ],
       action: text("Open camera", "Open camera"),
       destination: "photo",
@@ -150,11 +150,11 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       id: "inspection",
       icon: ClipboardCheck,
       title: text("Complete an inspection", "Inspectie uitvoeren"),
-      summary: text("Choose answers; type only when something is different.", "Kies antwoorden; typ alleen wanneer iets afwijkt."),
+      summary: text("Work through a checklist point by point.", "Loop een checklist punt voor punt na."),
       steps: [
-        text("Open Workspace, choose Inspection and select the matching checklist.", "Open Werkruimte, kies Inspectie en selecteer de juiste checklist."),
-        text("Approve a complete section or tap Good, Not good or N/A for each point.", "Keur een hele sectie goed of tik per punt op Goed, Niet goed of N.v.t."),
-        text("Add evidence only to the situation that needs attention, then complete the inspection.", "Voeg alleen bewijs toe aan de situatie die aandacht vraagt en rond daarna de inspectie af."),
+        text("Open Workspace, choose Inspections and tap New. Choose the checklist and fill in the required fields.", "Open Werkruimte, kies Inspecties en tik op Nieuw. Kies de checklist en vul de verplichte velden in."),
+        text("Answer each point, for example Pass, Fail or N/A (not applicable). Write what is wrong when a point fails.", "Beantwoord elk punt, bijvoorbeeld met Akkoord, Niet akkoord of N.v.t. (niet van toepassing). Schrijf erbij wat er mis is als een punt niet akkoord is."),
+        text("Add photos where needed, then tap Sign, submit & notify.", "Voeg waar nodig foto’s toe en tik dan op Ondertekenen, indienen & melden."),
       ],
       action: text("Open inspections", "Open inspecties"),
       destination: "inspection",
@@ -163,11 +163,11 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       id: "finding",
       icon: AlertTriangle,
       title: text("Report a problem", "Probleem melden"),
-      summary: text("One situation, all evidence and follow-up together.", "Eén situatie met al het bewijs en de opvolging bij elkaar."),
+      summary: text("Keep the problem, its photos and the follow-up in one record.", "Houd het probleem, de foto’s en de opvolging bij elkaar in één registratie."),
       steps: [
-        text("Open Workspace, choose Issue and tap the ready-made type and urgency.", "Open Werkruimte, kies Probleem en tik het kant-en-klare type en de urgentie aan."),
-        text("Take as many photos as needed; they remain stacked on this one situation.", "Maak zoveel foto’s als nodig; ze blijven gestapeld bij deze ene situatie."),
-        text("Assign the follow-up. The action remains visible until it is verified.", "Wijs de opvolging toe. De actie blijft zichtbaar totdat deze is geverifieerd."),
+        text("Open Workspace, choose Issues and tap New.", "Open Werkruimte, kies Issues en tik op Nieuw."),
+        text("Choose the type and priority, then fill in the other fields marked *. Add photos of the problem.", "Kies het type en de prioriteit en vul de andere velden met * in. Voeg foto’s van het probleem toe."),
+        text("Name who must fix it and by what date. The issue stays open until the repair has been checked.", "Geef aan wie het moet herstellen en voor welke datum. Het issue blijft open tot het herstel is gecontroleerd."),
       ],
       action: text("Open issues", "Open issues"),
       destination: "finding",
@@ -176,11 +176,11 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       id: "finish",
       icon: FileCheck2,
       title: text("Finish the day", "Werkdag afronden"),
-      summary: text("The app shows what is still missing.", "De app laat zien wat nog ontbreekt."),
+      summary: text("See what is still missing before you go home.", "Kijk wat nog ontbreekt voordat je naar huis gaat."),
       steps: [
-        text("Open Overview and check the completion indicator.", "Open Overzicht en controleer de voortgangsindicator."),
-        text("Open Actions only when an item still needs an owner or status.", "Open Acties alleen wanneer een punt nog een eigenaar of status nodig heeft."),
-        text("Reports are built from the registered work, weather, inspections, issues and photos.", "Rapporten worden opgebouwd uit het geregistreerde werk, weer, inspecties, problemen en foto’s."),
+        text("On Overview, open the Day log. Fill in what was done and the plan for tomorrow, then save.", "Open bij Overzicht het Daglog. Vul in wat er is gedaan en de planning voor morgen en sla op."),
+        text("Tap Check report on Overview. Tap Fill in next to anything that is missing.", "Tik bij Overzicht op Rapport controleren. Tik op Aanvullen bij wat nog ontbreekt."),
+        text("Open Actions to see follow-up that is still open.", "Open Acties om te zien welke opvolging nog open staat."),
       ],
       action: text("Open reports", "Open rapporten"),
       destination: "reports",
@@ -193,265 +193,259 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
     { icon: Wrench, label: text("Workspace", "Werkruimte"), copy: text("Do work", "Werk uitvoeren") },
     { icon: Camera, label: text("Photo", "Foto"), copy: text("Direct camera", "Directe camera"), featured: true },
     { icon: ListChecks, label: text("Actions", "Acties"), copy: text("Follow up", "Opvolgen") },
-    { icon: FileText, label: text("Reports", "Rapporten"), copy: text("Create PDF", "Maak PDF") },
+    { icon: Settings, label: text("More", "Meer"), copy: text("All other screens", "Alle andere schermen") },
   ];
   const referenceSections: GuideReferenceSection[] = [
     {
       icon: House,
       title: text("Project, workday and overview", "Project, werkdag en overzicht"),
-      summary: text("Everything you do at the beginning and end of a shift.", "Alles wat je aan het begin en einde van een dienst doet."),
+      summary: text("What you do at the start and end of the day.", "Wat je aan het begin en einde van de dag doet."),
       items: [
         {
           title: text("Project and building", "Project en gebouw"),
-          copy: text("Choose a project after signing in — you land on the dashboard directly and the daily report covers every building in it. Every record you create lets you pick which building it belongs to; Switch building only changes the default that's pre-filled, or lets you add a new building.", "Kies een project na het aanmelden — je komt direct op het dashboard en het dagrapport dekt daarna elk gebouw erin. Bij elke registratie kies je zelf tot welk gebouw die behoort; Gebouw wisselen verandert alleen het standaard voorgestelde gebouw, of voegt een nieuw gebouw toe."),
+          copy: text("The project and building are shown at the top of the screen; tap them to change. Forms ask which building the record belongs to.", "Het project en gebouw staan bovenaan; tik erop om te wisselen. In de formulieren kies je bij welk gebouw de registratie hoort."),
         },
         {
           title: text("Start today", "Werkdag starten"),
-          copy: text("The app loads current weather for the project location and prepares working hours and site conditions. Confirm the choices; correct only when the real field situation differs.", "De app laadt het actuele weer voor de projectlocatie en zet werktijden en terreinomstandigheden klaar. Bevestig de keuzes; corrigeer alleen wanneer de echte veldsituatie afwijkt."),
+          copy: text("Tap Start today on Overview and check the weather and working hours. This starts the daily report.", "Tik bij Overzicht op Werkdag starten en controleer het weer en de werktijden. Daarmee start je het dagrapport."),
         },
         {
           title: text("Overview", "Overzicht"),
-          copy: text("Shows today's progress, weather, headcount, open work and the next required task. A warning means attention is needed; it never silently closes a record.", "Toont de voortgang van vandaag, het weer, de bezetting, open werk en de volgende verplichte taak. Een waarschuwing vraagt aandacht; de app sluit nooit stilzwijgend een registratie."),
+          copy: text("Overview shows what was recorded today and what still needs follow-up. Tap an item to open it.", "Overzicht laat zien wat vandaag is vastgelegd en wat nog opvolging nodig heeft. Tik op een punt om het te openen."),
         },
         {
-          title: text("Attendance and one-tap log", "Aanwezigheid en snel daglog"),
-          copy: text("Choose parties, disciplines, shifts and enter only headcounts. The one-tap log reuses project, building, weather and attendance; use dictation or a short optional note only when needed.", "Kies partijen, disciplines en diensten en vul alleen aantallen in. Het snel daglog hergebruikt project, gebouw, weer en aanwezigheid; gebruik alleen dicteren of een korte optionele notitie wanneer nodig."),
+          title: text("Workforce", "Workforce"),
+          copy: text("Open Workspace and choose Workforce. Add the people per company and trade, fill in shift and attendance, and sign.", "Open Werkruimte en kies Workforce. Voeg de mensen per bedrijf en vak toe, vul dienst en aanwezigheid in en onderteken."),
         },
         {
-          title: text("Daily questions and finish", "Dagvragen en afronden"),
-          copy: text("Choose fixed answers for work, progress, logistics, risks and tomorrow. The completion indicator shows missing items, and the report summary is built from confirmed data for final review.", "Kies vaste antwoorden voor werk, voortgang, logistiek, risico’s en morgen. De voortgangsindicator toont ontbrekende onderdelen en de rapportsamenvatting wordt uit bevestigde gegevens opgebouwd voor eindcontrole."),
+          title: text("Day log and report check", "Daglog en rapportcontrole"),
+          copy: text("The day log holds the work of the day, delays and the plan for tomorrow. Check report shows what is still missing.", "In het daglog staan het werk van de dag, vertragingen en de planning voor morgen. Rapport controleren laat zien wat nog ontbreekt."),
         },
       ],
     },
     {
       icon: Camera,
       title: text("Photos, folders, offline use and 360°", "Foto’s, mappen, offline gebruik en 360°"),
-      summary: text("How evidence is captured, protected, organized and synchronized.", "Hoe bewijs wordt vastgelegd, beveiligd, geordend en gesynchroniseerd."),
+      summary: text("Taking photos and working without signal.", "Foto’s maken en werken zonder bereik."),
       items: [
         {
           title: text("Direct camera", "Directe camera"),
-          copy: text("Tap the Photo button and take the picture. The app first secures a local copy, then links project, building, capture time and the Daily progress folder automatically.", "Tik op de knop Foto en maak de foto. De app stelt eerst een lokale kopie veilig en koppelt daarna automatisch project, gebouw, opnametijd en de map Dagvoortgang."),
+          copy: text("Tap Photo, take the picture, describe it and save. The photo belongs to the project and building you have open.", "Tik op Foto, maak de foto, omschrijf hem en sla op. De foto hoort bij het project en gebouw dat open staat."),
         },
         {
           title: text("Several photos for one situation", "Meerdere foto’s voor één situatie"),
-          copy: text("Inside an issue, inspection or HSE record, tap the evidence camera repeatedly. Up to twelve selected situation and correction photos stay stacked on that same record.", "Tik binnen een probleem, inspectie of HSE-registratie herhaaldelijk op de bewijscamera. Tot twaalf geselecteerde situatie- en herstelfoto’s blijven gestapeld bij dezelfde registratie."),
+          copy: text("In an issue, inspection or HSE record (health, safety and environment) you can add up to 12 photos. They stay together in that record.", "In een issue, inspectie of HSE-registratie (veiligheid, gezondheid en milieu) kun je tot 12 foto’s toevoegen. Ze blijven bij die registratie."),
         },
         {
           title: text("Mark the problem on the photo", "Het probleem op de foto aanwijzen"),
-          copy: text("Tap a photo you attached — in a record, a daily log, an issue, an inspection, an HSE entry, a register item or Photos — and the marking pad opens. Tap the spot, choose or type what is wrong there and pick the colour: orange to be corrected, red needs another solution, green approved. Draw with the pen for an arrow or a circle. The numbered markers and their words are saved into the photo, so a report, an e-mail or a printout still shows what was meant.", "Tik op een foto die je hebt toegevoegd — in een registratie, dagrapport, probleem, inspectie, HSE-melding, registeritem of Foto’s — en het markeerscherm opent. Tik op de plek, kies of typ wat daar mis is en kies de kleur: oranje te corrigeren, rood andere oplossing nodig, groen goedgekeurd. Teken met de pen voor een pijl of een cirkel. De genummerde markers en hun tekst worden in de foto opgeslagen, zodat een rapport, e-mail of afdruk nog steeds toont wat bedoeld werd."),
+          copy: text("Tap the photo, tap the spot and write what is wrong there. You can also draw an arrow or a frame.", "Tik op de foto, tik op de plek en schrijf wat daar mis is. Je kunt ook een pijl of kader tekenen."),
         },
         {
-          title: text("Folders", "Mappen"),
-          copy: text("Photos needs no folders: it shows every project photo under the day it was taken. Folders live in Workspace → Assets & folders, where documents, drawings and photos are filed together. Standard folders are offered automatically; create a custom folder only when the project needs a separate collection.", "Foto’s heeft geen mappen nodig: het toont elke projectfoto onder de dag waarop hij is gemaakt. Mappen staan in Werkruimte → Middelen & mappen, waar documenten, tekeningen en foto’s samen worden gearchiveerd. Standaardmappen worden automatisch aangeboden; maak alleen een eigen map wanneer het project een aparte verzameling nodig heeft."),
+          title: text("Assets & folders", "Middelen & mappen"),
+          copy: text("Photos are shown by the day they were taken. For documents and drawings you can make your own folder: open Project Documents and choose Create a folder and upload.", "Foto’s staan op de dag waarop ze zijn gemaakt. Voor documenten en tekeningen kun je een eigen map maken: open Projectdocumenten en kies Map maken en uploaden."),
         },
         {
-          title: text("Offline and synchronization", "Offline en synchronisatie"),
-          copy: text("Without signal, photos remain in the device queue. When the connection returns, synchronization starts automatically. A red queue row needs Send now; deleting an unsynchronized file always asks for confirmation.", "Zonder bereik blijven foto’s in de apparaatwachtrij. Zodra de verbinding terug is start synchronisatie automatisch. Een rode wachtrijregel vraagt Nu verzenden; verwijderen van een niet-gesynchroniseerd bestand vraagt altijd bevestiging."),
+          title: text("Offline and sending", "Offline en versturen"),
+          copy: text("With no signal, new photos wait on your phone and are sent when you are online. If sending fails, tap Send now.", "Zonder bereik wachten nieuwe foto’s op je telefoon en worden ze verstuurd zodra je online bent. Lukt het versturen niet, tik dan op Nu verzenden."),
         },
         {
-          title: text("Data saver and storage", "Databesparing en opslag"),
-          copy: text("Data saver pauses automatic transfers on a metered connection. The app uses smaller previews when displaying photos.", "Databesparing pauzeert automatische overdracht op een databundel. De app gebruikt kleinere voorbeeldweergaven voor foto’s."),
+          title: text("Save mobile data", "Mobiele data besparen"),
+          copy: text("Turn on Save mobile data in the photo library to pause automatic sending on a mobile data bundle. Your photos keep their full size.", "Zet in de fotobibliotheek Mobiele data besparen aan om automatisch versturen op een databundel te pauzeren. Je foto’s houden hun volle grootte."),
         },
         {
           title: text("360° images", "360°-beelden"),
-          copy: text("Upload any 360° image: an Insta360 (including .insp), Ricoh Theta or GoPro Max export, a phone panorama, at any resolution. The upload screen says how much of the sphere the image covers, an export above the project limit is scaled to fit, and images can be grouped into a named tour and marked exactly in the viewer.", "Upload elk 360°-beeld: een export van Insta360 (ook .insp), Ricoh Theta of GoPro Max, een telefoonpanorama, in elke resolutie. Het uploadscherm vertelt welk deel van de bol het beeld bedekt, een export boven de projectlimiet wordt passend geschaald, en beelden kunnen worden gegroepeerd in een benoemde rondgang en exact worden gemarkeerd in de viewer."),
+          copy: text("In the photo library, tap Upload 360° and choose the file from your 360° camera. You can set its position in a tour.", "Tik in de fotobibliotheek op 360° uploaden en kies het bestand van je 360°-camera. Je kunt de volgorde in een rondgang opgeven."),
         },
       ],
     },
     {
       icon: ClipboardCheck,
       title: text("Inspections and checklists", "Inspecties en checklisten"),
-      summary: text("Start, answer and complete controlled inspections.", "Gecontroleerde inspecties starten, beantwoorden en afronden."),
+      summary: text("Start, answer and complete an inspection.", "Een inspectie starten, invullen en afronden."),
       items: [
         {
           title: text("Choose a checklist", "Checklist kiezen"),
-          copy: text("Open Workspace → Inspection. Select the published project template; recommended CODECO anchor checklists can be installed by an administrator for before, during and after concrete casting.", "Open Werkruimte → Inspectie. Kies het gepubliceerde projectsjabloon; aanbevolen CODECO-ankerchecklisten kunnen door een beheerder worden geïnstalleerd voor vóór, tijdens en na het betonstorten."),
+          copy: text("Open Workspace, choose Inspections and tap New. Pick a checklist; if the one you need is missing, ask your administrator.", "Open Werkruimte, kies Inspecties en tik op Nieuw. Kies een checklist; staat de juiste er niet bij, vraag het je beheerder."),
         },
         {
-          title: text("Answer quickly", "Snel beantwoorden"),
-          copy: text("Use Approve section when every checkpoint is good, or tap Good, Not good or N/A per checkpoint. Weather-related checkpoints receive a suggestion from today's recorded weather.", "Gebruik Sectie akkoord wanneer elk controlepunt goed is, of tik per controlepunt op Goed, Niet goed of N.v.t. Weergerelateerde punten krijgen een voorstel uit het vastgelegde weer van vandaag."),
+          title: text("Answering points", "Punten beantwoorden"),
+          copy: text("Tap Approve section when every point in that part is good. Check points filled in from the weather before you accept them.", "Tik op Sectie akkoord als alle punten in dat deel goed zijn. Controleer punten die vanuit het weer zijn ingevuld voordat je ze overneemt."),
         },
         {
-          title: text("Notes, numbers and evidence", "Notities, getallen en bewijs"),
-          copy: text("Free text remains optional unless a result needs explanation. Numeric checkpoints stay open for the measured value. Add photos to the inspection when visual proof is required.", "Vrije tekst blijft optioneel tenzij een resultaat uitleg nodig heeft. Numerieke controlepunten blijven open voor de gemeten waarde. Voeg foto’s aan de inspectie toe wanneer visueel bewijs nodig is."),
+          title: text("Saving and submitting", "Opslaan en indienen"),
+          copy: text("Save draft keeps your answers so you can continue later. Sign, submit & notify completes the inspection; this needs signal.", "Met Concept opslaan bewaar je je antwoorden om later verder te gaan. Met Ondertekenen, indienen & melden rond je de inspectie af; daarvoor heb je bereik nodig."),
         },
         {
-          title: text("Failed checkpoints", "Afgekeurde controlepunten"),
-          copy: text("On completion, every failed required point becomes a traceable finding. It receives a number and remains open for correction and verification; the app never auto-approves it.", "Bij afronding wordt elk afgekeurd verplicht punt een traceerbare bevinding. Deze krijgt een nummer en blijft open voor herstel en verificatie; de app keurt deze nooit automatisch goed."),
+          title: text("Failed points", "Afgekeurde punten"),
+          copy: text("When you submit, every failed point becomes an issue with its own number. It stays open until the repair has been checked.", "Bij het indienen wordt elk afgekeurd punt een issue met een eigen nummer. Het blijft open tot het herstel is gecontroleerd."),
         },
       ],
     },
     {
       icon: AlertTriangle,
       title: text("Issues, NCR, HSE and actions", "Issues, NCR, HSE en acties"),
-      summary: text("Record a situation once and keep responsibility visible.", "Een situatie één keer vastleggen en verantwoordelijkheid zichtbaar houden."),
+      summary: text("Record a problem and see who has to do what.", "Een probleem vastleggen en zien wie wat moet doen."),
       items: [
         {
-          title: text("Issue or NCR", "Probleem of NCR"),
-          copy: text("Choose the ready-made finding type, quality category, severity, disposition and responsible party. The app assigns the number and rule-based deadline. Add unique wording only when the preset does not describe the situation.", "Kies het kant-en-klare bevindingstype, kwaliteitscategorie, de ernst, afhandeling en verantwoordelijke partij. De app kent het nummer en de regelgestuurde deadline toe. Voeg alleen unieke tekst toe wanneer de keuze de situatie niet beschrijft."),
+          title: text("Issue or NCR", "Issue of NCR"),
+          copy: text("Use Issues for something that needs follow-up. Use NCR (non-conformance report) when work does not meet the agreed requirement.", "Gebruik Issues voor iets dat opvolging nodig heeft. Gebruik NCR (afwijkingsrapport) als werk niet voldoet aan de afgesproken eis."),
         },
         {
-          title: text("Evidence and correction", "Bewijs en herstel"),
-          copy: text("Stack the before and context photos on the same issue. Correction progress and verification remain linked, so the complete audit trail stays together.", "Stapel de voor- en contextfoto’s bij hetzelfde probleem. Herstelvoortgang en verificatie blijven gekoppeld, zodat het volledige controlespoor bij elkaar blijft."),
+          title: text("Repair and check", "Herstel en controle"),
+          copy: text("When the work is fixed, tap Mark repair ready and add a photo. Someone allowed to verify then accepts it or sends it back.", "Is het hersteld, tik dan op Herstel gereedmelden en voeg een foto toe. Iemand die mag verifiëren keurt het goed of stuurt het terug."),
         },
         {
           title: text("Send to an external party without an account", "Stuur naar een externe partij zonder account"),
-          copy: text(
-            "Open Workspace → Issues and tap Send to external party on the correct workpoint. Check the breakdown shown in the green panel, then tap Open WhatsApp and send. The recipient opens the restricted link without signing in, sees only that workpoint, project/building, priority, deadline and source photo, and chooses Ready for verification or Report a problem. They may take a correction photo directly. Their response never closes the issue automatically; CODECO must verify it.",
-            "Open Werkruimte → Issues en tik bij het juiste werkpunt op Stuur naar externe partij. Controleer de breakdown in het groene paneel en tik daarna op Open WhatsApp en stuur. De ontvanger opent de beperkte link zonder aanmelding, ziet alleen dat werkpunt met project/gebouw, prioriteit, deadline en bronfoto, en kiest Gereedmelden of Probleem melden. De ontvanger kan direct een correctiefoto maken. De reactie sluit het probleem nooit automatisch; CODECO moet het herstel verifiëren.",
-          ),
+          copy: text("On the issue, tap More actions, then Send to external party, and send the link by WhatsApp, SMS or email. The receiver can report it ready or report a problem; CODECO still has to check the work.", "Tik bij het issue op Meer acties, dan op Stuur naar externe partij, en stuur de link via WhatsApp, SMS of e-mail. De ontvanger kan gereedmelden of een probleem melden; CODECO moet het werk daarna nog controleren."),
         },
         {
-          title: "HSE",
-          copy: text("Choose unsafe condition, unsafe act, near miss, incident, stop work or positive observation, then select severity and the immediate measure. Mark sensitive incidents confidential for authorized HSE roles.", "Kies onveilige situatie, onveilige handeling, near miss, incident, stop work of positieve observatie en selecteer daarna ernst en directe maatregel. Markeer gevoelige incidenten als vertrouwelijk voor bevoegde HSE-rollen."),
+          title: text("HSE", "HSE"),
+          copy: text("Open Workspace and choose HSE (health, safety and environment) for an observation. Use HSE incident for an incident or near miss.", "Open Werkruimte en kies HSE (veiligheid, gezondheid en milieu) voor een observatie. Gebruik HSE-incident voor een incident of bijna-ongeval."),
         },
         {
           title: text("Actions", "Acties"),
-          copy: text("Actions show owner, due date, status and updates across the project. Change the status as work progresses and verify completion; overdue items remain visible and generate reminders.", "Acties tonen eigenaar, deadline, status en updates over het hele project. Wijzig de status tijdens de uitvoering en verifieer de afronding; verlopen punten blijven zichtbaar en genereren herinneringen."),
+          copy: text("Actions shows who has to do what and by when. Open an action to update its status.", "Bij Acties zie je wie wat moet doen en voor wanneer. Open een actie om de status bij te werken."),
         },
         {
           title: text("Notifications", "Meldingen"),
-          copy: text("The bell contains the auditable reminder inbox. Activate push once per device to receive deadlines outside the open app; browser permission can always be changed in device settings.", "De bel bevat de controleerbare herinneringsinbox. Activeer push één keer per apparaat om deadlines buiten de open app te ontvangen; browsertoestemming kan altijd in de apparaatinstellingen worden gewijzigd."),
+          copy: text("Tap the bell to read your notifications. Tap Activate there to also get them on this phone when the app is closed.", "Tik op de bel om je meldingen te lezen. Tik daar op Activeren om ze ook op deze telefoon te krijgen als de app dicht is."),
         },
       ],
     },
     {
       icon: PackageCheck,
-      title: text("Activities, deliveries, tests, delays and field tools", "Activiteiten, leveringen, testen, vertragingen en veldtools"),
-      summary: text("The other records used during normal site supervision.", "De overige registraties tijdens normaal bouwtoezicht."),
+      title: text("Other records and tools", "Andere registraties en hulpmiddelen"),
+      summary: text("Work, deliveries, tests, delays, notes and agreements.", "Werk, leveringen, testen, vertragingen, notities en afspraken."),
       items: [
         {
-          title: text("Activity", "Activiteit"),
-          copy: text("Choose the work type, location and progress state to record what was performed. The entry is linked to the current daily report.", "Kies werksoort, locatie en voortgangsstatus om vast te leggen wat is uitgevoerd. De registratie wordt aan het huidige dagrapport gekoppeld."),
+          title: text("Work done on site", "Werk op de bouw"),
+          copy: text("In Workspace, choose Works ongoing for work still running or Works completed for finished work.", "Kies in de Werkruimte Werkzaamheden gaande voor lopend werk of Werkzaamheden afgerond voor klaar werk."),
         },
         {
-          title: text("Delivery", "Levering"),
-          copy: text("Record material receipt, quantity or condition and select accepted, incomplete or rejected. Use the prepared options before adding a unique note.", "Registreer materiaalontvangst, hoeveelheid of staat en kies geaccepteerd, onvolledig of afgekeurd. Gebruik de voorbereide keuzes voordat je een unieke notitie toevoegt."),
+          title: text("Materials delivery", "Materiaallevering"),
+          copy: text("Choose Materials delivery and record what arrived, how much and in what state.", "Kies Materiaallevering en leg vast wat is aangekomen, hoeveel en in welke staat."),
         },
         {
-          title: text("Test or measurement", "Test of meting"),
-          copy: text("Choose the test type and acceptance result; enter the actual measured number and tolerance where required. Out-of-tolerance results need technical follow-up.", "Kies het testtype en acceptatieresultaat; vul waar nodig de werkelijk gemeten waarde en tolerantie in. Resultaten buiten tolerantie vragen technische opvolging."),
+          title: text("Tests and measurements", "Testen en meetwaarden"),
+          copy: text("Write test results and measured values in the day log, under equipment, tests and open risks.", "Noteer testuitslagen en meetwaarden in het daglog, bij materieel, testen en open risico’s."),
         },
         {
           title: text("Delay", "Vertraging"),
-          copy: text("Choose weather, late delivery, material shortage, equipment failure or another fixed cause, then record the affected time block. The delay flows into period reports.", "Kies weer, late levering, materiaaltekort, materieelstoring of een andere vaste oorzaak en leg daarna het getroffen tijdblok vast. De vertraging stroomt door naar perioderapporten."),
+          copy: text("Use Project Delay Report, or record the delay in the day log with the cause and hours lost. In the day log the responsible contractor also signs.", "Gebruik het Vertragingsrapport, of leg de vertraging vast in het daglog met de oorzaak en de verloren uren. In het daglog tekent de verantwoordelijke aannemer ook."),
         },
         {
-          title: text("Field tools", "Veldtools"),
-          copy: text("Use notes for temporary field facts and Agreements for decisions with an owner and due date. Formal instructions and requests belong in the controlled document register.", "Gebruik notities voor tijdelijke veldfeiten en Afspraken voor besluiten met eigenaar en deadline. Formele instructies en verzoeken horen in het beheerde documentenregister."),
+          title: text("Notes and agreements", "Notities en afspraken"),
+          copy: text("Calculator & notes is at the bottom of the Workspace. Use Agreements Made to record what was agreed and with whom.", "Rekenmachine & notities staat onderaan in de Werkruimte. Gebruik Gemaakte afspraken om vast te leggen wat is afgesproken en met wie."),
         },
       ],
     },
     {
       icon: FileText,
       title: text("Documents, drawings and exact locations", "Documenten, tekeningen en exacte locaties"),
-      summary: text("Keep formal records and drawing context traceable.", "Formele registraties en tekeningcontext traceerbaar houden."),
+      summary: text("Find the right document and mark the right spot.", "Het juiste document vinden en de juiste plek aanwijzen."),
       items: [
         {
-          title: text("Controlled documents", "Beheerde documenten"),
-          copy: text("Use the register for RFI, RFA, WIR/inspection request, NCR, technical instruction, change order, engineering record, punch list, agreement and environmental report. The form reveals only the fields required for the selected type.", "Gebruik het register voor RFI, RFA, WIR/inspectieverzoek, NCR, technische instructie, change order, technische registratie, punchlist, afspraak en milieurapport. Het formulier toont alleen de velden die voor het gekozen type nodig zijn."),
+          title: text("Project documents", "Projectdocumenten"),
+          copy: text("Open Project Documents for drawings, specifications, contracts and records such as an RFI (request for information) or WIR (request to inspect work). Check the revision before you use a document.", "Bij Projectdocumenten vind je tekeningen, bestekken, contracten en registraties zoals een RFI (informatievraag) of WIR (keuringsaanvraag). Controleer de revisie voordat je een document gebruikt."),
         },
         {
-          title: text("Drawings and revisions", "Tekeningen en revisies"),
-          copy: text("Upload a supported PDF, image or DWG source to the approved drawings area. Keep revision and document references in the controlled record so the field team uses the correct basis.", "Upload een ondersteunde PDF, afbeelding of DWG-bron naar de goedgekeurde tekeningen. Bewaar revisie- en documentreferenties in de beheerde registratie zodat het veldteam de juiste basis gebruikt."),
+          title: text("Drawings", "Tekeningen"),
+          copy: text("Upload drawings as PDF or image under Project Documents. For a DWG file, also upload a PDF of it so you can place pins.", "Upload tekeningen als PDF of afbeelding bij Projectdocumenten. Upload bij een DWG-bestand ook een PDF ervan, zodat je pins kunt plaatsen."),
         },
         {
-          title: text("Pins and markups", "Pinnen en markeringen"),
-          copy: text("Open a drawing and tap the exact location. A pin can link an RFI, document, observation or inspection; clouds, arrows, pen strokes and text preserve the visual explanation.", "Open een tekening en tik op de exacte locatie. Een pin kan een RFI, document, observatie of inspectie koppelen; wolken, pijlen, penstrepen en tekst bewaren de visuele uitleg."),
+          title: text("Pins and markings", "Pins en markeringen"),
+          copy: text("In Workspace, open Drawings & pins and tap the exact spot to link a record. You can also add a revision cloud, arrow or text; the original drawing stays unchanged.", "Open in de Werkruimte Tekeningen & pins en tik op de exacte plek om een registratie te koppelen. Je kunt ook een revisiewolk, pijl of tekst zetten; de originele tekening blijft ongewijzigd."),
         },
         {
           title: text("BOQ and progress", "BOQ en voortgang"),
-          copy: text("Administrators can import prepared CSV BOQ lines with quantities, value and progress. Review the parsed lines before confirming the import.", "Beheerders kunnen voorbereide CSV-BOQ-regels met hoeveelheden, waarde en voortgang importeren. Controleer de ingelezen regels voordat je de import bevestigt."),
+          copy: text("The BOQ (bill of quantities) is under Materials delivery, with the form closed. There you import a CSV file and check the lines before confirming.", "De BOQ (meetstaat) staat onder Materiaallevering, als het formulier dicht is. Daar importeer je een CSV-bestand en controleer je de regels voordat je bevestigt."),
         },
       ],
     },
     {
       icon: FileCheck2,
       title: text("Reports, review and signing", "Rapporten, beoordeling en ondertekening"),
-      summary: text("Turn confirmed field data into controlled client output.", "Bevestigde veldgegevens omzetten in beheerste klantoutput."),
+      summary: text("Make a report, have it approved and sign it.", "Een rapport maken, laten goedkeuren en ondertekenen."),
       items: [
         {
           title: text("Report periods", "Rapportperioden"),
-          copy: text("Choose daily, weekly, monthly or a custom date range. The PDF uses one permission-filtered server snapshot, so workforce, work, quality, HSE, actions, logistics, documents and photos match each other.", "Kies dagelijks, wekelijks, maandelijks of een vrije datumbereik. De PDF gebruikt één rechten-gefilterde servermomentopname, zodat bezetting, werk, kwaliteit, HSE, acties, logistiek, documenten en foto’s bij elkaar passen."),
+          copy: text("Open Reports and choose Daily report, Weekly report or Monthly report. With Create report you pick your own dates.", "Open Rapporten en kies Dagrapport, Weekrapport of Maandrapport. Met Rapport maken kies je zelf de datums."),
         },
         {
-          title: text("Report presets", "Rapportkeuzes"),
-          copy: text("Use Complete project, Management, Execution, Quality & HSE or Contract & decisions to include only the relevant sections without rebuilding the report manually.", "Gebruik Compleet project, Management, Uitvoering, Kwaliteit & HSE of Contract & besluiten om alleen de relevante onderdelen op te nemen zonder het rapport handmatig op te bouwen."),
+          title: text("Choose the content", "Inhoud kiezen"),
+          copy: text("Pick a report type and tick the forms you want in it.", "Kies een soort rapport en vink de formulieren aan die erin moeten."),
         },
         {
-          title: text("Review and declaration", "Beoordeling en verklaring"),
-          copy: text("Review the generated content, use the formal decision flow where available and record the signing declaration with identity, project role and report version. Recorded declarations remain append-only.", "Controleer de gegenereerde inhoud, gebruik waar beschikbaar de formele besluitflow en leg de ondertekenverklaring vast met identiteit, projectrol en rapportversie. Vastgelegde verklaringen blijven onveranderbaar toegevoegd."),
+          title: text("Review and sign", "Beoordelen en ondertekenen"),
+          copy: text("A day report is submitted for review and then approved under Review & sign. After that the signing declaration is recorded; an approved day can only be changed through a new revision.", "Een dagrapport wordt ingediend ter beoordeling en daarna goedgekeurd bij Beoordeel en onderteken. Daarna wordt de ondertekenverklaring vastgelegd; een goedgekeurde dag wijzig je alleen via een nieuwe revisie."),
         },
         {
-          title: text("Download and sharing", "Download en delen"),
-          copy: text("Download the generated client PDF or controlled export. External evidence requests use a restricted share link; outside users do not receive an internal account or access to the rest of the project.", "Download de gegenereerde klant-PDF of beheerde export. Externe bewijsverzoeken gebruiken een beperkte deellink; externe gebruikers krijgen geen intern account of toegang tot de rest van het project."),
+          title: text("Download and sharing", "Downloaden en delen"),
+          copy: text("Download the report and send it the way you normally do. A link without an account is for one issue or task, not for the whole project.", "Download het rapport en verstuur het zoals je gewend bent. Een link zonder account geldt voor één issue of taak, niet voor het hele project."),
         },
       ],
     },
     {
       icon: Settings,
-      title: text("Settings, management and project setup", "Instellingen, management en projectinrichting"),
+      title: text("Settings, management and project setup", "Instellingen, beheer en projectinrichting"),
       summary: canManage
-        ? text("The controls available to your management role.", "De bediening die beschikbaar is voor jouw managementrol.")
-        : text("Why some controls are visible only to administrators.", "Waarom sommige bediening alleen voor beheerders zichtbaar is."),
+        ? text("What you can set up with your management role.", "Wat je met jouw beheerrol kunt instellen.")
+        : text("Some settings are only for administrators.", "Sommige instellingen zijn alleen voor beheerders."),
       items: [
         {
           title: text("Open Management", "Open Beheer"),
-          copy: text("Use the gear in the top-right. Management is kept out of the mobile bottom bar so the five daily field actions remain directly reachable without a crowded menu.", "Gebruik het tandwiel rechtsboven. Management staat buiten de mobiele onderbalk zodat de vijf dagelijkse veldacties direct bereikbaar blijven zonder een druk menu."),
+          copy: text("Choose Management in the menu. On a phone, tap More first.", "Kies Beheer in het menu. Op een telefoon tik je eerst op Meer."),
         },
         {
-          title: text("Roles and access", "Rollen en toegang"),
-          copy: text("Administrators invite employees or external project users, assign organization or project roles and suspend access. Every user sees only projects and records permitted by their role; never share one personal account.", "Beheerders nodigen medewerkers of externe projectgebruikers uit, wijzen organisatie- of projectrollen toe en schorten toegang op. Iedere gebruiker ziet alleen projecten en registraties die de rol toestaat; deel nooit één persoonlijk account."),
+          title: text("Users and access", "Gebruikers en toegang"),
+          copy: text("Only administrators create accounts and give roles. Your role decides what you can see and do, so never share your account.", "Alleen beheerders maken accounts aan en geven rollen. Je rol bepaalt wat je ziet en mag doen, dus deel je account nooit."),
         },
         {
           title: text("Project rules", "Projectregels"),
-          copy: text("Management sets the report prefix, upload limit, reminder lead time, retention decision and push-notification rule. These settings apply centrally to the whole project.", "Management stelt rapportprefix, uploadlimiet, herinneringstijd, bewaartermijnbesluit en pushmeldingsregel in. Deze instellingen gelden centraal voor het hele project."),
+          copy: text("Under Team & rules you set things like working hours, deadlines and reminders for the whole project.", "Bij Team & regels stel je onder meer werktijden, deadlines en herinneringen in voor het hele project."),
         },
         {
           title: text("Project setup", "Projectinrichting"),
-          copy: text("Maintain buildings and locations, contractors, consultants and other responsible parties here. Correct setup makes every field choice short and prevents free-text name variations.", "Beheer hier gebouwen en locaties, aannemers, adviseurs en andere verantwoordelijke partijen. Juiste inrichting maakt elke veldkeuze kort en voorkomt afwijkende vrije namen."),
+          copy: text("Add rooms, floors, zones and the parties on the project here. You can then pick them from a list in forms.", "Voeg hier ruimtes, verdiepingen, zones en de partijen van het project toe. Daarna kies je ze in formulieren uit een lijst."),
         },
         {
           title: text("Quality standards", "Kwaliteitsstandaarden"),
-          copy: text("Install approved library checklists or publish a project-specific template with module, code, name and one checkpoint per line. Only published templates appear to inspectors.", "Installeer goedgekeurde bibliotheekchecklisten of publiceer een projectspecifiek sjabloon met module, code, naam en één controlepunt per regel. Alleen gepubliceerde sjablonen verschijnen bij inspecteurs."),
+          copy: text("Install a ready-made checklist, upload your own or type one with one point per line.", "Installeer een kant-en-klare checklist, upload een eigen lijst of typ er een met één punt per regel."),
         },
         {
           title: text("Account security", "Accountbeveiliging"),
-          copy: text("Use a personal sign-in, activate MFA from Team & rules and sign out from the user card on shared devices. Private project files are served only through authenticated same-origin routes.", "Gebruik een persoonlijke aanmelding, activeer MFA via Team & regels en meld je op gedeelde apparaten af via de gebruikerskaart. Privéprojectbestanden worden alleen via geauthenticeerde routes binnen dezelfde app geleverd."),
+          copy: text("Under Team & rules you can turn on two-step verification with an authenticator app. Sign out when you use a shared phone or computer.", "Bij Team & regels kun je tweestapsverificatie met een authenticator-app aanzetten. Meld je af als je een gedeelde telefoon of computer gebruikt."),
         },
       ],
     },
     {
       icon: DatabaseBackup,
       title: text("Backups, status signals and recovery", "Back-ups, statussignalen en herstel"),
-      summary: text("What runs automatically and what to do when a warning appears.", "Wat automatisch draait en wat je bij een waarschuwing moet doen."),
+      summary: text("What the signals mean and what to do.", "Wat de signalen betekenen en wat je doet."),
       items: [
         {
-          title: text("Storage status", "Opslagstatus"),
-          copy: text("The top status shows saved, saving or a connection problem. Saved means central confirmation; offline photo evidence may still be safely waiting in the local queue and is shown in Photos.", "De status bovenaan toont opgeslagen, bezig met opslaan of een verbindingsprobleem. Opgeslagen betekent centrale bevestiging; offline fotobewijs kan daarnaast veilig in de lokale wachtrij staan en wordt getoond bij Foto’s."),
+          title: text("Saved or waiting", "Opgeslagen of wachtend"),
+          copy: text("The status at the top shows whether your work is saved centrally or still waiting on this device. Tap it for offline options.", "De status bovenaan laat zien of je werk centraal is opgeslagen of nog op dit apparaat wacht. Tik erop voor de offline opties."),
         },
         {
           title: text("Automatic backup", "Automatische back-up"),
-          copy: text("The daily job creates a private backup, reads it back and verifies its SHA-256 checksum. Retention keeps 7 daily, 4 weekly and 3 monthly copies; Management shows the last verified run.", "De dagelijkse taak maakt een privéback-up, leest deze terug en verifieert de SHA-256-checksum. Bewaring houdt 7 dagelijkse, 4 wekelijkse en 3 maandelijkse kopieën; Management toont de laatste geverifieerde uitvoering."),
+          copy: text("A backup is made every day. It holds the records and a list of the files, not the photos and documents themselves.", "Elke dag wordt een back-up gemaakt. Daarin staan de registraties en een lijst van de bestanden, niet de foto’s en documenten zelf."),
         },
         {
-          title: text("Manual backup and restore test", "Handmatige back-up en hersteltest"),
-          copy: text("An administrator can download a verified project backup and run a restore dry run. The dry run validates integrity without overwriting live project data.", "Een beheerder kan een geverifieerde projectback-up downloaden en een herstel-dry-run uitvoeren. De dry-run valideert de integriteit zonder live projectgegevens te overschrijven."),
+          title: text("Download and test a backup", "Back-up downloaden en testen"),
+          copy: text("Under Backup & continuity an administrator can download a backup and test it. The test overwrites nothing.", "Bij Back-up & continuïteit kan een beheerder een back-up downloaden en testen. De test overschrijft niets."),
         },
         {
-          title: text("When there is no signal", "Wanneer er geen bereik is"),
-          copy: text("Continue taking field photos and keep the app installed or open on the same device. Do not clear browser data or remove a waiting upload. Other form submissions remain open and tell you to retry when online.", "Blijf veldfoto’s maken en houd de app op hetzelfde apparaat geïnstalleerd of geopend. Wis geen browsergegevens en verwijder geen wachtende upload. Andere formulierinzendingen blijven open en melden dat je online opnieuw moet proberen."),
+          title: text("When there is no signal", "Als er geen bereik is"),
+          copy: text("You can still take photos and add new issues, NCRs, HSE records and actions. Inspections and changes to existing records need signal.", "Je kunt nog foto’s maken en nieuwe issues, NCR’s, HSE-registraties en acties toevoegen. Voor inspecties en wijzigingen in bestaande registraties heb je bereik nodig."),
         },
         {
-          title: text("When something is red", "Wanneer iets rood is"),
-          copy: text("Read the message first. For an upload, open Photos and tap Send now. For a deadline, open Actions. For blocked push, allow notifications in browser settings. If a retry still fails, keep the local evidence and report the exact message to the administrator.", "Lees eerst de melding. Open voor een upload Foto’s en tik op Nu verzenden. Open voor een deadline Acties. Sta bij geblokkeerde push meldingen toe in de browserinstellingen. Mislukt een nieuwe poging nog steeds, bewaar dan het lokale bewijs en meld de exacte tekst aan de beheerder."),
+          title: text("When something is red", "Als iets rood is"),
+          copy: text("Read the message first. For a photo that was not sent, tap Send now; if it keeps failing, leave it on your phone and tell your administrator the exact message.", "Lees eerst de melding. Is een foto niet verstuurd, tik dan op Nu verzenden; blijft het mislukken, laat hem op je telefoon staan en geef de beheerder de exacte melding."),
         },
         {
-          title: text("Session or secure-link message", "Sessie- of beveiligde-linkmelding"),
-          copy: text(
-            "For normal work, the app refreshes an expiring secure session automatically before uploads, backups, push and management actions. If renewal is no longer possible, sign in once again; locally secured photos remain in the queue. An external recipient who sees Link unavailable must ask the CODECO supervisor to create a new link from the workpoint—never send an internal password or account.",
-            "Voor normaal werk vernieuwt de app een aflopende beveiligde sessie automatisch vóór uploads, back-ups, push en beheeracties. Is vernieuwing niet meer mogelijk, meld je één keer opnieuw aan; lokaal veiliggestelde foto’s blijven in de wachtrij. Ziet een externe ontvanger Link niet beschikbaar, maak dan vanuit het werkpunt een nieuwe link—stuur nooit een intern wachtwoord of account.",
-          ),
+          title: text("Signing in again", "Opnieuw aanmelden"),
+          copy: text("If the app asks you to sign in again, do that. Work that is waiting stays on this device.", "Vraagt de app om opnieuw aan te melden, doe dat dan. Werk dat nog wacht blijft op dit apparaat staan."),
         },
       ],
     },
@@ -556,8 +550,8 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
             </>)}
 
             <footer>
-              <span className="field-guide-automation"><ShieldCheck size={17} /> {text("Automatic: weather, local photo safety, synchronization and daily backup.", "Automatisch: weer, lokale fotobeveiliging, synchronisatie en dagelijkse back-up.")}</span>
-              <span className="field-guide-no-typing">{text("Typing is optional except for real numbers and unique document details.", "Typen is optioneel, behalve voor echte getallen en unieke documentgegevens.")}</span>
+              <span className="field-guide-automation"><ShieldCheck size={17} /> {text("Automatic: the weather, sending photos that wait, and the daily backup.", "Automatisch: het weer, het versturen van wachtende foto’s en de dagelijkse back-up.")}</span>
+              <span className="field-guide-no-typing">{text("Fields marked * must be filled in.", "Velden met een * zijn verplicht.")}</span>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}><CheckCircle2 size={16} /> {text("I understand", "Ik begrijp het")}</button>
             </footer>
           </section>
