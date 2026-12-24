@@ -78,3 +78,19 @@ test("a new issue starts empty after submitting one and after leaving an edit", 
   await expect.soft(description, "after leaving the edit").toHaveValue("");
   expect.soft(await drafts(page), "after leaving the edit").toEqual([]);
 });
+
+test("Save draft in Workforce says that the draft was saved", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "Drafts are the same at every size.");
+  await page.addInitScript(() => { localStorage.setItem("codeco-field-guide-seen-v3", "yes"); localStorage.setItem("codeco-language-choice", "en"); });
+  await page.goto("/supervisie");
+  await page.locator(".access-form input[type='email']").fill(email!);
+  await page.locator(".access-form input[type='password']").fill(password!);
+  await page.locator(".access-form button[type='submit']").click();
+  await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
+  await openModule(page, "Workspace");
+  await page.locator("[data-workspace-destination='workforce']").click();
+  const bar = page.locator(".workforce-form .record-form-actions");
+  await expect(bar).not.toContainText("Draft saved");
+  await bar.getByRole("button", { name: "Save draft" }).click();
+  await expect(bar).toContainText(/Draft saved on this device \d\d:\d\d/);
+});
