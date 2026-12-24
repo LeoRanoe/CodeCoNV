@@ -39,12 +39,12 @@ const test = base.extend<object, { session: (role: Role) => Promise<{ page: Page
       const context = await browser.newContext({ baseURL: env.CODECO_E2E_BASE_URL ?? "http://127.0.0.1:3000", viewport: { width: 1366, height: 768 }, locale: "en-US", timezoneId: "America/Paramaribo", acceptDownloads: true });
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
-      await page.addInitScript(() => {
+      await page.addInitScript(() => { if (location.protocol === "about:") return;
         for (const [key, value] of [["codeco-field-guide-seen-v3", "yes"], ["codeco-portal-guide-seen-v1-contractor", "yes"], ["codeco-portal-guide-seen-v1-client", "yes"], ["codeco-language-choice", "en"]]) localStorage.setItem(key, value);
         const audit = window as unknown as { __changes: number };
         audit.__changes = 0;
         new MutationObserver((records) => { audit.__changes += records.filter((record) => !(record.target as Element).closest?.("nextjs-portal")).length; })
-          .observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "open", "value", "aria-expanded", "aria-selected", "aria-pressed", "hidden", "disabled", "style"] });
+          .observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "open", "value", "aria-expanded", "aria-selected", "aria-pressed", "aria-sort", "hidden", "disabled", "style"] });
       });
       await page.goto("/supervisie");
       const [email, password] = accounts[role];
@@ -73,8 +73,12 @@ const controls = (page: Page, scope: string) => page.evaluate((selector) => {
   const roots = dialogs.length ? [dialogs[dialogs.length - 1]] : Array.from(document.querySelectorAll<HTMLElement>(selector));
   const seen = new Map<string, number>();
   document.querySelectorAll("[data-audit]").forEach((element) => element.removeAttribute("data-audit"));
-  const list = roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("button, a[href], summary, [role=tab], [role=button], [role=menuitem]"))).filter((element) => visible(element) && !(element as HTMLButtonElement).disabled && element.getAttribute("aria-disabled") !== "true");
-  return { dialog: dialogs.length, keys: list.map((element) => {
+  // Kept in the page for a screen reader, but nobody can see it or press it with a mouse.
+  const folded = (element: HTMLElement) => { for (let at: HTMLElement | null = element; at; at = at.parentElement) if (getComputedStyle(at).clip === "rect(0px, 0px, 0px, 0px)") return true; return false; };
+  const all = roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("button, a[href], summary, [role=tab], [role=button], [role=menuitem]"))).filter((element) => visible(element) && !(element as HTMLButtonElement).disabled && element.getAttribute("aria-disabled") !== "true");
+  const list = all.filter((element) => !folded(element));
+  const unseen = all.filter(folded).map((element) => (element.getAttribute("aria-label") || element.textContent || "").replace(/\s+/g, " ").trim());
+  return { dialog: dialogs.length, unseen, keys: list.map((element) => {
     const name = (element.getAttribute("aria-label") || element.innerText || element.title || element.className.toString()).replace(/\s+/g, " ").replace(/\d+/g, "#").trim().slice(0, 70);
     const count = (seen.get(name) ?? 0) + 1; seen.set(name, count);
     const key = `${name}${count > 1 ? ` (${count})` : ""}`;
@@ -118,7 +122,13 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
   const popup = (extra: Page) => { void extra.close().catch(() => undefined); };
   page.on("popup", popup);
   const collect = async (path: string) => {
-    for (const [kind, detail] of messages.splice(0)) findings.push({ kind, path, detail });
+    for (const [kind, detail] of messages.splice(0)) {
+      // Only on this computer: without the Word-to-PDF service the server answers 503 and the screen says so.
+      if (!env.REPORT_CONVERTER_URL && kind === "http 503" && detail === "POST /api/reports/v12") { left.push(`${path} (PDF needs REPORT_CONVERTER_URL)`); continue; }
+      // The PDF library first tries its built-in copy the quick way, which the security policy refuses, then makes the file.
+      if (kind === "console" && /data:application\/octet-stream;base64,AGFzbQ/.test(detail)) continue;
+      findings.push({ kind, path, detail });
+    }
     const wrong = await page.evaluate(() => (document.body.innerText.match(/.{0,40}(\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|This page could not|Something went wrong|Application error).{0,60}/) ?? [""])[0]).catch(() => "");
     if (wrong) findings.push({ kind: "wrong text", path, detail: wrong.replace(/\s+/g, " ") });
   };
@@ -152,11 +162,22 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
       queue.push([...path, key]);
     }
   };
+  // The approved laptop layout folds these two away; showing them waits for the owner (january-progress.md).
+  const waitsForOwner = /^(Photo library|Discard draft)$/;
+  const reportUnseen = (path: string, names: string[]) => {
+    for (const name of names) {
+      if (known.has(`unseen ${name}`)) continue;
+      known.add(`unseen ${name}`);
+      if (waitsForOwner.test(name)) left.push(`${name} (not visible, waits for the owner)`);
+      else findings.push({ kind: "not visible", path: `${path} › ${name}`, detail: "The keyboard reaches it, a mouse does not" });
+    }
+  };
   let state = await restore([]);
   // An empty screen is a finding or a slow computer, never a pass.
   for (let look = 0; look < 6 && !state.keys.length; look += 1) { await page.waitForTimeout(1_000); state = await controls(page, scope); }
   if (!state.keys.length) findings.push({ kind: "nothing to press", path: "(open)", detail: page.url() });
   await collect("(open)");
+  reportUnseen("(open)", state.unseen);
   add([], state.keys);
   while (queue.length && Date.now() - started < budget) {
     const path = queue.shift()!;
@@ -185,6 +206,7 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
       const changes = await footprint(page);
       if (page.url() === before.url && changes === before.changes && events.count === before.events && !target.current) findings.push({ kind: "does nothing", path: label, detail: "" });
       state = await controls(page, scope);
+      reportUnseen(label, state.unseen);
       const same = state.dialog === before.dialog && page.url() === before.url && state.keys.map((item) => item.key).join("|") === before.keys;
       if (!same) {
         // Another screen has its own walk; a dialog or a tab of this one is looked into.
@@ -193,7 +215,7 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
       }
     } catch (error) {
       findings.push({ kind: "cannot be pressed", path: label, detail: String(error).replace(/\u001b\[\d+m/g, "").split("\n").filter((line) => /intercepts|not visible|outside|Timeout/.test(line)).slice(0, 2).join(" ").trim().slice(0, 260) });
-      messages.length = 0; state = await controls(page, scope).catch(() => ({ dialog: 0, keys: [] }));
+      messages.length = 0; state = await controls(page, scope).catch(() => ({ dialog: 0, unseen: [], keys: [] }));
     }
   }
   page.off("dialog", question);

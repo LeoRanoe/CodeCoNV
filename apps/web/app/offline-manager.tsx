@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -170,6 +170,19 @@ export function OfflineManagerModal({
       abortRef.current?.abort();
     };
   }, [refresh]);
+
+  // The app also sends in the background; without this an open window keeps showing the list from before.
+  const { dataUpdatedAt } = useQuery({
+    queryKey: ["offline-records", projectId],
+    queryFn: () => listOfflineRecords(projectId),
+    networkMode: "always",
+    enabled: Boolean(projectId),
+  });
+  useEffect(() => {
+    if (!dataUpdatedAt) return;
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
+  }, [dataUpdatedAt, refresh]);
 
   const start = async () => {
     setError("");

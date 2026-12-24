@@ -1243,6 +1243,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .workspace-section-controls--form > .workspace-module-create:only-of-type { margin-left: auto; }
   main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; width: 1px; }
   main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading :is(.record-back-button, .record-heading-draft, .record-sync-chip:not(.offline)) { display: none; }
+  /* A button in the folded heading (Photo library, Discard draft) shows itself while the keyboard is on it. */
+  main:has(.workspace-section-controls--form) .record-form-shell:has(.form-auto-bar, .controlled-document-context) > .record-form-heading:focus-within { background: var(--paper); clip: auto; height: auto; margin: 0; overflow: visible; right: 0; top: 0; width: auto; z-index: 2; }
 }
 
 /* OPUS-D02. A segmented control is as wide as its words (mockup 02: Shift, Weather): the options shared the row in equal
@@ -1749,6 +1751,8 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .management-attention-list > .ui-list-row,
 .management-control-list button { border-bottom-color: var(--line); }
 .form-log-table .text-link { color: var(--ink-900); font-weight: var(--weight-semibold); margin-top: 0; }
+.form-log-table th[aria-sort="ascending"] button::after { content: " ↑"; }
+.form-log-table th[aria-sort="descending"] button::after { content: " ↓"; }
 
 /* Empty screens: a small drawing above the sentence. Decorative, so it lives here and not in the markup. */
 .empty-list-state.visual-empty,
