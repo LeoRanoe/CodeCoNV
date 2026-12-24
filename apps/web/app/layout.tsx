@@ -65,7 +65,7 @@ export default function RootLayout({
 }>) {
   return (
     // The workspace sets lang before hydration (see app/document-language.tsx).
-    <html lang="en" className="scroll-smooth" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body className={`${hind.variable} ${geistMono.variable}`}>
         {children}
         <DialogManager />
