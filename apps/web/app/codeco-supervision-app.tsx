@@ -937,7 +937,7 @@ export function CodecoSupervisionApp() {
     if (!projectRecords) return null;
     const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" });
     return dayEntries(withPendingRecords(projectRecords, pendingRecordsQuery.data ?? []), reportDate, selectedProject?.buildings ?? []).map((row) => {
-      const label = row.type === "day_log" ? text("Day log", "Daglog") : row.type === "workforce" ? text("Workforce", "Personeel") : typeText(row.type, text);
+      const label = row.type === "day_log" ? text("Day log", "Daglog") : row.type === "workforce" ? text("Workforce", "Workforce") : typeText(row.type, text);
       return {
         id: row.id,
         recordId: row.recordId,

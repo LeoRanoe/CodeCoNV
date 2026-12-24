@@ -747,8 +747,10 @@ test("keeps the project workspace mobile-first and task driven", async () => {
   assert.doesNotMatch(workspaceHome, /openRegister\("(wcr|rfi|rfa|inspection_request)"\)/);
   // Project Documents and Rapid Verify are main menus (Word 2); the Workspace no longer repeats them (OPUS-F06).
   assert.doesNotMatch(workspaceHome, /openTask\("documents", false\)|openTask\("assets", false\)/);
-  assert.match(styles, /\.workspace-task-hub/);
-  assert.match(styles, /\.overview-shortcut\.mobile-redundant\s*\{\s*display: none/);
+  // The launcher replaced the task hub and the overview shortcuts; their styles are gone with them.
+  assert.match(workspaceHome, /className="workspace-launcher-grid client-workspace-grid"/);
+  assert.match(styles, /\.workspace-launcher-grid \{/);
+  assert.doesNotMatch(styles, /\.workspace-task-hub|\.overview-shortcut\b/);
   assert.doesNotMatch(operations, /field-flow-launcher/);
 });
 
@@ -2347,8 +2349,8 @@ test("builds the HSE observation / issue screen the client sent, section by sect
   assert.match(operations, /event\.responsible_person \? text\(`for \$\{event\.responsible_person\}`/);
   assert.match(operations, /Already done:", "Al gedaan:/);
 
-  // The two columns, the tiles and the action bar have a shape of their own.
-  for (const rule of [/\.sectioned-record-columns \{/, /\.record-tile-grid \{/, /\.record-severity-choices \{/, /\.record-action-grid \{/, /\.record-form-actions \{/]) {
+  // The numbered sections, the tiles and the action bar have a shape of their own.
+  for (const rule of [/\.record-form-section \{/, /\.record-tile-grid \{/, /\.record-severity-choices \{/, /\.record-action-grid \{/, /\.record-form-actions \{/]) {
     assert.match(styles, rule);
   }
 });
@@ -2467,10 +2469,9 @@ test("keeps the record screens and the photo library usable on a phone and a tab
     readFile(new URL("../app/media-library-workspace.tsx", import.meta.url), "utf8"),
   ]);
 
-  // In one column the sections are as wide as the screen. Without this they keep the
-  // align-items: start of the two-column rule and every box is as wide as its own text.
-  const stacked = styles.match(/\.sectioned-record-columns \{ align-items: stretch; display: flex; flex-direction: column; \}/g);
-  assert.ok((stacked?.length ?? 0) >= 2, "both the narrow container and the narrow window stack into full-width sections");
+  // The sections stand under each other at every width, each as wide as the form.
+  assert.match(styles, /\.record-form-sections \{[^}]*display: grid;/);
+  assert.doesNotMatch(styles, /\.record-form-sections \{[^}]*grid-template-columns: repeat/);
   // Client mockups v6, 25-11-2026: short fields stand two to a row on a wide form (this replaces the
   // one-column rule of 20-11-2026) and fall back to one per row once the form container is under 760 px.
   assert.match(styles, /@container \(max-width: 760px\) \{ \.form-grid-2 \{ grid-template-columns: minmax\(0, 1fr\); \} \}/);
@@ -3417,8 +3418,8 @@ test("closes the gaps that an odd tile count and a long file name tear in the mo
   // A camera file name is one unbreakable word, so the caption needs to be allowed to
   // shrink before the shortening rule above it can do anything.
   assert.match(css, /\.overview-evidence-grid > button > span \{ min-width: 0; \}/);
-  assert.match(css, /\.daily-work-tabs button span \{ display: grid; gap: 1px; min-width: 0; \}/);
-  assert.match(css, /\.daily-work-tabs button > svg \{ flex-shrink: 0; margin-top: 1px; \}/);
+  // The daily work views are the shared segmented tabs now: a long name breaks instead of pushing the row wider.
+  assert.match(css, /\.section-nav--segmented > button \.section-nav__label \{ overflow-wrap: anywhere; \}/);
 
   // A grid needs more than min-width to let go: its implicit column is sized to the widest
   // line in it, which is how one long project name widened the whole switcher dialog.

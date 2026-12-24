@@ -77,3 +77,17 @@ test("the sign-off status and every history step are written in the chosen langu
     assert.notEqual(stepText(code, nl).toLowerCase(), code.replaceAll("_", " "), `step ${code} has no Dutch label`);
   }
 });
+
+test("the help calls every module by the name on its tile, in both languages", async () => {
+  const tiles = await readFile(new URL("../app/project-workspace-home.tsx", import.meta.url), "utf8");
+  const help = await readFile(new URL("../app/visual-walkthrough.tsx", import.meta.url), "utf8");
+  const forms = [...help.matchAll(/\{ tile: "([^"]+)", name: w\("([^"]+)", "([^"]+)"\)/g)];
+  assert.equal(forms.length, 15);
+  for (const [, tile, english, dutch] of forms) {
+    const label = tiles.match(new RegExp(`id: "${tile}",[\\s\\S]*?label: (?:text\\("([^"]+)", "([^"]+)"\\)|"([^"]+)")`));
+    assert.ok(label, `${tile} is a tile`);
+    const plain = (name) => name.replace(/ \([A-Z]+\)$/, "");
+    assert.deepEqual([english, dutch], [plain(label[1] ?? label[3]), plain(label[2] ?? label[3])], tile);
+  }
+  for (const word of ["Records & Photos", "Project Documents"]) assert.ok(!new RegExp(`w\\("[^"]*", "[^"]*${word}`).test(help), `${word} in a Dutch text`);
+});

@@ -313,7 +313,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
         { id: "photos", label: text("Photo library", "Fotobibliotheek") },
         { id: "attachments", label: text("Attachments", "Bijlagen") },
         { id: "formlogs", label: text("Form Logs", "Logboeken") },
-        { id: "history", label: text("Record history", "Recordhistorie") },
+        { id: "history", label: text("Record history", "Registratiehistorie") },
       ].map((item) => ({ ...item, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
       <div className="portal-section">{body}</div>
     </section>
