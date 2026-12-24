@@ -1051,6 +1051,6 @@
 
 .studio-client-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: 24px; }
 
-.studio-client-list span { padding: 18px 0; border-bottom: 1px solid var(--studio-line); color: var(--studio-soft); font-size: var(--text-xl); }
+.studio-client-list span { padding: 18px 12px 18px 0; border-bottom: 1px solid var(--studio-line); color: var(--studio-soft); font-size: var(--text-xl); }
 
 @media (max-width: 640px) { .studio-client-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
