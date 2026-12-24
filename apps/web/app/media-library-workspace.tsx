@@ -627,8 +627,8 @@ export function MediaLibraryWorkspace({
   };
 
   const softDeleteFiles = async (targets: FileRecord[]) => {
-    if (!targets.length || !await askConfirm({ title: text(`Take ${targets.length} file(s) out of the library?`, `${targets.length} bestand(en) uit de bibliotheek halen?`), action: text("Take out of the library", "Uit de bibliotheek halen"), danger: true })) return;
-    const okay = await run(() => Promise.all(targets.map((file) => updateProjectFile(client, file.id, { status: "deleted" }))), text("Assets withdrawn from the library.", "Middelen uit de bibliotheek ingetrokken."));
+    if (!targets.length || !await askConfirm({ title: text(`Remove ${targets.length} file(s) from the library?`, `${targets.length} bestand(en) uit de bibliotheek verwijderen?`), action: text("Remove", "Verwijderen"), danger: true })) return;
+    const okay = await run(() => Promise.all(targets.map((file) => updateProjectFile(client, file.id, { status: "deleted" }))), text("Removed from the library.", "Uit de bibliotheek verwijderd."));
     if (okay) setSelectedIds([]);
   };
 
@@ -967,7 +967,7 @@ export function MediaLibraryWorkspace({
           <label><span>{text("Link to record", "Koppel aan registratie")}</span><select value={recordTarget} onChange={(event) => setRecordTarget(event.target.value)}><option value="">{text("Choose a record", "Kies een registratie")}</option>{recordTargets.map((target) => <option value={target.value} key={target.value}>{target.label}</option>)}</select></label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!recordTarget || !organizationId} onClick={() => void linkSelected()}><Link2 size={15} /> {text("Link", "Koppelen")}</button>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => selectedFiles.forEach((file) => transfer(downloadProjectFile(client, file.id, file.original_name)))}><Download size={15} /> {text("Download", "Downloaden")}</button>
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Withdraw", "Intrekken")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
         </div> : null}
       </div> : null}
       {!assetsMode && selectedFiles.length ? (
@@ -986,7 +986,7 @@ export function MediaLibraryWorkspace({
             </>
           ) : null}
           <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={selectedFiles.length < 2} onClick={() => void stackSelectedPhotos()}><ImageIcon size={15} /> {text("Make one stack", "Maak één stapel")}</button>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Delete", "Verwijderen")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
           <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setSelectedIds([]); setRecordTarget(""); }}>{text("Cancel selection", "Selectie stoppen")}</button>
         </div>
       ) : null}
