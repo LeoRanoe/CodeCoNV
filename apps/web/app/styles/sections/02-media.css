@@ -1035,7 +1035,7 @@ textarea:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--ink-50);
   color: var(--ink-600);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: inherit;
   font-size: var(--text-xs);
 }
 

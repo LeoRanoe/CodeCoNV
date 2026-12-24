@@ -136,7 +136,7 @@
   background: transparent;
   border-radius: initial;
   color: var(--text);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: inherit;
 }
 
 .workspace-launcher-empty {

@@ -146,7 +146,7 @@ export function LocationBlock({
           ) : (
             <small>{drawings.length
               ? text("Choose the drawing first, then tap the spot. Building and level follow the drawing.", "Kies eerst de tekening en tik dan de plek aan. Gebouw en niveau volgen de tekening.")
-              : text("No issued drawing for this project yet: choose the building and level below. Drawings are added under Project Documents.", "Nog geen uitgegeven tekening voor dit project: kies hieronder gebouw en niveau. Tekeningen voeg je toe onder Projectdocumenten.")}</small>
+              : text("No issued drawing for this project yet: choose the building and level yourself. Drawings are added under Project Documents.", "Nog geen uitgegeven tekening voor dit project: kies zelf gebouw en niveau. Tekeningen voeg je toe onder Projectdocumenten.")}</small>
           )}
           {drawings.length ? (
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => setPicking(true)}><MapPin size={14} /> {value ? text("Change on drawing", "Wijzigen op tekening") : text("Open the drawing", "Tekening openen")}</button>

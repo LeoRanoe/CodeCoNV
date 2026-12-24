@@ -66,8 +66,8 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
     <section className="operation-panel spec-configuration" aria-label={text("Specification settings", "Specificatie-instellingen")}>
       <div className="operation-form">
         <div className="operation-form-heading"><div><h2>{text("Project lists", "Projectlijsten")}</h2></div></div>
-        <p className="form-helper">{text("The workbook marks these lists as project-configurable. A retired value is no longer offered; records that carry it keep it.", "Het werkboek noemt deze lijsten projectafhankelijk. Een ingetrokken waarde wordt niet meer aangeboden; registraties die hem dragen houden hem.")}</p>
-        {listKey === "disciplines" ? <p className="form-helper">{text("The 17 workbook disciplines stay: the Works Ongoing, Works Completed and Technical Instructions forms depend on them. Add the project's own disciplines here; Project Documents offers all of them. Records keep the discipline they were saved with.", "De 17 werkboekdisciplines blijven: de formulieren Werkzaamheden gaande, Werkzaamheden afgerond en Technische instructies hangen eraan. Voeg hier de eigen disciplines van het project toe; Projectdocumenten biedt ze allemaal aan. Registraties houden de discipline waarmee ze zijn opgeslagen.")}</p> : null}
+        <p className="form-helper">{text("Choose what this project offers in each list. A value you switch off is no longer offered; records that already use it keep it.", "Kies per lijst wat dit project aanbiedt. Een waarde die je uitzet, wordt niet meer aangeboden; registraties die hem al gebruiken, houden hem.")}</p>
+        {listKey === "disciplines" ? <p className="form-helper">{text("The 17 standard disciplines always stay: the Works Ongoing, Works Completed and Technical Instructions forms depend on them. Add the project's own disciplines here; Project Documents offers all of them. Records keep the discipline they were saved with.", "De 17 standaarddisciplines blijven altijd: de formulieren Werkzaamheden gaande, Werkzaamheden afgerond en Technische instructies hangen eraan. Voeg hier de eigen disciplines van het project toe; Projectdocumenten biedt ze allemaal aan. Registraties houden de discipline waarmee ze zijn opgeslagen.")}</p> : null}
         <label className="form-field">
           <span>{text("List", "Lijst")}</span>
           <select value={listKey} onChange={(event) => setListKey(event.target.value as SpecListKey)}>
@@ -84,7 +84,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
               <li key={value}>
                 <label className="spec-choice">
                   <input type="checkbox" checked={!retired} disabled={locked} onChange={(event) => setList({ retired: event.target.checked ? (list.retired ?? []).filter((item) => item !== value) : [...(list.retired ?? []), value] })} />
-                  <span>{specLabel(value, language)}{own ? ` · ${text("added by the project", "toegevoegd door het project")}` : ""}{locked ? ` · ${text("workbook standard", "standaard van het werkboek")}` : ""}</span>
+                  <span>{specLabel(value, language)}{own ? ` · ${text("added by the project", "toegevoegd door het project")}` : ""}{locked ? ` · ${text("standard, always on", "standaard, altijd aan")}` : ""}</span>
                 </label>
                 {listKey === "risk_likelihoods" || listKey === "risk_severities" ? (
                   <input aria-label={text(`Definition of ${value}`, `Definitie van ${value}`)} placeholder={text("Project definition (shown beside the option)", "Projectdefinitie (naast de keuze getoond)")} value={list.descriptions?.[value] ?? ""} maxLength={240} onChange={(event) => setList({ descriptions: { ...list.descriptions, [value]: event.target.value } })} />
@@ -139,7 +139,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
 
       <div className="operation-form">
         <div className="operation-form-heading"><div><h2>{text("Sign-off workflows", "Ondertekeningsworkflows")}</h2></div></div>
-        <p className="form-helper">{text("Per step: who acts, how many approvals are needed before the record moves on, and which people may approve. Empty means the workbook's default: one approval by any reviewer.", "Per stap: wie handelt, hoeveel goedkeuringen nodig zijn voordat de registratie verder gaat, en wie mag goedkeuren. Leeg betekent de standaard van het werkboek: één goedkeuring door een beoordelaar.")}</p>
+        <p className="form-helper">{text("Per step: who acts, how many approvals are needed before the record moves on, and which people may approve. Left empty: one approval by any reviewer.", "Per stap: wie handelt, hoeveel goedkeuringen nodig zijn voordat de registratie verder gaat, en wie mag goedkeuren. Leeg: één goedkeuring door een willekeurige beoordelaar.")}</p>
         <label className="form-field">
           <span>{text("Workflow profile", "Workflowprofiel")}</span>
           <select value={profileCode} onChange={(event) => setProfileCode(event.target.value)}>

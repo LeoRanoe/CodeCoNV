@@ -2067,3 +2067,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* The connection is a state, so it is a stamp like every other state. */
 .connectivity-pill.connectivity-pill { background: transparent; border: 1px solid currentcolor; border-radius: var(--radius-control); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0; padding: 3px var(--space-2); text-transform: none; }
 .record-sync-chip.record-sync-chip:not(.offline) { background: transparent; }
+
+/* The loading and error screens are centred: the logo and the language stand above their text. */
+.access-card.state-card .setup-top { align-items: center; }
+/* A record number is set in the same type as the text around it, with figures of one width. */
+:is(.ui-list-row__code, .ui-page-header__code, .workspace-code-chip, .project-code) { font-variant-numeric: tabular-nums; }

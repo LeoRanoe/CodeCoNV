@@ -508,7 +508,7 @@
 .visual-issue-form > div:first-child p {
   margin: 5px 0 0;
   color: var(--ink-700);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: inherit;
   font-size: var(--text-xs);
 }
 

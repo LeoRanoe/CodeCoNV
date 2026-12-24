@@ -206,7 +206,7 @@ test("Management keeps the project's disciplines: the workbook's 18 stay, the pr
   await expect(values.first()).toBeVisible();
   // The 18 workbook disciplines (v5 added Timber Structures & Carpentry) cannot be switched off: the Works forms depend on them.
   await expect(panel.locator(".spec-config-values input[type='checkbox'][disabled]")).toHaveCount(18);
-  await expect(panel.locator(".spec-config-values").getByText("workbook standard").first()).toBeVisible();
+  await expect(panel.locator(".spec-config-values").getByText("standard, always on").first()).toBeVisible();
   await panel.getByLabel("New value").fill(ownDiscipline);
   await panel.getByRole("button", { name: "Add", exact: true }).click();
   await expect(panel.getByText(ownDiscipline)).toBeVisible();
@@ -356,7 +356,7 @@ test("the new Management, Documents and Inspections screens fit every viewport a
   await checkScreen(page, `${testInfo.project.name} · Project information`);
   await openSection(page, /^Workflows & lists$/);
   await page.getByRole("region", { name: "Specification settings" }).locator("label.form-field", { hasText: "List" }).first().locator("select").selectOption({ label: "Project disciplines" });
-  await expect(page.getByText("workbook standard").first()).toBeVisible();
+  await expect(page.getByText("standard, always on").first()).toBeVisible();
   await checkScreen(page, `${testInfo.project.name} · Project disciplines`);
   await goTo(page, "Workspace");
   const back = page.locator(".workspace-back-button");
