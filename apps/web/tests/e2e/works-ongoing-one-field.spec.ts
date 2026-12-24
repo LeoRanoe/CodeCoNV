@@ -1,5 +1,6 @@
+import { expect, test } from "@playwright/test";
+import { email, ownProject, password, signIn } from "./audit-a-helpers";
 import { openModule } from "./section-nav";
-import { expect, type Page, test } from "@playwright/test";
 
 /**
  * Client feedback of 30-10-2026 13:31-13:32: "Works ongoing" is one input box plus ticking where
@@ -7,32 +8,14 @@ import { expect, type Page, test } from "@playwright/test";
  * must not ask for the rest of the day (weather, work completed, plan for tomorrow, QC, HSE,
  * workforce, delay, photos, signature), also not on the first entry of the day.
  */
-const email = process.env.CODECO_E2E_EMAIL;
-const password = process.env.CODECO_E2E_PASSWORD;
-const projectName = process.env.CODECO_E2E_PROJECT ?? "Paramaribo Field Readiness Demo";
-
 test.skip(!email || !password, "A fixture account is required (tests/e2e/seed-local-fixtures.mjs).");
-
-async function signIn(page: Page) {
-  await page.goto("/supervisie");
-  await page.evaluate(() => {
-    localStorage.setItem("codeco-field-guide-seen-v3", "yes"); localStorage.setItem("codeco-portal-guide-seen-v1-contractor", "yes"); localStorage.setItem("codeco-portal-guide-seen-v1-client", "yes");
-    localStorage.setItem("codeco-language-choice", "en");
-  });
-  await page.reload();
-  const form = page.locator(".access-form");
-  await form.waitFor({ state: "visible" });
-  await form.locator("input[type='email']").fill(email!);
-  await form.locator("input[type='password']").fill(password!);
-  await form.locator("button[type='submit']").click();
-  await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
-  await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
-}
 
 test("Works ongoing is one text box and the buildings it happens in", async ({ page }, testInfo) => {
   // The sidebar route is the desktop one; the form is the same on every width.
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "desktop route");
-  await signIn(page);
+  // A project of its own: an approved day may not be changed, and another spec approves today in the shared project.
+  const project = await ownProject(2);
+  await signIn(page, project.name);
   await openModule(page, "Workspace");
   await page.locator("[data-workspace-destination='works-ongoing']").click();
   // The tile opens the workbook activity record (20-11-2026); the day log is one tap away.
