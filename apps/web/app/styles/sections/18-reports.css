@@ -264,10 +264,21 @@ button.prompt-source:hover > svg { color: var(--green); }
 .report-settings-admin { display: grid; gap: var(--space-3); padding: var(--space-4); }
 .report-templates-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .report-own-text { display: grid; gap: var(--space-2); }
-.report-own-text-check { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: var(--space-3); }
+.report-own-text > .ui-button { justify-self: start; }
+.report-own-text-check { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: var(--space-5); font-size: var(--text-sm); }
+.report-own-text-check table { align-self: start; border-collapse: collapse; }
+.report-own-text-check :is(th, td) { padding: var(--space-1) var(--space-2) var(--space-1) 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.report-own-text-check th { font-weight: var(--weight-semibold); }
+.report-own-text-check td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-templates-v12 .form-grid-2 > label:not(.form-field) { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.report-templates-v12 summary { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.report-templates-actions select { flex: 0 1 16rem; width: auto; min-height: var(--control-h-md); border: 1px solid var(--ink-500); border-radius: var(--radius-control); padding-inline: var(--space-3) var(--space-8); }
+/* The file field is only visually hidden, so the keyboard reaches it; the button around it shows the focus. */
+label.ui-button:has(> input[type="file"]) { position: relative; }
+label.ui-button:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; }
 /* A phone is narrower than the five columns: the table scrolls inside its own box, the page does not move sideways. */
 .report-issues { max-width: 100%; min-width: 0; overflow-x: auto; }
-.report-issues table { width: 100%; border-collapse: collapse; }
+.report-issues table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .report-issues th,
 .report-issues td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .report-sentence-library { display: grid; gap: var(--space-2); }

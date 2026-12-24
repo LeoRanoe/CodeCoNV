@@ -318,6 +318,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
 
   const issueStatus: Record<string, string> = { issued: text("Issued", "Uitgegeven"), superseded: text("Superseded", "Vervangen"), withdrawn: text("Withdrawn", "Ingetrokken") };
+  const issueTone: Record<string, string> = { issued: "ui-status-badge ui-status-badge--green", superseded: "ui-status-badge portal-badge-neutral", withdrawn: "ui-status-badge ui-status-badge--red" };
   const ready = type.record ? Boolean(recordId) : Boolean(period.start && period.end && period.end >= period.start);
   const disabled = Boolean(busy) || !ready;
   return (
@@ -396,11 +397,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           <label className="form-field"><span>{text("Executive Summary (own text)", "Executive Summary (eigen tekst)")} · {ownSummary.length}/{text("10,000", "10.000")}</span>
             <textarea rows={6} maxLength={10_000} value={ownSummary} onChange={(event) => setOwnSummary(event.target.value)} onPaste={pasteInto(setOwnSummary, ownSummary)} placeholder={text("Empty = the text from the sentence library", "Leeg = de tekst uit de zinnenbibliotheek")} data-own-summary />
           </label>
-          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" hidden onChange={(event) => void upload(setOwnSummary)(event.target.files?.[0])} /></label>
+          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" className="sr-only" onChange={(event) => void upload(setOwnSummary)(event.target.files?.[0])} /></label>
           <label className="form-field"><span>{text("Narrative (own text)", "Toelichting (eigen tekst)")} · {ownNarrative.length}/{text("10,000", "10.000")}</span>
             <textarea rows={4} maxLength={10_000} value={ownNarrative} onChange={(event) => setOwnNarrative(event.target.value)} onPaste={pasteInto(setOwnNarrative, ownNarrative)} placeholder={text("Empty = not shown", "Leeg = niet getoond")} data-own-narrative />
           </label>
-          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" hidden onChange={(event) => void upload(setOwnNarrative)(event.target.files?.[0])} /></label>
+          <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" className="sr-only" onChange={(event) => void upload(setOwnNarrative)(event.target.files?.[0])} /></label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("summary", "summary")}>{text("Check figures and default text", "Cijfers en standaardtekst nalopen")}</button>
           {summary ? (
             <div className="report-own-text-check" data-report-check>
@@ -450,13 +451,13 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
             <thead><tr><th>{text("Report", "Rapport")}</th><th>{text("Version", "Versie")}</th><th>{text("Status", "Status")}</th><th>{text("Issued", "Uitgegeven")}</th><th>{text("Files", "Bestanden")}</th></tr></thead>
             <tbody>{issues.map((issue) => (
               <tr key={issue.id} data-issue-version={issue.version}>
-                <td>{issue.title}</td><td>v{issue.version}</td><td>{issueStatus[issue.status] ?? issue.status}{issue.portal_share_id ? ` · ${text("Client Portal", "Opdrachtgeversportaal")}` : ""}</td>
+                <td>{issue.title}</td><td>v{issue.version}</td><td><span className={issueTone[issue.status] ?? issueTone.superseded}>{issueStatus[issue.status] ?? issue.status}</span>{issue.portal_share_id ? ` · ${text("Client Portal", "Opdrachtgeversportaal")}` : ""}</td>
                 <td>{new Date(issue.issued_at).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })} · {issue.issued_by_name ?? ""}</td>
                 <td>
                   <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.pdf_file_id, `v${issue.version}.pdf`)} title={`SHA-256 ${issue.pdf_sha256}`}>PDF</button>
                   <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.docx_file_id, `v${issue.version}.docx`)} title={`SHA-256 ${issue.docx_sha256}`}>Word</button>
                   {issue.edited_word ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => downloadIssued(issue.edited_word!.file_id, issue.edited_word!.original_name)}>{text("Edited Word (not official)", "Aangepast Word (niet officieel)")}</button> : null}
-                  {canEdit && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md">{text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" hidden onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
+                  {canEdit && issue.status !== "withdrawn" ? <label className="ui-button ui-button--quiet ui-button--md">{text("Attach edited Word", "Aangepast Word bijvoegen")}<input type="file" accept=".docx" className="sr-only" onChange={(event) => void attachEdited(issue, event.target.files?.[0])} /></label> : null}
                   {canEdit && issue.status !== "withdrawn" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => void withdraw(issue)}>{text("Withdraw", "Intrekken")}</button> : null}
                 </td>
               </tr>

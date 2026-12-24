@@ -55,6 +55,10 @@ test("a page of the app opens at its top at once, without sliding", () => {
   assert.equal(matches(tsx, /scroll-smooth|scrollTo\([^)]*smooth/g), 0);
 });
 
+test("a button that opens a file can be reached with the keyboard", () => {
+  assert.deepEqual(tsx.match(/<label[^>]*ui-button[^>]*>(?:(?!<\/label>)[^\n])*type="file"[^>]*? hidden\b/g) ?? [], []);
+});
+
 test("the app CSS uses no gradient", () => {
   assert.equal(matches(css, /(?:linear|radial)-gradient\s*\(/g), 0);
   assert.equal(gradients, 0);
