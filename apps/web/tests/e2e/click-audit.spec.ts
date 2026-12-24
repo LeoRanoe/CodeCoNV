@@ -75,7 +75,7 @@ const controls = (page: Page, scope: string) => page.evaluate((selector) => {
   document.querySelectorAll("[data-audit]").forEach((element) => element.removeAttribute("data-audit"));
   // Kept in the page for a screen reader, but nobody can see it or press it with a mouse.
   const folded = (element: HTMLElement) => { for (let at: HTMLElement | null = element; at; at = at.parentElement) if (getComputedStyle(at).clip === "rect(0px, 0px, 0px, 0px)") return true; return false; };
-  const all = roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("button, a[href], summary, [role=tab], [role=button], [role=menuitem]"))).filter((element) => visible(element) && !(element as HTMLButtonElement).disabled && element.getAttribute("aria-disabled") !== "true");
+  const all = [...new Set(roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("button, a[href], summary, [role=tab], [role=button], [role=menuitem]"))))].filter((element) => visible(element) && !(element as HTMLButtonElement).disabled && element.getAttribute("aria-disabled") !== "true");
   const list = all.filter((element) => !folded(element));
   const unseen = all.filter(folded).map((element) => (element.getAttribute("aria-label") || element.textContent || "").replace(/\s+/g, " ").trim());
   return { dialog: dialogs.length, unseen, keys: list.map((element) => {
