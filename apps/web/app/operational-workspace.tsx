@@ -2030,7 +2030,7 @@ function ProjectOperations({
     setEditingFindingId(finding.id);
     setViewedRecord(null);
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
   const findingRecord = (finding: Finding): ViewedWorkspaceRecord => ({
     kind: "finding", id: finding.id, code: finding.finding_number, title: finding.title,
@@ -2073,7 +2073,7 @@ function ProjectOperations({
     setEditingHseId(event.id);
     setViewedRecord(null);
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
   const hseRecord = (event: HseEvent): ViewedWorkspaceRecord => ({
     kind: "hse", id: event.id, code: event.event_number, title: event.title,
@@ -2173,7 +2173,7 @@ function ProjectOperations({
     setEditingRegisterId(entry.id);
     setViewedRecord(null);
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
   const viewRegister = (entry: RegisterEntry) => setViewedRecord(registerRecord(entry));
   const withdrawRecord = async (record: ViewedWorkspaceRecord) => {
@@ -2886,7 +2886,7 @@ function ProjectOperations({
     setInspectionDrawing(recordPinLocation(data.drawingPins ?? [], data.files, "inspection", inspection.id));
     setInspectionStartSpec(Object.fromEntries(Object.entries((inspection.spec ?? {}) as SpecValues).filter(([key]) => reinspectionKeys.test(key))));
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
 
   const installRecommendedAnchorPackage = () => run(
@@ -3031,7 +3031,7 @@ function ProjectOperations({
     setFindingBuildingId(inspection.building_id);
     setFindingBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
     setFindingLocationNodeId(inspection.location_node_id ?? "");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
 
   const submitInspection = async () => {
@@ -4787,7 +4787,7 @@ function ProjectOperations({
             status: statusText(inspection.status, text),
             tone: inspection.status === "passed" ? "green" : inspection.status === "failed" ? "red" : "",
             onOpen: () => viewInspection(inspection),
-            onEdit: inspection.status !== "cancelled" ? () => { void resumeInspection(inspection); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined,
+            onEdit: inspection.status !== "cancelled" ? () => { void resumeInspection(inspection); window.scrollTo({ top: 0 }); } : undefined,
             editLabel: inspection.status === "in_progress" || inspection.status === "planned" ? text("Fill in checklist", "Checklist invullen") : undefined,
             actions: inspection.status !== "planned" ? <>
               {["failed", "ready_for_reinspection"].includes(inspection.status) && permissions.can("inspections.manage") ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => void prepareReinspection(inspection)}><RotateCcw size={14} /> {text("Start re-inspection", "Herkeuring starten")}</button> : null}
