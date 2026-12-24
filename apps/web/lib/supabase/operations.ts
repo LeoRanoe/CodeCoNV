@@ -5,6 +5,7 @@ import { anchorChecklistLibrary, legacyAnchorPrompts } from "@/lib/checklists/an
 import { normalizeExternalShareToken } from "@/lib/external-share/token.mjs";
 import { schemaFeatureMissing } from "@/lib/supabase/schema-compatibility.mjs";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { todayOnSite } from "@/lib/reports/day-overview";
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import type { SpecConfiguration } from "@/lib/forms/spec-forms";
 
@@ -2470,7 +2471,7 @@ export async function downloadManualBackup(client: SupabaseClient, organizationI
   const sha256 = await sha256Hex(bytes);
   const verified = await client.rpc("verify_manual_backup_export", { p_backup_run_id: manifest.backup_run_id, p_sha256: sha256, p_size_bytes: bytes.byteLength });
   fail(verified.error);
-  downloadBlob(new Blob([text], { type: "application/json" }), `codeco-${projectId ? "project" : "organisation"}-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  downloadBlob(new Blob([text], { type: "application/json" }), `codeco-${projectId ? "project" : "organisation"}-backup-${todayOnSite()}.json`);
   return {
     manifest,
     sha256,

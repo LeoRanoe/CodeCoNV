@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formTabOrder } from "../lib/forms/record-defaults.mjs";
-import { buildFormLog, filterFormLog, formLogColumns, formLogCsv, formLogFilters, formLogReport, formLogTotals, periodRange, recordsByForm } from "../lib/records/form-logs.mjs";
+import { registerColumns, registerPageWidth } from "../lib/reports/register-columns.mjs";
+import { buildFormLog, filterFormLog, formatLogCell, formLogColumns, formLogCsv, formLogFilters, formLogReport, formLogTotals, periodRange, recordsByForm } from "../lib/records/form-logs.mjs";
 
 const snapshot = {
   buildings: [{ id: "b1", name: "Building A" }, { id: "b2", name: "Building B" }],
@@ -117,4 +118,35 @@ test("V5-02: the Workforce log shows the day's WF Record ID, and the day report 
   assert.equal(rows[0].cells.id, "CDC01-WF-2026-0007");
   assert.equal(rows[0].cells.total, "8");
   assert.equal(buildFormLog(snapshot, "workforce").rows[0].cells.id, "DR-1");
+});
+
+test("a log uses the day on site, also in the evening when it is already tomorrow in world time", () => {
+  assert.deepEqual(periodRange("today", "2026-12-24T01:30:00Z"), { from: "2026-12-23", to: "2026-12-23" });
+  const log = buildFormLog({ findings: [{ id: "e", finding_type: "issue", finding_number: "ISS-9", title: "Evening", status: "in_progress", created_at: "2026-12-24T01:10:00Z" }] }, "issue", { now: "2026-12-24T01:30:00Z" });
+  assert.equal(log.rows[0].date, "2026-12-23");
+  assert.equal(log.rows[0].cells.open, "0");
+});
+
+test("a stored status is written in words on the screen, in the export and in the filters", () => {
+  assert.equal(formatLogCell("in_progress"), "In progress");
+  assert.equal(formatLogCell("in_progress", "nl-NL"), "In uitvoering");
+  assert.equal(formatLogCell("E2E-001-INS-2026-0005"), "E2E-001-INS-2026-0005");
+  const log = buildFormLog({ findings: [{ id: "e", finding_type: "issue", finding_number: "ISS-9", title: "Evening", status: "in_progress", created_at: "2026-12-24T01:10:00Z" }] }, "issue", { now: "2026-12-24T01:30:00Z" });
+  assert.ok(!JSON.stringify(formLogReport(log, log.rows).rows).includes("in_progress"));
+  assert.equal(filterFormLog(log, { extra: { status: "in progress" } }).length, 1);
+  assert.equal(filterFormLog(log, { extra: { status: "uitvoering" } }).length, 1);
+});
+
+test("the PDF of a register gives every column room for its longest word, on the page", () => {
+  const headers = ["Inspection ID", "Date/time", "Type", "Category", "Discipline", "Activity / material", "Location", "Checklist + version", "Pass / fail items", "Result", "Re-inspection date", "NCR ref.", "Responsible contractor", "Inspected by"];
+  const row = ["E2E-001-INS-2026-0005", "23 Dec 2026, 22:37", "Incoming Material Inspection", "General material receipt", "Preliminaries & Site Establishment", "E2E-001-ISS-2026-0008", "Hoofdgebouw", "General material receipt", null, "In progress", "", "", "", ""];
+  for (const [head, rows] of [[headers, [row]], [["Name"], [["A"]]], [["File"], [["x".repeat(400)]]]]) {
+    const { fontSize, widths } = registerColumns(head, rows);
+    assert.ok(widths.reduce((sum, width) => sum + width, 0) <= registerPageWidth + 0.01);
+    head.forEach((label, index) => {
+      const letters = Math.min(26, Math.max(...[label, String(rows[0][index] ?? "")].flatMap((value) => value.split(/\s+/).map((word) => word.length))));
+      assert.ok(widths[index] >= letters * fontSize * 0.55, `${label} is too narrow`);
+    });
+    assert.ok(fontSize >= 5, `letters of ${fontSize}`);
+  }
 });

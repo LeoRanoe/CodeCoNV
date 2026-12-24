@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type Page, test as base, expect } from "@playwright/test";
+import { type Dialog, type Page, test as base, expect } from "@playwright/test";
 
 /**
  * Presses every button of every screen, and every button of the dialogs and tabs behind them, for every role. It notes
@@ -112,6 +112,9 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
   };
   page.on("console", listen.console); page.on("pageerror", listen.pageerror); page.on("response", listen.response);
   page.on("request", listen.seen); page.on("popup", listen.seen); page.on("filechooser", listen.seen); page.on("download", listen.seen);
+  // A question from the browser itself ("Are you sure?") is an answer to the press. It is always declined.
+  const question = (dialog: Dialog) => { events.count += 1; void dialog.dismiss().catch(() => undefined); };
+  page.on("dialog", question);
   const popup = (extra: Page) => { void extra.close().catch(() => undefined); };
   page.on("popup", popup);
   const collect = async (path: string) => {
@@ -123,10 +126,13 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
   const started = Date.now();
   /** An open menu lies over the page, and its button would shut it on the way back in. */
   const shutMenus = async () => { if (await page.locator("main [aria-expanded='true'][aria-haspopup]").count()) { await page.keyboard.press("Escape"); await settle(page); } };
-  const restore = async (path: string[]) => {
+  const restore = async (path: string[], fresh = false): Promise<Awaited<ReturnType<typeof controls>>> => {
+    // A menu carries the name of the chosen section, so after one choice its old name is only back after a new load.
+    if (fresh) await page.goto("about:blank");
     await shutMenus(); await open(); await settle(page);
     let state = await controls(page, scope);
     for (const step of path) {
+      if (!fresh && !state.keys.some((item) => item.key === step)) return restore(path, true);
       await page.locator(`[data-audit=${JSON.stringify(step)}]`).first().click({ timeout: 2_500 });
       await settle(page);
       state = await controls(page, scope);
@@ -161,15 +167,16 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
       // Whatever is on the screen is used as it stands. Only a button that is no longer there costs a way back.
       if (!state.keys.some((item) => item.key === key) && state.dialog) { await page.keyboard.press("Escape"); await settle(page); state = await controls(page, scope); }
       if (!state.keys.some((item) => item.key === key)) state = await restore(parent);
+      if (!state.keys.some((item) => item.key === key)) state = await restore(parent, true);
       const target = state.keys.find((item) => item.key === key);
-      if (!target) { continue; }
+      if (!target) { left.push(`${label} (no longer there)`); continue; }
       messages.length = 0;
       const before = { url: page.url(), changes: await footprint(page), events: events.count, dialog: state.dialog, keys: state.keys.map((item) => item.key).join("|") };
       const element = page.locator(`[data-audit=${JSON.stringify(key)}]`).first();
       await element.click({ timeout: 2_000 }).catch(async (error) => {
-        if (parent.length) throw error;
         // Something that was opened a moment ago may lie on top: put the screen back and press once more.
-        state = await restore(parent);
+        state = await restore(parent, true);
+        if (!state.keys.some((item) => item.key === key)) throw error;
         await element.click({ timeout: 2_000 });
       });
       pressed.push(label);
@@ -189,6 +196,7 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
       messages.length = 0; state = await controls(page, scope).catch(() => ({ dialog: 0, keys: [] }));
     }
   }
+  page.off("dialog", question);
   for (const [event, handler] of [["console", listen.console], ["pageerror", listen.pageerror], ["response", listen.response], ["request", listen.seen], ["popup", listen.seen], ["filechooser", listen.seen], ["download", listen.seen], ["popup", popup]] as const) page.off(event as "request", handler as () => void);
   const directory = join(process.cwd(), "test-results", "click-audit");
   await mkdir(directory, { recursive: true });

@@ -127,6 +127,7 @@ import { userFacingError } from "@/lib/user-facing-error";
 import { anchorChecklistCodes } from "@/lib/checklists/anchor-library";
 import { recordAnchorId, useRecordFocus } from "@/lib/navigation/record-focus";
 import { buildRecordDirectory } from "@/lib/records/record-directory.mjs";
+import { todayOnSite } from "@/lib/reports/day-overview";
 import { signatureFromDetails } from "@/lib/signatures/handwritten-signature.mjs";
 import { isPendingRecordId, listOfflineRecords, removeOfflineRecord, saveRecordOnlineOrQueue, syncOfflineRecords } from "@/lib/offline/record-queue";
 import { pendingStatus, withPendingRecords } from "@/lib/offline/pending-records";
@@ -2429,7 +2430,7 @@ function ProjectOperations({
     return first ? String(first.spec.weather) : "";
   };
   const sheetRegisterValues: SpecValues = registerForm.type === "works_ongoing"
-    ? { ...registerSpec, weather: registerSpec.weather ?? (dayWeather(typeof registerSpec.report_date === "string" ? registerSpec.report_date : new Date().toISOString().slice(0, 10)) || undefined) }
+    ? { ...registerSpec, weather: registerSpec.weather ?? (dayWeather(typeof registerSpec.report_date === "string" ? registerSpec.report_date : todayOnSite()) || undefined) }
     : registerForm.type === "delivery"
     ? {
       ...registerSpec,

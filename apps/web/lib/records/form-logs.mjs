@@ -5,6 +5,8 @@
  * project snapshot; the screen is app/form-logs.tsx.
  */
 import { formTabOrder } from "../forms/record-defaults.mjs";
+import { labelFor, priorityLabels, recordStatusLabels, severityLabels } from "../status-labels.ts";
+import { projectRecordDay } from "./record-directory.mjs";
 
 const str = (value) => (value === null || value === undefined ? "" : String(value).trim());
 const spec = (record) => {
@@ -13,7 +15,11 @@ const spec = (record) => {
 };
 const first = (...values) => values.map(str).find(Boolean) ?? "";
 const list = (value) => (Array.isArray(value) ? value.map(str).filter(Boolean) : str(value) ? [str(value)] : []);
-const dayOf = (value) => str(value).slice(0, 10);
+/** The day on site. A form's own date-time box has no zone: it is site time already. */
+const dayOf = (value) => (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(str(value)) ? str(value).slice(0, 10) : projectRecordDay(value));
+const codeLabels = { ...severityLabels, ...priorityLabels, ...recordStatusLabels };
+/** A stored code such as in_progress in words; every other text stays as it is. */
+const inWords = (value, language) => (codeLabels[value] || /^[a-z]+(_[a-z]+)+$/.test(value) ? labelFor(codeLabels, value, language) : value);
 const quantity = (s) => (str(s.quantity) ? `${s.quantity}${str(s.quantity_unit) ? ` ${s.quantity_unit}` : ""}` : "");
 const number = (value) => {
   const parsed = Number(str(value).replace(",", "."));
@@ -220,7 +226,7 @@ const inspectionColumns = [
   column("discipline", "Discipline", "Discipline", (r, s) => s.discipline),
   column("activity", "Activity / material", "Activiteit / materiaal", (r, s) => first(s.related_record, s.work_activity)),
   column("location", "Location", "Locatie", (r, s, c) => c.location(r, s)),
-  column("checklist", "Checklist + version", "Checklist + versie", (r, s) => [r.checklist_name ?? r.title, s.checklist_version].map(str).filter(Boolean).join(" v")),
+  column("checklist", "Checklist + version", "Checklist + versie", (r, s) => [r.checklist_name ?? r.title, s.checklist_version].map(str).filter(Boolean).join(" · ")),
   column("items", "Pass / fail items", "Geslaagd / gefaald", (r) => (r.pass_count !== undefined ? `${r.pass_count} / ${r.fail_count ?? 0}` : "")),
   column("result", "Result", "Resultaat", (r, s) => first(s.inspection_result, r.result, r.status)),
   column("reinspection", "Re-inspection date", "Datum herkeuring", (r, s) => s.reinspection_date),
@@ -387,7 +393,7 @@ export function buildFormLog(snapshot, form, options = {}) {
       discipline: first(s.discipline, cells.discipline),
       contractor: first(cells.party, cells.contractor, cells.crew, cells.to, cells.supplier, context.party(record)),
       author: context.author(record),
-      text: Object.values(cells).join(" ").toLowerCase(),
+      text: Object.values(cells).flatMap((value) => [value, inWords(str(value), "en"), inWords(str(value), "nl")]).join(" ").toLowerCase(),
     };
   });
   rows.sort((a, b) => b.date.localeCompare(a.date) || str(b.cells.id).localeCompare(str(a.cells.id)));
@@ -432,7 +438,8 @@ export function filterFormLog(log, filters = {}) {
     if (needle && !row.text.includes(needle)) return false;
     for (const [filterKey, columnKey] of specific) {
       const wanted = str(extra[filterKey]);
-      if (wanted && !str(row.cells[columnKey]).toLowerCase().includes(wanted.toLowerCase())) return false;
+      const cell = str(row.cells[columnKey]);
+      if (wanted && ![cell, inWords(cell, "en"), inWords(cell, "nl")].some((value) => value.toLowerCase().includes(wanted.toLowerCase()))) return false;
     }
     return true;
   });
@@ -459,7 +466,7 @@ const sum = (rows, get, group) => {
 /** Totals / special view per log, as { label, value } pairs. Counts and sums of the filtered rows. */
 export function formLogTotals(form, rows, { nowIso } = {}) {
   const items = [{ key: "records", label: { en: "Records", nl: "Registraties" }, value: String(rows.length) }];
-  const add = (en, nl, pairs) => pairs.forEach(([name, value]) => items.push({ key: `${en}:${name}`, label: { en: `${en}: ${name}`, nl: `${nl}: ${name}` }, value: String(value) }));
+  const add = (en, nl, pairs) => pairs.forEach(([name, value]) => items.push({ key: `${en}:${name}`, label: { en: `${en}: ${inWords(name, "en")}`, nl: `${nl}: ${inWords(name, "nl").replace(/ days$/, " dagen")}` }, value: String(value) }));
   const open = rows.filter((row) => !isClosedStatus(row.status)).length;
   if (["issue", "ncr", "hse", "technical_instruction", "agreement", "hse_incident", "delay_report"].includes(form)) {
     items.push({ key: "open", label: { en: "Open", nl: "Open" }, value: String(open) }, { key: "closed", label: { en: "Closed", nl: "Gesloten" }, value: String(rows.length - open) });
@@ -519,9 +526,9 @@ export function formLogTotals(form, rows, { nowIso } = {}) {
 }
 
 /** The report shape RegisterExportButtons and the Excel / PDF exporters take. */
-/** A stored moment in a cell, written out in site time; a plain date and every other text stay as they are. */
+/** A stored moment in a cell, written out in site time, and a stored code in words; a plain date and every other text stay as they are. */
 export function formatLogCell(value, locale = "en-GB") {
-  return str(value).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?/g, (moment, zone) => {
+  return inWords(str(value), locale.startsWith("nl") ? "nl" : "en").replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?/g, (moment, zone) => {
     // A form's own date-time box has no zone: it is site time already.
     const date = new Date(zone ? moment.replace(/([+-]\d{2})$/, "$1:00") : `${moment}-03:00`);
     return Number.isNaN(date.getTime()) ? moment : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(date);

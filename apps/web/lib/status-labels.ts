@@ -64,6 +64,7 @@ export function labelMap(labels: Labels, language: StatusLanguage): Record<strin
 export const recordStatusLabels: Labels = {
   ...findingStatusLabels,
   ...actionStatusLabels,
+  submitted: { en: "Submitted", nl: "Ingediend" },
   planned: { en: "Planned", nl: "Gepland" },
   passed: { en: "Passed", nl: "Goedgekeurd" },
   failed: { en: "Failed", nl: "Afgekeurd" },

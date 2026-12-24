@@ -17,6 +17,7 @@ import {
   formLogTotals,
   periodRange,
 } from "@/lib/records/form-logs.mjs";
+import { projectRecordDay } from "@/lib/records/record-directory.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 
 type Row = { id: string; cells: Record<string, string>; status: string; record: Record<string, unknown> };
@@ -130,7 +131,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
     const report = formLogReport({ ...log, columns: visible } as never, rows as never[], { language: lang, filtersText, generatedAt: formatLogCell(new Date().toISOString(), locale) });
     return report as { title: string; metadata: string[]; headers: string[]; rows: string[][] };
   };
-  const filename = `${form}-log-${nowIso.slice(0, 10)}`;
+  const filename = `${form}-log-${projectRecordDay(nowIso)}`;
   const counts = useMemo(() => {
     const byForm: Record<string, number> = {};
     for (const key of formTabOrder) byForm[key] = (buildFormLog(snapshot, key, { now: nowIso }).rows as unknown[]).length;

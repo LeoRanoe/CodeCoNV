@@ -370,6 +370,7 @@ button.drawing-pin {
 }
 
 .drawing-unplaced-list > button:hover { background: var(--canvas); }
+.drawing-unplaced-list > button[aria-pressed="true"] { background: var(--signal-soft); outline: 2px solid var(--signal); outline-offset: -2px; }
 .drawing-unplaced-list > button strong { display: block; font-size: var(--text-xs); }
 .drawing-unplaced-list > button small { color: var(--muted); display: block; font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -689,6 +690,9 @@ button.drawing-pin {
     grid-column: 1 / -1;
     max-height: none;
   }
+
+  /* The panel no longer scrolls by itself here, so a long list does. */
+  .drawing-unplaced-list { max-height: 560px; overflow-y: auto; }
 
   .boq-preview > div {
     align-items: start;

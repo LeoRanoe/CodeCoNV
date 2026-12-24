@@ -18,6 +18,9 @@ The owner now allows a release to production after each finished block, under fi
 | Commit the existing work as one starting point | OPEN | After the two items above |
 | Finish the click-through | OPEN | 734 pressed, 327 not reached. Reports: 0 pressed. Contractor: no result. See the loop prompt for the list |
 | Confirm on screen that each report card selects its own forms (audit no. 32) | OPEN | The code does this; `zz-look.spec.ts` prints it |
+| PDF of a Form Log: record numbers ran over the date, a status stood as `in_progress`, the checklist read "vRev 1" | OPEN | Found by looking at the exported file, 23 December 22:41. Fixed: each column fits its longest word and stored codes are written in words, on the screen too. Unit tests 12 of 12 and a sample PDF looked at. To see on the new build |
+| Form Logs used world time: after 21:00 the file name and the "Today" filter were already on tomorrow | OPEN | Fixed with the day on site; also in the backup file name and the weather of a new record. Unit test added. To see on the new build |
+| Drawings: choosing a record under "Not on a drawing yet" changed nothing on the screen, and the list said 12 when there were more | OPEN | Fixed: the chosen record is marked, the text says which one the next tap places, and the list shows all. Check added to `media-and-sharing.spec.ts`; still to run on the new build |
 | Remove the temporary test `zz-look.spec.ts` and the worktree `D:/CodeCoNV-baseline` | OPEN | Both were made for this audit |
 | Offline test on a production build | DONE | `offline-records.spec.ts` and `offline-create-and-sync.spec.ts` pass on the production build, 23 December 20:00 |
 | `eslint` error (`leaveEditing`) | DONE | No errors in the changed files |
@@ -146,6 +149,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 - The HSE incident form has the heading "HSE observation / issue". "HSE incident registration" would be clearer, but it changes an approved form. The approved heading was put back.
 - Choosing a photo from the gallery in a named photo box needs an extra button on the form. On a phone the box opens the camera only.
 - Clearing a restored Photos draft in one tap needs an extra button on the form.
+- Some Form Logs, such as Inspections, show two filters called "Discipline" that look at the same value. May the second one be removed?
 
 ## Decided by the owner
 

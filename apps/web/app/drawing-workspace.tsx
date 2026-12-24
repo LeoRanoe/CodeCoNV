@@ -433,8 +433,9 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
 
   /** The records of this drawing's building that still have no spot on any drawing. */
   const unplacedRecords = pinnableRecords
-    .filter((record) => !record.placed && (!activeDrawing?.building_id || !record.buildingId || record.buildingId === activeDrawing.building_id))
-    .slice(0, 12);
+    .filter((record) => !record.placed && (!activeDrawing?.building_id || !record.buildingId || record.buildingId === activeDrawing.building_id));
+  /** The record chosen from that list; the next tap on the drawing places it. */
+  const placing = tool === "pin" && spotMode === "link" ? unplacedRecords.find((record) => record.value === spotRecord) : undefined;
 
   const savePinFor = async (
     nextPoint: PinPoint,
@@ -749,7 +750,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
               onMovePin={movePin}
               onCreateMarkup={saveMarkup}
             />
-            <div className="visual-stage-help">{tool === "pin" ? <MapPin size={15} /> : <MousePointer2 size={15} />}<span>{tool === "pin" ? text("Click the exact location, then choose the record to link.", "Klik op de exacte locatie en kies de registratie om te koppelen.") : text("Draw over the drawing. The original is not changed.", "Teken over de tekening. Het origineel blijft ongewijzigd.")}</span></div>
+            <div className="visual-stage-help">{tool === "pin" ? <MapPin size={15} /> : <MousePointer2 size={15} />}<span>{tool === "pin" ? placing ? text(`Tap the place of ${placing.code} on the drawing.`, `Tik op de tekening de plek van ${placing.code} aan.`) : text("Click the exact location, then choose the record to link.", "Klik op de exacte locatie en kies de registratie om te koppelen.") : text("Draw over the drawing. The original is not changed.", "Teken over de tekening. Het origineel blijft ongewijzigd.")}</span></div>
           </div>
 
           <div className="drawing-link-panel" ref={linkPanelRef}>
@@ -824,13 +825,13 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
               </div>
             ) : selectedPin ? <DrawingPinDetails pin={selectedPin} onOpen={() => onOpenLinkedRecord(selectedPin.linked_record_type, selectedPin.linked_record_id)} onDelete={() => void deletePin(selectedPin)} /> : (
               <div className="drawing-unplaced-panel">
-                <div className="visual-panel-empty"><MapPin size={24} /><strong>{text("Place or select a drawing pin", "Plaats of selecteer een tekeningspin")}</strong><span>{text("Choose the pin tool and tap the drawing.", "Kies de pin-tool en tik op de tekening.")}</span></div>
+                <div className="visual-panel-empty"><MapPin size={24} /><strong>{placing ? placing.code : text("Place or select a drawing pin", "Plaats of selecteer een tekeningspin")}</strong><span role="status">{placing ? text("Tap its place on the drawing.", "Tik de plek aan op de tekening.") : text("Choose the pin tool and tap the drawing.", "Kies de pin-tool en tik op de tekening.")}</span></div>
                 {/* Everything in this building that has no spot yet, so placing the backlog
                     is a tap on a name rather than a hunt through the modules. */}
                 {unplacedRecords.length ? <section className="drawing-unplaced-list" aria-label={text("Records without a spot", "Registraties zonder plek")}>
                   <header><FileQuestion size={15} /> <strong>{text("Not on a drawing yet", "Nog niet op een tekening")}</strong> <b>{unplacedRecords.length}</b></header>
                   {unplacedRecords.map((record) => (
-                    <button type="button" onClick={() => { setTool("pin"); setSpotMode("link"); setSpotRecord(record.value); }} key={record.value}>
+                    <button type="button" aria-pressed={placing === record} onClick={() => { setTool("pin"); setSpotMode("link"); setSpotRecord(record.value); }} key={record.value}>
                       <span className="drawing-unplaced-dot" data-record-type={record.type}><MapPin size={12} /></span>
                       <span><strong>{record.code}</strong><small>{record.title}</small></span>
                       <ArrowUpRight size={14} />
