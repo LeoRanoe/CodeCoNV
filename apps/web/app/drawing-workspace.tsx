@@ -608,7 +608,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
       {queueError ? <p className="operation-alert error" role="alert">{queueError}</p> : null}
       <div className="visual-toolbar">
         <div>
-          <h2>{text("Pins that open the exact project record", "Pins die het juiste projectrecord openen")}</h2>
+          <h2>{text("Pins that open the exact project record", "Pins die de juiste registratie openen")}</h2>
           <p>{text("Drawings workspace", "Tekeningenwerkruimte")}</p>
         </div>
       </div>
@@ -1303,7 +1303,7 @@ function DrawingPinDetails({ pin, onOpen, onDelete }: { pin: DrawingPin; onOpen:
         <div><dt>{text("Drawing page", "Tekeningspagina")}</dt><dd>{pin.page_number}</dd></div>
         <div><dt>{text("Exact position", "Exacte positie")}</dt><dd>X {Math.round(Number(pin.x_ratio) * 100)}% · Y {Math.round(Number(pin.y_ratio) * 100)}%</dd></div>
       </dl>
-      <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={onOpen}><ArrowUpRight size={15} /> {text("Open linked project record", "Open gekoppeld projectrecord")}</button>
+      <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={onOpen}><ArrowUpRight size={15} /> {text("Open linked project record", "Gekoppelde registratie openen")}</button>
       {confirmingRemoval ? (
         <div className="operation-alert" role="alertdialog" aria-label={text("Remove this pin?", "Deze pin verwijderen?")}>
           <Trash2 size={18} />

@@ -1097,7 +1097,7 @@ export function OperationalWorkspace({
   };
 
   if (query.isLoading) {
-    return <div className="operation-loading"><Loader2 className="spin" size={22} /> {text("Loading project records…", "Projectregisters laden…")}</div>;
+    return <div className="operation-loading"><Loader2 className="spin" size={22} /> {text("Loading project records…", "Registraties laden…")}</div>;
   }
   if (query.error || !query.data) {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
