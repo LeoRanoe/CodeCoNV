@@ -81,7 +81,8 @@ test("the period report PDF is Dutch, has a project head and a signature block",
 test("Reports opens with the forms saved under Client report sections, and Settings shows that choice again", async ({ page }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The choice is the same on every viewport.");
   await signIn(page);
-  const choice = (name: string) => page.locator(".click-answer-block", { hasText: "Client report sections" }).getByRole("button", { name, exact: true });
+  // A chosen form has a check mark in front of its name.
+  const choice = (name: string) => page.locator(".click-answer-block", { hasText: "Client report sections" }).getByRole("button", { name: new RegExp(`^(✓\\s*)?${name}$`) });
   const saveWith = async (delays: boolean) => {
     await openModule(page, "Management");
     await openSection(page, /^Team & rules$/);
@@ -100,8 +101,8 @@ test("Reports opens with the forms saved under Client report sections, and Setti
     await openSection(page, /^Create report$/);
     return page.locator(".period-report-card");
   };
-  await saveWith(false);
   try {
+    await saveWith(false);
     const card = await ticked();
     await expect(card.getByLabel("Delays", { exact: true })).not.toBeChecked();
     for (const form of ["Works ongoing", "Issues", "Materials delivery", "Inspections"]) await expect(card.getByLabel(form, { exact: true })).toBeChecked();
