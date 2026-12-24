@@ -247,7 +247,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
             );
           })}
         </div>
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => setFolder("*")}><ArrowLeft size={15} aria-hidden="true" /> {text("All records", "Alle registraties")} ({directory.length})</button>
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => setFolder("*")}>{text("All records", "Alle registraties")} ({directory.length}) <ArrowRight size={15} aria-hidden="true" /></button>
       </section>
     );  } else {
     body = (

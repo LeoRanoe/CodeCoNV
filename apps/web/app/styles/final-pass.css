@@ -1901,6 +1901,7 @@ input, textarea { caret-color: var(--signal-dark); }
   white-space: nowrap;
 }
 /* A stamp says something, a button does something: the stamp has a dot and no outline. */
+.ui-status-badge:has(svg) { gap: var(--space-1); }
 :is(.ui-status-badge, .task-status, .document-status, .report-state-pill, .workspace-form-state):not(:has(svg), :empty)::before {
   background: currentcolor;
   border-radius: var(--radius-pill);
@@ -2068,15 +2069,13 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* The bar at the foot of a form: room at its ends, and on a phone from edge to edge. */
 .record-form-actions.record-form-actions { padding-inline: var(--space-4); }
 @media (max-width: 640px) {
-  /* On a phone the cards of a form get the width of the page, like the lists. */
-  .operation-form.wide.sectioned-record-form:has(.form-auto-bar) { overflow: visible; padding-inline: 0; }
+  .operation-form.wide.sectioned-record-form:has(.form-auto-bar) { overflow: visible; }
   .ui-page-header > .document-register-search.document-register-search { flex: 0 0 auto; }
   .sectioned-record-form :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) {
     --to-edge: calc(var(--page-pad-x) + var(--space-6) + 1px);
     margin-inline: calc(-1 * var(--to-edge));
     padding-inline: var(--to-edge);
   }
-  .sectioned-record-form:has(.form-auto-bar) :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) { --to-edge: calc(var(--page-pad-x) + 1px); }
 }
 /* Title first, the project under it, and the search box at the far end: the same head on every page. */
 .workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module { border: 0; padding: 0; }
