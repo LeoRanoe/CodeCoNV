@@ -37,6 +37,9 @@ test("Records & Photos folders carry the Workspace names and open their records"
   await expect(page.locator("[data-workspace-destination]").first()).toBeVisible({ timeout: 30_000 });
   const tiles = (await page.locator("[data-workspace-destination] strong").allTextContents()).map((name) => name.trim());
   expect(tiles.length).toBeGreaterThanOrEqual(10);
+  const counted = (attribute: string) => page.locator(`[${attribute}]:has(.workspace-launcher-count)`).evaluateAll((items, name) =>
+    Object.fromEntries(items.map((item) => [item.getAttribute(name), item.querySelector(".workspace-launcher-count")!.textContent])), attribute);
+  const onTiles = await counted("data-workspace-destination");
 
   // The folders of Records & Photos.
   await page.goto(`/supervisie?project=${project}&nav=records`);
@@ -46,6 +49,9 @@ test("Records & Photos folders carry the Workspace names and open their records"
   const names = (await page.locator(".records-folders [data-records-folder] strong").allTextContents()).map((name) => name.trim());
   for (const tile of tiles) expect(names, `folder "${tile}"`).toContain(tile);
   expect(names[0]).toBe("Photos");
+  // The same name carries the same number on both screens.
+  const inFolders = await counted("data-records-folder");
+  for (const id of ["photos", "issues", "hse", "hse-incident", "ncr", "inspections"]) expect(inFolders[id], `count of ${id}`).toBe(onTiles[id]);
 
   // A folder lists its records, and the way back returns to the folders.
   await page.locator('[data-records-folder="issues"]').click();

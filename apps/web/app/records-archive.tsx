@@ -234,12 +234,12 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
       <section className="ui-panel records-folders">
         <div className="workspace-launcher-grid client-workspace-grid" role="list" aria-label={text("Folders", "Mappen")}>
           {workspaceFolders.map((item) => {
-            const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : undefined;
+            const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
             return (
               <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" data-records-folder={item.id} key={item.id}
                 onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); } else setSection("photos"); }}>
                 <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
-                {typeof count === "number" ? <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span> : null}
+                <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span>
                 <strong>{text(item.en, item.nl)}</strong>
                 <ArrowRight className="workspace-launcher-arrow" size={15} />
               </button>

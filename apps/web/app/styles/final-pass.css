@@ -1239,6 +1239,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 /* OPUS-D03. The Location card of mockups 02-15: a "Drawing" dropdown with the drawing under it, not a list of every
    drawing of the building. */
 .drawing-inline-select { margin: 0 0 var(--space-3); }
+/* A field inside another field: only its name is bold, not its answer and hint. */
+.form-field label.form-field { font-weight: var(--weight-normal); }
 .drawing-inline-select small { color: var(--ink-700); font-size: var(--text-xs); }
 .drawing-location-inline:not(:has(.drawing-canvas-surface)) { min-height: 0; }
 
