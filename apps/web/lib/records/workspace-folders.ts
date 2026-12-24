@@ -25,3 +25,6 @@ export const workspaceFolders: WorkspaceFolder[] = [
   { id: "hse-incident", icon: "hse_incident", en: "HSE incident", nl: "HSE-incident", kind: "hse:incident" },
   { id: "agreements-made", icon: "agreement", en: "Agreements Made", nl: "Gemaakte afspraken", kind: "register:agreement" },
 ];
+
+/** The name on a tile: a long Dutch word may break with a hyphen between its parts, for the narrow tiles of a phone. */
+export const tileName = (name: string) => name.replace(/Werkzaam(?=heden)|Vertragings(?=rapport)|Materiaal(?=levering)/g, "$&\u00AD");

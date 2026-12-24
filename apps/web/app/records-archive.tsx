@@ -8,7 +8,7 @@ import { FormLogs } from "@/app/form-logs";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
 import { ModuleIcon } from "@/app/forms/module-icon";
 import { SectionNav } from "@/app/section-nav";
-import { workspaceFolders } from "@/lib/records/workspace-folders";
+import { tileName, workspaceFolders } from "@/lib/records/workspace-folders";
 import { useLanguage } from "@/lib/i18n";
 import { buildRecordDirectory, filterRecordDirectory, recordKindTabs } from "@/lib/records/record-directory.mjs";
 import { signoffStatusText, statusText, stepText, typeText } from "@/lib/status-labels";
@@ -240,7 +240,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
                 onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); } else setSection("photos"); }}>
                 <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
                 <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span>
-                <strong>{text(item.en, item.nl)}</strong>
+                <strong>{tileName(text(item.en, item.nl))}</strong>
                 <ArrowRight className="workspace-launcher-arrow" size={15} />
               </button>
             );

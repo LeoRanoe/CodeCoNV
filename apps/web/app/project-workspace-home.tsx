@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
 import { filterRecordDirectory } from "@/lib/records/record-directory.mjs";
+import { tileName } from "@/lib/records/workspace-folders";
 import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
 import type { SpecFacets } from "@/lib/forms/spec-facets";
 import type { BuildingOption } from "@/app/building-picker";
@@ -346,7 +347,7 @@ export function ProjectWorkspaceHome({
             <button className="workspace-launcher-tile ui-list-row" type="button" onClick={tile.action} data-workspace-destination={tile.id} key={tile.id}>
               <span className="workspace-launcher-icon"><ModuleIcon name={tile.icon} /></span>
               {typeof tile.count === "number" ? <span className={`workspace-launcher-count${tile.count ? "" : " is-zero"}`} aria-hidden="true">{tile.count}</span> : null}
-              <strong>{tile.label}</strong>
+              <strong>{tileName(tile.label)}</strong>
               <ArrowRight className="workspace-launcher-arrow" size={15} />
             </button>
           );

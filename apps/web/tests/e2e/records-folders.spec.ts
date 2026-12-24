@@ -64,3 +64,32 @@ test("Records & Photos folders carry the Workspace names and open their records"
   await page.locator('[data-records-folder="photos"]').click();
   await expect(page.getByRole("heading", { name: "Project photos" })).toBeVisible();
 });
+
+test("On a phone no Dutch tile name breaks inside a word", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The test sets its own phone widths.");
+  test.setTimeout(120_000);
+  const project = await signIn(page);
+  await page.evaluate(() => localStorage.setItem("codeco-language-choice", "nl"));
+  for (const nav of ["project", "records"]) {
+    await page.goto(`/supervisie?project=${project}&nav=${nav}`);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      const names = page.locator(".workspace-launcher-tile > strong");
+      await expect(names.filter({ hasText: "Materiaallevering" })).toBeVisible({ timeout: 30_000 });
+      const broken = await names.evaluateAll((items) => items.flatMap((item) => {
+        const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        const found: string[] = [];
+        while (walker.nextNode()) {
+          for (const word of walker.currentNode.textContent!.matchAll(/[^\s/\u00AD-]+/g)) {
+            const range = document.createRange();
+            range.setStart(walker.currentNode, word.index);
+            range.setEnd(walker.currentNode, word.index + word[0].length);
+            if (new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.push(word[0]);
+          }
+        }
+        return found;
+      }));
+      expect(broken, `${nav} at ${width} px`).toEqual([]);
+    }
+  }
+});
