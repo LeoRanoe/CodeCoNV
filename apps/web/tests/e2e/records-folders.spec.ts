@@ -81,10 +81,14 @@ test("On a phone no Dutch tile name breaks inside a word", async ({ page }, test
         const found: string[] = [];
         while (walker.nextNode()) {
           for (const word of walker.currentNode.textContent!.matchAll(/[^\s/\u00AD-]+/g)) {
-            const range = document.createRange();
-            range.setStart(walker.currentNode, word.index);
-            range.setEnd(walker.currentNode, word.index + word[0].length);
-            if (new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.push(word[0]);
+            // Letter by letter, and the last box of each: the hyphen drawn at a soft hyphen counts as a box of the next letter.
+            const lines = new Set(Array.from(word[0], (_, letter) => {
+              const range = document.createRange();
+              range.setStart(walker.currentNode, word.index + letter);
+              range.setEnd(walker.currentNode, word.index + letter + 1);
+              return Math.round([...range.getClientRects()].at(-1)?.top ?? 0);
+            }));
+            if (lines.size > 1) found.push(word[0]);
           }
         }
         return found;
