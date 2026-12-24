@@ -3569,7 +3569,7 @@ function ProjectOperations({
 
   /**
    * "Send to app" (Word v2.0 §7.3, §14): a party not on site is asked to sign the saved record in its own portal. The
-   * request goes to the named company, else the responsible company of the record, else the only eligible one. With several
+   * request goes to the named company, else the responsible company of the record, else the only eligible one or the only contractor. With several
    * candidates and none named, nothing is sent and the save says so.
    */
   const requestPortalSignatures = async (
@@ -3586,7 +3586,7 @@ function ProjectOperations({
         .sort((left, right) => Number(preferred.includes(right.type)) - Number(preferred.includes(left.type)));
       const party = eligible.find((item) => name.trim() && item.name.toLowerCase() === name.trim().toLowerCase())
         ?? eligible.find((item) => responsibleRef === `party:${item.id}` || responsibleRef === item.id)
-        ?? (eligible.length === 1 ? eligible[0] : undefined);
+        ?? [eligible, eligible.filter((item) => preferred.includes(item.type))].find((group) => group.length === 1)?.[0];
       if (!party && eligible.length) {
         // Never a guess: the request would show this record to a company that has nothing to do with it.
         pinWarning.current += ` ${audience === "client"
