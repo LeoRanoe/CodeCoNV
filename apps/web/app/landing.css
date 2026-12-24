@@ -69,6 +69,8 @@
   margin-inline: auto;
 }
 
+/* Only the public page slides to a section; in the app a page opens at its top at once. */
+html:has(.studio-skip-link) { scroll-behavior: smooth; }
 .studio-skip-link {
   position: fixed;
   top: 12px;

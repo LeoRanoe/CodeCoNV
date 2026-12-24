@@ -50,6 +50,11 @@ for (const [name, limit] of Object.entries(targets)) {
   });
 }
 
+test("a page of the app opens at its top at once, without sliding", () => {
+  assert.equal(matches(css, /scroll-behavior\s*:\s*smooth/g), 0);
+  assert.equal(matches(tsx, /scroll-smooth|scrollTo\([^)]*smooth/g), 0);
+});
+
 test("the app CSS uses no gradient", () => {
   assert.equal(matches(css, /(?:linear|radial)-gradient\s*\(/g), 0);
   assert.equal(gradients, 0);
