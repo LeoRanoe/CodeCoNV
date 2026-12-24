@@ -41,7 +41,7 @@ import { formDraftKey } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { downloadProjectFile, loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
 import { statusMeta } from "@/lib/documents/document-register.mjs";
-import { priorityText, statusText } from "@/lib/status-labels";
+import { priorityText, statusText, typeText } from "@/lib/status-labels";
 import { userFacingError } from "@/lib/user-facing-error";
 import {
   clientSections,
@@ -678,7 +678,7 @@ function ContractorResponses({ client, projectId, snapshot, openShare }: { clien
             {submissions.data.map((entry) => (
               <div key={String(entry.id)} className="ui-list-row">
                 <span className="portal-row-main">
-                  <span className="ui-list-row__code">{String(entry.entry_number)} · {String(entry.register_type).toUpperCase()}</span>
+                  <span className="ui-list-row__code">{String(entry.entry_number)} · {typeText(String(entry.register_type), text)}</span>
                   <span className="ui-list-row__title">{String(entry.title)}</span>
                   <span className="ui-list-row__meta">{formatDate(String(entry.created_at), locale)}</span>
                 </span>

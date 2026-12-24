@@ -331,7 +331,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           <ul>
             {queued.map((item) => (
               <li key={item.id} data-report-queued={item.body.output}>
-                <span>{String(item.body.type)} · {String(item.body.output).toUpperCase()} · {new Date(item.queuedAt).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })}{item.jobId ? ` · ${text("being made", "wordt gemaakt")}` : ""}</span>
+                <span>{reportTypeById(String(item.body.type)) ? reportTypeName(reportTypeById(String(item.body.type)), text("en", "nl")) : String(item.body.type)} · {String(item.body.output).toUpperCase()} · {new Date(item.queuedAt).toLocaleString(locale, { timeZone: "America/Paramaribo", dateStyle: "short", timeStyle: "short" })}{item.jobId ? ` · ${text("being made", "wordt gemaakt")}` : ""}</span>
                 {item.lastError ? <small>{item.lastError}</small> : null}
               </li>
             ))}

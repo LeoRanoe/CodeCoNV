@@ -3,7 +3,7 @@
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { RecordReportExport } from "@/app/record-report-export";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, X, Save } from "lucide-react";
+import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, Trash2, X, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SpecFields } from "@/app/forms/spec-fields";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
@@ -271,7 +271,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
           <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => transfer(downloadProjectFile(client, file.id, file.original_name))}><Download size={15} /> {text("Download", "Downloaden")}</button>
           <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => transfer(openProjectFile(client, file.id, file.original_name))}><ExternalLink size={15} /> {text("Open file", "Bestand openen")}</button>
           {onDescribe && isImage ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => onDescribe(stackFiles)}><ScanLine size={15} /> {text(stackFiles.length > 1 ? "Describe stack" : "Describe photo", stackFiles.length > 1 ? "Stapel omschrijven" : "Foto omschrijven")}</button> : null}
-          {onDelete ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => onDelete(stackFiles)}><X size={15} /> {text(stackFiles.length > 1 ? "Remove stack" : "Remove", stackFiles.length > 1 ? "Stapel verwijderen" : "Verwijderen")}</button> : null}
+          {onDelete ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => onDelete(stackFiles)}><Trash2 size={15} aria-hidden="true" /> {text(stackFiles.length > 1 ? "Remove stack" : "Remove", stackFiles.length > 1 ? "Stapel verwijderen" : "Verwijderen")}</button> : null}
           {isImage && openMarking ? (
             <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void markProblem()}>
               <ScanLine size={15} /> {markers.length ? text("Mark another problem", "Nog een probleem markeren") : text("Mark a problem on this photo", "Probleem op deze foto markeren")}

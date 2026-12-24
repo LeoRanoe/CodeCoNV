@@ -310,7 +310,7 @@ test("keeps standard photo and validated 360 camera annotation production paths"
   assert.match(migration, /create table public\.visual_captures/);
   assert.match(migration, /create table public\.visual_annotations/);
   assert.match(migration, /'annotation'/);
-  assert.match(drawingWorkspace, /Drawings workspace/);
+  assert.match(drawingWorkspace, /Drawings and pins/);
   // The link types are the pin legend now: a pin is placed for the record you came with.
   assert.match(drawingWorkspace, /rfi: \{ en: "RFI"/);
   assert.match(drawingWorkspace, /visual: \{ en: "Photo \/ 360°"/);
