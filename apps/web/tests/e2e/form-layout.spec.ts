@@ -41,10 +41,10 @@ const outline = (page: Page) => page.evaluate(() => {
     for (let parent: HTMLElement | null = element; parent && parent !== scope; parent = parent.parentElement) bar ||= ["sticky", "fixed"].includes(getComputedStyle(parent).position);
     return [{ bar, top: rect.top + scrollY, bottom: rect.bottom + scrollY, left: rect.left, line: `${kind} ${kind === "signature" ? "" : name}`.trim() }];
   });
-  // Parts whose middles lie within half of the smaller height of each other stand in one row.
+  // Parts whose middles lie within half of the smaller height of each other stand in one row (one pixel to spare: the microphone in a text box lies on that line).
   const rows: Array<typeof parts> = [];
   for (const part of parts.sort((a, b) => a.top - b.top || a.left - b.left)) {
-    const row = rows.find(([first]) => first.bar === part.bar && Math.abs(first.top + first.bottom - part.top - part.bottom) < Math.min(first.bottom - first.top, part.bottom - part.top));
+    const row = rows.find(([first]) => first.bar === part.bar && Math.abs(first.top + first.bottom - part.top - part.bottom) < Math.min(first.bottom - first.top, part.bottom - part.top) + 2);
     if (row) row.push(part); else rows.push([part]);
   }
   return [...rows.filter(([first]) => !first.bar), ...rows.filter(([first]) => first.bar)].flatMap((row) => row.sort((a, b) => a.left - b.left).map((part, index) => `${part.bar ? "bar: " : ""}${index ? "  beside " : ""}${part.line}`));

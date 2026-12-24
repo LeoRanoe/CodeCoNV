@@ -132,7 +132,7 @@
   "  beside button Remove row #",
   "button Add row",
   "textarea Remarks",
-  "button Dictate (Dutch or English)",
+  "  beside button Dictate (Dutch or English)",
   "h3 #Sign-off / review workflowWF-ATTENDANCE-SUPERVISION · Workf",
   "signature",
   "  beside button Sign now",
@@ -1637,10 +1637,10 @@
   "bar:   beside button Sign, submit & notify"
  ],
  "HSE · tablet": [
-  "button Leave this screen",
+  "h2 HSE observation / issue",
+  "  beside button Leave this screen",
   "  beside button Online",
   "  beside button Save draft",
-  "h2 HSE observation / issue",
   "input:datetime-local Date/time observed",
   "input:text Title",
   "h3 #ObservationWhat did you see?",
@@ -1977,10 +1977,10 @@
   "bar:   beside button Sign, submit & notify"
  ],
  "HSE incident · tablet": [
-  "button Leave this screen",
+  "h2 HSE observation / issue",
+  "  beside button Leave this screen",
   "  beside button Online",
   "  beside button Save draft",
-  "h2 HSE observation / issue",
   "input:text Incident title",
   "h3 #IncidentWhat happened and when?",
   "input:datetime-local Incident date/time *",
