@@ -104,7 +104,8 @@ export function OverviewPanels({
   ].filter((item) => isOpenItem(item)), [actions, data]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(new Date());
 
-  if (part !== "status" && snapshotQuery.isError && !data) return null; // The status below says so and offers a retry.
+  // Failed: the status below says so and offers a retry. Offline without a saved copy: nothing is coming, so no endless "Loading…".
+  if (part !== "status" && !data && !snapshotQuery.isFetching) return null;
   if (snapshotQuery.isError && !data) return <LoadError message={text("The project overview could not be loaded.", "Het projectoverzicht kon niet worden geladen.")} retry={() => void snapshotQuery.refetch()} />;
   const waiting = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p>;
   const panel = (title: string, open: () => void, children: ReactNode, wide = false) => (
@@ -128,9 +129,12 @@ export function OverviewPanels({
       { id: "review", count: review, red: false, icon: <FileSearch size={18} />, open: () => openModule("documents"), label: review === 1 ? text("document waits for review", "document wacht op beoordeling") : text("documents wait for review", "documenten wachten op beoordeling") },
     ].filter((row) => row.count);
     // One moment for the whole list: a row that arrives later would push the others down.
-    const ready = Boolean(data) && !portalQuery.isLoading && !documentsQuery.isLoading;
+    const pending = (query: { isLoading: boolean; failureCount: number }) => query.isLoading && !query.failureCount;
+    const ready = Boolean(data) && !pending(portalQuery) && !pending(documentsQuery);
+    // The blocks below appear together with this list, because its number of rows sets where they stand. A failing request never keeps them hidden.
+    const holdBack = !ready && !snapshotQuery.failureCount;
     return (
-      <div className="overview-panels overview-charts">
+      <div className={`overview-panels overview-charts${holdBack ? " is-waiting" : ""}`}>
         <section className="ui-panel overview-panel-wide overview-attention">
           <div className="ui-panel__heading"><h2>{text("Needs attention", "Vraagt aandacht")}</h2></div>
           {!ready ? waiting : rows.length ? rows.map((row) => (

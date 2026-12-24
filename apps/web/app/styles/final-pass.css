@@ -2353,6 +2353,7 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* Overview: the status per subject, a line each, in two columns where there is room. */
 /* The page's own gap separates the blocks; an extra margin made the spaces uneven. */
 .project-overview > .overview-panels { margin-block-start: 0; }
+.project-overview > .overview-panels.is-waiting ~ * { visibility: hidden; }
 @media (max-width: 640px) {
   /* Stacked, the contractor chart has no neighbour to match in height. */
   .overview-panel-wide:not(.overview-attention) + .ui-panel { min-block-size: 0; }
