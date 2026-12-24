@@ -355,7 +355,7 @@ codeco-e2e-${suffix}-${index}`), Buffer.alloc(950_000)]));
   await context.setOffline(true);
   await choose(files[1]);
   await save.click();
-  await expect(page.locator(".offline-queue")).toContainText("1 upload(s) waiting", { timeout: 30_000 });
+  await expect(page.locator(".offline-queue")).toContainText("1 upload waiting to be sent", { timeout: 30_000 });
   await context.setOffline(false);
   // Reconnecting starts the replay by itself; nothing waits on the device afterwards.
   await expect(page.locator(".offline-queue")).toHaveCount(0, { timeout: 120_000 });
