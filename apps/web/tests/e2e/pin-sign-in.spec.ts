@@ -60,7 +60,8 @@ for (const [side, roleCode] of [["contractor", "contractor_representative"], ["c
     await expect(page.locator(".access-form")).toHaveCount(0);
     const project = page.getByRole("button", { name: new RegExp(projectName) }).first();
     await expect(project.or(page.locator(".portal-shell")).first()).toBeVisible({ timeout: 30_000 });
-    if (!(await page.locator(".portal-shell").isVisible())) await project.click();
+    // The app may open the only project by itself just before the press; the line below still demands the portal.
+    if (!(await page.locator(".portal-shell").isVisible())) await project.click({ timeout: 5_000 }).catch(() => undefined);
     await expect(page.locator(".portal-shell")).toBeVisible({ timeout: 30_000 });
   });
 }

@@ -44,7 +44,7 @@ for (const { tile, form: sheet } of [{ tile: "issues", form: "issue" }, { tile: 
     const form = page.locator(`[data-sheet-form='${sheet}']`);
     await expect(form).toBeVisible();
     const title = form.locator("[data-sheet-slot='title'] input");
-    if (await title.count()) await title.fill(`Photo failure ${sheet} ${Date.now().toString(36)}`);
+    if (await title.count()) await title.fill(`Photo failure ${sheet.replaceAll("_", " ")} ${Date.now().toString(36)}`);
     const description = form.locator("[data-sheet-slot='description'] textarea");
     if (await description.count()) await description.fill("The photo cannot be stored on the device.");
     const responsible = form.locator("[data-sheet-slot='responsible']");

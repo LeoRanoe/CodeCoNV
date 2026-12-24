@@ -7,6 +7,7 @@ import {
   reportTypeForms,
   reportTypeSections,
   reportTypes,
+  savedClientForms,
   weekStart,
 } from "../lib/reports/report-builder.mjs";
 import { complianceVerdict, deliveryMayBeAccepted, flagSupersededChecks } from "../lib/verification/spec-compliance.mjs";
@@ -23,6 +24,14 @@ test("quick periods follow Monday to Sunday weeks and calendar months", () => {
   assert.deepEqual(reportPresetRange("last_month", today), { start: "2026-10-01", end: "2026-10-31" });
   for (const preset of reportPresets) assert.ok(reportPresetRange(preset, today).start <= reportPresetRange(preset, today).end);
   assert.throws(() => reportPresetRange("next_year", today));
+});
+
+test("the client report keeps the forms saved in the project settings", () => {
+  assert.deepEqual(savedClientForms(["photos", "workforce", "hse"]), ["photos", "workforce", "hse"]);
+  // The database default names chapters: nobody has chosen yet.
+  assert.equal(savedClientForms(["management", "workforce", "work", "logistics", "quality", "hse", "documents", "visual", "boq"]), null);
+  assert.equal(savedClientForms([]), null);
+  assert.equal(savedClientForms(undefined), null);
 });
 
 test("periods cross month and year ends", () => {

@@ -78,6 +78,39 @@ test("the period report PDF is Dutch, has a project head and a signature block",
   expect(text).not.toMatch(/\b\d{2}:\d{2}:\d{2}\b/);
 });
 
+test("Reports opens with the forms saved under Client report sections, and Settings shows that choice again", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The choice is the same on every viewport.");
+  await signIn(page);
+  // A chosen form has a check mark in front of its name.
+  const choice = (name: string) => page.locator(".click-answer-block", { hasText: "Client report sections" }).getByRole("button", { name: new RegExp(`^(✓\\s*)?${name}$`) });
+  const saveWith = async (delays: boolean) => {
+    await openModule(page, "Management");
+    await openSection(page, /^Team & rules$/);
+    await expect(choice("Delays")).toBeVisible();
+    if ((await choice("Delays").getAttribute("aria-pressed")) !== String(delays)) await choice("Delays").click();
+    await page.getByRole("button", { name: "Save all project parameters" }).click();
+    await expect(page.getByText("Project rules saved.").first()).toBeVisible();
+    // Leave the screen and come back: what was saved has to be what it shows.
+    await openModule(page, "Reports");
+    await openModule(page, "Management");
+    await openSection(page, /^Team & rules$/);
+    await expect(choice("Delays")).toHaveAttribute("aria-pressed", String(delays));
+  };
+  const ticked = async () => {
+    await openModule(page, "Reports");
+    await openSection(page, /^Create report$/);
+    return page.locator(".period-report-card");
+  };
+  try {
+    await saveWith(false);
+    const card = await ticked();
+    await expect(card.getByLabel("Delays", { exact: true })).not.toBeChecked();
+    for (const form of ["Works ongoing", "Issues", "Materials delivery", "Inspections"]) await expect(card.getByLabel(form, { exact: true })).toBeChecked();
+    await expect(card.locator("[data-report-options]").getByLabel("Photos")).toBeEnabled();
+  } finally { await saveWith(true); }
+  await expect((await ticked()).getByLabel("Delays", { exact: true })).toBeChecked();
+});
+
 test("Word 11.1 options: photos, signatures, sign-off log and records still open from before the period", async ({ page }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The document is the same on every viewport.");
   test.setTimeout(150_000);
@@ -92,7 +125,7 @@ test("Word 11.1 options: photos, signatures, sign-off log and records still open
   await options.getByLabel("Photos").selectOption("large");
   await options.getByLabel("Sign-off log").check();
 
-  // A period long before any record: only what is still open from before can appear, and it is marked.
+  // A period long before any record: nothing was open from before it, with or without the option.
   const dates = card.locator("input[type='date']");
   await dates.first().fill("2020-01-01");
   await dates.nth(1).fill("2020-01-31");
@@ -107,6 +140,11 @@ test("Word 11.1 options: photos, signatures, sign-off log and records still open
   expect(empty).not.toContain("Eerder geopend");
 
   await options.getByLabel("Include records still open from before the period").check();
+  expect(await download()).not.toContain("Eerder geopend");
+
+  // A period after every record: only what is still open from before can appear, and it is marked.
+  await dates.nth(1).fill("2099-01-31");
+  await dates.first().fill("2099-01-01");
   const withOpen = await download();
   expect(withOpen).toContain("Eerder geopend");
   expect(withOpen).toContain("Open sinds vóór deze periode");

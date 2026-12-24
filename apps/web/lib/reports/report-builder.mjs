@@ -45,6 +45,13 @@ export function reportPresetRange(preset, today) {
 /** The forms (option ids of the builder) every report type includes by default. */
 const allForms = ["photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse", "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr", "deadlines", "hse_incident", "agreements_made", "lessons_learned"];
 
+/**
+ * The forms ticked under "Client report sections" in the project settings. Null while nobody has chosen: the database then
+ * still holds its own default, which names report chapters ("work", "visual") instead of forms.
+ * @param {string[] | null | undefined} saved
+ */
+export const savedClientForms = (saved) => saved?.length && saved.every((id) => allForms.includes(id)) ? saved : null;
+
 export const reportTypes = [
   { id: "daily", en: "Daily Supervision Report", nl: "Dagrapport supervisie", forms: allForms, preset: "day" },
   { id: "weekly", en: "Weekly Progress Report", nl: "Weekrapport voortgang", forms: allForms, preset: "week" },
