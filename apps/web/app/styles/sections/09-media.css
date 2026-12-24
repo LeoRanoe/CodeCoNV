@@ -262,17 +262,6 @@
   color: var(--ink-300);
 }
 
-.panorama-status button {
-  min-height: 42px;
-  padding: var(--space-2) 13px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: var(--radius-xs);
-  background: var(--paper);
-  color: var(--ink-800);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-}
-
 .visual-marker {
   position: absolute;
   z-index: 3;

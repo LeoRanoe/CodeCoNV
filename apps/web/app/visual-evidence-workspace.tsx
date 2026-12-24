@@ -29,6 +29,7 @@ import {
   ZoomOut,
   Trash2,
   X,
+  RefreshCw,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BuildingChoiceField, BuildingMultiPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
@@ -1093,7 +1094,7 @@ export function PanoramaViewer({ imageUrl, annotations, pendingPoint, focusAnnot
   return <div className="panorama-stage" data-viewer-state={viewerState}>
     <div className="panorama-viewer" ref={containerRef} />
     {viewerState === "loading" ? <div className="panorama-status"><Loader2 className="spin" size={22} /> {text("Opening interactive 360° image…", "Interactief 360°-beeld openen…")}</div> : null}
-    {viewerState === "error" ? <div className="panorama-status error"><AlertTriangle size={22} /><span>{text("The 360° viewer could not start on this device.", "De 360°-viewer kon niet starten op dit apparaat.")}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>{text("Try again", "Opnieuw proberen")}</button></div> : null}
+    {viewerState === "error" ? <div className="panorama-status error"><AlertTriangle size={22} /><span>{text("The 360° viewer could not start on this device.", "De 360°-viewer kon niet starten op dit apparaat.")}</span><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setRetry((value) => value + 1)}><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button></div> : null}
     {viewerState === "ready" ? (
       <>
         <span className="panorama-heading" aria-live="off"><Compass size={13} /> {heading}° · {text("zoom", "zoom")} {zoomLevel}%</span>

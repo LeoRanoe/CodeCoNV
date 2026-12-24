@@ -1649,7 +1649,8 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 /* Actions search: the field was fixed at 170 px inside a box three times as wide, cutting its own placeholder. */
 .action-center-search input { flex: 1 1 auto; min-width: 0; width: auto; }
 /* Rapid Verify: the two entry cards are the way in; an arrow and a darker edge on hover say so, as on the Workspace tiles. */
-.rapid-entry > strong { align-items: center; display: flex; gap: var(--space-2); justify-content: space-between; }
+.rapid-entry > strong { align-items: center; display: flex; gap: var(--space-2); }
+.rapid-entry > strong > svg:last-child { margin-inline-start: auto; }
 .rapid-entry > strong > svg { color: var(--ink-600); flex: none; }
 .rapid-entry:hover { border-color: var(--ink-500); }
 .rapid-entry:hover > strong > svg { color: var(--ink-900); }
@@ -1869,6 +1870,7 @@ input, textarea { caret-color: var(--signal-dark); }
 .management-overview .management-kpis > button:focus-visible { outline-offset: -3px; }
 .action-center-summary > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 1024px) { .action-center-summary > button:last-child:nth-child(odd) { grid-column: auto; } }
+.management-overview .management-kpis > button > span { align-items: center; display: flex; gap: var(--space-2); }
 .management-overview .management-kpis > button strong,
 .management-overview .management-kpis > button.healthy strong { color: var(--ink-950); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
 .management-overview .management-kpis > button.healthy strong::before {
