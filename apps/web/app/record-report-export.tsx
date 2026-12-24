@@ -9,7 +9,7 @@ import { recordReportForForm } from "@/lib/reports/v12/report-types.mjs";
 import { userFacingError } from "@/lib/user-facing-error";
 
 /**
- * Rapportsjablonen v1.2 §7.4 Selectie ("Ook beschikbaar via knop 'Export' in het record zelf") and §12.2 ("[Export data]
+ * Rapportsjablonen v1.2 §7.4 Selectie ("Ook beschikbaar via knop 'Export' in de registratie zelf") and §12.2 ("[Export data]
  * in elk record"): Export gives the record's report from its fixed template as Word and PDF of one generation; Export
  * data gives the record's data package. Same server route and rights as the Reports tab.
  */

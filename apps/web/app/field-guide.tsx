@@ -349,7 +349,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       items: [
         {
           title: text("Controlled documents", "Beheerde documenten"),
-          copy: text("Use the register for RFI, RFA, WIR/inspection request, NCR, technical instruction, change order, engineering record, punch list, agreement and environmental report. The form reveals only the fields required for the selected type.", "Gebruik het register voor RFI, RFA, WIR/inspectieverzoek, NCR, technische instructie, change order, engineering record, punchlist, afspraak en milieurapport. Het formulier toont alleen de velden die voor het gekozen type nodig zijn."),
+          copy: text("Use the register for RFI, RFA, WIR/inspection request, NCR, technical instruction, change order, engineering record, punch list, agreement and environmental report. The form reveals only the fields required for the selected type.", "Gebruik het register voor RFI, RFA, WIR/inspectieverzoek, NCR, technische instructie, change order, technische registratie, punchlist, afspraak en milieurapport. Het formulier toont alleen de velden die voor het gekozen type nodig zijn."),
         },
         {
           title: text("Drawings and revisions", "Tekeningen en revisies"),

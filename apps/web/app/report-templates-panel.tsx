@@ -418,7 +418,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
         <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("docx", "docx")} data-report-word><FileText size={15} />{text("Download Word", "Word downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("pdf", "pdf")} data-report-pdf><Download size={15} />{text("Download PDF", "PDF downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("xlsx", "xlsx")} data-report-excel><Download size={15} />{text("Download Excel", "Excel downloaden")}</button>
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Export data for summary")}</button>
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Gegevens exporteren voor samenvatting")}</button>
         {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}>{text("Save as template", "Opslaan als sjabloon")}</button> : null}
       </div>
       <div className="form-grid-2">

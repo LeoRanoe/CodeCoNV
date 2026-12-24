@@ -424,7 +424,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
       required: true,
       people: { users: false, closed: true },
       defaultTag: true,
-      hint: w("From the related record when linked · companies entered at project set-up or later", "Uit het gekoppelde record · bedrijven uit de projectinrichting of later toegevoegd"),
+      hint: w("From the related record when linked · companies entered at project set-up or later", "Uit de gekoppelde registratie · bedrijven uit de projectinrichting of later toegevoegd"),
     }),
     { key: "responsible_person", label: w("Responsible person", "Verantwoordelijke persoon"), kind: "text", maxLength: 100, hint: w("Free text", "Vrije tekst") },
     { key: "priority", label: w("Priority", "Prioriteit"), kind: "select", options: catalogue.priorities, required: true, hint: w("Critical notifies the project team at once", "Kritiek meldt het projectteam direct") },
@@ -702,7 +702,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // v5.0 (25-11-2026) separates what D05 (21-11-2026) had joined: row 4 is the Photo category, filtered by the
     // purpose; row 5 is the optional Work discipline, for photos of construction work.
     { key: "photo_category", label: w("Photo category", "Fotocategorie"), kind: "dependent", groups: catalogue.photoCategories, parent: "photo_purpose", required: true, dropdown: true, hint: w("Options depend on Photo purpose", "Keuzes hangen af van het doel van de foto") },
-    { ...discipline("discipline", false, w("Work discipline", "Werkdiscipline")), defaultTag: true, visible: when(filled("photo_purpose")), hint: w("Taken from the related record when one is linked", "Uit het gekoppelde record als er een is") },
+    { ...discipline("discipline", false, w("Work discipline", "Werkdiscipline")), defaultTag: true, visible: when(filled("photo_purpose")), hint: w("Taken from the related record when one is linked", "Uit de gekoppelde registratie als er een is") },
     { key: "building_area", label: w("Work location", "Werklocatie"), kind: "location" },
     // Mockup 01 "Exact location / grid / level": stored as location_detail (older photo records and the quick capture use it).
     // G03 / D-59: Work location (row 6/9) is required; the detail text is filled from the pin when the drawing has a grid
@@ -713,7 +713,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   works_ongoing: [
     { key: "report_date", label: w("Report date", "Rapportdatum"), kind: "date", required: true, defaultsToNow: true },
     { key: "shift", label: w("Shift", "Dienst"), kind: "select", listKey: "shifts", otherExplanation: true },
-    { key: "weather", label: w("Weather", "Weer"), kind: "select", options: catalogue.weatherConditions, required: true, hint: w("One value per shift; the first record of the day sets it for the others", "Eén waarde per dienst; het eerste record van de dag vult de andere in") },
+    { key: "weather", label: w("Weather", "Weer"), kind: "select", options: catalogue.weatherConditions, required: true, hint: w("One value per shift; the first record of the day sets it for the others", "Eén waarde per dienst; de eerste registratie van de dag vult de andere in") },
     { key: "rainfall", label: w("Rainfall", "Neerslag"), unit: w("mm", "mm"), kind: "number", min: 0, max: 500, visible: rainyWeather, hint: w("From the site rain gauge, if there is one", "Van de regenmeter op de bouwplaats, als die er is") },
     { key: "weather_hours_lost", label: w("Working time lost due to weather", "Werktijd verloren door weer"), unit: w("hours", "uren"), kind: "number", min: 0, max: 24, visible: rainyWeather, hint: w("Hours this crew could not work; supports a delay report", "Uren dat deze ploeg niet kon werken; ondersteunt een vertragingsrapport") },
     discipline("discipline", true),
@@ -754,7 +754,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   ],
   works_completed: [
     // Row 3.1 (v5.0): the Works Ongoing record this completion closes; it fills the fields below so nothing is typed twice.
-    { key: "based_on", label: w("Based on Works Ongoing record", "Gebaseerd op Werkzaamheden-gaande-record"), kind: "record", recordKinds: ["register:works_ongoing"], required: true, hint: w("Copies discipline, activity, location, contractor and unit · nothing has to be typed twice", "Neemt discipline, activiteit, locatie, aannemer en eenheid over · niets hoeft twee keer getypt") },
+    { key: "based_on", label: w("Based on Works Ongoing record", "Gebaseerd op de registratie Werkzaamheden gaande"), kind: "record", recordKinds: ["register:works_ongoing"], required: true, hint: w("Copies discipline, activity, location, contractor and unit · nothing has to be typed twice", "Neemt discipline, activiteit, locatie, aannemer en eenheid over · niets hoeft twee keer getypt") },
     { key: "completion_date", label: w("Completion date", "Datum gereed"), kind: "date", required: true, defaultsToNow: true },
     discipline("discipline", true),
     // Not a row of Excel v5.0 nor of mockups 02 / 03: kept only so an older record still shows the value it holds.
@@ -793,7 +793,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     { key: "inspection_category", label: w("Inspection category", "Inspectiecategorie"), kind: "dependent", groups: catalogue.inspectionCategories, parent: "inspection_type", required: true, otherExplanation: true, dropdown: true },
     // Row 9 (v5.0): "AUTO from the linked work / material record (7)", shown read-only once that record filled it.
     { ...discipline("discipline", true, w("Discipline", "Discipline")), followsLink: "related_record" },
-    { key: "related_record", label: w("Work activity / material", "Werkactiviteit / materiaal"), kind: "record", recordKinds: ["register:works_ongoing", "register:works_completed", "register:delivery", "ncr", "finding"], hint: w("Linked work record or material: it fills the discipline", "Gekoppeld werkrecord of materiaal: het vult de discipline") },
+    { key: "related_record", label: w("Work activity / material", "Werkactiviteit / materiaal"), kind: "record", recordKinds: ["register:works_ongoing", "register:works_completed", "register:delivery", "ncr", "finding"], hint: w("Linked work record or material: it fills the discipline", "Gekoppelde werkregistratie of materiaal: die vult de discipline") },
     { key: "drawing_reference", label: w("Drawing / specification reference", "Tekening- / specificatiereferentie"), kind: "document", defaultTag: true, hint: w("Filled from the drawing below · add spec clause if needed", "Uit de tekening hieronder · voeg zo nodig een bestekclausule toe") },
     { key: "checklist_version", label: w("Checklist version", "Checklistversie"), kind: "text", auto: true, visible: when(filled("checklist_version")), hint: w("Revision and upload date of the checklist, kept with the inspection", "Revisie en uploaddatum van de checklist, bewaard bij de inspectie") },
     { key: "inspection_result", label: w("Inspection result", "Inspectieresultaat"), kind: "select", options: catalogue.inspectionResults, required: true, hint: w("Suggested from the checklist: all Pass / N/A is Accepted, any Fail is Re-inspection Required", "Voorgesteld vanuit de checklist: alles Pass / N.v.t. is Accepted, een Fail is Re-inspection Required") },
@@ -811,7 +811,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
 // from the Works Ongoing record the completion is based on, and read-only while that record gives them.
 for (const key of ["discipline", "activity", "quantity_unit", "crew"]) {
   const field = specForms.works_completed.find((item) => item.key === key);
-  if (field) field.lockedWhen = { test: (values) => Boolean(one(values, "based_on")) && val(values, key).length > 0, source: w("From the Works ongoing record", "Uit het Werkzaamheden-gaande-record") };
+  if (field) field.lockedWhen = { test: (values) => Boolean(one(values, "based_on")) && val(values, key).length > 0, source: w("From the Works ongoing record", "Uit de registratie Werkzaamheden gaande") };
 }
 // Mockup 03 "Quantity completed · DEFAULT · Sum of the daily Works ongoing quantities · change if needed".
 {
@@ -1838,5 +1838,5 @@ export const sheetWorkflow: Partial<Record<SpecFormKey, { code: string; steps: W
   change_order: { code: "CHANGE-APPROVAL-SUPERVISION", steps: [{ role: "Supervision", en: "prepares & submits", nl: "bereidt voor en dient in" }, { role: "Project Manager", en: "approves / rejects / returns → Instruction to proceed", nl: "keurt goed / af / retourneert → opdracht tot uitvoering" }] },
   hse_incident: { code: "HSE-INCIDENT-SUPERVISION", steps: [{ role: "Supervision", en: "registers incident", nl: "registreert incident" }, { role: "Contractor", en: "reacts · adds action evidence", nl: "reageert · voegt bewijs van acties toe" }, { role: "Supervision", en: "verifies & closes (HSE)", nl: "verifieert en sluit (HSE)" }] },
   lessons_learned: { code: "LESSON-REVIEW-SUPERVISION", steps: [{ role: "Supervision", en: "records & submits (final)", nl: "legt vast en dient in (definitief)" }] },
-  agreement: { code: "AGREEMENT-ACK-SUPERVISION", steps: [{ role: "Supervision", en: "records agreement", nl: "legt afspraak vast" }, { role: "Contractor", en: "acknowledges · accepts action", nl: "bevestigt · accepteert actie" }, { role: "Supervision", en: "confirms record", nl: "bevestigt record" }] },
+  agreement: { code: "AGREEMENT-ACK-SUPERVISION", steps: [{ role: "Supervision", en: "records agreement", nl: "legt afspraak vast" }, { role: "Contractor", en: "acknowledges · accepts action", nl: "bevestigt · accepteert actie" }, { role: "Supervision", en: "confirms record", nl: "bevestigt registratie" }] },
 };

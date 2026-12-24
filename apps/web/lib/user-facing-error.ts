@@ -36,7 +36,7 @@ const ruleMessages: Record<string, string> = {
   "Only the latest report version can be distributed": "Alleen de nieuwste rapportversie kan worden verzonden.",
   "Project start check is required": "De projectstart ontbreekt nog; start eerst de werkdag.",
   "Report is not available for signing": "Dit rapport kan nu niet worden ondertekend.",
-  "Report must be in review before approval": "Zet het rapport eerst in review; daarna kan het worden goedgekeurd.",
+  "Report must be in review before approval": "Zet het rapport eerst in beoordeling; daarna kan het worden goedgekeurd.",
   "Report snapshot checksum is invalid": "De rapportgegevens zijn onderweg gewijzigd. Vernieuw en probeer opnieuw.",
   "Report snapshot does not match the current central report data": "Het rapport is intussen gewijzigd. Vernieuw de pagina en zet de versie opnieuw vast.",
   "Review decision does not match the central report status": "De rapportstatus is intussen gewijzigd. Vernieuw de pagina.",
@@ -393,13 +393,13 @@ export function userFacingError(error: unknown, text: Translate, fallback?: stri
   if (code === "P0002" || code === "PGRST116") {
     // The database answers "not found" both for a removed row and for a row the role may see but not
     // change, so the sentence has to hold for both.
-    return text("This record was removed, or your role cannot change it.", "Dit record is verwijderd, of je rol mag het niet wijzigen.");
+    return text("This record was removed, or your role cannot change it.", "Deze registratie is verwijderd, of je rol mag haar niet wijzigen.");
   }
   if (code === "23505") {
     return text("This already exists. Refresh to see the current version.", "Dit bestaat al. Vernieuw om de actuele versie te zien.");
   }
   if (code === "23503") {
-    return text("A linked record no longer exists. Refresh and choose again.", "Een gekoppeld record bestaat niet meer. Vernieuw en kies opnieuw.");
+    return text("A linked record no longer exists. Refresh and choose again.", "Een gekoppelde registratie bestaat niet meer. Vernieuw en kies opnieuw.");
   }
   if (code === "22023" || code === "22001" || code === "22007" || code === "23514") {
     return text("Some input does not meet the requirements. Check the highlighted fields and try again.", "Een deel van de invoer voldoet niet aan de eisen. Controleer de velden en probeer opnieuw.");

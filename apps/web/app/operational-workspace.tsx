@@ -284,7 +284,7 @@ const findingStatusLabelsEnglish = labelMap(canonicalFindingStatusLabels, "en");
 const reportStatusLabels: Record<string, string> = {
   draft: "Concept",
   in_progress: "In uitvoering",
-  ready_for_review: "Gereed voor review",
+  ready_for_review: "Gereed voor beoordeling",
   in_review: "In review",
   approved: "Goedgekeurd",
   signed: "Ondertekend",
@@ -1830,9 +1830,9 @@ function ProjectOperations({
     : finding.finding_type !== "ncr"));
   /** The three headings of the client's HSE form, as they read in a list. */
   const hseCategoryLabels: Record<string, string> = {
-    health: text("Health", "Health"),
-    safety: text("Safety", "Safety"),
-    environmental: text("Environmental", "Environmental"),
+    health: text("Health", "Gezondheid"),
+    safety: text("Safety", "Veiligheid"),
+    environmental: text("Environmental", "Milieu"),
   };
   /**
    * The standard HSE records the client asked to be able to pick: one tap fills the tile,
@@ -3866,7 +3866,7 @@ function ProjectOperations({
             severity: "medium",
             responsiblePartyId: registerForm.responsiblePartyId,
             issueType: "quality",
-            actionSteps: text("Correct this punch-list item and submit visual evidence.", "Herstel dit punch-listpunt en lever visueel bewijs."),
+            actionSteps: text("Correct this punch-list item and submit visual evidence.", "Herstel dit punt van de punchlist en lever visueel bewijs."),
             // A queued register item has no number yet, so the reference stays empty
             // instead of pointing at nothing.
             sourceCatalogSubject: entry.entry_number,
@@ -4553,7 +4553,7 @@ function ProjectOperations({
                     <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistCollapsed} onClick={() => setChecklistCollapsed(!checklistCollapsed)}>{checklistCollapsed ? text("Expand groups", "Groepen openen") : text("Collapse groups", "Groepen inklappen")}</button>
                   </div>
                   <div className="checklist-progress" aria-label={text("Checklist progress", "Checklistvoortgang")}>
-                    <span><b>{answeredChecklistItems}</b> / {activeTemplate.items.length} {text("answered", "beantwoord")}{checklistFailCount ? <> · <em className="checklist-fail-count">{checklistFailCount} {text("Fail", "Fail")}</em></> : null}</span>
+                    <span><b>{answeredChecklistItems}</b> / {activeTemplate.items.length} {text("answered", "beantwoord")}{checklistFailCount ? <> · <em className="checklist-fail-count">{checklistFailCount} {text("Fail", "Niet akkoord")}</em></> : null}</span>
                     <span className="checklist-progress-track"><i style={{ width: `${activeTemplate.items.length ? Math.round((answeredChecklistItems / activeTemplate.items.length) * 100) : 0}%` }} /></span>
                   </div>
                   <div className="checklist-run">
@@ -7282,7 +7282,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
   const workflowGuidance = !reportId
     ? text("Start the daily report through Project start first.", "Start eerst het dagrapport via Projectstart.")
     : ["draft", "in_progress", "returned"].includes(reportStatus)
-      ? text(`Next: complete the Project start and Day log for every building, then ${openedReport ? "choose Submit for review." : "choose Check report → Ready for review."}`, `Volgende stap: rond per gebouw Projectstart en Daglog af en kies daarna ${openedReport ? "Indienen voor review." : "Rapport controleren → Gereed voor review."}`)
+      ? text(`Next: complete the Project start and Day log for every building, then ${openedReport ? "choose Submit for review." : "choose Check report → Ready for review."}`, `Volgende stap: rond per gebouw Projectstart en Daglog af en kies daarna ${openedReport ? "Indienen voor beoordeling." : "Rapport controleren → Gereed voor beoordeling."}`)
       : canReview
         ? text("Next: an authorized reviewer records a comment and approves or returns this version.", "Volgende stap: een bevoegde reviewer legt een commentaar vast en keurt deze versie goed of stuurt haar terug.")
         : reportStatus === "approved"
