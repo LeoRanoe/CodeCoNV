@@ -198,7 +198,12 @@ async function audit(page: Page, name: string, scope: string, open: () => Promis
         // Something that was opened a moment ago may lie on top: put the screen back and press once more.
         state = await restore(parent, true);
         if (!state.keys.some((item) => item.key === key)) throw error;
-        await element.click({ timeout: 2_000 });
+        await element.click({ timeout: 2_000 }).catch(async (covered) => {
+          // Under an open menu, as for anyone: close the menu first.
+          if (!(await page.locator("main [aria-expanded='true'][aria-haspopup]").count())) throw covered;
+          await shutMenus();
+          await element.click({ timeout: 2_000 });
+        });
       });
       pressed.push(label);
       await settle(page);
