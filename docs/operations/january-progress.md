@@ -47,7 +47,7 @@ The owner now allows a release to production after each finished block, under fi
 | 17 | The X on "Back to the photo" deletes unsaved photos | Fix written | OPEN | |
 | 18 | The header says everything is synchronized while records are still waiting on the device | Fix written | OPEN | |
 | 19 | "Latest recorded work" and "Recent activity" read an old table, so today's work is missing | Fix written | OPEN | |
-| 20 | "Pass" can be given while the contractor's evidence failed to load | Fix written | OPEN | |
+| 20 | "Pass" can be given while the contractor's evidence failed to load | Fix written; on 23 December the block itself was missing (there was only a warning) and was added | OPEN | |
 | 21 | "Documents saved" appears when the upload failed | Fix written | OPEN | |
 | 22 | Rapid Verify calls every project PDF "approved", including drafts and old revisions | Fix written | OPEN | |
 | 23 | A loading error looks like "nothing here" on the overview, in verification and in the portals | Fix written | OPEN | |
@@ -59,7 +59,7 @@ The owner now allows a release to production after each finished block, under fi
 | 29 | Inspection photos are lost with "Save draft" or end up in another inspection | Fix written | OPEN | |
 | 30 | Reports can include records from after the period, or miss the newest signatures | Fix written | OPEN | |
 | 31 | Scheduled reports send the standard report instead of the chosen template | Fix written; the delivery reminds you to publish after checking | OPEN | |
-| 32 | The report cards "Management", "Project", "Complete" and "Visual" change the title but not the contents | Fix written; each card selects its own forms | OPEN | |
+| 32 | The report cards "Management", "Project", "Complete" and "Visual" change the title but not the contents | Each card selects its own forms | DONE | On the build of 23 December 21:49: Complete selects every form, Management 4, Quality and HSE 5, Visual 3 |
 | 33 | Changing someone's access says an invitation was sent | Fix written | OPEN | |
 | 34 | "Create report" is two report builders on one page | Stays as it is | DONE | Owner, 23 December: the layout stays |
 | 35 | "Review & sign" shows three full forms at once, two of which cannot be used yet | Wording only; showing one form at a time would change the layout | WAITING FOR OWNER | |
@@ -72,7 +72,7 @@ The owner now allows a release to production after each finished block, under fi
 | 42 | People see buttons the server will refuse | Fix written | OPEN | |
 | 43 | A contractor's half-written answer is lost when they close it | Fix written | OPEN | |
 | 44 | Document lists stop at 12 items without saying so | Fix written | OPEN | |
-| 45 | Attached documents cannot be removed from a form | Fix written: a remove button on each attached file. Still to be judged against the layout rule | OPEN | |
+| 45 | Attached documents cannot be removed from a form | Fix taken out of release 1: it puts a remove button on each attached file, which is an extra button on a form | WAITING FOR OWNER | May each attached file get a small remove button? Without it, someone who picks the wrong file has to start the form again |
 | 46 | A refused offline record stays stuck and cannot be removed | Fix written | OPEN | |
 | 47 | Dutch and English are mixed, and some database messages are shown as they are | Fix written; about 150 database messages have Dutch text | OPEN | `user-facing-error.test.mjs` passes |
 | New | After submitting, the next new form opened filled in with the previous record | Fix written in the shared save | DONE | `draft-after-save.spec.ts` passes on the production build of 19:53. It failed before the fix |

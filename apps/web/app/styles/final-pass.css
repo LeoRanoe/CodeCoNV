@@ -1925,6 +1925,7 @@ input, textarea { caret-color: var(--signal-dark); }
 
 /* Overview: what stands below the day's records waits for them, so nothing moves under a finger that is about to tap. */
 .overview-day-state.is-unknown,
+.overview-day-action.is-unknown,
 .overview-primary-grid.is-waiting .overview-activity-panel,
 .overview-primary-grid.is-waiting + .overview-secondary-grid { visibility: hidden; }
 @media (max-width: 1024px) { .overview-primary-grid.is-waiting .overview-priority-panel { visibility: hidden; } }

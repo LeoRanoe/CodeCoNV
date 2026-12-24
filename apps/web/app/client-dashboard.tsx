@@ -282,6 +282,9 @@ export function ClientDashboard({
   // Starting the day, answering its questions and checking the report are the supervisor's; a reader does not get the buttons.
   const projectPermissions = useProjectPermissions();
   const canWriteDay = projectPermissions.canAny("reports.create", "reports.edit");
+  // On a first visit the rights arrive after the screen: the place of the day controls is kept, unseen, so nothing jumps.
+  const keepDayPlace = canWriteDay || !projectPermissions.known;
+  const unseen = canWriteDay ? "" : " is-unknown";
   const canAddPhotos = projectPermissions.canAny("records.create", "files.manage");
   const [search, setSearch] = useState("");
   // Shared with the top bar so both show the same reading from one request.
@@ -493,8 +496,8 @@ export function ClientDashboard({
           <p>
             <span>{buildingContextLabel}</span>
             <time dateTime={todayIso}>{todayLabel}</time>
-            {canWriteDay ? (
-              <span className={`overview-day-state${dayStarted === null ? " is-unknown" : dayStarted ? " is-started" : ""}`}>
+            {keepDayPlace ? (
+              <span className={`overview-day-state${dayStarted === null || !canWriteDay ? " is-unknown" : dayStarted ? " is-started" : ""}`}>
                 {dayStarted ? <CheckCircle2 size={14} aria-hidden="true" /> : <TimerReset size={14} aria-hidden="true" />}
                 {dayStarted ? text("Day started", "Werkdag gestart") : text("Day not started", "Werkdag niet gestart")}
               </span>
@@ -510,8 +513,8 @@ export function ClientDashboard({
           {/* The day in its order: start it, answer the day's questions, check the report.
               The built-in guide and the report screen both point here. */}
           {canWriteDay && dayStarted === false && openProjectStart ? <button className="overview-icon-button overview-start-button overview-day-action" type="button" aria-label={text("Start today", "Werkdag starten")} title={text("Start today", "Werkdag starten")} onClick={openProjectStart}><CloudSun size={17} /> <span>{text("Start", "Start")}</span></button> : null}
-          {canWriteDay ? <button className="overview-icon-button overview-day-action" type="button" aria-label={text("Day log", "Daglog")} title={text("Day log", "Daglog")} onClick={openDailyQuestions}><CalendarDays size={17} /> <span>{text("Day log", "Daglog")}</span></button> : null}
-          {canWriteDay && openReportCheck ? <button className="overview-icon-button overview-day-action" type="button" aria-label={text("Check report", "Rapport controleren")} title={text("Check report", "Rapport controleren")} onClick={openReportCheck}><FileCheck2 size={17} /> <span>{text("Report", "Rapport")}</span></button> : null}
+          {keepDayPlace ? <button className={`overview-icon-button overview-day-action${unseen}`} type="button" aria-label={text("Day log", "Daglog")} title={text("Day log", "Daglog")} onClick={openDailyQuestions}><CalendarDays size={17} /> <span>{text("Day log", "Daglog")}</span></button> : null}
+          {keepDayPlace && openReportCheck ? <button className={`overview-icon-button overview-day-action${unseen}`} type="button" aria-label={text("Check report", "Rapport controleren")} title={text("Check report", "Rapport controleren")} onClick={openReportCheck}><FileCheck2 size={17} /> <span>{text("Report", "Rapport")}</span></button> : null}
           {/* This screen reads the day; it does not write it. Recording a photo or a field
               record has its own button in the bar at the bottom, on every screen. */}
           <button className="ui-button ui-button--secondary ui-button--md overview-create-button" type="button" onClick={openWorkspace}>{text("Open workspace", "Open werkruimte")} <ArrowRight size={15} /></button>

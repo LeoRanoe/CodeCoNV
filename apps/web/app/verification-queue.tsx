@@ -347,6 +347,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
   };
   const save = async () => {
     if (!result) { setError(text("Choose the result.", "Kies het resultaat.")); return; }
+    if (result === "pass" && !evidence.isSuccess) { setError(text("The evidence has not been loaded yet. Look at it before you give a pass.", "Het bewijs is nog niet geladen. Bekijk het voordat je goedkeurt.")); return; }
     if (result !== "pass" && comment.trim().length < 3) { setError(text("Describe what is not in order.", "Beschrijf wat niet in orde is.")); return; }
     setBusy(true); setError("");
     try {
