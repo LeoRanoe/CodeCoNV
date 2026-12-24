@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { OwnLanguage } from "@/lib/i18n";
 
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
@@ -8,12 +9,11 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
       <body>
         <main className="access-shell">
           <section className="access-card state-card" role="alert">
-            <h1>Workspace unavailable / Werkruimte niet beschikbaar</h1>
-            <p>The application could not be opened safely. Try again; input that was not confirmed is not marked as saved.</p>
-            <p>De toepassing kon niet veilig worden geopend. Probeer opnieuw; niet-bevestigde invoer is niet als opgeslagen gemarkeerd.</p>
+            <h1><OwnLanguage en="The app could not be opened" nl="De app kon niet worden geopend" /></h1>
+            <p><OwnLanguage en="Try again. What you last entered may not be saved." nl="Probeer opnieuw. Wat je het laatst invulde is misschien niet opgeslagen." /></p>
             <div className="system-actions">
-              <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={reset}>Try again / Opnieuw proberen</button>
-              <Link className="ui-button ui-button--quiet ui-button--md" href="/supervisie">Workspace / Werkruimte</Link>
+              <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={reset}><OwnLanguage en="Try again" nl="Opnieuw proberen" /></button>
+              <Link className="ui-button ui-button--quiet ui-button--md" href="/supervisie"><OwnLanguage en="Workspace" nl="Werkruimte" /></Link>
             </div>
           </section>
         </main>

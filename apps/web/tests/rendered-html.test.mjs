@@ -103,7 +103,9 @@ test("serves branded recovery pages and install metadata", async () => {
   const missing = await fetch(`${baseUrl}/route-die-niet-bestaat-codeco-qa`);
   assert.equal(missing.status, 404);
   const missingHtml = await missing.text();
-  assert.match(missingHtml, /Page not found \/ Pagina niet gevonden/i);
+  assert.match(missingHtml, /Deze pagina bestaat niet/i);
+  // One language at a time; an English reader gets the English text.
+  assert.doesNotMatch(missingHtml, /<h1[^>]*>[^<]*This page does not exist/i);
   assert.match(missingHtml, /codeco-logo\.png/i);
 
   const manifestResponse = await fetch(`${baseUrl}/manifest.webmanifest`);

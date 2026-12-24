@@ -70,6 +70,15 @@ export function useLanguage() {
   return context;
 }
 
+/** One text in the chosen language, for the error pages: they stand outside the provider of the app. */
+export function OwnLanguage(props: { en: string; nl: string }) {
+  return <LanguageProvider><OwnLanguageText {...props} /></LanguageProvider>;
+}
+
+function OwnLanguageText({ en, nl }: { en: string; nl: string }) {
+  return useLanguage().text(en, nl);
+}
+
 export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { language, setLanguage, text } = useLanguage();
   return (
