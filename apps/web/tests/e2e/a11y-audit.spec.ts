@@ -61,6 +61,8 @@ async function goTo(page: Page, module: string) {
 
 async function audit(page: Page, screen: string) {
   await page.waitForTimeout(500);
+  // A screen that is still fading in has paler colours than the ones people read.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((item) => item.effect?.getComputedTiming().endTime !== Infinity).map((item) => item.finished.catch(() => undefined))));
   const require = createRequire(import.meta.url);
   const source = await readFile(require.resolve("axe-core/axe.min.js"), "utf8");
   await page.evaluate(source);
