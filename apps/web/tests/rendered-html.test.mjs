@@ -482,6 +482,7 @@ test("keeps scheduled backups, retention and daily notification automation enfor
   assert.match(watchdogRoute, /authenticateStorageRequest/);
   assert.match(watchdogRoute, /permission_code", "backup\.manage"/);
   assert.match(watchdogRoute, /runScheduledOrganizationBackup/);
+  assert.match(await readFile(new URL("../lib/backups/server.ts", import.meta.url), "utf8"), /\$\{run\.id\}-\$\{checksum\.slice/, "two backups at the same moment do not write the same file");
   assert.match(normalizedStorageServer, /BACKUP_BLOB_READ_WRITE_TOKEN[\s\S]*BLOB_READ_WRITE_TOKEN/);
   assert.match(backupClient, /api\/backups\/ensure-daily/);
   assert.match(normalizedApp, /dailyBackupCheckRef/);

@@ -206,9 +206,10 @@ test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the 
   await admin.locator("[data-report-settings-save]").click();
   await expect(admin.getByRole("status")).toContainText("Report settings saved");
   await admin.getByLabel("Filter sentences").fill("W01");
+  // All three first: saving one sentence must not wipe what is typed in the others.
+  for (const letter of ["A", "B", "C"]) await admin.getByRole("textbox", { name: `W01${letter}` }).fill(`Admin opening ${letter} of week {{week}} for {{project}}.`);
   for (const letter of ["A", "B", "C"]) {
     const row = admin.locator(".report-sentence-row", { hasText: `W01${letter}` });
-    await row.getByRole("textbox").fill(`Admin opening ${letter} of week {{week}} for {{project}}.`);
     const button = row.getByRole("button", { name: "Save", exact: true });
     const [rpc] = await Promise.all([page.waitForResponse((response) => response.url().includes("save_report_sentence_variant"), { timeout: 20_000 }), button.click()]);
     expect(rpc.status(), await rpc.text()).toBeLessThan(300);
