@@ -335,6 +335,7 @@
 .studio-story h2,
 .studio-clients h2,
 .studio-contact h2 {
+  text-wrap: balance;
   max-width: 18ch;
   margin: 0;
   color: var(--paper);
@@ -773,9 +774,8 @@
   }
 
   .studio-hero-scrim {
-    background:
-      linear-gradient(180deg, rgba(6, 7, 5, 0.42), rgba(6, 7, 5, 0.08) 36%, rgba(6, 7, 5, 0.94) 86%),
-      linear-gradient(90deg, rgba(6, 7, 5, 0.62), transparent 80%);
+    /* The text stands in the lower half here; the building above it stays visible. */
+    background: linear-gradient(180deg, rgba(6, 7, 5, 0.42), transparent 14%, transparent 30%, rgba(6, 7, 5, 0.76) 56%, rgba(6, 7, 5, 0.94) 88%);
   }
 
   .studio-hero-content {
