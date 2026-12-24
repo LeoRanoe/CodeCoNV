@@ -345,7 +345,7 @@ export function WorkforceForm({
   const showVisitors = parties.length > 0 && visitors.length > 0;
 
   const addVisitor = () => {
-    const party = parties.find((item) => item.id === visitorDraft.partyId);
+    const party = parties.find((item) => item.id === visitorDraft.partyId) ?? parties[0];
     const visitorName = visitorDraft.visitorName.trim();
     if (!party || visitorName.length < 2) return;
     setVisitors([...visitors, {

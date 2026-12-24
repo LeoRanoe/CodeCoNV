@@ -131,6 +131,8 @@ test("a stored status is written in words on the screen, in the export and in th
   assert.equal(formatLogCell("in_progress"), "In progress");
   assert.equal(formatLogCell("in_progress", "nl-NL"), "In uitvoering");
   assert.equal(formatLogCell("E2E-001-INS-2026-0005"), "E2E-001-INS-2026-0005");
+  // The interface says en-US; the export says en-GB. The same record carries the same date in both.
+  assert.equal(formatLogCell("2026-12-24T03:04:00Z", "en-US"), "24 Dec 2026, 00:04");
   const log = buildFormLog({ findings: [{ id: "e", finding_type: "issue", finding_number: "ISS-9", title: "Evening", status: "in_progress", created_at: "2026-12-24T01:10:00Z" }] }, "issue", { now: "2026-12-24T01:30:00Z" });
   assert.ok(!JSON.stringify(formLogReport(log, log.rows).rows).includes("in_progress"));
   assert.equal(filterFormLog(log, { extra: { status: "in progress" } }).length, 1);

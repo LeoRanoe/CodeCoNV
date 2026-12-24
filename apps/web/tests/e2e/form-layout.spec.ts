@@ -6,7 +6,8 @@ import { expect, type Page, test } from "@playwright/test";
  * The client approved the layout of the forms: the same sections, fields, buttons and signature boxes, in the
  * same order and beside the same neighbours. form-layout.json is that approved state (commit e09e67f, laptop,
  * tablet and phone). A difference means the change is wrong; only the owner approves a new layout, and then
- * RECORD_LAYOUT=1 with --workers=1 writes the file again.
+ * RECORD_LAYOUT=1 with --workers=1 writes the file again. The approved state is of a project with a drawing: on an
+ * empty database run v5-location-block first, which registers one.
  */
 const email = process.env.CODECO_E2E_EMAIL;
 const password = process.env.CODECO_E2E_PASSWORD;

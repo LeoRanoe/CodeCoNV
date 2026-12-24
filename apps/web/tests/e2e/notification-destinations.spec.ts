@@ -72,7 +72,7 @@ test.beforeAll(async () => {
     p_idempotency_key: "e2e-notify-critical-finding", p_issue_management: { issue_type: "quality", disposition: "to_be_corrected" },
   });
   if (finding.error) throw finding.error;
-  foreign = (await lead.client.from("notifications").select("id,project_id").eq("recipient_user_id", lead.id).limit(1).single()).data;
+  foreign = (await lead.client.from("notifications").select("id,project_id").eq("recipient_user_id", lead.id).eq("project_id", projectId).limit(1).single()).data;
 });
 
 for (const account of accounts) {

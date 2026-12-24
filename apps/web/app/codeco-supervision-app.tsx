@@ -408,7 +408,7 @@ export function CodecoSupervisionApp() {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   /** Said once on the project list after a password was changed. */
-  const [accountNotice, setAccountNotice] = useState("");
+  const [accountNotice, setAccountNotice] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [passwordRecovery, setPasswordRecovery] = useState(
     () => typeof window !== "undefined" && window.location.hash.includes("type=recovery"),
   );
@@ -1260,7 +1260,7 @@ export function CodecoSupervisionApp() {
     if (!project) {
       // A link to a project this account cannot open (or that no longer exists) says so,
       // instead of landing on the project list as if nothing had been asked.
-      setAccountNotice(text("That project is not available to this account. Choose one from the list.", "Dat project is niet beschikbaar voor dit account. Kies een project uit de lijst."));
+      setAccountNotice({ message: text("That project is not available to this account. Choose one from the list.", "Dat project is niet beschikbaar voor dit account. Kies een project uit de lijst."), tone: "error" });
       return;
     }
     applyScreen(fromUrl);
@@ -1424,7 +1424,7 @@ export function CodecoSupervisionApp() {
           });
           if (result.error) throw result.error;
           setPasswordRecovery(false);
-          setAccountNotice(text("Password changed.", "Wachtwoord gewijzigd."));
+          setAccountNotice({ message: text("Password changed.", "Wachtwoord gewijzigd."), tone: "success" });
           if (!deliveryLink) window.history.replaceState(null, "", window.location.pathname);
           setSession((current) => current ? { ...current, user: result.data.user } : current);
         }}
@@ -1554,6 +1554,11 @@ export function CodecoSupervisionApp() {
         </section>
       </div>
     );
+  }
+
+  // Until the first answer it is not known whether this is a portal account, which must never see the supervisor's screen.
+  if (permissions.loading) {
+    return <AppStateScreen title={text("Opening project", "Project openen")} copy={text("Loading your access…", "Je toegang laden…")} loading />;
   }
 
   // Taking a photo files a record and a file; a reader (the client) does neither.
@@ -2894,7 +2899,7 @@ function ContextSelection({
   /** Only a user who holds projects.create is offered the button; the database refuses anyone else. */
   canCreateProject: boolean;
   /** A one-time confirmation above the list, such as "Password changed." */
-  notice?: string;
+  notice: { message: string; tone: "success" | "error" } | null;
   currentUserName: string;
   storageStatus: string;
   isOnline: boolean;
@@ -2926,7 +2931,7 @@ function ContextSelection({
         </div>
 
         <section className="context-heading">
-          <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className="access-message success" role="status">{notice}</p> : null}</div>
+          <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className={`access-message ${notice.tone}`} role="status">{notice.message}</p> : null}</div>
           {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md portfolio-cta" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New configured project", "Nieuw geconfigureerd project")}</button> : null}
         </section>
         {/* No portfolio counters here: this screen only has to answer "which project am I
@@ -3555,6 +3560,10 @@ function ActionCreateModal({
       priority: "normal",
     },
   });
+  // The form can open before the parties have loaded; the default follows when they arrive.
+  useEffect(() => {
+    if (defaultParty && !getValues("ownerPartyId")) setValue("ownerPartyId", defaultParty);
+  }, [defaultParty, getValues, setValue]);
   const actionTemplates: Array<Pick<ProjectActionAnswers, "title" | "description" | "priority">> = [
     { title: text("Complete unfinished work", "Onvolledig werk afronden"), description: text("Complete the remaining work and provide visible proof for verification.", "Rond het resterende werk af en lever zichtbaar bewijs voor verificatie."), priority: "normal" },
     { title: text("Repair visible defect", "Zichtbaar gebrek herstellen"), description: text("Repair the recorded defect and report it ready for CODECO verification.", "Herstel het vastgelegde gebrek en meld het gereed voor CODECO-verificatie."), priority: "high" },

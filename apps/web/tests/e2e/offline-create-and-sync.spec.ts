@@ -78,6 +78,20 @@ async function createAction(page: Page, title: string) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+test("a new action opened before the parties have loaded still gets its responsible party", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The form is the same on every viewport.");
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route("**/rest/v1/parties*", async (route) => { await held; await route.continue(); });
+  await signIn(page);
+  await openActionCentre(page);
+  await page.getByRole("button", { name: "New action" }).click();
+  const party = page.getByRole("dialog").last().locator("select[name='ownerPartyId']");
+  await expect(party).toHaveValue("");
+  release();
+  await expect(party).not.toHaveValue("", { timeout: 30_000 });
+});
+
 test("an action is saved online, and one written offline is sent when the connection returns", async ({ page, context }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The queue is the same on every viewport.");
   test.setTimeout(240_000);

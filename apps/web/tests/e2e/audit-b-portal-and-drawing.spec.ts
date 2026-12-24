@@ -101,14 +101,17 @@ test("audit 43: a contractor's half-written answer is still there after closing"
   // Making the action for the contractor party puts it in that portal by itself.
   await preferences(page);
   await page.goto("/supervisie");
+  // A slow answer about the rights: the supervisor's screen must not be shown meanwhile.
+  await page.route("**/rest/v1/rpc/my_project_permissions", async (route) => { await new Promise((done) => setTimeout(done, 2_500)); await route.continue(); });
   await page.getByRole("tab", { name: "With PIN" }).click();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("PIN", { exact: true }).fill("4821");
   await page.locator(".access-form button[type='submit']").click();
   const portal = page.locator(".portal-shell");
-  const choice = page.getByRole("button", { name: new RegExp(projectName) }).first();
-  await expect(portal.or(choice).first()).toBeVisible({ timeout: 30_000 });
-  if (!(await portal.isVisible())) await choice.click();
+  // Someone with one project goes straight to it.
+  const supervisorMenu = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(portal.or(supervisorMenu).first()).toBeVisible({ timeout: 30_000 });
+  await expect(supervisorMenu).toHaveCount(0);
   const row = portal.locator(".portal-row").filter({ hasText: `Audit 43 ${stamp}` }).first();
   await row.click();
   const dialog = page.getByRole("dialog", { name: `Audit 43 ${stamp}` });

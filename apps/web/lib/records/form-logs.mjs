@@ -531,7 +531,7 @@ export function formatLogCell(value, locale = "en-GB") {
   return inWords(str(value), locale.startsWith("nl") ? "nl" : "en").replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?/g, (moment, zone) => {
     // A form's own date-time box has no zone: it is site time already.
     const date = new Date(zone ? moment.replace(/([+-]\d{2})$/, "$1:00") : `${moment}-03:00`);
-    return Number.isNaN(date.getTime()) ? moment : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(date);
+    return Number.isNaN(date.getTime()) ? moment : new Intl.DateTimeFormat(locale.startsWith("nl") ? "nl-NL" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(date);
   });
 }
 
