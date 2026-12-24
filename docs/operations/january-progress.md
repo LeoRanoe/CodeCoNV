@@ -110,9 +110,9 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Item | Status | Result and proof |
 |---|---|---|
 | Module icons from ChatGPT | DONE | 15 icons in `apps/web/public/illustrations/modules/` |
-| Status stamps, corners, borders, one orange button in Create report | OPEN | Written; look at them on the new build |
+| Status stamps, corners, borders, one orange button in Create report | DONE | 24 December, build of block 2: looked at Create report and both portals. One orange button (Download Word), one kind of status stamp. `ui-stability-audit` and the design checks pass |
 | Every screen at phone, tablet and laptop size | DONE | `ui-stability-audit` and `responsive-audit` on the block 2 build, 24 December: no overlap, cut-off text or sideways scrolling. Most Dutch screens were also looked at by eye, each in one to three of the sizes |
-| Portals, sign-in, error pages, public website | OPEN | |
+| Portals, sign-in, error pages, public website | OPEN | 24 December: both portals and the sign-in page looked at on a laptop and a phone, good. The not-found and error pages mixed two languages; fixed in block 3 and still to go live. The expired share link stays Dutch on purpose |
 | Remove old style rules | DONE | 338 rules for names that no longer exist are gone (block 2). Four checks that looked for such names now check the parts that replaced them |
 
 ## Added by the owner on 23 December
