@@ -17,7 +17,9 @@ const newPassword = () => `Aa1-${randomUUID()}`;
 function faults(page: Page) {
   const found: string[] = [];
   page.on("pageerror", (error) => found.push(`page: ${error.message}`));
-  page.on("response", (response) => { if (response.status() >= 500 || (response.url().startsWith(url) && [400, 404].includes(response.status()))) found.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+  // Without a backup store (the CI job "Critical browser flows") the app answers this one call with 503 on purpose.
+  const noBackupStore = (response: { status(): number; url(): string }) => process.env.CODECO_E2E_FAKE_BLOB !== "1" && response.status() === 503 && response.url().endsWith("/api/backups/ensure-daily");
+  page.on("response", (response) => { if (noBackupStore(response)) return; if (response.status() >= 500 || (response.url().startsWith(url) && [400, 404].includes(response.status()))) found.push(`${response.status()} ${new URL(response.url()).pathname}`); });
   return found;
 }
 
