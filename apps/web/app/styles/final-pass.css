@@ -2351,7 +2351,12 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .portal-all-clear { background: var(--paper); border-radius: var(--radius-card); padding: var(--space-4); }
 
 /* Overview: the status per subject, a line each, in two columns where there is room. */
-.overview-status { margin-block-start: var(--space-4); }
+/* The page's own gap separates the blocks; an extra margin made the spaces uneven. */
+.project-overview > .overview-panels { margin-block-start: 0; }
+@media (max-width: 640px) {
+  /* Stacked, the contractor chart has no neighbour to match in height. */
+  .overview-panel-wide:not(.overview-attention) + .ui-panel { min-block-size: 0; }
+}
 .overview-subjects { column-gap: var(--space-6); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .overview-subject { grid-template-columns: 9rem minmax(0, 1fr) auto; }
 .overview-subject > span { color: var(--ink-700); display: flex; flex-wrap: wrap; font-size: var(--text-sm); gap: 0 var(--space-4); }
