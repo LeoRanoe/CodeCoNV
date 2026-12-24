@@ -793,7 +793,7 @@
 }
 
 /* Evidence shown from the record side, so a finding is never a photoless text card. */
-.record-photo-strip { border-top: 1px solid var(--border); display: grid; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); }
+.record-photo-strip { border-top: 1px solid var(--line); display: grid; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); }
 .record-photo-toggle {
   align-items: center;
   background: transparent;

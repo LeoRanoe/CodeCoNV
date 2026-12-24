@@ -162,7 +162,7 @@ test("a contractor who types the Reports address lands back on the overview, wit
 
 test("Management offers a contractor and a client only what their role may do", async ({ page }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The address check does not depend on the viewport.");
-  const admin = ["Team and access", "Project rules", "Structure and parties", "Continuity controls", "Manage tasks", "Assign follow-up", "Manage employees"];
+  const admin = ["Team and access", "Project rules", "Structure and parties", "Backups", "Manage tasks", "Assign follow-up", "Manage employees"];
 
   await signInAs(page, contractorEmail!, contractorPassword!);
   await page.goto(addressOf(page, "meer"));

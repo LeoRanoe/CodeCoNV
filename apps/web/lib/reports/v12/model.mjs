@@ -13,6 +13,7 @@ import { periodFacts } from "./facts.mjs";
 import { ruleBasedSummary, defaultThresholds, renderSentence, libraryFor } from "./sentences.mjs";
 import { signoffProfiles } from "../../forms/signoff.ts";
 import { reportTypeById } from "./report-types.mjs";
+import { settlePlurals } from "../../plural.mjs";
 
 export const modelSchemaVersion = "codeco.report-model.v1";
 export const companyLine = "CODECO Construction Designers & Consultants N.V. · Paramaribo, Suriname";
@@ -825,7 +826,7 @@ function periodPhotos(ctx, mode) {
   const selection = selectPhotos(ctx, photos);
   ctx.photoSelection = selection;
   const block = photoBlock(selection, ctx.options.photoMode === "large" ? "large" : mode);
-  return block ? [block, ...(selection.skipped ? [p(`${selection.skipped} more photo(s) are not shown because of the photo limit of this report; choose thumbnails or fewer photos per record to include them.`, { small: true })] : [])] : [];
+  return block ? [block, ...(selection.skipped ? [p(settlePlurals(`${selection.skipped} more photo(s) left out by the photo limit of this report; choose thumbnails or fewer photos per record to include them.`), { small: true })] : [])] : [];
 }
 
 function supervisorSignature(ctx) {

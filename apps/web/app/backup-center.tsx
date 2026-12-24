@@ -71,7 +71,7 @@ function RecordCounts({ counts }: { counts: Record<string, number> | null | unde
   const total = rows.reduce((sum, [, count]) => sum + Number(count), 0);
   return (
     <div className="backup-counts">
-      <p>{text(`${total} records across ${rows.length} tables`, `${total} records verdeeld over ${rows.length} tabellen`)}</p>
+      <p>{text(`${total} records across ${rows.length} tables`, `${total} registraties verdeeld over ${rows.length} tabellen`)}</p>
       <div className="backup-counts-grid">
         {rows.map(([table, count]) => (
           <span key={table}><strong>{count}</strong><small>{table.replaceAll("_", " ")}</small></span>

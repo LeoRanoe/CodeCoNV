@@ -14,7 +14,7 @@
   align-items: center;
   background: var(--paper);
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   border-radius: initial;
   box-shadow: none;
   display: grid;
@@ -71,7 +71,7 @@
 }
 
 /* The project picker uses the same light header as the workspace, with larger rows. */
-.context-topbar { background: var(--paper); border-bottom: 1px solid var(--border); color: var(--text); }
+.context-topbar { background: var(--paper); border-bottom: 1px solid var(--line); color: var(--text); }
 .context-user > .context-user-name strong { font-size: var(--text-sm); }
 .context-user > .context-user-name small { color: var(--muted); font-size: var(--text-xs); }
 .context-topbar .ui-button--quiet { color: var(--text); }

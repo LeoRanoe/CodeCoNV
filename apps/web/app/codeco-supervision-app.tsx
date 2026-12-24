@@ -2043,8 +2043,22 @@ export function CodecoSupervisionApp() {
                 openWorkspaceModule(tab);
                 setFocusRecordId(recordId);
               }}
+              charts={(
+              <OverviewPanels
+                part="charts"
+                client={supabase}
+                projectId={selectedProject!.id}
+                organizationId={activeOrganizationId!}
+                reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
+                parties={dayQuery.data?.parties ?? []}
+                actions={dayActions}
+                openModule={(tab) => openWorkspaceModule(tab)}
+                openNav={(nav) => navigate(nav)}
+              />
+              )}
             />
             <OverviewPanels
+              part="panels"
               client={supabase}
               projectId={selectedProject!.id}
               organizationId={activeOrganizationId!}
@@ -2364,7 +2378,7 @@ export function CodecoSupervisionApp() {
             }
             const saved = await runSynced(
               () => submitReportForReview(supabase, String(reportId)),
-              text("The day report has been submitted for review.", "Het dagrapport is gereed voor review gezet."),
+              text("The day report has been submitted for review.", "Het dagrapport is ter beoordeling ingediend."),
             );
             if (!saved) return;
             setModal(null);
@@ -3457,7 +3471,7 @@ function UserAdminModal({
           {activePanel === "pin" ? <PinAccountPanel client={client} defaultProjectId={currentProjectId} organizationId={organizationId} projects={projects} changed={reload} /> : null}
 
           {activePanel === "members" ? <section className="internal-members" aria-labelledby="members-heading">
-            <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{access?.members.length ?? 0} {text("account(s) with organization or project access", "account(s) met organisatie- of projecttoegang")}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}>{text("Reload", "Opnieuw laden")}</button> : null}</div>
+            <div className="member-list-heading"><span><h3 id="members-heading">{text("Project accounts", "Projectaccounts")}</h3><p>{text(`${access?.members.length ?? 0} account(s) with organization or project access`, `${access?.members.length ?? 0} account(s) met organisatie- of projecttoegang`)}</p></span>{loadError ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={reload}>{text("Reload", "Opnieuw laden")}</button> : null}</div>
             {loading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
             {loadError ? <p className="access-message error" role="alert">{loadError}</p> : null}
             {memberError ? <p className="access-message error" role="alert">{memberError}</p> : null}
@@ -3474,7 +3488,7 @@ function UserAdminModal({
                   <article className="member-row">
                     <span className="avatar">{initials(member.displayName || member.email)}</span>
                     <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{isPinAccountEmail(member.email) ? text("Signs in with name and PIN", "Meldt aan met naam en pincode") : member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
-                    <span className="member-access-controls"><span className={`task-status ${member.membershipStatus === "active" && member.accessStatus === "active" ? "green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}>{text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}>{text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--quiet ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}>{text("Revoke", "Intrekken")}</button></span> : null}</span>
+                    <span className="member-access-controls"><span className={`task-status ui-status-badge ${member.membershipStatus === "active" && member.accessStatus === "active" ? "ui-status-badge--green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}>{text("Reactivate", "Heractiveren")}</button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}>{text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--quiet ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}>{text("Revoke", "Intrekken")}</button></span> : null}</span>
                   </article>
                   {member.projectRoles.map((projectRole) => <div className="member-project-permission" key={`${member.userId}:${projectRole.projectId}:${projectRole.roleCode}`}>
                     <span><KeyRound size={14} /><span><strong>{projectRole.projectName}</strong><small>{projectRole.roleName} · {text(roleAccessCopy[projectRole.roleCode]?.[0] ?? "Controlled project role", roleAccessCopy[projectRole.roleCode]?.[1] ?? "Gecontroleerde projectrol")}</small></span></span>
@@ -3499,7 +3513,7 @@ function UserAdminModal({
  */
 function notificationTitle(stored: string, text: (english: string, dutch: string) => string) {
   const exact: Record<string, string> = {
-    "Dagrapport wacht op review": text("Daily report waiting for review", "Dagrapport wacht op review"),
+    "Dagrapport wacht op review": text("Daily report waiting for review", "Dagrapport wacht op beoordeling"),
     "Automatische back-up mislukt": text("Automatic backup failed", "Automatische back-up mislukt"),
   };
   if (exact[stored]) return exact[stored];
@@ -3679,7 +3693,7 @@ function ActionDetailModal({
     accepted: [text("Action received and scheduled.", "Actie ontvangen en ingepland."), text("Action accepted; required resources are available.", "Actie geaccepteerd; benodigde middelen zijn beschikbaar.")],
     in_progress: [text("Execution has started.", "Uitvoering is gestart."), text("Work is in progress according to plan.", "Werk is volgens planning in uitvoering.")],
     ready_for_verification: [text("Work completed and ready for verification.", "Werk uitgevoerd en gereed voor verificatie."), text("Measure completed; evidence is available.", "Maatregel uitgevoerd; bewijs is beschikbaar.")],
-    verified: [text("Work checked and accepted.", "Werk gecontroleerd en akkoord."), text("Completion verified against the acceptance criterion.", "Uitvoering getoetst aan het acceptatiecriterium en akkoord.")],
+    verified: [text("Work checked and accepted.", "Werk gecontroleerd en akkoord."), text("Checked: the work is done as agreed.", "Gecontroleerd: het werk is gedaan zoals afgesproken.")],
   };
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
@@ -3690,8 +3704,8 @@ function ActionDetailModal({
         </header>
         <div className="modal-body action-detail-body">
           <div className="action-detail-summary">
-            <span className={`task-status ${action.priority === "critical" ? "red" : ""}`}>{priorityText(action.priority, text)}</span>
-            <span className={`task-status ${action.status === "verified" ? "green" : ""}`}>{statusLabels[action.status]}</span>
+            <span className={`task-status ui-status-badge ${action.priority === "critical" ? "ui-status-badge--red" : ""}`}>{priorityText(action.priority, text)}</span>
+            <span className={`task-status ui-status-badge ${action.status === "verified" ? "ui-status-badge--green" : ""}`}>{statusLabels[action.status]}</span>
             <p>{action.description}</p>
           </div>
           <div className="action-status-flow" aria-label={text("Action status", "Actiestatus")}>
@@ -3702,7 +3716,7 @@ function ActionDetailModal({
             })}
           </div>
           <section className="action-history">
-            <h3>{text("Immutable history", "Onveranderbare historie")}</h3>
+            <h3>{text("History", "Historie")}</h3>
             {updates.length === 0 ? <p>{text("No history loaded yet.", "Nog geen historie geladen.")}</p> : updates.map((update) => (
               <article key={update.id}><span className="timeline-dot" /><div><strong>{update.update_type === "status" && update.to_status ? statusLabels[update.to_status as ProjectAction["status"]] : text("Created", "Aangemaakt")}</strong><p>{update.message}</p><time>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(update.created_at))}</time></div></article>
             ))}
@@ -4044,7 +4058,7 @@ function ReportModal({
             <span className={`report-check-status ${missing ? "is-incomplete" : "is-complete"}`}>{missing ? text(`${missing} item(s) still need completion`, `${missing} onderdeel${missing > 1 ? "en" : ""} nog aanvullen`) : text("All checks passed", "Alle controles geslaagd")}</span>
             <div className="report-action-buttons">
               <ReportDownloadButtons disabled={missing > 0} onDownloadPdf={onDownload} onDownloadWord={onDownloadDocx} />
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={missing > 0 || submitted} onClick={onSubmit}>{submitted ? text("Submitted", "Ingediend") : text("Ready for review", "Gereed voor review")} <ArrowRight size={14} /></button>
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={missing > 0 || submitted} onClick={onSubmit}>{submitted ? text("Submitted", "Ingediend") : text("Ready for review", "Klaar voor beoordeling")} <ArrowRight size={14} /></button>
             </div>
           </div>
         </div>

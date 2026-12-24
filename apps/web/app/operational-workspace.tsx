@@ -206,6 +206,7 @@ import {
   uploadChecklist,
   loadInspectionResponses,
   loadProjectOperations,
+  loadProjectPeople,
   loadReportWorkflow,
   recordDistribution,
   type ReportWorkflow,
@@ -1034,10 +1035,18 @@ export function OperationalWorkspace({
   });
   const pendingRecords = useMemo(() => pendingRecordsQuery.data ?? [], [pendingRecordsQuery.data]);
   /** The name behind an assignment, stable so the action centre does not rebuild its list. */
+  const peopleQuery = useQuery({
+    // The same key as the pickers in the forms: one request for both.
+    queryKey: ["project-people", projectId],
+    queryFn: () => loadProjectPeople(client, projectId),
+    staleTime: 5 * 60_000,
+    networkMode: "always",
+  });
+  // The company's member list is only loaded for its administrators; the project's own people are there for everyone.
   const resolveMemberName = useCallback((userId: string | null) => {
     const employee = companyEmployees.find((member) => member.userId === userId);
-    return employee?.displayName?.trim() || employee?.email || "";
-  }, [companyEmployees]);
+    return employee?.displayName?.trim() || peopleQuery.data?.find((person) => person.id === userId)?.name || employee?.email || "";
+  }, [companyEmployees, peopleQuery.data]);
 
   const refresh = async () => {
     await Promise.all([
@@ -1133,6 +1142,7 @@ export function OperationalWorkspace({
           currentUserName={currentUserName}
           currentUserId={currentUserId}
           companyEmployees={companyEmployees}
+          resolveUserName={resolveMemberName}
           parties={parties}
           client={client}
           busy={busy}
@@ -1236,6 +1246,7 @@ export function OperationalWorkspace({
           buildingName={buildingName}
           buildings={buildings}
           companyEmployees={companyEmployees}
+          resolveUserName={resolveMemberName}
           projectActions={projectActions}
           parties={parties}
           canManageOrganization={canManageOrganization}
@@ -1299,6 +1310,7 @@ function ProjectOperations({
   currentUserName,
   currentUserId,
   companyEmployees,
+  resolveUserName,
   parties,
   client,
   busy,
@@ -1336,6 +1348,7 @@ function ProjectOperations({
   /** Who is filling the screen in, so the HSE header can say their department. */
   currentUserId: string;
   companyEmployees: InternalMember[];
+  resolveUserName: (userId: string | null) => string;
   parties: ProjectParty[];
   client: SupabaseClient;
   busy: boolean;
@@ -1724,15 +1737,6 @@ function ProjectOperations({
     && file.status === "available"
     && (!file.building_id || file.building_id === registerBuildingId)
   ));
-  /**
-   * The people this project knows by name. Used for the QC signature on a closed NCR:
-   * the database records who verified, the app has to be able to name that person.
-   */
-  const resolveUserName = (userId: string | null) => {
-    if (!userId) return "";
-    const employee = companyEmployees.find((member) => member.userId === userId);
-    return employee?.displayName?.trim() || employee?.email || "";
-  };
   const documentIssuerOptions = Array.from(new Set([
     currentUserName,
     ...companyEmployees.map((employee) => employee.displayName?.trim() || employee.email),
@@ -4122,7 +4126,7 @@ function ProjectOperations({
     title: registerForm.type === "change_order" ? text("Sign and issue this change order", "Onderteken en geef deze wijzigingsopdracht uit") : text("Sign and submit", "Onderteken en dien in"),
     declaration: registerForm.type === "change_order"
       ? text("By signing you issue and approve this change order on behalf of supervision.", "Met je handtekening geef je deze wijzigingsopdracht uit en keur je die goed namens de supervisie.")
-      : text("By signing you confirm this record under your own name.", "Met je handtekening bevestig je dit record onder je eigen naam."),
+      : text("By signing you confirm this record under your own name.", "Met je handtekening bevestig je deze registratie onder je eigen naam."),
     nameSuggestion: submittedRegister ? registerForm.issuerName.trim() : currentUserName,
     lockName: !submittedRegister,
     locked: Boolean(editingDocument?.signature_image || editingDocument?.details?.signature_image),
@@ -4406,7 +4410,7 @@ function ProjectOperations({
             {viewedRecord.description ? <p>{viewedRecord.description}</p> : null}
             <small>{viewedRecord.meta}</small>
           </div>
-          <span className="task-status">{viewedRecord.status}</span>
+          <span className="task-status ui-status-badge">{viewedRecord.status}</span>
           {(() => {
             // The specification's own fields of this record, and its sign-off history.
             const signoff = viewedRecordSignoff(viewedRecord);
@@ -6238,7 +6242,7 @@ function BoqProgressRegister({
                   <p>{String(details.quantity ?? "—")} {String(details.unit ?? "")} · {text("contract value", "contractwaarde")} {String(details.contract_value ?? "—")}</p>
                   <small>{currentProgress}%{latest ? ` · ${formatDate(latest.recorded_at, locale)} · ${latest.note}` : ""}</small>
                 </div>
-                <span className={`task-status ${currentProgress >= 100 ? "green" : ""}`}>{currentProgress}%</span>
+                <span className={`task-status ui-status-badge ${currentProgress >= 100 ? "ui-status-badge--green" : ""}`}>{currentProgress}%</span>
               </div>
               <div className="finding-actions">
                 <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => {
@@ -6363,7 +6367,7 @@ function ControlledDocumentList({ entries, buildings, locationNodes, busy, curre
           const entryWaiting = isPendingRecordId(entry.id);
           return <article className={`controlled-document-card ${entryWaiting ? "record-waiting" : ""} ${focusRecordId === entry.id ? "record-focused" : ""}`} id={recordAnchorId(entry.id)} key={entry.id}>
             {entryWaiting ? <p className="record-waiting-note"><WifiOff size={14} /> {text("Saved on this device. Number follows after sending.", "Opgeslagen op dit apparaat. Nummer volgt na verzending.")}</p> : null}
-            <div className="controlled-document-card-main"><div><span className="record-number">{entry.entry_number} · {typeText(entry.register_type, text).toUpperCase()}</span><h3>{entry.title}</h3><p>{String(details.description ?? "")}</p><small>{entryBuildingName}{entryLocation ? ` → ${entryLocation}` : ""} · {formatDate(entry.occurred_at, locale)}{entry.due_at ? ` · ${text("due", "uiterlijk")} ${formatDate(entry.due_at, locale)}` : ""}{responseData.decision ? ` · ${codeText(String(responseData.decision), text)}` : ""}</small></div><span className={`task-status ${entry.status === "approved" || entry.status === "closed" ? "green" : entry.status === "rejected" ? "red" : ""}`}>{statusText(entry.status, text)}</span></div>
+            <div className="controlled-document-card-main"><div><span className="record-number">{entry.entry_number} · {typeText(entry.register_type, text).toUpperCase()}</span><h3>{entry.title}</h3><p>{String(details.description ?? "")}</p><small>{entryBuildingName}{entryLocation ? ` → ${entryLocation}` : ""} · {formatDate(entry.occurred_at, locale)}{entry.due_at ? ` · ${text("due", "uiterlijk")} ${formatDate(entry.due_at, locale)}` : ""}{responseData.decision ? ` · ${codeText(String(responseData.decision), text)}` : ""}</small></div><span className={`task-status ui-status-badge ${entry.status === "approved" || entry.status === "closed" ? "ui-status-badge--green" : entry.status === "rejected" ? "red" : ""}`}>{statusText(entry.status, text)}</span></div>
             <div className="finding-actions" hidden={entryWaiting}><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setHistoryActive((current) => current === entry.id ? null : entry.id)}><Archive size={15} /> {historyActive === entry.id ? text("Close record", "Sluit dossier") : text("Open record & history", "Open dossier & historie")}</button>
             {/* Send the document to the contractor over WhatsApp. The formal PDF or Word
                 file stays the attachment; this is the message that announces it. */}
@@ -6501,7 +6505,7 @@ function RecordPhotoStrip({ data, client, kind, recordId, resolver, buildings, p
   if (!files.length) return null;
   const label = `${files.length} ${text(files.length === 1 ? "linked photo" : "linked photos", files.length === 1 ? "gekoppelde foto" : "gekoppelde foto's")}`;
   return (
-    <div className="record-photo-strip" role="group" aria-label={text("Photos linked to this record", "Foto's gekoppeld aan dit record")}>
+    <div className="record-photo-strip" role="group" aria-label={text("Photos linked to this record", "Foto's gekoppeld aan deze registratie")}>
       <header>
         <button className="record-photo-toggle" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           <Camera size={15} /> <span>{label}</span>
@@ -6767,7 +6771,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
                 {text("Saved on this device. Number, deadline and contractor link follow after sending.", "Opgeslagen op dit apparaat. Nummer, deadline en aannemerslink volgen na verzending.")}
               </p>
             ) : null}
-            <div className="finding-card-main"><span className={`record-severity ${finding.severity}`}>{severityText(finding.severity, text)}</span><div><span className="record-number">{finding.finding_number}{finding.finding_type === "ncr" ? " · NCR" : ""}</span><h3>{finding.title}</h3><p>{finding.description}</p>{issue.action_steps ? <p className="finding-required-action"><strong>{text("Required action:", "Vereiste actie:")}</strong> {issue.action_steps}</p> : null}{issue.immediate_actions?.length || issue.immediate_action_other ? <p className="finding-immediate-action"><strong>{text("Already done:", "Al gedaan:")}</strong> {[...(issue.immediate_actions ?? []).map((action) => optionText(immediateActionsTaken, action, text)), issue.immediate_action_other ?? ""].filter(Boolean).join(" · ")}</p> : null}<small>{[issue.issue_category, issue.root_cause ? `${text("cause", "oorzaak")}: ${optionText(recordRootCauses, issue.root_cause, text)}` : "", issue.responsible_person].filter(Boolean).join(" · ")}{[issue.issue_category, issue.root_cause, issue.responsible_person].some(Boolean) ? " · " : ""}{recordBuildingName}{recordLocation ? ` → ${recordLocation}` : ""} · Deadline {formatDate(finding.due_at, locale)}{latestProgress ? ` · ${text("progress", "voortgang")} ${latestProgress.progress_percent}% · ${codeText(latestProgress.disposition, text)}` : ""}{finding.verified_at ? ` · ${text("verified", "geverifieerd")} ${formatDate(finding.verified_at, locale)}` : ""}</small></div><span className={`task-status ${finding.status === "closed" ? "green" : finding.severity === "critical" ? "red" : ""}`}>{statusLabels[finding.status] ?? finding.status}</span></div>
+            <div className="finding-card-main"><span className={`record-severity ${finding.severity}`}>{severityText(finding.severity, text)}</span><div><span className="record-number">{finding.finding_number}{finding.finding_type === "ncr" ? " · NCR" : ""}</span><h3>{finding.title}</h3><p>{finding.description}</p>{issue.action_steps ? <p className="finding-required-action"><strong>{text("Required action:", "Vereiste actie:")}</strong> {issue.action_steps}</p> : null}{issue.immediate_actions?.length || issue.immediate_action_other ? <p className="finding-immediate-action"><strong>{text("Already done:", "Al gedaan:")}</strong> {[...(issue.immediate_actions ?? []).map((action) => optionText(immediateActionsTaken, action, text)), issue.immediate_action_other ?? ""].filter(Boolean).join(" · ")}</p> : null}<small>{[issue.issue_category, issue.root_cause ? `${text("cause", "oorzaak")}: ${optionText(recordRootCauses, issue.root_cause, text)}` : "", issue.responsible_person].filter(Boolean).join(" · ")}{[issue.issue_category, issue.root_cause, issue.responsible_person].some(Boolean) ? " · " : ""}{recordBuildingName}{recordLocation ? ` → ${recordLocation}` : ""} · Deadline {formatDate(finding.due_at, locale)}{latestProgress ? ` · ${text("progress", "voortgang")} ${latestProgress.progress_percent}% · ${codeText(latestProgress.disposition, text)}` : ""}{finding.verified_at ? ` · ${text("verified", "geverifieerd")} ${formatDate(finding.verified_at, locale)}` : ""}</small></div><span className={`task-status ui-status-badge ${finding.status === "closed" ? "ui-status-badge--green" : finding.severity === "critical" ? "red" : ""}`}>{statusLabels[finding.status] ?? finding.status}</span></div>
             <div className="finding-actions" hidden={waitingToBeSent}>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => viewRecord(finding)}><FileText size={16} /> {text("View record", "Registratie bekijken")}</button>
               {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setCorrection(""); setVerificationSignature(null); }}>{nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
@@ -7268,7 +7272,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
   const canDistribute = reportStatus === "signed" || reportStatus === "sent";
   const reportViews = [
     { id: "create" as const, icon: CalendarRange, title: text("Create report", "Rapport maken") },
-    { id: "workflow" as const, icon: FileCheck2, title: text("Review & sign", "Review & onderteken") },
+    { id: "workflow" as const, icon: FileCheck2, title: text("Review & sign", "Beoordeel en onderteken") },
     { id: "history" as const, icon: Archive, title: text("Versions & history", "Versies & historie") },
     { id: "prompts" as const, icon: MessageCircle, title: text("Beyond this app", "Buiten deze app") },
   ];
@@ -7280,7 +7284,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
       : canReview
         ? text("Next: an authorized reviewer records a comment and approves or returns this version.", "Volgende stap: een bevoegde reviewer legt een commentaar vast en keurt deze versie goed of stuurt haar terug.")
         : reportStatus === "approved"
-          ? text("Review is complete. Record the signing declaration for the fixed report version.", "De review is afgerond. Leg nu de ondertekenverklaring voor de vastgezette rapportversie vast.")
+          ? text("Review is complete. Record the signing declaration for the fixed report version.", "De beoordeling is afgerond. Leg nu de ondertekenverklaring voor de vastgezette rapportversie vast.")
           : reportStatus === "signed"
             ? text("The declaration is recorded. Register only a distribution that actually took place.", "De verklaring is vastgelegd. Registreer nu alleen een distributie die werkelijk heeft plaatsgevonden.")
             : reportStatus === "sent"
@@ -7408,7 +7412,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             </label>
             <label><input type="checkbox" checked={withSignatures} onChange={(event) => setWithSignatures(event.target.checked)} /><span>{text("Signatures", "Handtekeningen")}</span></label>
             <label><input type="checkbox" checked={withSignoffLog} onChange={(event) => setWithSignoffLog(event.target.checked)} /><span>{text("Sign-off log", "Ondertekeningslog")}</span></label>
-            <label><input type="checkbox" checked={openFromBefore} onChange={(event) => setOpenFromBefore(event.target.checked)} /><span>{text("Include records still open from before the period", "Ook records die nog open staan van vóór de periode")}</span></label>
+            <label><input type="checkbox" checked={openFromBefore} onChange={(event) => setOpenFromBefore(event.target.checked)} /><span>{text("Include records still open from before the period", "Ook registraties die nog open staan van vóór de periode")}</span></label>
             <label><input type="checkbox" checked={withResponses} onChange={(event) => setWithResponses(event.target.checked)} /><span>{text("Contractor responses", "Reacties van aannemers")}</span></label>
             <label className="form-field"><span>{text("Group by", "Groeperen op")}</span>
               <select value={groupBy} onChange={(event) => setGroupBy(event.target.value)} data-report-group-by>
@@ -7516,7 +7520,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             {workflowStep ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
             <div><strong>{text("Current next step", "Huidige volgende stap")}</strong><span>{workflowGuidance}</span></div>
             {openedReport && ["draft", "in_progress", "returned"].includes(reportStatus) && reportPermissions.can("reports.edit") ? (
-              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void run(() => submitReportForReview(client, openedReport.id), text("The day report has been submitted for review.", "Het dagrapport is gereed voor review gezet."))}><ClipboardCheck size={15} /> {text("Submit for review", "Indienen voor review")}</button>
+              <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void run(() => submitReportForReview(client, openedReport.id), text("The day report has been submitted for review.", "Het dagrapport is ter beoordeling ingediend."))}><ClipboardCheck size={15} /> {text("Submit for review", "Indienen ter beoordeling")}</button>
             ) : null}
             {openedReport ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openDayReport("")}>{text("Back to today's report", "Terug naar het rapport van vandaag")}</button> : null}
             {/* The step the guidance names has to be one tap away from it. */}
@@ -7526,7 +7530,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
           </div>
           {openedState?.error ? <p className="form-error" role="alert">{openedState.error}</p> : null}
           <section className="workflow-grid">
-            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Reviewcommentaar")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}>{text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved and frozen as an immutable version.", "Rapport goedgekeurd en als onveranderbare versie vastgezet."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
+            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Reviewcommentaar")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}>{text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
             <div className={`workflow-card ${workflowStep === 2 ? "current" : workflowStep > 2 ? "complete" : "locked"}`}><div className="workflow-icon"><FileCheck2 size={19} /></div><h2>2. {text("Signing declaration", "Ondertekenverklaring")}</h2><p>{text("Your name, project role and declaration are stored with the digital fingerprint of this version and cannot be changed or removed. The legal level of this signature is", "Je naam, projectrol en verklaring worden bewaard met de digitale vingerafdruk van deze versie en kunnen niet worden gewijzigd of verwijderd. Het juridische niveau van deze handtekening is")} <strong>{text("not yet laid down in the contract", "nog niet in het contract vastgelegd")}</strong>{text("; CODECO still has to decide this formally.", "; CODECO moet dit nog formeel kiezen.")}</p><label className="form-field"><span>{text("Sign as", "Onderteken als")}</span><select value={effectiveSignerRole} onChange={(event) => setSignerRole(event.target.value)}>{signingWorkflow.map((rule) => <option value={rule.role} key={rule.role}>{roleLabels[rule.role] ?? rule.role.replaceAll("_", " ")}{rule.required ? ` · ${text("required", "verplicht")}` : ""}</option>)}</select><small>{text(`${signedRequiredRoles.length} of ${requiredRoles.length} required signatures recorded. You can only sign in a role you hold.`, `${signedRequiredRoles.length} van ${requiredRoles.length} verplichte handtekeningen gezet. Je kunt alleen tekenen in een rol die je hebt.`)}</small></label><label className="form-field"><span>{text("Declaration", "Verklaring")}</span><textarea rows={3} value={declaration} onChange={(event) => setDeclaration(event.target.value)} /><DictateButton onText={(transcript) => setDeclaration((current) => appendDictation(current, transcript))} /></label>{/* The declaration is signed here and now, by hand, like every other document in the app. */}<SignatureField label={text("Sign this declaration", "Onderteken deze verklaring")} declaration={declaration} hint={text("The signature is stored with this version and cannot be changed.", "De handtekening wordt met deze versie bewaard en kan niet worden gewijzigd.")} nameSuggestion={currentUserName} value={reportSignature} onChange={setReportSignature} disabled={!canSign} disabledHint={text("You can only sign in a project role you actually hold.", "Je kunt alleen tekenen in een projectrol die je echt hebt.")} /><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canSign || declaration.trim().length < 10 || !reportSignature} onClick={() => void run(async () => { await signReport(client, reportId!, effectiveSignerRole, reportSignature?.name || currentUserName, declaration, reportSignature?.image ?? null); setReportSignature(null); }, text("Signing declaration immutably linked to the report version.", "Ondertekenverklaring onveranderbaar aan de rapportversie gekoppeld."))}><FileCheck2 size={15} /> {text("Record signed declaration", "Ondertekende verklaring vastleggen")}</button></div>
             <div className={`workflow-card ${workflowStep === 3 ? "current" : "locked"}`}><div className="workflow-icon"><Users size={19} /></div><h2>3. {text("Distribution", "Distributie")}</h2><p>{text("Record only deliveries that took place.", "Leg alleen verzendingen vast die hebben plaatsgevonden.")}</p><label className="form-field"><span>{text("Recipient", "Ontvanger")}</span><input value={distribution.name} onChange={(event) => setDistribution({ ...distribution, name: event.target.value })} /></label><label className="form-field"><span>{text("Address / reference", "Adres / referentie")}</span><input value={distribution.address} onChange={(event) => setDistribution({ ...distribution, address: event.target.value })} /></label><label className="form-field"><span>{text("Channel", "Kanaal")}</span><select value={distribution.channel} onChange={(event) => setDistribution({ ...distribution, channel: event.target.value })}><option value="manual">{text("Manual transfer", "Handmatige overdracht")}</option><option value="email">{text("Email (sent externally)", "E-mail (extern verzonden)")}</option><option value="download">{text("Secure download", "Beveiligde download")}</option></select></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canDistribute || distribution.name.trim().length < 2 || distribution.address.trim().length < 3} onClick={() => void run(() => recordDistribution(client, reportId!, distribution.name, distribution.address, distribution.channel), text("Traceable distribution record added to the fixed version.", "Aantoonbare distributieregel aan de vastgezette versie toegevoegd."))}><FileText size={15} /> {text("Record distribution", "Distributie registreren")}</button></div>
           </section>
@@ -7543,15 +7547,15 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             <header><div><span className="record-number">{text("Report history", "Rapporthistorie")}</span><h2>{text("All available reports", "Alle beschikbare rapporten")}</h2></div><label className="form-field"><span>{text("Report type", "Rapporttype")}</span><select value={historyType} onChange={(event) => setHistoryType(event.target.value as typeof historyType)}><option value="all">{text("All reports", "Alle rapporten")}</option><option value="daily">{text("Daily", "Dagrapport")}</option><option value="weekly">{text("Weekly", "Weekrapport")}</option><option value="monthly">{text("Monthly", "Maandrapport")}</option></select></label></header>
             <div className="report-archive-list">
               {reportArchive.map((report) => <article id={report.type === "daily" ? recordAnchorId(report.id.slice("daily:".length)) : undefined} className={openHistoryId === report.id ? "open" : ""} key={report.id}>
-                <button type="button" onClick={() => setOpenHistoryId((current) => current === report.id ? "" : report.id)}><span className={`report-type-badge ${report.type}`}>{report.type === "weekly" ? text("Weekly", "Week") : report.type === "monthly" ? text("Monthly", "Maand") : text("Daily", "Dag")}</span><span><strong>{report.title}</strong><small>{formatDay(report.start, locale)}{report.end !== report.start ? ` → ${formatDay(report.end, locale)}` : ""} · {report.count} {text("day record(s)", "dagregistratie(s)")}</small></span><span className="report-archive-progress"><b>{report.completeness}%</b><i><em style={{ width: `${report.completeness}%` }} /></i></span><ArrowRight size={15} /></button>
+                <button type="button" onClick={() => setOpenHistoryId((current) => current === report.id ? "" : report.id)}><span className={`report-type-badge ${report.type}`}>{report.type === "weekly" ? text("Weekly", "Week") : report.type === "monthly" ? text("Monthly", "Maand") : text("Daily", "Dag")}</span><span><strong>{report.title}</strong><small>{formatDay(report.start, locale)}{report.end !== report.start ? ` → ${formatDay(report.end, locale)}` : ""} · {text(`${report.count} day record(s)`, `${report.count} dagregistratie(s)`)}</small></span><span className="report-archive-progress"><b>{report.completeness}%</b><i><em style={{ width: `${report.completeness}%` }} /></i></span><ArrowRight size={15} /></button>
                 {openHistoryId === report.id ? <div className="report-archive-detail">{report.type === "daily" ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { openDayReport(report.id.slice("daily:".length)); setReportView("workflow"); }}><FileCheck2 size={15} /> {text("Open this day report", "Dit dagrapport openen")}</button> : null}<span>{text("Status", "Status")}: <strong>{statusText(report.status, text)}</strong></span><span>{text("Content", "Inhoud")}: {text("complete record for this period", "volledige registratie over deze periode")}</span><ReportDownloadButtons disabled={busy} onDownloadPdf={() => run(async () => { if (report.type === "daily" && dayReportFixed(report.status)) { const fixed = await fixedDayReport(report.id.slice("daily:".length)); const { downloadFormalReportPdf } = await import("@/lib/reports/daily-report-pdf"); return downloadFormalReportPdf(...fixed); } const snapshot = await buildPeriodReportSnapshot(client, projectId, report.start, report.end); const { downloadPeriodReportPdf } = await import("@/lib/reports/period-report-pdf"); await downloadPeriodReportPdf(snapshot, { reportTitle: report.title, headerText: data.settings?.report_header, footerText: data.settings?.report_footer }); }, text("Archived report view downloaded.", "Rapportweergave uit de historie gedownload."))} onDownloadWord={() => run(async () => { if (report.type === "daily" && dayReportFixed(report.status)) { const fixed = await fixedDayReport(report.id.slice("daily:".length)); const { downloadFormalReportDocx } = await import("@/lib/reports/daily-report-docx"); return downloadFormalReportDocx(...fixed); } const snapshot = await buildPeriodReportSnapshot(client, projectId, report.start, report.end); const { downloadPeriodReportDocx } = await import("@/lib/reports/period-report-docx"); await downloadPeriodReportDocx(snapshot, { reportTitle: report.title, headerText: data.settings?.report_header, footerText: data.settings?.report_footer }); }, text("Archived report view downloaded as Word.", "Rapportweergave uit de historie als Word gedownload."))} /></div> : null}
               </article>)}
               {!reportArchive.length ? <div className="empty-list-state"><Archive size={22} /><strong>{text("No reports for this filter", "Geen rapporten voor dit filter")}</strong></div> : null}
             </div>
           </section>
           <section className="report-history-grid">
-            <HistoryColumn title={text("Fixed versions", "Vastgezette versies")} empty={text("No immutable version yet.", "Nog geen vastgezette versie.")} rows={data.reportVersions.map((version) => <div className="history-version" key={version.id}><span>{text("Revision", "Revisie")} {version.revision} · {formatDate(version.created_at, locale)} · SHA {version.sha256.slice(0, 12)}…</span><ReportDownloadButtons disabled={busy} onDownloadPdf={() => run(async () => { const { downloadFormalReportPdf } = await import("@/lib/reports/daily-report-pdf"); await downloadFormalReportPdf(version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id)); }, text(`Revision ${version.revision} downloaded.`, `Revisie ${version.revision} gedownload.`))} onDownloadWord={() => run(async () => { const { downloadFormalReportDocx } = await import("@/lib/reports/daily-report-docx"); await downloadFormalReportDocx(version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id)); }, text(`Revision ${version.revision} downloaded as Word.`, `Revisie ${version.revision} als Word gedownload.`))} /></div>)} />
-            <HistoryColumn title={text("Reviews", "Beoordelingen")} empty={text("No review decision yet.", "Nog geen reviewbesluit.")} rows={data.reportReviews.map((review) => `${statusLabels[review.decision] ?? review.decision} · ${review.comment} · ${formatDate(review.created_at, locale)}`)} />
+            <HistoryColumn title={text("Fixed versions", "Vastgezette versies")} empty={text("No approved version yet.", "Nog geen goedgekeurde versie.")} rows={data.reportVersions.map((version) => <div className="history-version" key={version.id}><span>{text("Revision", "Revisie")} {version.revision} · {formatDate(version.created_at, locale)} · SHA {version.sha256.slice(0, 12)}…</span><ReportDownloadButtons disabled={busy} onDownloadPdf={() => run(async () => { const { downloadFormalReportPdf } = await import("@/lib/reports/daily-report-pdf"); await downloadFormalReportPdf(version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id)); }, text(`Revision ${version.revision} downloaded.`, `Revisie ${version.revision} gedownload.`))} onDownloadWord={() => run(async () => { const { downloadFormalReportDocx } = await import("@/lib/reports/daily-report-docx"); await downloadFormalReportDocx(version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id)); }, text(`Revision ${version.revision} downloaded as Word.`, `Revisie ${version.revision} als Word gedownload.`))} /></div>)} />
+            <HistoryColumn title={text("Reviews", "Beoordelingen")} empty={text("No review decision yet.", "Nog geen beoordelingsbesluit.")} rows={data.reportReviews.map((review) => `${statusLabels[review.decision] ?? review.decision} · ${review.comment} · ${formatDate(review.created_at, locale)}`)} />
             <HistoryColumn title={text("Declarations", "Verklaringen")} empty={text("No signing declaration yet.", "Nog geen ondertekenverklaring.")} rows={data.reportSignatures.map((signature) => `${signature.signer_name} · ${roleLabels[signature.signer_role] ?? codeText(signature.signer_role, text)} · ${formatDate(signature.signed_at, locale)}`)} />
             <HistoryColumn title={text("Distribution", "Distributie")} empty={text("No delivery recorded yet.", "Nog geen verzending geregistreerd.")} rows={data.reportDistributions.map((item) => `${item.recipient_name} · ${item.channel} · ${item.status}`)} />
           </section>
@@ -7562,7 +7566,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
   );
 }
 
-function AdminOperations({ focusRecordId, data, client, organizationId, projectId, projectName, reportStatus, buildingId, buildingName, buildings, companyEmployees, projectActions, parties, canManageOrganization, openUserAdmin, openProjectArea, openActionCenter, createProjectAction, busy, run }: { focusRecordId: string; data: OperationSnapshot; client: SupabaseClient; organizationId: string; projectId: string; projectName: string; reportStatus: string; buildingId: string; buildingName: string; buildings: BuildingOption[]; companyEmployees: InternalMember[]; projectActions: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>; parties: ProjectParty[]; canManageOrganization: boolean; openUserAdmin: () => void; openProjectArea: (tab: "inspections" | "findings" | "registers" | "visual" | "submissions") => void; openActionCenter: () => void; createProjectAction: () => void; busy: boolean; run: (operation: () => Promise<unknown>, success: string) => Promise<boolean> }) {
+function AdminOperations({ focusRecordId, data, client, organizationId, projectId, projectName, reportStatus, buildingId, buildingName, buildings, companyEmployees, resolveUserName, projectActions, parties, canManageOrganization, openUserAdmin, openProjectArea, openActionCenter, createProjectAction, busy, run }: { focusRecordId: string; data: OperationSnapshot; client: SupabaseClient; organizationId: string; projectId: string; projectName: string; reportStatus: string; buildingId: string; buildingName: string; buildings: BuildingOption[]; companyEmployees: InternalMember[]; resolveUserName: (userId: string | null) => string; projectActions: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>; parties: ProjectParty[]; canManageOrganization: boolean; openUserAdmin: () => void; openProjectArea: (tab: "inspections" | "findings" | "registers" | "visual" | "submissions") => void; openActionCenter: () => void; createProjectAction: () => void; busy: boolean; run: (operation: () => Promise<unknown>, success: string) => Promise<boolean> }) {
   const { text, locale } = useLanguage();
   const permissions = useProjectPermissions();
   // A role that may not read a module sees a dash, not a zero that reads like a fact.
@@ -7607,9 +7611,8 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
   const externalSubmissions = data.registerEntries.filter((entry) => ["rfi", "rfa", "inspection_request", "wcr"].includes(entry.register_type));
   const assignableActions = projectActions.filter((action) => !["verified", "cancelled"].includes(action.status));
   const employeeName = (userId: string | null | undefined) => {
-    if (!userId) return text("Not assigned", "Niet toegewezen");
-    const employee = companyEmployees.find((item) => item.userId === userId);
-    return employee?.displayName?.trim() || employee?.email || text("Unknown employee", "Onbekende medewerker");
+    if (!userId) return text("Nobody yet", "Nog niemand");
+    return resolveUserName(userId) || text("Name not available", "Naam niet beschikbaar");
   };
   const addTemplate = () => {
     const prompts = template.prompts.split("\n").map((value) => value.trim()).filter(Boolean);
@@ -7633,13 +7636,13 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
       {section === "overview" ? <section className="management-overview">
         <div className="management-kpis">
           <button className={data.settings ? "healthy" : "attention"} type="button" onClick={() => setSection("settings")}><span>{text("Project configuration", "Projectconfiguratie")}</span><strong>{data.settings ? text("Active", "Actief") : text("Missing", "Ontbreekt")}</strong>{data.settings ? null : <small>{text("Project rules require configuration", "Projectregels moeten worden ingesteld")}</small>}</button>
-          <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span>{text("High-risk findings", "Hoog-risico bevindingen")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("findings still open", "bevindingen nog open")}</small></button>
-          <button type="button" onClick={() => openProjectArea("inspections")}><span>{text("Active control work", "Actief controlewerk")}</span><strong>{readsInspections ? activeInspections.length : "–"}</strong><small>{readsInspections ? data.inspections.length : "–"} {text("inspections recorded", "inspecties geregistreerd")}</small></button>
-          <button className={latestScheduledBackup ? "healthy" : "attention"} type="button" onClick={() => setSection("backup")}><span>{text("Continuity", "Continuïteit")}</span><strong>{latestScheduledBackup ? text("Verified", "Geverifieerd") : text("Pending", "Openstaand")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at, locale) : text("Verified backup required", "Geverifieerde back-up vereist")}</small></button>
+          <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span>{text("Critical and high issues", "Kritieke en hoge issues")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("issues still open", "issues nog open")}</small></button>
+          <button type="button" onClick={() => openProjectArea("inspections")}><span>{text("Open inspections", "Open inspecties")}</span><strong>{readsInspections ? activeInspections.length : "–"}</strong><small>{readsInspections ? data.inspections.length : "–"} {text("inspections recorded", "inspecties geregistreerd")}</small></button>
+          <button className={latestScheduledBackup ? "healthy" : "attention"} type="button" onClick={() => setSection("backup")}><span>{text("Latest backup", "Laatste back-up")}</span><strong>{latestScheduledBackup ? text("Checked", "Gecontroleerd") : text("Missing", "Ontbreekt")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at, locale) : text("No checked backup yet", "Nog geen gecontroleerde back-up")}</small></button>
         </div>
         <div className="management-columns">
-          <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Management attention", "Managementaandacht")}</h2></header><div className="management-attention-list">{criticalFindings.length ? criticalFindings.slice(0, 4).map((item) => <button className="ui-list-row" type="button" key={item.id} onClick={() => openProjectArea("findings")}><span><strong>{item.title}</strong><small>{item.finding_number} · {statusText(item.status, text)}</small></span></button>) : <div className="management-clear"><CheckCircle2 size={18} /><span><strong>{text("No high-risk findings", "Geen hoog-risico bevindingen")}</strong></span></div>}</div></article>
-          <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Management controls", "Managementbediening")}</h2></header><div className="management-control-list">{canManageOrganization ? <button type="button" onClick={openUserAdmin}><Users size={16} /><span><strong>{text("Team and access", "Team en toegang")}</strong></span></button> : null}{permissions.can("project.configure") ? <button type="button" onClick={() => setSection("settings")}><Settings size={16} /><span><strong>{text("Project rules", "Projectregels")}</strong></span></button> : null}{permissions.can("project.configure") ? <button type="button" onClick={() => setSection("structure")}><Wrench size={16} /><span><strong>{text("Structure and parties", "Structuur en partijen")}</strong></span></button> : null}{permissions.can("backup.manage") ? <button type="button" onClick={() => setSection("backup")}><DatabaseBackup size={16} /><span><strong>{text("Continuity controls", "Continuïteitscontrole")}</strong></span></button> : null}</div></article>
+          <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Needs attention", "Vraagt aandacht")}</h2></header><div className="management-attention-list">{criticalFindings.length ? criticalFindings.slice(0, 4).map((item) => <button className="ui-list-row" type="button" key={item.id} onClick={() => openProjectArea("findings")}><span><strong>{item.title}</strong><small>{item.finding_number} · {statusText(item.status, text)}</small></span></button>) : <div className="management-clear"><CheckCircle2 size={18} /><span><strong>{text("No critical or high issues", "Geen kritieke of hoge issues")}</strong></span></div>}</div></article>
+          <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Settings", "Instellingen")}</h2></header><div className="management-control-list">{canManageOrganization ? <button type="button" onClick={openUserAdmin}><Users size={16} /><span><strong>{text("Team and access", "Team en toegang")}</strong></span></button> : null}{permissions.can("project.configure") ? <button type="button" onClick={() => setSection("settings")}><Settings size={16} /><span><strong>{text("Project rules", "Projectregels")}</strong></span></button> : null}{permissions.can("project.configure") ? <button type="button" onClick={() => setSection("structure")}><Wrench size={16} /><span><strong>{text("Structure and parties", "Structuur en partijen")}</strong></span></button> : null}{permissions.can("backup.manage") ? <button type="button" onClick={() => setSection("backup")}><DatabaseBackup size={16} /><span><strong>{text("Backups", "Back-ups")}</strong></span></button> : null}</div></article>
         </div>
         <section className="external-submission-center">
           <header><div><span className="record-number">{text("External parties", "Externe partijen")}</span><h2>{text("Submissions, decisions and task ownership", "Indieningen, besluiten en taakverdeling")}</h2></div><div className="button-row">{permissions.can("records.create") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openProjectArea("submissions")}><FileText size={15} /> {text("Record external submission", "Externe indiening registreren")}</button> : null}{permissions.can("actions.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openActionCenter}><ClipboardCheck size={15} /> {text("Manage tasks", "Taken beheren")}</button> : null}{permissions.can("actions.manage") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createProjectAction}><Plus size={15} /> {text("Assign follow-up", "Opvolging toewijzen")}</button> : null}</div></header>
@@ -7691,7 +7694,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
             {canManageOrganization ? <button className="module-card" type="button" onClick={openUserAdmin}><span className="module-card-icon"><Users size={19} /></span><h2>{text("Users and access", "Gebruikers en toegang")}</h2><p>{text("Only administrators can create accounts and assign roles.", "Alleen beheerders kunnen accounts aanmaken en rollen toewijzen.")}</p></button> : null}
             <MfaSecurityCard client={client} />
             <div className="operation-form">
-              <div className="operation-form-heading"><div><span className="record-number">{text("Client-controlled configuration", "Klantbeheerbare configuratie")}</span><h2>{text("Project rules", "Projectregels")}</h2></div><span className={`task-status ${data.settings?.configuration_status === "active" ? "green" : ""}`}>{data.settings?.configuration_status ?? "setup"}</span></div>
+              <div className="operation-form-heading"><div><span className="record-number">{text("Client-controlled configuration", "Klantbeheerbare configuratie")}</span><h2>{text("Project rules", "Projectregels")}</h2></div><span className={`task-status ui-status-badge ${data.settings?.configuration_status === "active" ? "ui-status-badge--green" : ""}`}>{data.settings?.configuration_status ?? "setup"}</span></div>
               <div className="form-grid-2">
                 <label className="form-field"><span>{text("Report prefix", "Rapportprefix")}</span><input value={settings.reportPrefix} onChange={(event) => setSettings({ ...settings, reportPrefix: event.target.value.toUpperCase() })} /></label>
                 <label className="form-field"><span>{text("Default language", "Standaardtaal")}</span><select value={settings.defaultLanguage} onChange={(event) => setSettings({ ...settings, defaultLanguage: event.target.value })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>
@@ -7838,7 +7841,7 @@ function ReadinessChecklist({ items, editable, busy, run, client }: { items: Pro
     <section className="operation-panel readiness-panel">
       <div className={`readiness-summary ${blockingOpen ? "blocked" : "ready"}`}>
         <div className="readiness-summary-icon">{blockingOpen ? <AlertTriangle size={22} /> : <ShieldCheck size={22} />}</div>
-        <div className="readiness-summary-copy"><span>{text("Production status", "Productiestatus")}</span><strong>{blockingOpen ? text(`${blockingOpen} blocking items open`, `${blockingOpen} blokkerende punten open`) : text("Go-live checklist complete", "Go-live checklist voltooid")}</strong><p>{text(`${completed} of ${items.length} items demonstrably completed`, `${completed} van ${items.length} punten aantoonbaar afgerond`)} · {percentage}%</p></div>
+        <div className="readiness-summary-copy"><span>{text("Production status", "Productiestatus")}</span><strong>{blockingOpen ? text(`${blockingOpen} blocking items open`, `${blockingOpen} blokkerende punten open`) : text("Go-live checklist complete", "Go-live checklist voltooid")}</strong><p>{text(`${completed} of ${items.length} items completed`, `${completed} van ${items.length} punten afgerond`)} · {percentage}%</p></div>
         <div className="readiness-progress" aria-label={text(`${percentage} percent complete`, `${percentage} procent gereed`)}><span style={{ width: `${percentage}%` }} /></div>
       </div>
       <div className="operation-alert warning"><AlertTriangle size={18} /><div><strong>{text("Evidence references, never secrets", "Bewijsreferenties, nooit geheimen")}</strong><span>{text("Enter only ticket numbers, dates, names or locations. Never paste passwords, tokens or recovery codes.", "Voer alleen ticketnummers, datums, namen of locaties in. Plak nooit wachtwoorden, tokens of herstelcodes.")}</span></div></div>
@@ -7928,7 +7931,7 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
   return (
     <div className="mfa-card">
       <span className="module-card-icon"><KeyRound size={19} /></span>
-      <div><h2>{text("Two-step verification", "Tweestapsverificatie")}</h2><p>{verified ? text("Authenticator active for this internal account.", "Authenticator actief voor dit interne account.") : text("Protect admin, review and signing with an authenticator app.", "Beveilig beheer, review en ondertekening met een authenticator-app.")}</p></div>
+      <div><h2>{text("Two-step verification", "Tweestapsverificatie")}</h2><p>{verified ? text("Authenticator active for this internal account.", "Authenticator actief voor dit interne account.") : text("Protect admin, review and signing with an authenticator app.", "Beveilig beheer, beoordeling en ondertekening met een authenticator-app.")}</p></div>
       {error ? <span className="inline-error">{error}</span> : null}
       {message ? <span className="inline-success">{message}</span> : null}
       {!verified && !qrCode ? <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={loading} onClick={() => void enroll()}>{loading ? <Loader2 className="spin" size={15} /> : <KeyRound size={15} />} {text("Set up authenticator", "Authenticator instellen")}</button> : null}

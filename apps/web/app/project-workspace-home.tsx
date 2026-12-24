@@ -356,7 +356,7 @@ export function ProjectWorkspaceHome({
       {!visibleTiles.length && !matches.length ? <div className="workspace-launcher-empty"><span>{text("No workspace item found. Try another term.", "Geen werkruimte-item gevonden. Probeer een andere zoekterm.")}</span><button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setQuery("")}>{text("Clear", "Wissen")}</button></div> : null}
 
       <div className="workspace-support-strip" aria-label={text("Supporting project tools", "Ondersteunende projecttools")}>
-        <span><Clock3 size={15} /> {text("Supporting tools", "Ondersteunende tools")}</span>
+        <span><Clock3 size={15} /> {text("Supporting tools", "Hulpmiddelen")}</span>
         {/* Rapid Verify and Project Documents are main menus (Word section 2) and the files of the project are in
             Project Documents and Records & Photos: they are not repeated here (OPUS-F06). */}
         <button type="button" onClick={() => openTask("drawings", false)}><MapPinned size={15} /> {text("Drawings & pins", "Tekeningen & pins")}</button>

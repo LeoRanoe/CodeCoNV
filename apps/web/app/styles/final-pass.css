@@ -456,6 +456,7 @@
 .drawing-upload-strip > .upload-progress { grid-column: 1 / -1; }
 .drawing-markup-toolbar,
 .drawing-pin-legend { gap: var(--space-2); padding-block: var(--space-2); }
+.drawing-pin-legend { padding-inline: var(--space-3); }
 .drawing-canvas-frame,
 .drawing-canvas-surface { min-height: max(420px, calc(100dvh - 300px)); }
 @media (max-width: 1280px) {
@@ -650,9 +651,9 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .day-overview-block > h3 > svg { color: var(--muted); flex: none; }
 .day-overview-block > h3 > b { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
 .day-overview-workforce p { margin: 0; }
-.day-overview-workforce dl { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; }
-.day-overview-workforce dl > div { display: flex; gap: var(--space-3); justify-content: space-between; }
-.day-overview-workforce dd { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); margin: 0; }
+.day-overview-workforce > dl { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; }
+.day-overview-workforce > dl > div { display: flex; gap: var(--space-3); justify-content: space-between; }
+.day-overview-workforce > dl dd { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); margin: 0; }
 .day-overview-photos {
   display: grid;
   gap: var(--space-3);
@@ -744,7 +745,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 .signoff-history p { margin: var(--space-1) 0 0; }
 .signoff-meta { color: var(--muted); font-size: var(--text-sm); }
 .signoff-signature { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); display: block; margin-top: var(--space-2); max-height: 72px; max-width: 220px; }
-.signoff-action { border-top: 1px solid var(--border); display: grid; gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); }
+.signoff-action { border-top: 1px solid var(--line); display: grid; gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); }
 /* Close / Verify / Approve: the fields the action carries, and the log line that records them. */
 .signoff-outcome { display: grid; gap: var(--space-3); }
 .signoff-outcome .signoff-outcome-wide { grid-column: 1 / -1; }
@@ -880,11 +881,11 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
 
 /* Planned inspections (Management of who carries out what): one row per inspection, facts under the title. */
 .planned-inspection-list { display: grid; gap: var(--space-3); list-style: none; margin: var(--space-3) 0 0; padding: 0; }
-.planned-inspection-list > li { border-top: 1px solid var(--border); display: grid; gap: var(--space-2); padding-top: var(--space-3); }
+.planned-inspection-list > li { border-top: 1px solid var(--line); display: grid; gap: var(--space-2); padding-top: var(--space-3); }
 .planned-inspection-list > li:first-child { border-top: 0; padding-top: 0; }
 .planned-inspection-list > li > div:first-child { display: grid; gap: var(--space-1); }
 .planned-inspection-list > li > button { justify-self: start; }
-.inspection-plan-details { border-top: 1px solid var(--border); display: grid; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); }
+.inspection-plan-details { border-top: 1px solid var(--line); display: grid; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); }
 .inspection-plan-details > summary { cursor: pointer; font-weight: var(--weight-semibold); }
 
 /* Developer specification v5.0 (25-11-2026): the auto bar at the top of every form and the two attachment buttons. */
@@ -1551,7 +1552,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 }
 /* Overview panels: a two-line title keeps its open arrow beside it, and the contractor table's headers wrap instead of
    being cut ("Awaitin…"). */
-.overview-extra-panel .ui-panel__heading { flex-wrap: nowrap; align-items: flex-start; }
+.overview-extra-panel .ui-panel__heading { flex-wrap: nowrap; }
 .overview-extra-panel .ui-panel__heading h2 { min-width: 0; }
 .overview-extra-panel .ui-panel__heading > .ui-button { flex: none; }
 .overview-extra-panel .portal-table th { vertical-align: bottom; white-space: normal; }
@@ -1976,6 +1977,15 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* Overview charts: flat bars in ink, red only for what is late or critical, and every figure written beside its bar. */
 .overview-panels > .overview-panel-wide { grid-column: span 2; }
 @media (max-width: 1024px) { .overview-panels > .overview-panel-wide { grid-column: auto; } }
+/* The charts keep their height while they load, so nothing below them moves. */
+.overview-charts { margin-block: 0 var(--space-5); }
+.overview-charts > .ui-panel { min-block-size: 250px; }
+/* The rule under the title is enough; the first row brings no second one. */
+.overview-work-list > button:first-child,
+.overview-activity-list > button:first-child { border-block-start: 0; }
+/* In the page itself the button stands after its fields; it only floats inside a form window. */
+.day-overview .signoff-action .record-form-actions { position: static; }
+.day-overview .signoff-panel { margin-block-start: var(--space-3); }
 /* Set per bar: its part of the highest value. */
 .chart-columns i,
 .chart-rows__bar { --share: 0; }

@@ -348,9 +348,9 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
         </select>
       </label>
       {type.record ? (
-        <label className="form-field"><span>{text("Record", "Record")}</span>
+        <label className="form-field"><span>{text("Record", "Registratie")}</span>
           <select value={recordId} onChange={(event) => setRecordId(event.target.value)} data-report-record>
-            <option value="">{typeRecords.length ? text("Choose a record", "Kies een record") : text("No records of this form", "Geen records van dit formulier")}</option>
+            <option value="">{typeRecords.length ? text("Choose a record", "Kies een registratie") : text("No records of this form", "Geen registraties van dit formulier")}</option>
             {typeRecords.map((record) => <option key={record.id} value={record.id}>{record.code} · {record.title}</option>)}
           </select>
         </label>
@@ -382,7 +382,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
             <option value="none">{text("None", "Geen")}</option><option value="thumbnails">{text("Thumbnails", "Miniaturen")}</option><option value="large">{text("Large", "Groot")}</option>
           </select>
         </label>
-        <label className="form-field"><span>{text("Max. photos per record", "Max. foto's per record")}</span><input type="number" min={0} max={type.photoLimit.perRecord || 50} value={maxPhotosPerRecord} onChange={(event) => setMaxPhotosPerRecord(Number(event.target.value))} /></label>
+        <label className="form-field"><span>{text("Max. photos per record", "Max. foto's per registratie")}</span><input type="number" min={0} max={type.photoLimit.perRecord || 50} value={maxPhotosPerRecord} onChange={(event) => setMaxPhotosPerRecord(Number(event.target.value))} /></label>
       </div>
       <details className="report-remarks">
         <summary>{text("Supervisor remark per section (max. 1,000 characters)", "Opmerking supervisor per sectie (max. 1.000 tekens)")}</summary>

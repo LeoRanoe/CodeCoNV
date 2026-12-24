@@ -249,7 +249,7 @@ export function PortalApp({
         </>
       );
     } else if (section === "assigned") {
-      body = <PortalPanel title={text("Assigned to me", "Aan mij toegewezen")}>{list(contractor.assigned, text("No assigned records.", "Geen toegewezen records."))}</PortalPanel>;
+      body = <PortalPanel title={text("Assigned to me", "Aan mij toegewezen")}>{list(contractor.assigned, text("No assigned records.", "Geen toegewezen registraties."))}</PortalPanel>;
     } else if (section === "responses") {
       body = (
         <>
@@ -1071,7 +1071,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                         ))}
                       </dl>
                     ) : null}
-                    {event.file_ids?.length ? <small className="portal-timeline-files"><Paperclip size={12} /> {event.file_ids.length} {text("file(s)", "bestand(en)")}</small> : null}
+                    {event.file_ids?.length ? <small className="portal-timeline-files"><Paperclip size={12} /> {text(`${event.file_ids.length} file(s)`, `${event.file_ids.length} bestand(en)`)}</small> : null}
                   </li>
                 ))}
               </ol>

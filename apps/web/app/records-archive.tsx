@@ -217,7 +217,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
         ) : history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Kind", "Soort")}</th><th>{text("Record", "Record")}</th><th>{text("Step", "Stap")}</th><th>{text("By", "Door")}</th><th>{text("Detail", "Detail")}</th></tr></thead>
+              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Kind", "Soort")}</th><th>{text("Record", "Registratie")}</th><th>{text("Step", "Stap")}</th><th>{text("By", "Door")}</th><th>{text("Detail", "Detail")}</th></tr></thead>
               <tbody>{history.map((row) => (
                 <tr key={row.id}><td>{new Date(row.at).toLocaleString(locale, { timeZone: "America/Paramaribo" })}</td><td>{sourceLabel(row.source)}</td><td>{row.code}</td><td>{row.action.replaceAll("_", " ")}</td><td>{row.actor}</td><td>{row.detail}</td></tr>
               ))}</tbody>

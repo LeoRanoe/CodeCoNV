@@ -1,6 +1,6 @@
 .management-kpis {
-  border-bottom: 1px solid var(--border);
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
   gap: 0;
 }
 
@@ -9,7 +9,7 @@
 .management-kpis button.healthy {
   background: transparent;
   border: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--line);
   border-radius: initial;
   min-height: var(--control-h-lg);
   padding: var(--space-4);
@@ -38,7 +38,7 @@
 .management-control-list button {
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   border-radius: initial;
   min-height: var(--control-h-lg);
   padding: var(--space-3) 0;

@@ -252,7 +252,7 @@ export function ProjectDocumentsHome({
         <div><h2>{text("Project document center", "Projectdocumentencentrum")}</h2><p>{text("Controlled project information", "Beheerde projectinformatie")}</p></div>
         <div className="project-documents-actions">
           {canManageFiles ? <button className={`ui-button ui-button--secondary ui-button--md${intakeOpen ? " active" : ""}`} type="button" aria-expanded={intakeOpen} aria-controls="project-document-upload" onClick={() => setIntakeOpen((open) => !open)}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button> : null}
-          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New controlled record", "Nieuw beheerd record")}</button> : null}
+          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New controlled record", "Nieuw beheerde registratie")}</button> : null}
         </div>
       </div>
 
@@ -299,7 +299,7 @@ export function ProjectDocumentsHome({
       <div className="project-document-browser">
         {openError && !preview ? <div className="operation-alert error" role="alert">{openError}</div> : null}
         <header>
-          <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("visible records", "zichtbare records")}</span></div>
+          <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("visible records", "zichtbare registraties")}</span></div>
           <label><Search size={15} /><span className="sr-only">{text("Search project documents", "Doorzoek projectdocumenten")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search name, type or status", "Zoek naam, type of status")} /></label>
         </header>
         {/* Folded away on a phone so the documents themselves are what fills the screen. */}
@@ -328,7 +328,7 @@ export function ProjectDocumentsHome({
           )}
         </div>
         {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}>{text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
-        {items.length ? <button className="project-document-footer" type="button" onClick={openCurrent}>{text("Open the complete controlled workflow", "Open de volledige gecontroleerde workflow")} <ArrowRight size={14} /></button> : null}
+        {items.length ? <button className="project-document-footer" type="button" onClick={openCurrent}>{text("Open the document and its approval", "Open het document en de goedkeuring")} <ArrowRight size={14} /></button> : null}
       </div>
       )}
       {preview ? <div className="document-preview-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setPreview(null)}>

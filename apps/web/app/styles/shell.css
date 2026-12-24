@@ -59,7 +59,7 @@
 /* Sidebar: light paper with dark ink text; orange marks only the current page. */
 .sidebar {
   background: var(--paper);
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--line);
   color: var(--text);
 }
 .project-context-card {
@@ -87,7 +87,7 @@
 .nav-button.active { background: var(--signal-soft); color: var(--text); }
 .nav-button.active svg { color: var(--signal-dark); }
 .nav-button.active::before { left: calc(var(--space-2) * -1); height: 24px; }
-.user-card { border-top: 1px solid var(--border); color: var(--text); min-height: 60px; }
+.user-card { border-top: 1px solid var(--line); color: var(--text); min-height: 60px; }
 .user-card:hover { background: var(--ink-50); }
 .user-copy strong { font-size: var(--text-sm); }
 .user-copy small { color: var(--muted); font-size: var(--text-xs); }

@@ -89,8 +89,8 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
         <label><input type="checkbox" checked={settings.anonymizeOnPublish !== false} onChange={(event) => set({ anonymizeOnPublish: event.target.checked })} /> {text("Anonymise names in incident reports published to the Client Portal (B3)", "Namen in incidentrapporten anonimiseren bij publicatie naar het klantportaal (B3)")}</label>
         <label className="form-field"><span>{text("Rain and hours lost per day", "Regen en uren verlet per dag")}</span>
           <select value={settings.weatherAggregation ?? "max_per_day_shift"} onChange={(event) => set({ weatherAggregation: event.target.value as Settings["weatherAggregation"] })} data-report-weather-rule>
-            <option value="max_per_day_shift">{text("Highest per shift (several records of one day report the same weather)", "Hoogste per dienst (meerdere records van één dag melden hetzelfde weer)")}</option>
-            <option value="sum">{text("Sum of all Works Ongoing records (§5 literal)", "Som van alle Works Ongoing-records (§5 letterlijk)")}</option>
+            <option value="max_per_day_shift">{text("Highest per shift (several records of one day report the same weather)", "Hoogste per dienst (meerdere registraties van één dag melden hetzelfde weer)")}</option>
+            <option value="sum">{text("Sum of all Works Ongoing records (§5 literal)", "Som van alle Works Ongoing-registraties (§5 letterlijk)")}</option>
           </select>
         </label>
         <label className="form-field"><span>{text("Report language (B1)", "Rapporttaal (B1)")}</span><select value={settings.language ?? "en"} onChange={(event) => set({ language: event.target.value as "en" | "nl" })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>

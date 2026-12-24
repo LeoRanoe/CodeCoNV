@@ -7,7 +7,7 @@
 .record-form-section {
   background: transparent;
   border: 0;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--line);
   border-radius: 0;
   overflow: visible;
 }
@@ -42,7 +42,7 @@
 .sectioned-record-form .record-derived-block {
   background: transparent;
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   border-radius: 0;
   padding: var(--space-3) 0;
 }
@@ -50,7 +50,7 @@
 .sectioned-record-form .record-section {
   background: transparent;
   border: 0;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--line);
   border-radius: 0;
   padding: var(--space-4) 0 0;
 }
@@ -76,7 +76,7 @@
 
 .workforce-row {
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   border-radius: 0;
   padding-inline: 0;
 }

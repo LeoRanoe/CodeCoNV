@@ -624,7 +624,7 @@
   display: grid;
   gap: 5px;
   padding: 13px 15px;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--line);
 }
 
 .management-context > div:last-child { border-right: 0; }
@@ -988,7 +988,7 @@
   }
 
   .management-context > div:nth-child(-n+2) {
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
   }
 
   .form-grid-2,

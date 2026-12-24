@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
@@ -26,6 +26,7 @@ type Party = { id: string; name: string; type: string };
  * percentage without a schedule) is said to be missing, never invented.
  */
 export function OverviewPanels({
+  part,
   client,
   projectId,
   organizationId,
@@ -35,6 +36,8 @@ export function OverviewPanels({
   openModule,
   openNav,
 }: {
+  /** The charts stand under the figures at the top, the panels under the lists. Both read the same loaded project. */
+  part: "charts" | "panels";
   client: SupabaseClient;
   projectId: string;
   organizationId: string;
@@ -98,8 +101,8 @@ export function OverviewPanels({
   ].filter((item) => isOpenItem(item)), [actions, data]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(new Date());
 
+  if (part === "charts" && snapshotQuery.isError && !data) return null; // The panels below say so and offer a retry.
   if (snapshotQuery.isError && !data) return <LoadError message={text("The project overview could not be loaded.", "Het projectoverzicht kon niet worden geladen.")} retry={() => void snapshotQuery.refetch()} />;
-  if (!summary || !queue) return null;
   const number = (value: number | null) => value === null ? "–" : String(value);
   const panel = (title: string, open: () => void, children: ReactNode, wide = false) => (
     <section className={`ui-panel overview-extra-panel${wide ? " overview-panel-wide" : ""}`}>
@@ -111,12 +114,19 @@ export function OverviewPanels({
     <div key={key} className={`overview-fact${tone ? ` overview-fact--${tone}` : ""}`}><dt>{label}</dt><dd>{value}</dd></div>
   );
 
+  const waiting = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p>;
+  if (part === "charts") return (
+    <div className="overview-panels overview-charts" aria-label={text("Charts of this project", "Grafieken van dit project")}>
+      {panel(text("People on site, last 14 days", "Personen op de bouw, afgelopen 14 dagen"), () => openModule("workforce"), (
+        data ? <WorkersChart attendance={data.attendance ?? []} dayReports={data.dayReports ?? []} today={today} /> : waiting
+      ), true)}
+      {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
+    </div>
+  );
+  if (!summary || !queue) return null;
+
   return (
     <div className="overview-panels" aria-label={text("Project overview", "Projectoverzicht")}>
-      {panel(text("People on site, last 14 days", "Personen op de bouw, afgelopen 14 dagen"), () => openModule("workforce"), (
-        <WorkersChart attendance={data?.attendance ?? []} dayReports={data?.dayReports ?? []} today={today} />
-      ), true)}
-      {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), <PriorityChart items={openWork} />)}
       {panel(text("Progress", "Voortgang"), () => openModule("registers"), (
         <dl className="overview-facts">
           {fact(text("Actual (BOQ, latest per item)", "Werkelijk (BOQ, laatste per post)"), summary.progress.actual === null ? text("No progress recorded", "Geen voortgang vastgelegd") : `${summary.progress.actual}%`)}

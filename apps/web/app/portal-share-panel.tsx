@@ -227,7 +227,7 @@ function ShareForm({ client, projectId, recordType, recordId, recordTitle, parti
       <label className="form-field"><span>{text("What they see (internal notes stay out)", "Wat zij zien (interne notities blijven buiten)")}</span>
         <textarea rows={3} maxLength={4000} value={summary} onChange={(event) => setSummary(event.target.value)} />
       </label>
-      {filesQuery.isError ? <LoadError message={text("The files of this record could not be loaded.", "De bestanden van dit record konden niet worden geladen.")} retry={() => void filesQuery.refetch()} /> : null}
+      {filesQuery.isError ? <LoadError message={text("The files of this record could not be loaded.", "De bestanden van deze registratie konden niet worden geladen.")} retry={() => void filesQuery.refetch()} /> : null}
       {filesQuery.data?.length ? (
         <fieldset className="portal-file-choice">
           <legend>{text("Files they may open", "Bestanden die zij mogen openen")}</legend>
@@ -490,7 +490,7 @@ export function PortalRegister({ client, projectId, parties, initialShareId }: {
       {query.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : shares.length ? (
         <div className="portal-table-wrap">
           <table className="portal-table">
-            <thead><tr><th>{text("Record", "Record")}</th><th>{text("Organisation", "Organisatie")}</th><th>{text("Requested", "Gevraagd")}</th><th>{text("Due", "Uiterlijk")}</th><th>{text("Status", "Status")}</th></tr></thead>
+            <thead><tr><th>{text("Record", "Registratie")}</th><th>{text("Organisation", "Organisatie")}</th><th>{text("Requested", "Gevraagd")}</th><th>{text("Due", "Uiterlijk")}</th><th>{text("Status", "Status")}</th></tr></thead>
             <tbody>
               {shares.map((share) => (
                 <tr key={share.id}>

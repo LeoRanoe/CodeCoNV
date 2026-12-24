@@ -176,7 +176,7 @@ export function DrawingLocationPicker({
               : text("Choose the drawing first", "Kies eerst de tekening")}</h2>
             <p>{activeDrawing
               ? text("Saved as a pin on the drawing.", "Opgeslagen als pin op de tekening.")
-              : (subject === "photo" ? text("Choose the drawing this photo belongs to.", "Kies de tekening waar deze foto bij hoort.") : text("Choose the drawing this record belongs to.", "Kies de tekening waar dit record bij hoort."))}</p>
+              : (subject === "photo" ? text("Choose the drawing this photo belongs to.", "Kies de tekening waar deze foto bij hoort.") : text("Choose the drawing this record belongs to.", "Kies de tekening waar deze registratie bij hoort."))}</p>
           </div>
           <button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button>
         </header>
@@ -417,7 +417,7 @@ function DrawingPointCanvas({ file, pageNumber, client, point, area = [], onPage
         style={{ aspectRatio, touchAction: viewport.scale > 1 ? "none" : undefined }}
         role="button"
         tabIndex={0}
-        aria-label={subject === "photo" ? text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.") : text("Drawing. Tap the spot of this record.", "Tekening. Tik de plek van dit record aan.")}
+        aria-label={subject === "photo" ? text("Drawing. Tap the spot where the photo was taken.", "Tekening. Tik op de plek waar de foto is genomen.") : text("Drawing. Tap the spot of this record.", "Tekening. Tik de plek van deze registratie aan.")}
         onPointerDown={(event) => {
           if (loading || event.button !== 0) return;
           const position = { x: event.clientX, y: event.clientY };

@@ -176,7 +176,7 @@ export function VerificationWorkspace({
               <span className="ui-list-row__meta">{[statusText(item.status, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="portal-row-side">
-              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Record openen")}</button> : null}
+              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Registratie openen")}</button> : null}
               {canVerify(item) ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setOpenKey(item.key)}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
             </span>
           </div>
@@ -199,7 +199,7 @@ export function VerificationWorkspace({
         {history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Record", "Record")}</th><th>{text("Result", "Resultaat")}</th><th>{text("Verifier", "Verificateur")}</th><th>{text("Location", "Locatie")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
+              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Record", "Registratie")}</th><th>{text("Result", "Resultaat")}</th><th>{text("Verifier", "Verificateur")}</th><th>{text("Location", "Locatie")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
               <tbody>
                 {history.map((row) => (
                   <tr key={row.id}>

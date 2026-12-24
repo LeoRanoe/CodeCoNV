@@ -164,10 +164,10 @@ export function LocationBlock({
           <p className="form-helper" data-location-no-grid>{text("This drawing has no grid: type the exact location below.", "Deze tekening heeft geen stramien: typ de exacte locatie hieronder.")}</p>
         ) : null}
         {value && chosen && !chosen.current ? (
-          <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text(`Rev ${chosen.revision} is no longer the current revision. This record stays on Rev ${chosen.revision}; choose the drawing again for the current one.`, `Rev ${chosen.revision} is niet meer de geldende revisie. Dit record blijft op Rev ${chosen.revision}; kies de tekening opnieuw voor de geldende.`)}</p>
+          <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text(`Rev ${chosen.revision} is no longer the current revision. This record stays on Rev ${chosen.revision}; choose the drawing again for the current one.`, `Rev ${chosen.revision} is niet meer de geldende revisie. Deze registratie blijft op Rev ${chosen.revision}; kies de tekening opnieuw voor de geldende.`)}</p>
         ) : null}
         {value && !chosen ? (
-          <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text("The drawing of this pin is no longer available; the pin is kept with the record.", "De tekening van deze pin is niet meer beschikbaar; de pin blijft bij het record.")}</p>
+          <p className="form-helper location-block-warning" role="status"><AlertTriangle size={14} aria-hidden="true" /> {text("The drawing of this pin is no longer available; the pin is kept with the record.", "De tekening van deze pin is niet meer beschikbaar; de pin blijft bij de registratie.")}</p>
         ) : null}
         {picking ? (
           <DrawingLocationPicker drawings={drawings} buildings={buildings} client={client} initial={value} subject="record" labelFor={labelFor} onDrawingChange={place}

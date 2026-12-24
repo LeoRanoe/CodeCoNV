@@ -1,14 +1,14 @@
 /* The external response is one paper document with ruled facts and choices. */
 .external-share-context {
   background: transparent;
-  border-block: 1px solid var(--border);
+  border-block: 1px solid var(--line);
   border-radius: 0;
   padding-inline: 0;
 }
 
 .external-share-meta span {
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   border-radius: 0;
   padding-inline: 0;
 }

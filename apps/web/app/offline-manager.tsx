@@ -329,7 +329,7 @@ export function OfflineManagerModal({
             </ul>
             <h3>{text("What still needs a connection", "Waar nog verbinding voor nodig is")}</h3>
             <ul>
-              <li>{text("Changing a record that already exists: a status update, a verification, a signature or a decision on a contractor submission. This device cannot know what that record looks like right now.", "Een bestaand record wijzigen: een status bijwerken, verifiëren, ondertekenen of een besluit over een aannemersindiening. Dit apparaat kan niet weten hoe dat record er nu uitziet.")}</li>
+              <li>{text("Changing a record that already exists: a status update, a verification, a signature or a decision on a contractor submission. This device cannot know what that record looks like right now.", "Een bestaande registratie wijzigen: een status bijwerken, verifiëren, ondertekenen of een besluit over een aannemersindiening. Dit apparaat kan niet weten hoe die registratie er nu uitziet.")}</li>
               <li>{text("Filling in an inspection, importing a BOQ, and attaching a document file to a register item.", "Een inspectie invullen, een BOQ importeren en een documentbijlage aan een registeritem hangen.")}</li>
               <li>{text("Submitting or freezing the day report, sending a link to a contractor, push notifications and the weather.", "Het dagrapport indienen of vastzetten, een link naar een aannemer sturen, pushmeldingen en het weer.")}</li>
             </ul>

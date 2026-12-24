@@ -243,7 +243,10 @@ export function ClientDashboard({
   openReportCheck,
   dayStarted = true,
   openRecord,
+  charts,
 }: {
+  /** The project charts, straight under the figures. */
+  charts?: React.ReactNode;
   /** What was recorded today, newest first. */
   entries: DashboardEntry[];
   entriesState: "loading" | "ready" | "failed";
@@ -539,6 +542,8 @@ export function ClientDashboard({
           <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("inspections", "")} />
           <MetricCard icon={<Camera size={22} />} label={text("Pictures", "Foto's")} value={projectCounts.data ? photoTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("files", "")} />
         </div>
+
+        {charts}
 
         <div className={`overview-primary-grid${entriesState === "loading" ? " is-waiting" : ""}`}>
           <div className="overview-column">

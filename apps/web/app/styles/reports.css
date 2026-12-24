@@ -1,6 +1,6 @@
 /* Reports use a register header, one tab row, and a plain report builder. */
 .report-page-header.ui-page-header {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   padding-bottom: var(--space-4);
 }
 
@@ -23,7 +23,7 @@
 }
 
 .period-report-types {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
   gap: 0;

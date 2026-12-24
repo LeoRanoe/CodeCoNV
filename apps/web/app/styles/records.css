@@ -6,7 +6,7 @@
 .record-row.ui-list-row {
   background: transparent;
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   border-radius: 0;
   padding-inline: 0;
 }
@@ -47,7 +47,7 @@
 .project-document-browser {
   background: transparent;
   border: 0;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--line);
   border-radius: 0;
   box-shadow: none;
 }
@@ -65,7 +65,7 @@
 .project-document-tabs > button {
   background: transparent;
   border: 0;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--line);
   border-radius: 0;
 }
 

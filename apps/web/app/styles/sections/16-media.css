@@ -254,7 +254,7 @@
 .asset-folder-control.depth-1 { margin-left: 10px; }
 .asset-folder-control.depth-2 { margin-left: var(--space-5); }
 .asset-folder-control.depth-3 { margin-left: 30px; }
-.asset-folder-move { border: 0; border-left: 1px solid var(--border); background: var(--paper); color: var(--muted); font-size: var(--text-xs); max-width: 92px; min-height: 38px; padding: 0 var(--space-1); }
+.asset-folder-move { border: 0; border-left: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: var(--text-xs); max-width: 92px; min-height: 38px; padding: 0 var(--space-1); }
 .asset-library-controls { display: grid; gap: var(--space-3); margin: 14px 0; }
 .photo-stack-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: 14px 0; padding: 10px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--paper); }
 .asset-library-filters,

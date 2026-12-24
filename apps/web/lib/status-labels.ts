@@ -190,6 +190,8 @@ export const partyTypeLabels: Labels = {
 export const priorityLabels: Labels = {
   low: { en: "Low", nl: "Laag" },
   normal: { en: "Normal", nl: "Normaal" },
+  // Registers store the same middle level as "medium".
+  medium: { en: "Normal", nl: "Normaal" },
   high: { en: "High", nl: "Hoog" },
   critical: { en: "Critical", nl: "Kritiek" },
 };

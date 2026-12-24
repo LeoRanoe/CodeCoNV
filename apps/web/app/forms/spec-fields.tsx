@@ -338,7 +338,7 @@ function SpecInput({ id, form, field, values, set, setMany, text, language, disa
   if (lockedByLink || followed || field.lockedWhen?.test(values)) {
     const lockedValue = many.map((item) => show(item)).join(", ");
     const source = lockedByLink ? text("From the purchase order", "Uit de inkooporder")
-      : followed ? text("From the linked record", "Uit het gekoppelde record")
+      : followed ? text("From the linked record", "Uit de gekoppelde registratie")
       : text(field.lockedWhen!.source.en, field.lockedWhen!.source.nl);
     return (
       <div className="form-field spec-field spec-readonly spec-locked" data-spec-readonly={field.key} data-spec-field={field.key}>

@@ -257,7 +257,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
             <strong>{text("Linked records", "Gekoppelde registraties")}</strong>
             <span className="media-origin-chips">{origins.length
               ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>)
-              : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een record gekoppeld")}</em>}</span>
+              : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een registratie gekoppeld")}</em>}</span>
           </div>
           {/* Release this photo to the client portal (21.1 Photos & Site Updates). */}
           <PortalSharePanel client={client} projectId={projectId} recordType="file" recordId={file.id} recordTitle={file.original_name.replace(/\.[^.]+$/, "")} defaultAudience="client" />

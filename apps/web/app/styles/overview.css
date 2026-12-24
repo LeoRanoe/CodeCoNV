@@ -13,7 +13,7 @@
 
 .overview-metrics {
   background: var(--paper);
-  border-block: 1px solid var(--border);
+  border-block: 1px solid var(--line);
   gap: 0;
 }
 
@@ -112,10 +112,10 @@
   .overview-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .overview-metrics .ui-stat,
   .overview-metrics .overview-metric {
-    border-block-end: 1px solid var(--border);
+    border-block-end: 1px solid var(--line);
     border-inline-start: 0;
     padding: var(--space-4);
   }
-  .overview-metrics .ui-stat:nth-child(even) { border-inline-start: 1px solid var(--border); }
+  .overview-metrics .ui-stat:nth-child(even) { border-inline-start: 1px solid var(--line); }
   .overview-metrics .ui-stat:nth-last-child(-n+2) { border-block-end: 0; }
 }

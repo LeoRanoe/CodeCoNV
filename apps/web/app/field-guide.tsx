@@ -283,7 +283,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
     },
     {
       icon: AlertTriangle,
-      title: text("Issues, NCR, HSE and actions", "Problemen, NCR, HSE en acties"),
+      title: text("Issues, NCR, HSE and actions", "Issues, NCR, HSE en acties"),
       summary: text("Record a situation once and keep responsibility visible.", "Een situatie één keer vastleggen en verantwoordelijkheid zichtbaar houden."),
       items: [
         {
@@ -298,7 +298,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
           title: text("Send to an external party without an account", "Stuur naar een externe partij zonder account"),
           copy: text(
             "Open Workspace → Issues and tap Send to external party on the correct workpoint. Check the breakdown shown in the green panel, then tap Open WhatsApp and send. The recipient opens the restricted link without signing in, sees only that workpoint, project/building, priority, deadline and source photo, and chooses Ready for verification or Report a problem. They may take a correction photo directly. Their response never closes the issue automatically; CODECO must verify it.",
-            "Open Werkruimte → Problemen en tik bij het juiste werkpunt op Stuur naar externe partij. Controleer de breakdown in het groene paneel en tik daarna op Open WhatsApp en stuur. De ontvanger opent de beperkte link zonder aanmelding, ziet alleen dat werkpunt met project/gebouw, prioriteit, deadline en bronfoto, en kiest Gereedmelden of Probleem melden. De ontvanger kan direct een correctiefoto maken. De reactie sluit het probleem nooit automatisch; CODECO moet het herstel verifiëren.",
+            "Open Werkruimte → Issues en tik bij het juiste werkpunt op Stuur naar externe partij. Controleer de breakdown in het groene paneel en tik daarna op Open WhatsApp en stuur. De ontvanger opent de beperkte link zonder aanmelding, ziet alleen dat werkpunt met project/gebouw, prioriteit, deadline en bronfoto, en kiest Gereedmelden of Probleem melden. De ontvanger kan direct een correctiefoto maken. De reactie sluit het probleem nooit automatisch; CODECO moet het herstel verifiëren.",
           ),
         },
         {

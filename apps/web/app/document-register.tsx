@@ -499,7 +499,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   ];
   const link = (unlink: boolean, target?: { record_type: string; record_id: string; record_code: string | null }) => run(async () => {
     const option = target ? { type: target.record_type, id: target.record_id, code: target.record_code ?? "" } : recordOptions.find((item) => item.key === linkRecord);
-    if (!option) throw new Error(text("Choose a record.", "Kies een record."));
+    if (!option) throw new Error(text("Choose a record.", "Kies een registratie."));
     const result = await client.rpc("link_project_document", { p_document_id: row.document.id, p_record_type: option.type, p_record_id: option.id, p_record_code: option.code, p_unlink: unlink });
     if (result.error) throw result.error;
   });
@@ -568,7 +568,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
           {canReview && reviewTarget && !reviewTarget.superseded_at ? <button className={`ui-button ui-button--sm ${mode === "status" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "status" ? "" : "status")}>{text("Review status", "Beoordelingsstatus")}</button> : null}
           {canManage ? <button className={`ui-button ui-button--sm ${mode === "details" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "details" ? "" : "details")}>{text("Edit details", "Gegevens wijzigen")}</button> : null}
           {canManage && row.document.document_type === "drawing" ? <button className={`ui-button ui-button--sm ${mode === "grid" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "grid" ? "" : "grid")}>{text("Drawing grid", "Stramien tekening")}</button> : null}
-          {canManage || permissions.can("records.edit") ? <button className={`ui-button ui-button--sm ${mode === "link" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Record koppelen")}</button> : null}
+          {canManage || permissions.can("records.edit") ? <button className={`ui-button ui-button--sm ${mode === "link" ? "ui-button--primary" : "ui-button--secondary"}`} type="button" onClick={() => setMode(mode === "link" ? "" : "link")}><Link2 size={14} /> {text("Link a record", "Registratie koppelen")}</button> : null}
         </div>
         {mode === "revision" ? (
           <div className="portal-response-form">
@@ -633,7 +633,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
         ) : null}
         {mode === "link" ? (
           <div className="portal-response-form">
-            <label className="form-field"><span>{text("Record", "Record")}</span>
+            <label className="form-field"><span>{text("Record", "Registratie")}</span>
               <select value={linkRecord} onChange={(event) => setLinkRecord(event.target.value)}><option value="">{text("Choose…", "Kies…")}</option>{recordOptions.map((item) => <option key={item.key} value={item.key}>{item.code} · {item.title}</option>)}</select>
             </label>
             <div className="portal-response-actions"><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !linkRecord} onClick={() => void link(false)}><Link2 size={15} /> {text("Link", "Koppelen")}</button></div>
@@ -662,7 +662,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
         </section>
 
         <section className="portal-detail-section">
-          <h3>{text("Related records", "Gerelateerde records")}</h3>
+          <h3>{text("Related records", "Gerelateerde registraties")}</h3>
           {eventsQuery.data?.links.length ? (
             <ul className="portal-files">
               {eventsQuery.data.links.map((item) => (
@@ -680,7 +680,7 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
                 </li>
               ))}
             </ul>
-          ) : <p className="record-list-empty">{text("No linked records.", "Geen gekoppelde records.")}</p>}
+          ) : <p className="record-list-empty">{text("No linked records.", "Geen gekoppelde registraties.")}</p>}
         </section>
 
         <PortalSharePanel client={client} projectId={projectId} recordType="document" recordId={row.document.id} recordTitle={row.document.title} parties={parties.map((party) => ({ ...party, party_type: party.type }))} />

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayReport, ok, ownProject, type OwnProject, requireFixture, signIn, siteDay } from "./audit-a-helpers";
+import { api, dayReport, fixtureProject, ok, ownProject, type OwnProject, requireFixture, signIn, siteDay } from "./audit-a-helpers";
 import { openModule, openSection } from "./section-nav";
 
 /** Audit of 23 December 2026, items 2-24: yesterday's report, and screens that must not claim what is not so. */
@@ -105,4 +105,35 @@ test("audit 23: a verification history that could not load says so", async ({ pa
   await openSection(page, /Verification history/);
   await expect(page.getByRole("alert").filter({ hasText: "The verification history could not be loaded." })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("No verifications recorded yet.")).toHaveCount(0);
+});
+
+test("an action given to someone else shows their name, in Actions and in Management", async ({ page }) => {
+  const { client, userId } = await api();
+  const project = ok(await client.from("projects").select("id,buildings(id)").eq("name", fixtureProject).limit(1).single()) as { id: string; buildings: Array<{ id: string }> };
+  const people = ok(await client.rpc("list_project_people", { p_project_id: project.id })) as Array<{ user_id: string; display_name: string }>;
+  const other = people.find((person) => person.display_name === "Contractor Site Manager")!;
+  const party = ok(await client.from("parties").select("id").eq("project_id", project.id).eq("party_type", "contractor").limit(1).single()) as { id: string };
+  const title = `Named owner ${Date.now().toString(36)}`;
+  ok(await client.rpc("create_project_action", {
+    p_project_id: project.id, p_building_id: project.buildings[0].id, p_owner_party_id: party.id, p_owner_user_id: userId,
+    p_title: title, p_description: "Recorded by the audit test.", p_due_at: new Date(Date.now() + 86_400_000).toISOString(),
+    p_priority: "normal", p_idempotency_key: `named-owner:${title}`, p_location_node_id: null,
+  }));
+  // The fixtures hold one company employee, so the server's answer hands the action to somebody else. The name itself is looked up for real.
+  await page.route("**/rest/v1/actions?*", async (route) => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    if (!Array.isArray(rows)) return route.fulfill({ response });
+    return route.fulfill({ response, json: rows.map((row) => row.title === title ? { ...row, owner_user_id: other.user_id, owner_party_id: null } : row) });
+  });
+  await signIn(page);
+  await openModule(page, "Actions");
+  await openSection(page, /All project work/);
+  await page.getByPlaceholder("Search reference, title or person").fill(title);
+  const row = page.locator("main").getByRole("button").filter({ hasText: title }).first();
+  await expect(row).toContainText(other.display_name);
+  await expect(row).toContainText("due tomorrow");
+
+  await openModule(page, "Management");
+  await expect(page.locator("main article, main li, main div").filter({ hasText: title }).filter({ hasText: `Current: ${other.display_name}` }).first()).toBeVisible();
 });

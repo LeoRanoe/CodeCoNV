@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { settlePlurals } from "../plural.mjs";
 
 export function createAuthSchema(language: "en" | "nl" = "en") {
   const text = (english: string, dutch: string) => language === "en" ? english : dutch;
@@ -49,7 +50,7 @@ export function createProjectSetupSchema(language: "en" | "nl" = "en") {
   const text = (english: string, dutch: string) => language === "en" ? english : dutch;
   // Every field names itself: the message is also shown above the button, away from its field.
   const required = (minimum: number, maximum: number, english: string, dutch: string) => z.string().trim()
-    .min(minimum, text(`${english}: enter at least ${minimum} character(s)`, `${dutch}: vul minimaal ${minimum} teken(s) in`))
+    .min(minimum, settlePlurals(text(`${english}: enter at least ${minimum} character(s)`, `${dutch}: vul minimaal ${minimum} teken(s) in`)))
     .max(maximum, text(`${english}: use at most ${maximum} characters`, `${dutch}: gebruik maximaal ${maximum} tekens`));
   const wholeNumber = (english: string, dutch: string, minimum: number, maximum: number) => {
     const message = text(`${english}: enter a whole number from ${minimum} to ${maximum}`, `${dutch}: vul een heel getal van ${minimum} tot ${maximum} in`);

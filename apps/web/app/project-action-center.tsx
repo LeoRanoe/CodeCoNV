@@ -290,7 +290,7 @@ export function ProjectActionCenter({
 
   const ownerLabel = (item: UnifiedItem) => {
     if (currentUserId && item.ownerUserId === currentUserId) return text("Yours", "Van jou");
-    return item.ownerLabel || text("Nobody yet", "Nog niemand");
+    return item.ownerLabel || (item.ownerUserId ? text("Name not available", "Naam niet beschikbaar") : text("Nobody yet", "Nog niemand"));
   };
 
   const typeTabs: Array<{ id: ActionType; label: string }> = [

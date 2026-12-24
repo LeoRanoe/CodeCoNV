@@ -203,7 +203,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
         </form>
       )}
 
-      <div className="member-list-heading"><span><h3>{text("PIN accounts", "Pincode-accounts")}</h3><p>{accounts.length} {text("account(s)", "account(s)")}</p></span></div>
+      <div className="member-list-heading"><span><h3>{text("PIN accounts", "Pincode-accounts")}</h3><p>{text(`${accounts.length} account(s)`, `${accounts.length} account(s)`)}</p></span></div>
       {accountsQuery.isLoading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
       {accountsQuery.error ? <LoadError message={text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")} retry={() => void accountsQuery.refetch()} /> : null}
       <div className="member-list">
@@ -218,7 +218,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
                 {account.locked ? <small>{text("Too many wrong PINs. Set a new PIN to unlock the account.", "Te vaak een verkeerde pincode. Stel een nieuwe pincode in om het account te ontgrendelen.")}</small> : null}
               </span>
               <span className="member-access-controls">
-                {account.locked ? <span className="task-status"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ${account.status === "active" ? "green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
+                {account.locked ? <span className="task-status ui-status-badge"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ui-status-badge ${account.status === "active" ? "ui-status-badge--green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
                 <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}><KeyRound size={15} /> {text("New PIN", "Nieuwe pincode")}</button>
               </span>
             </article>
