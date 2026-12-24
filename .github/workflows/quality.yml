@@ -72,6 +72,19 @@ jobs:
           # offline flows. These save files, so the app runs against the fake file store on the same machine.
           - name: Screens and forms (Playwright)
             set: screens
+          # Presses every button of every screen, for every role. Spread over three machines, because it takes long.
+          - name: Click-through 1 of 3 (Playwright)
+            set: clicks
+            part: 1
+          - name: Click-through 2 of 3 (Playwright)
+            set: clicks
+            part: 2
+          - name: Click-through 3 of 3 (Playwright)
+            set: clicks
+            part: 3
+          # The report templates start from an empty database with their own project, and make real PDF files.
+          - name: Report templates (Playwright)
+            set: reports
     env:
       CI: "1"
       CODECO_E2E_CHANNEL: chromium
@@ -115,6 +128,14 @@ jobs:
             echo "CODECO_E2E_SECRET_KEY=$SECRET_KEY"
           } >> "$GITHUB_ENV"
           cd apps/web
+          if [ "${{ matrix.set }}" = reports ]; then
+            docker run -d -p 127.0.0.1:3410:3000 gotenberg/gotenberg:8 gotenberg --api-timeout=120s
+            echo "REPORT_CONVERTER_URL=http://127.0.0.1:3410" >> .env.production.local
+            { cat .env.production.local; echo "REPORT_DB_CONTAINER=supabase_db_CodeCoNV"; } > .env.local
+            REPORT_SEED_OUT="$RUNNER_TEMP/seed.json" node tests/fixtures/report-v12/seed-db.mjs | grep "records loaded"
+            node -e 'const c=require(process.argv[1]);console.log(`::add-mask::${c.password}`);require("fs").appendFileSync(process.env.GITHUB_ENV,`CODECO_E2E_EMAIL=${c.users.supervisor.email}\nCODECO_E2E_PASSWORD=${c.password}\nCODECO_E2E_ADMIN_EMAIL=${c.users.owner.email}\nCODECO_E2E_PROJECT=Paramaribo Health Centre\n`)' "$RUNNER_TEMP/seed.json"
+            exit 0
+          fi
           CODECO_E2E_SUPABASE_URL=$API_URL CODECO_E2E_PUBLISHABLE_KEY=$PUBLISHABLE_KEY CODECO_E2E_SECRET_KEY=$SECRET_KEY \
             node tests/e2e/seed-local-fixtures.mjs | grep -E '^CODECO_E2E_' >> "$GITHUB_ENV"
           # The two other roles (client, contractor), without demo records.
@@ -137,6 +158,21 @@ jobs:
           eval "$(node tests/e2e/fake-blob/make-fixtures.mjs "$RUNNER_TEMP/fixtures")"
           npx playwright test v5-location-block --project=desktop-office
           npx playwright test audit-a audit-b draft-after-save form-layout photo-queue-failure media-and-sharing ui-stability-audit v5-location v5-photo-record --project=desktop-office
+      - name: Press every button
+        if: matrix.set == 'clicks'
+        working-directory: apps/web
+        env:
+          CODECO_E2E_FAKE_BLOB: "1"
+          CLICK_BUDGET: "420000"
+        run: |
+          eval "$(node tests/e2e/fake-blob/make-fixtures.mjs "$RUNNER_TEMP/fixtures")"
+          npx playwright test click-audit --project=desktop-office --workers=2 --trace off --shard=${{ matrix.part }}/3
+      - name: Run the report templates
+        if: matrix.set == 'reports'
+        working-directory: apps/web
+        env:
+          CODECO_E2E_FAKE_BLOB: "1"
+        run: npx playwright test report-templates-v12 --project=desktop-office --trace off
       - name: Capture UI audit screens
         if: always() && matrix.set == 'flows' && steps.seed.outcome == 'success'
         working-directory: apps/web
@@ -145,7 +181,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-results-${{ matrix.set }}
+          name: playwright-results-${{ matrix.set }}${{ matrix.part }}
           path: apps/web/test-results
           retention-days: 14
       - name: Stop local Supabase
