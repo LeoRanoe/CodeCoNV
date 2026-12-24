@@ -424,7 +424,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
       ...data.registerEntries.filter((entry) => ["rfi", "submittal", "document"].includes(entry.register_type))
         .map((record) => ({ value: `${record.register_type}:${record.id}`, type: record.register_type as "rfi" | "submittal" | "document", id: record.id, code: record.entry_number, title: record.title, date: record.occurred_at, buildingId: record.building_id })),
       ...data.visualCaptures.filter((capture) => capture.status === "active" && !capture.derived_from_file)
-        .map((record) => ({ value: `visual:${record.id}`, type: "visual" as const, id: record.id, code: record.capture_type === "panorama" ? "360" : "PHOTO", title: record.title, date: record.captured_at, buildingId: record.building_id })),
+        .map((record) => ({ value: `visual:${record.id}`, type: "visual" as const, id: record.id, code: record.capture_type === "panorama" ? "360°" : text("PHOTO", "FOTO"), title: record.title, date: record.captured_at, buildingId: record.building_id })),
     ];
     return rows
       .map((row) => ({ ...row, placed: pinned.has(`${row.type}:${row.id}`) }))

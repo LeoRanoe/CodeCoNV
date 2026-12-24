@@ -4766,7 +4766,7 @@ function ProjectOperations({
               <label className="form-field"><span>{text("Inspection date", "Inspectiedatum")}</span>
                 <select value={effectiveInspectionDate} onChange={(event) => setInspectionFilterDate(event.target.value)}>
                   <option value="">{text("All dates", "Alle datums")}</option>
-                  {inspectionDates.map((day) => <option value={day} key={day}>{day === todayKey ? text(`Today · ${day}`, `Vandaag · ${day}`) : formatDate(`${day}T12:00:00-03:00`, locale)}</option>)}
+                  {inspectionDates.map((day) => <option value={day} key={day}>{day === todayKey ? text("Today · ", "Vandaag · ") : ""}{formatDate(`${day}T12:00:00-03:00`, locale)}</option>)}
                 </select>
               </label>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setInspectionFilterBuildingId(""); setInspectionFilterLocationNodeId(""); setInspectionFilterDate(""); }}>{text("Clear filters", "Wis filters")}</button>

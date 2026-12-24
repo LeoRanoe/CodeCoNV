@@ -1186,16 +1186,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Three actions per row, side by side and compact. Stacked full width they turned a
-     list of ten records into ten screens of buttons. */
+  /* Side by side and compact. Stacked full width they turned a list of ten records into
+     ten screens of buttons. Each button is at least as wide as its words and icon. */
   .record-row-actions {
-    display: grid;
+    flex-wrap: wrap;
     gap: 6px;
     grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .record-row-actions button {
+    flex: 1 1 auto;
     font-size: var(--text-xs);
     gap: var(--space-1);
     justify-content: center;
@@ -1203,10 +1203,6 @@
     padding: 0 6px;
     white-space: nowrap;
   }
-
-  /* Only two of the three exist on some rows; they still share the width evenly. */
-  .record-row-actions:has(> :nth-child(2)):not(:has(> :nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .record-row-actions:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (min-width: 640px) and (max-width: 1280px) {

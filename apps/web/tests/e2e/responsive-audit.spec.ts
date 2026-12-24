@@ -49,6 +49,15 @@ const fixture = `<main style="padding:12px">
       </div>
       <span class="task-status">in progress</span>
     </article>`).join("")}
+    <article class="record-row record-row-clickable" id="long-labels">
+      <span class="action-icon"></span>
+      <div><strong>Cast-in anchors</strong><span>INS-2026-0003</span></div>
+      <div class="record-row-actions">
+        ${["Bekijken", "Checklist invullen", "Intrekken"].map((label) => `<button class="ui-button ui-button--secondary ui-button--sm" type="button"><svg width="14" height="14"></svg> ${label}</button>`).join("")}
+        <div class="record-row-extra">${["Export", "Export data"].map((label) => `<button class="ui-button ui-button--secondary ui-button--sm" type="button"><svg width="14" height="14"></svg> ${label}</button>`).join("")}</div>
+      </div>
+      <span class="task-status">in progress</span>
+    </article>
   </div>
   <div class="punchlist-command">
     <div class="punchlist-stages">
@@ -80,6 +89,8 @@ type Measurements = {
   clippedModuleLabels: number;
   actionRowCount: number;
   actionsHeight: number;
+  /** Row buttons whose words run past the edge or whose icon is squeezed away. */
+  squeezedRowButtons: number;
   dotEscapesRow: boolean;
   dotHeight: number;
   clippedStageLabels: number;
@@ -122,6 +133,11 @@ async function measure(page: import("@playwright/test").Page, html: string): Pro
         .filter((label) => label.scrollWidth > label.clientWidth + 1).length,
       actionRowCount: new Set(actionButtons.map((button) => Math.round(button.getBoundingClientRect().y))).size,
       actionsHeight: actions?.getBoundingClientRect().height ?? 0,
+      squeezedRowButtons: [...document.querySelectorAll("#long-labels button")].filter((button) => {
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        return words.getBoundingClientRect().right > button.getBoundingClientRect().right - 4 || button.querySelector("svg")!.getBoundingClientRect().width < 14;
+      }).length,
       dotEscapesRow: !dotBox || !rowBox ? true : dotBox.top < rowBox.top - 1 || dotBox.bottom > rowBox.bottom + 1,
       dotHeight: dotBox?.height ?? 0,
       clippedStageLabels: [...document.querySelectorAll(".punchlist-stages > div small")]
@@ -167,6 +183,8 @@ for (const size of widths) {
     // The three row actions share one line rather than becoming three stacked buttons.
     expect(seen.actionRowCount, `action rows at ${size.width}px`).toBe(1);
     expect(seen.actionsHeight, `actions height at ${size.width}px`).toBeLessThan(120);
+
+    expect(seen.squeezedRowButtons, `row buttons with cut-off words or icon at ${size.width}px`).toBe(0);
 
     // A dot in the unplaced list stays inside its row instead of escaping as a map pin.
     expect(seen.dotEscapesRow, `unplaced dot escapes its row at ${size.width}px`).toBe(false);
