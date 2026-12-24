@@ -47,7 +47,6 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
     for (const item of own.data ?? []) if (!merged.some((variant) => variant.code === item.code && variant.letter === item.letter)) merged.push({ ...item, own: true });
     setVariants(merged.sort((left, right) => left.code.localeCompare(right.code) || left.letter.localeCompare(right.letter)));
   }, [text]);
-  const load = useCallback(async () => apply(await fetchAll()), [fetchAll, apply]);
   useEffect(() => {
     let alive = true;
     void fetchAll().then((result) => { if (alive) apply(result); });
@@ -62,7 +61,11 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
   const saveVariant = async (variant: Variant) => {
     setError(""); setMessage("");
     const result = await client.rpc("save_report_sentence_variant", { p_project_id: projectId, p_code: variant.code, p_letter: variant.letter, p_language: "en", p_text: variant.text, p_active: variant.active });
-    if (result.error) setError(userFacingError(result.error, text)); else { setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`)); await load(); }
+    if (result.error) setError(userFacingError(result.error, text)); else {
+      setMessage(text(`${variant.code}${variant.letter} saved as a new version.`, `${variant.code}${variant.letter} opgeslagen als nieuwe versie.`));
+      // Only this sentence: loading the list again would wipe what is being typed in another one.
+      setVariants((current) => current.map((item) => (item.code === variant.code && item.letter === variant.letter ? { ...item, own: true, revision: variant.revision + 1 } : item)));
+    }
   };
   const addVariant = (code: string) => {
     const used = variants.filter((variant) => variant.code === code).map((variant) => variant.letter);
@@ -70,7 +73,7 @@ export function ReportSettingsAdmin({ client, projectId }: { client: SupabaseCli
     if (!letter) return;
     setVariants([...variants, { code, letter, text: "", active: true, revision: 0, own: true }]);
   };
-  const update = (index: number, patch: Partial<Variant>) => setVariants(variants.map((variant, at) => (at === index ? { ...variant, ...patch } : variant)));
+  const update = (index: number, patch: Partial<Variant>) => setVariants((current) => current.map((variant, at) => (at === index ? { ...variant, ...patch } : variant)));
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
 
   return (

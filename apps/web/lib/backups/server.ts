@@ -277,7 +277,9 @@ export async function runScheduledOrganizationBackup(
     const manifest = exported.data;
     const compressed = await gzip(Buffer.from(JSON.stringify(manifest)), { level: 9 });
     const checksum = sha256(compressed);
-    const pathname = `backups/organizations/${organizationId}/daily/${day}/codeco-${BACKUP_SCHEMA_VERSION}-${run.id}.json.gz`;
+    // The checksum in the name: two sign-ins at the same moment each keep their own file, so the saved checksum always fits.
+    // shortcut: the file of the slower one stays behind, reserve the run with a lock when that happens often.
+    const pathname = `backups/organizations/${organizationId}/daily/${day}/codeco-${BACKUP_SCHEMA_VERSION}-${run.id}-${checksum.slice(0, 12)}.json.gz`;
 
     const uploading = await admin.from("backup_runs").update({ status: "uploading" }).eq("id", run.id);
     if (uploading.error) throw uploading.error;
