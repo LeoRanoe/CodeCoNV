@@ -219,7 +219,7 @@
 .overview-progress { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .overview-progress > span { background: var(--ink-100); border-radius: var(--radius-pill); height: 8px; overflow: hidden; }
 .overview-progress > span > i { background: var(--green); border-radius: inherit; display: block; height: 100%; }
-.overview-progress strong { color: var(--green); }
+.overview-progress strong { color: var(--text); }
 .overview-priority-list { display: grid; }
 .overview-priority-list > .ui-list-row {
   align-items: start;
@@ -644,7 +644,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
   min-height: 40px;
   padding: 0 var(--space-3);
 }
-.day-overview-recent button.active { border-color: var(--signal); color: var(--signal-dark); }
+.day-overview-recent button.active { background: var(--signal-soft); border-color: var(--signal); color: var(--ink-950); }
 .day-overview-block {
   border-top: 1px solid var(--line);
   display: grid;
@@ -1889,13 +1889,25 @@ input, textarea { caret-color: var(--signal-dark); }
 .document-status.document-status,
 .report-state-pill.report-state-pill,
 .overview-day-state.overview-day-state {
-  border: 1px solid currentcolor;
+  align-items: center;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
   padding: 3px var(--space-2);
   white-space: nowrap;
+}
+/* A stamp says something, a button does something: the stamp has a dot and no outline. */
+:is(.ui-status-badge, .task-status, .document-status, .report-state-pill, .workspace-form-state):not(:has(svg), :empty)::before {
+  background: currentcolor;
+  border-radius: var(--radius-pill);
+  content: "";
+  display: inline-block;
+  height: 7px;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+  width: 7px;
 }
 .form-auto-tag, .signature-field-badge, .workspace-code-chip { border-radius: var(--radius-control); }
 
@@ -1950,12 +1962,12 @@ input, textarea { caret-color: var(--signal-dark); }
 /* A finger that starts on the sheet still scrolls the page. */
 .drawing-location-inline .drawing-canvas-surface { touch-action: pan-y; }
 
-/* Chips are cut like the other controls. A pill is left to the sidebar count and the dots. */
+/* A choice is round, an action is square: the shape says whether a tap chooses or does something. */
 .choice-tiles--chips.choice-tiles--chips .choice-tile,
 .action-type-chips.action-type-chips > button,
 .day-overview-recent.day-overview-recent button,
 .building-multi-options.building-multi-options label,
-.workforce-buildings.workforce-buildings button { border-radius: var(--radius-control); }
+.workforce-buildings.workforce-buildings button { border-radius: var(--radius-pill); }
 
 /* "Auto" says where a value comes from. Eight grey pills in a row said it louder than the value. */
 .form-auto-bar .form-auto-tag { background: transparent; color: var(--ink-600); padding: 0; }
@@ -1987,7 +1999,7 @@ input, textarea { caret-color: var(--signal-dark); }
 
 /* A draft is not done: its stamp is ink. Green waits for what is approved or saved. */
 .workspace-section-controls--form > .workspace-form-state,
-.report-state-pill.report-state-pill.draft { background: var(--ink-50); border: 1px solid var(--ink-500); border-radius: var(--radius-control); color: var(--ink-800); }
+.report-state-pill.report-state-pill.draft { align-self: center; background: var(--ink-100); border: 1px solid transparent; border-radius: var(--radius-control); color: var(--ink-800); }
 
 .building-selection-grid + .optional-text-entry { margin-block-start: var(--space-4); }
 
@@ -2080,3 +2092,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .access-card.state-card .setup-top { align-items: center; }
 /* A record number is set in the same type as the text around it, with figures of one width. */
 :is(.ui-list-row__code, .ui-page-header__code, .workspace-code-chip, .project-code) { font-variant-numeric: tabular-nums; }
+
+/* A heading with an icon is one line, wherever it stands. */
+.operation-form-heading h2 { align-items: center; display: flex; gap: var(--space-2); }
+/* The registers under the project information are panels like the one above them. */
+.company-register, .purchase-order-register { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); margin-top: var(--space-4); padding: var(--space-4) var(--space-5); }

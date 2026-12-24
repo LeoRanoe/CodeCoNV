@@ -2844,7 +2844,7 @@ function ProjectSetupScreen({
     <div className={embedded ? "modal-backdrop" : "access-shell setup-shell"} onMouseDown={(event) => embedded && event.target === event.currentTarget && close?.()}>
       <section className={embedded ? "modal setup-card project-setup-card" : "access-card setup-card project-setup-card"} role={embedded ? "dialog" : undefined} aria-modal={embedded ? true : undefined}>
         <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={`${organizationName} · ${embedded ? text("New project", "Nieuw project") : text("Initial setup", "Eerste inrichting")}`} /></div><LanguageSwitcher />{embedded ? <button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button> : <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={signOut}><LogOut size={14} /> {text("Sign out", "Afmelden")}</button>}</div>
-        <h1>{embedded ? text("Create configured project", "Maak geconfigureerd project") : text("First project and building", "Eerste project en gebouw")}</h1><p>{embedded ? text("Configure before activation", "Configureer vóór activatie") : text("Step 2 of 2", "Stap 2 van 2")}</p>
+        <h1>{embedded ? text("New project", "Nieuw project") : text("First project and building", "Eerste project en gebouw")}</h1><p>{embedded ? text("Configure before activation", "Configureer vóór activatie") : text("Step 2 of 2", "Stap 2 van 2")}</p>
         <form className="access-form setup-form two-columns" onSubmit={handleSubmit(submit)} noValidate>
           <label className="form-field"><span>{text("Project code", "Projectcode")}</span><input {...register("code")} />{errors.code ? <small className="field-error">{errors.code.message}</small> : null}</label>
           <label className="form-field"><span>{text("Project name", "Projectnaam")}</span><input {...register("name")} />{errors.name ? <small className="field-error">{errors.name.message}</small> : null}</label>
@@ -2950,7 +2950,7 @@ function ContextSelection({
 
         <section className="context-heading">
           <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className={`access-message ${notice.tone}`} role="status">{notice.message}</p> : null}</div>
-          {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md portfolio-cta" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New configured project", "Nieuw geconfigureerd project")}</button> : null}
+          {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New project", "Nieuw project")}</button> : null}
         </section>
         {/* No portfolio counters here: this screen only has to answer "which project am I
             working on today?". The numbers live in the project dashboard, in context. */}

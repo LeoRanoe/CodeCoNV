@@ -494,7 +494,7 @@ test("enforces project configuration, exact locations and auditable BOQ progress
     readFile(new URL("../../../supabase/migrations/202607270003_client_configuration_location_boq.sql", import.meta.url), "utf8"),
   ]);
 
-  assert.match(app, /New configured project/);
+  assert.match(app, /New project/);
   assert.match(app, /Workforce disciplines/);
   assert.match(app, /requiredLocationDepth/);
   assert.match(app, /action-location/);
