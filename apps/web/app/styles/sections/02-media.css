@@ -260,6 +260,8 @@ button.drawing-pin {
 .drawing-pin[data-record-type="document"], .drawing-unplaced-dot[data-record-type="document"], .drawing-pin-legend [data-record-type="document"] i { background: var(--pin-document); }
 .drawing-pin[data-record-type="rfi"], .drawing-unplaced-dot[data-record-type="rfi"], .drawing-pin-legend [data-record-type="rfi"] i { background: var(--pin-rfi); }
 .drawing-pin[data-record-type="submittal"], .drawing-unplaced-dot[data-record-type="submittal"], .drawing-pin-legend [data-record-type="submittal"] i { background: var(--pin-submittal); }
+.drawing-pin[data-record-type="register_entry"], .drawing-unplaced-dot[data-record-type="register_entry"], .drawing-pin-legend [data-record-type="register_entry"] i { background: var(--pin-form); }
+.drawing-pin[data-record-type="hse_event"], .drawing-unplaced-dot[data-record-type="hse_event"], .drawing-pin-legend [data-record-type="hse_event"] i { background: var(--pin-hse); }
 
 .drawing-pin.pending { background: var(--ink-900); pointer-events: none; }
 .drawing-pin.pending.drawing-pin-scaled { transform: translate(-50%, -100%) rotate(-45deg) scale(var(--pin-inverse-scale, 1)); }

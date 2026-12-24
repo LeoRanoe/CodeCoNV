@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { userFacingError } from "../lib/user-facing-error.ts";
@@ -49,4 +50,14 @@ test("messages of the browser code follow the interface language", () => {
   assert.equal(userFacingError(new Error("Offline opslag kon niet worden geopend."), en), "Offline storage could not be opened.");
   assert.equal(userFacingError(new Error("Only PDF or plain text sources are supported."), nl), "Alleen pdf- en tekstbestanden worden ondersteund.");
   assert.match(userFacingError(Object.assign(new Error("full disk"), { name: "QuotaExceededError" }), nl), /Dit apparaat is vol/);
+});
+
+test("an English screen never shows a Dutch answer of the server", () => {
+  // The shared link for a contractor is Dutch by design (app/share).
+  const routes = readdirSync(new URL("../app/api", import.meta.url), { recursive: true }).map(String)
+    .filter((name) => name.endsWith("route.ts") && !name.includes("external-share"));
+  const answers = new Set(routes.flatMap((name) => [...readFileSync(new URL(`../app/api/${name.replaceAll("\\", "/")}`, import.meta.url), "utf8").matchAll(/error: "([^"]+)"/g)].map((match) => match[1])));
+  assert.ok(answers.size > 50, "the server answers were found");
+  const dutch = /\b(de|het|een|je|niet|geen|kies|voor|dit|deze|ongeldige?|te veel)\b/i;
+  assert.deepEqual([...answers].filter((answer) => dutch.test(answer) && dutch.test(userFacingError(new Error(answer), en))), []);
 });
