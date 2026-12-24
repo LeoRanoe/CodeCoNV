@@ -3053,7 +3053,8 @@ function ProjectOperations({
         }
         // The result and its findings are written before the checklist completes the record.
         await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues));
-        if (!["passed", "cancelled"].includes(activeInspection.status)) {
+        // The answers of a finished inspection are fixed; the server refuses them.
+        if (inspectionOpen(activeInspection)) {
           await finishInspection(client, inspectionToFinish, inspectionAnswers);
         }
         await pinRecord("inspection", activeInspection.id, inspectionDrawing);
@@ -3069,7 +3070,7 @@ function ProjectOperations({
         }
         await queueInspectionPhotos(activeInspection);
       },
-      () => text("Inspection completed and signed.", "Inspectie afgerond en ondertekend.") + pinWarning.current,
+      () => (inspectionOpen(activeInspection) ? text("Inspection completed and signed.", "Inspectie afgerond en ondertekend.") : text("Inspection updated.", "Inspectie bijgewerkt.")) + pinWarning.current,
     );
     if (okay) {
       setActiveInspection(null);
@@ -4544,7 +4545,7 @@ function ProjectOperations({
                       {" · "}{text(`${checklistFailCount} Fail`, `${checklistFailCount} niet akkoord`)}
                       {" · "}{text(`${activeTemplate.items.filter((item) => inspectionAnswers[item.id]?.result === "na").length} N/A`, `${activeTemplate.items.filter((item) => inspectionAnswers[item.id]?.result === "na").length} n.v.t.`)}
                     </span>
-                    <button type="button" className="ui-button ui-button--secondary ui-button--md" disabled={answeredChecklistItems === activeTemplate.items.length} onClick={() => approveChecklistSection(activeTemplate.items)}>
+                    <button type="button" className="ui-button ui-button--secondary ui-button--md" disabled={!inspectionOpen(activeInspection) || answeredChecklistItems === activeTemplate.items.length} onClick={() => approveChecklistSection(activeTemplate.items)}>
                       <CheckCircle2 size={14} /> {text("Set all open to Pass", "Alle open punten akkoord")}
                     </button>
                     <button type="button" className="ui-button ui-button--quiet ui-button--md" aria-pressed={checklistView === "open"} onClick={() => setChecklistView(checklistView === "open" ? "all" : "open")}>{text("Show open only", "Alleen open")}</button>
@@ -4560,7 +4561,7 @@ function ProjectOperations({
                       <section className="checklist-section" key={section}>
                         <header>
                           <span><strong>{section}</strong><small>{items.filter((item) => checklistItemAnswered(item, inspectionAnswers[item.id])).length} / {items.length}</small></span>
-                          {items.every((item) => item.response_type === "yes_no_na" || item.response_type === "pass_fail_na") && items.some((item) => !checklistItemAnswered(item, inspectionAnswers[item.id])) ? <button type="button" onClick={() => approveChecklistSection(items)}><CheckCircle2 size={14} /> {text("Approve section", "Sectie akkoord")}</button> : null}
+                          {inspectionOpen(activeInspection) && items.every((item) => item.response_type === "yes_no_na" || item.response_type === "pass_fail_na") && items.some((item) => !checklistItemAnswered(item, inspectionAnswers[item.id])) ? <button type="button" onClick={() => approveChecklistSection(items)}><CheckCircle2 size={14} /> {text("Approve section", "Sectie akkoord")}</button> : null}
                         </header>
                         {checklistCollapsed ? null : items.filter((item) => checklistView === "all"
                           || (checklistView === "open" && !checklistItemAnswered(item, inspectionAnswers[item.id]))
@@ -4569,7 +4570,7 @@ function ProjectOperations({
                           const automaticWeather = isAutomaticWeatherItem(item);
                           const failed = current.result === "no" || current.result === "fail";
                           return (
-                            <fieldset className={`checklist-question${automaticWeather ? " automatic" : ""}${failed ? " failed" : ""}`} key={item.id}>
+                            <fieldset className={`checklist-question${automaticWeather ? " automatic" : ""}${failed ? " failed" : ""}`} disabled={!inspectionOpen(activeInspection)} key={item.id}>
                               <legend>{item.prompt}{item.required ? " *" : ""}</legend>
                               {automaticWeather ? <span className="checklist-auto-chip"><CloudSun size={13} /> {text("Weather prefilled · confirm", "Weer vooraf ingevuld · bevestig")}</span> : null}
                               {checklistGuidance(item) ? <small>{checklistGuidance(item)}</small> : null}

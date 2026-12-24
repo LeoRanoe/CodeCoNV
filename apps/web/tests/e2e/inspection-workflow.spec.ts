@@ -121,6 +121,14 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   const row = page.locator("main").getByText(/signed by Supervisor Alpha/).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
 
+  // A finished inspection can still be corrected; its answers are fixed.
+  await page.locator(".record-row").filter({ hasText: code }).locator(".record-row-edit").click();
+  await expect(questions.first().getByLabel("No", { exact: true })).toBeChecked();
+  await expect(questions.first().getByLabel("Yes", { exact: true })).toBeDisabled();
+  await complete.click();
+  await expect(page.getByText("Inspection updated.")).toBeVisible({ timeout: 30_000 });
+  expect(answerRequests).toEqual(["save_inspection_responses"]);
+
   // A2: the rejected inspection offers a re-inspection with its checklist, location and classification filled in.
   await page.locator(".record-row").filter({ hasText: /signed by Supervisor Alpha/ }).first().getByRole("button", { name: "Start re-inspection" }).click();
   await expect(start).toBeEnabled();
