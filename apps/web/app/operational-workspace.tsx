@@ -3926,7 +3926,7 @@ function ProjectOperations({
       if (file.size > 5_000_000) throw new Error("Het CSV-bestand is te groot (maximaal 5 MB).");
       const content = await file.text();
       if (selection !== boqSelectionRef.current) return;
-      setBoqItems(parseBoqCsv(content));
+      setBoqItems(parseBoqCsv(content, text));
     } catch (caught) {
       if (selection === boqSelectionRef.current) setBoqError(userFacingError(caught, text));
     }
@@ -5873,7 +5873,7 @@ function ProjectOperations({
                 {submittedRegister ? (
                   <div className="form-grid-2">
                     <label className="form-field"><span>{text("Submitted by · name on the form", "Ingediend door · naam op het formulier")}</span><input style={inputWithMicStyle} value={registerForm.issuerName} onChange={(event) => setRegisterForm({ ...registerForm, issuerName: event.target.value })} placeholder={text("Name of the contractor's signatory", "Naam van de ondertekenaar bij de aannemer")} /><DictateButton style={micInputStyle} onText={(transcript) => setRegisterForm((current) => ({ ...current, issuerName: appendDictation(current.issuerName, transcript) }))} /></label>
-                    <label className="form-field"><span>{text("Position", "Functie")}</span><input style={inputWithMicStyle} value={registerForm.issuerPosition} onChange={(event) => setRegisterForm({ ...registerForm, issuerPosition: event.target.value })} placeholder="Quality Control" /><DictateButton style={micInputStyle} onText={(transcript) => setRegisterForm((current) => ({ ...current, issuerPosition: appendDictation(current.issuerPosition, transcript) }))} /></label>
+                    <label className="form-field"><span>{text("Position", "Functie")}</span><input style={inputWithMicStyle} value={registerForm.issuerPosition} onChange={(event) => setRegisterForm({ ...registerForm, issuerPosition: event.target.value })} placeholder={text("Quality control", "Kwaliteitscontrole")} /><DictateButton style={micInputStyle} onText={(transcript) => setRegisterForm((current) => ({ ...current, issuerPosition: appendDictation(current.issuerPosition, transcript) }))} /></label>
                   </div>
                 ) : null}
                 {/* The party you address it to is the recipient; a second free-text name
@@ -7551,7 +7551,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
           </section>
           <section className="report-history-grid">
             <HistoryColumn title={text("Fixed versions", "Vastgezette versies")} empty={text("No immutable version yet.", "Nog geen vastgezette versie.")} rows={data.reportVersions.map((version) => <div className="history-version" key={version.id}><span>{text("Revision", "Revisie")} {version.revision} · {formatDate(version.created_at, locale)} · SHA {version.sha256.slice(0, 12)}…</span><ReportDownloadButtons disabled={busy} onDownloadPdf={() => run(async () => { const { downloadFormalReportPdf } = await import("@/lib/reports/daily-report-pdf"); await downloadFormalReportPdf(version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id)); }, text(`Revision ${version.revision} downloaded.`, `Revisie ${version.revision} gedownload.`))} onDownloadWord={() => run(async () => { const { downloadFormalReportDocx } = await import("@/lib/reports/daily-report-docx"); await downloadFormalReportDocx(version.snapshot as FormalReportSnapshot, version.revision, version.sha256, signatureLines(version.id)); }, text(`Revision ${version.revision} downloaded as Word.`, `Revisie ${version.revision} als Word gedownload.`))} /></div>)} />
-            <HistoryColumn title="Reviews" empty={text("No review decision yet.", "Nog geen reviewbesluit.")} rows={data.reportReviews.map((review) => `${statusLabels[review.decision] ?? review.decision} · ${review.comment} · ${formatDate(review.created_at, locale)}`)} />
+            <HistoryColumn title={text("Reviews", "Beoordelingen")} empty={text("No review decision yet.", "Nog geen reviewbesluit.")} rows={data.reportReviews.map((review) => `${statusLabels[review.decision] ?? review.decision} · ${review.comment} · ${formatDate(review.created_at, locale)}`)} />
             <HistoryColumn title={text("Declarations", "Verklaringen")} empty={text("No signing declaration yet.", "Nog geen ondertekenverklaring.")} rows={data.reportSignatures.map((signature) => `${signature.signer_name} · ${roleLabels[signature.signer_role] ?? codeText(signature.signer_role, text)} · ${formatDate(signature.signed_at, locale)}`)} />
             <HistoryColumn title={text("Distribution", "Distributie")} empty={text("No delivery recorded yet.", "Nog geen verzending geregistreerd.")} rows={data.reportDistributions.map((item) => `${item.recipient_name} · ${item.channel} · ${item.status}`)} />
           </section>

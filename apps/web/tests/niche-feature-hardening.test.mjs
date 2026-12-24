@@ -194,6 +194,10 @@ test("BOQ parser preserves quoted multiline text, escaped quotes and physical so
   assert.match(rows[0].description, /Long\nwall/);
   assert.equal(rows[1].source_row, 4);
   assert.equal(parseBoqCsv('code,description\nA,"wall, concrete"')[0].description, "wall, concrete");
+  // The error follows the language of the interface; the number and the column stay in it.
+  const english = (en) => en;
+  assert.throws(() => parseBoqCsv("code;omschrijving;aantal\nA;wall;abc", english), /Row 2: quantity must be a number/);
+  assert.throws(() => parseBoqCsv("code;omschrijving;aantal\nA;wall;abc"), /Rij 2: hoeveelheid moet een getal zijn/);
 });
 test("BOQ parser rejects duplicates, broken rows, binary/oversized input and non-finite numbers", () => {
   for (const csv of ['code;omschrijving\nA;"broken', 'code;omschrijving\nA;wall;extra', 'code;omschrijving\nA;wall\nA;other', 'code;item;description\nA;B;wall', 'code;omschrijving;hoeveelheid\nA;wall;Infinity', 'code;omschrijving;voortgang\nA;wall;101', 'code;omschrijving\nA;wall\0', 'x'.repeat(5_000_001), 'code;omschrijving\nA;"wall"text']) assert.throws(() => parseBoqCsv(csv));
