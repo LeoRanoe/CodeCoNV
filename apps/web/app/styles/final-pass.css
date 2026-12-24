@@ -1359,7 +1359,7 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
 @media (max-width: 1024px) {
   .form-auto-bar .form-auto-bar-input, .spec-slider input[type="range"] { min-height: var(--control-h-lg); }
   /* A date with its time is wider than a quarter of a tablet; without this it covers the name beside it. */
-  .form-auto-bar:has(.form-auto-bar-input) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .form-auto-bar:has(.form-auto-bar-input) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .form-auto-bar .form-auto-bar-input { font-size: var(--text-sm); }

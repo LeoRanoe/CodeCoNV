@@ -212,11 +212,11 @@ test("a form opened from its address starts with today's date, like one opened f
   await expect(raised).toHaveValue(new RegExp(`^${siteDay()}T`));
   await page.reload();
   await expect(raised).toHaveValue(new RegExp(`^${siteDay()}T`));
-  // The date with its time stays inside its own cell, also on a tablet and a phone.
+  // The date with its time stays inside its own cell with room to its edge, also on a tablet and a phone.
   for (const [width, height] of [[1366, 768], [1024, 768], [820, 1180], [744, 1133], [390, 844]]) {
     await page.setViewportSize({ width, height });
     const over = await raised.evaluate((input) => input.getBoundingClientRect().right - input.closest(".form-auto-bar-item")!.getBoundingClientRect().right);
-    expect(over, `date box past its cell at ${width} px`).toBeLessThanOrEqual(0);
+    expect(over, `date box past its cell at ${width} px`).toBeLessThanOrEqual(-8);
     expect(await raised.evaluate((input) => input.scrollWidth - input.clientWidth), `date cut off at ${width} px`).toBeLessThanOrEqual(1);
   }
 });
