@@ -122,7 +122,7 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
   await expect(save).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("01-photos-filled.png"), fullPage: true });
   await save.click();
-  await expect(page.locator(".operation-alert.success")).toContainText("photo(s) saved as photo records", { timeout: 60_000 });
+  await expect(page.locator(".operation-alert.success")).toContainText("1 photo saved as photo records", { timeout: 60_000 });
 
   // The photo is a PH record: number from the database, the profile, the taker, and the original kept.
   const client = createClient(url!, key!, { auth: { persistSession: false } });
