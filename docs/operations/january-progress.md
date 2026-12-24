@@ -4,7 +4,7 @@ The loop updates this file after every item. Statuses: `OPEN`, `DONE`, `BLOCKED`
 
 ## State on 24 December
 
-Release 1 is on branch `release/january-1`. The final check on an empty database and a production build passed, 24 December 01:03, and so did every check on GitHub. It waits for the backup of 24 December, around 07:47. Blocks 2 (dashboard, one look, words and automation) and 3 (public website and the last words) are on their own branches and follow after it.
+Release 1 is on branch `release/january-1`. The final check on an empty database and a production build passed, 24 December 01:03, and so did every check on GitHub. It waits for the backup of 24 December, around 07:47. Block 2 (dashboard, one look, words and automation) is on [its own pull request](https://github.com/LeoRanoe/CodeCoNV/pull/54) and passed every check there. Block 3 (public website, question windows and the last words) is on its own branch and is being checked.
 
 ## Start here
 
@@ -121,7 +121,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 |---|---|---|
 | Visual dashboard, from real records only | DONE | Two charts under the figures: people on site in 14 days and open work by priority, both read from the project's own records. In block 2 |
 | One look on every screen | OPEN | 24 December: the look of every button, heading, stamp, empty list and message measured on 25 screens. One primary, one secondary and one quiet button; forms and lists share one style. Two things were different and are fixed in block 3: sixteen questions ("Remove?", "Why is this withdrawn?") used the window of the browser, with the site address and buttons in the language of the browser, and now use the window of the app; the weather note was the only round stamp. Still to go live |
-| Clear words, one language at a time | OPEN | Blocks 2 and 3: statuses, messages, help and hints in the chosen language, one Dutch word per meaning. HSE and Photos count the same in Workspace and in Records & Photos. Still to go live |
+| Clear words, one language at a time | OPEN | Blocks 2 and 3: statuses, messages, help and hints in the chosen language, one Dutch word per meaning. HSE and Photos count the same in Workspace and in Records & Photos. 24 December: 26 screens read in both languages and compared word by word. Left in English and now Dutch: the report names, the report sections, the title of a Dutch report and the disciplines of the document register. Removing a file from the library had four names and now has one. Still English on purpose: the names of the menus and forms the client approved, the trades from the client's own list and the sign-off codes on the forms. Still to go live |
 | Public website | OPEN | Written in block 3: plain headings, readable type, the real engineering images and search data in the language of the page. Looked at on a laptop, tablet and phone; still to go through the full check and go live |
 
 ## Automation
