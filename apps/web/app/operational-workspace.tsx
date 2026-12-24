@@ -7596,7 +7596,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
   const [structureBuildingId, setStructureBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   const [template, setTemplate] = useState({ module: "inspection", code: "", name: "", prompts: "" });
   const [upload, setUpload] = useState<{ module: string; code: string; name: string; fileName: string; items: Record<string, unknown>[]; errors: string[] }>({ module: "inspection", code: "", name: "", fileName: "", items: [], errors: [] });
-  const [settings, setSettings] = useState(() => ({
+  const savedSettings = {
     maxFileSizeMb: data.settings?.max_file_size_mb ?? 100,
     leadHours: data.settings?.notification_lead_hours ?? 24,
     retentionDays: data.settings?.retention_days?.toString() ?? "",
@@ -7619,7 +7619,15 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
     reportHeader: data.settings?.report_header ?? "",
     reportFooter: data.settings?.report_footer ?? "",
     modules: data.settings?.modules ?? {},
-  }));
+  };
+  const [settings, setSettings] = useState(savedSettings);
+  // Coming back just after a save, the new values arrive a moment later: show them, unless someone is already typing.
+  const savedKey = JSON.stringify(savedSettings);
+  const [shownKey, setShownKey] = useState(savedKey);
+  if (savedKey !== shownKey) {
+    setShownKey(savedKey);
+    if (JSON.stringify(settings) === shownKey) setSettings(savedSettings);
+  }
   const [location, setLocation] = useState({ type: "zone", code: "", name: "", parentId: "", description: "" });
   const [party, setParty] = useState({ type: "contractor", code: "", name: "" });
   const [libraryCategory, setLibraryCategory] = useState("all");

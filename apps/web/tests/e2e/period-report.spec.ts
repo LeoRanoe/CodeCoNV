@@ -125,7 +125,7 @@ test("Word 11.1 options: photos, signatures, sign-off log and records still open
   await options.getByLabel("Photos").selectOption("large");
   await options.getByLabel("Sign-off log").check();
 
-  // A period long before any record: only what is still open from before can appear, and it is marked.
+  // A period long before any record: nothing was open from before it, with or without the option.
   const dates = card.locator("input[type='date']");
   await dates.first().fill("2020-01-01");
   await dates.nth(1).fill("2020-01-31");
@@ -140,6 +140,11 @@ test("Word 11.1 options: photos, signatures, sign-off log and records still open
   expect(empty).not.toContain("Eerder geopend");
 
   await options.getByLabel("Include records still open from before the period").check();
+  expect(await download()).not.toContain("Eerder geopend");
+
+  // A period after every record: only what is still open from before can appear, and it is marked.
+  await dates.nth(1).fill("2099-01-31");
+  await dates.first().fill("2099-01-01");
   const withOpen = await download();
   expect(withOpen).toContain("Eerder geopend");
   expect(withOpen).toContain("Open sinds vóór deze periode");
