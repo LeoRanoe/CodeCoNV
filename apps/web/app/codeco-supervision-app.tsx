@@ -1082,7 +1082,7 @@ export function CodecoSupervisionApp() {
     setExternalSubmissionIntent(false);
     setMobileMenuOpen(false);
     setActiveNav(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
   useEffect(() => { navigateRef.current = navigate; });
 

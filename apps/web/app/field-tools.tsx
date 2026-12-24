@@ -90,7 +90,7 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
     });
     setDictated(details.source === "voice_and_keyboard");
     setEditingNoteId(entry.id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   };
 
   // Developer package v5: saving a note opens the signing popup; the signature is optional for a note, so the popup also offers to save without one.
