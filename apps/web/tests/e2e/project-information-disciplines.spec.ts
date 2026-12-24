@@ -381,6 +381,6 @@ test("the new screens read in Dutch", async ({ page }, testInfo) => {
   await expect(panel.getByRole("button", { name: "Projectgegevens opslaan" })).toBeVisible();
   await openSection(page, /^Workflows & lijsten$/);
   await page.getByRole("region", { name: "Specificatie-instellingen" }).locator("label.form-field", { hasText: "Lijst" }).first().locator("select").selectOption({ label: "Projectdisciplines" });
-  await expect(page.getByText("standaard van het werkboek").first()).toBeVisible();
+  await expect(page.getByText("standaard, altijd aan").first()).toBeVisible();
   await page.evaluate(() => localStorage.setItem("codeco-language-choice", "en"));
 });
