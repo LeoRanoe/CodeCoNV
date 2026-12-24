@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, X } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLanguage } from "@/lib/i18n";
 
 export type SectionNavItem = {
@@ -30,8 +30,8 @@ function useWideScreen() {
 
 /**
  * How a screen moves between its own sections. Two or three sections are a segmented
- * control that is always in view. More than that is an underlined bar on a wide screen, and
- * on a phone (or when there are too many for one line) a single bar that names where you are
+ * control that is always in view. More than that is an underlined bar on a wide screen when
+ * they fit on one line, and on a phone (or when they do not fit) a single bar that names where you are
  * and opens a list of every section, with its count, when tapped. Nothing scrolls sideways.
  */
 export function SectionNav({
@@ -46,8 +46,36 @@ export function SectionNav({
 }) {
   const wide = useWideScreen();
   if (items.length <= 3) return <SegmentedNav label={label} items={items} className={className} />;
-  if (wide && items.length <= 6) return <UnderlineNav label={label} items={items} className={className} />;
+  if (wide) return <FittingNav label={label} items={items} className={className} />;
   return <MenuNav label={label} items={items} className={className} />;
+}
+
+/** The bar when every section fits on one line in the current language and window, otherwise the menu. */
+function FittingNav({ label, items, className }: { label: string; items: SectionNavItem[]; className: string }) {
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  const [room, setRoom] = useState(Infinity);
+  const [needed, setNeeded] = useState({ key: "", width: 0 });
+  const key = items.map((item) => `${item.label}${String(item.count ?? "").replace(/./g, "0")}`).join("|");
+
+  useLayoutEffect(() => {
+    if (!node) return;
+    const measure = () => {
+      setRoom(node.clientWidth);
+      if (!node.matches(".section-nav--bar") || !node.lastElementChild) return;
+      const width = Math.ceil(node.lastElementChild.getBoundingClientRect().right - node.firstElementChild!.getBoundingClientRect().left);
+      setNeeded((current) => current.key === key && current.width === width ? current : { key, width });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    // The labels are wider or narrower once the app face has loaded.
+    void document.fonts?.ready.then(measure);
+    return () => observer.disconnect();
+  }, [key, node]);
+
+  return needed.key !== key || needed.width <= room
+    ? <UnderlineNav label={label} items={items} className={className} navRef={setNode} />
+    : <MenuNav label={label} items={items} className={className} navRef={setNode} />;
 }
 
 function Count({ value }: { value?: number | string }) {
@@ -68,12 +96,14 @@ function SegmentedNav({ label, items, className }: { label: string; items: Secti
   );
 }
 
-function UnderlineNav({ label, items, className }: { label: string; items: SectionNavItem[]; className: string }) {
+type NavRef = (node: HTMLElement | null) => void;
+
+function UnderlineNav({ label, items, className, navRef }: { label: string; items: SectionNavItem[]; className: string; navRef: NavRef }) {
   return (
-    <div className={`section-nav section-nav--bar ${className}`.trim()} role="tablist" aria-label={label}>
+    <div ref={navRef} className={`section-nav section-nav--bar ${className}`.trim()} role="tablist" aria-label={label}>
       {items.map((item) => (
         <button type="button" role="tab" aria-selected={item.selected} className={item.selected ? "active" : ""} onClick={item.onSelect} key={item.id}>
-          {/* No icon in the one-line bar: six labels must still fit on one line. The menu and segmented views show it. */}
+          {/* No icon in the one-line bar: the labels must fit on one line. The menu and segmented views show it. */}
           <span className="section-nav__label">{item.label}</span>
           <Count value={item.count} />
         </button>
@@ -82,12 +112,13 @@ function UnderlineNav({ label, items, className }: { label: string; items: Secti
   );
 }
 
-function MenuNav({ label, items, className }: { label: string; items: SectionNavItem[]; className: string }) {
+function MenuNav({ label, items, className, navRef }: { label: string; items: SectionNavItem[]; className: string; navRef?: NavRef }) {
   const { text } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
+  useEffect(() => { navRef?.(rootRef.current); }, [navRef]);
   const current = items.find((item) => item.selected) ?? items[0];
 
   const close = useCallback((restoreFocus = true) => {

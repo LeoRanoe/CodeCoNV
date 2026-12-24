@@ -166,8 +166,8 @@ export function VerificationWorkspace({
     { id: "compliance", label: text("Start spec compliance check", "Bestekcontrole starten") },
   ];
 
-  const list = (items: QueueItem[], empty: string) => {
-    const shown = filter(items);
+  const list = (items: QueueItem[], empty: string, limit?: number) => {
+    const shown = filter(items).slice(0, limit);
     return shown.length ? (
       <div className="portal-list">
         {shown.map((item) => (
@@ -243,7 +243,7 @@ export function VerificationWorkspace({
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></div>
           <div className={`ui-stat portal-stat${done.filter((row) => row.result !== "pass").length ? " portal-stat--amber" : ""}`} role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : done.filter((row) => row.result !== "pass").length}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></div>
         </div>
-        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>{list(queue.all.slice(0, 10), text("Nothing is waiting for verification.", "Er wacht niets op verificatie."))}</section>
+        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>{list(queue.all, text("Nothing is waiting for verification.", "Er wacht niets op verificatie."), 10)}</section>
       </>
     );
   } else {

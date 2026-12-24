@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Download, Eye, FileUp, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
+import { AlertTriangle, Download, Eye, FileUp, Filter, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
@@ -134,6 +134,7 @@ export function DocumentRegister({
   const [building, setBuilding] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortKey, setSortKey] = useState("number");
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [openId, setOpenId] = useState<string | null>(initialDocumentId || null);
@@ -165,6 +166,7 @@ export function DocumentRegister({
   const originators = [...new Map(rows.map((row) => [row.document.originator_party_id ?? row.document.originator_name ?? "", row.document.originator_party_id ? partyName(row.document.originator_party_id) : row.document.originator_name ?? ""])).entries()].filter(([key]) => key);
   const openRow = rows.find((row) => row.document.id === openId) ?? null;
 
+  const filtersActive = [discipline, status, originator, building, revision, from, to].filter(Boolean).length;
   const exportFilters = [
     folder && folderName(folder),
     discipline,
@@ -207,12 +209,16 @@ export function DocumentRegister({
             <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search the register", "Doorzoek het register")}</span>
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Number, title, keyword or file name", "Nummer, titel, trefwoord of bestandsnaam")} />
             </label>
+            <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${filtersOpen ? " active" : ""}`} type="button" aria-expanded={filtersOpen} aria-controls="document-register-filters" onClick={() => setFiltersOpen((open) => !open)}>
+              <Filter size={15} /> {text("Filters", "Filters")}
+              {filtersActive ? <b>{filtersActive}</b> : null}
+            </button>
             <div className="document-register-actions">
               <RegisterExportButtons getReport={exportReport} filename={`${projectName.replace(/[^a-z0-9]+/gi, "-")}-document-register`} disabled={query.isError || query.isLoading || !filtered.length} />
               {canManage ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setCreating(true)}><Plus size={15} /> {text("Register document", "Document registreren")}</button> : null}
             </div>
           </div>
-          <div className="document-register-filters">
+          <div className="document-register-filters" id="document-register-filters" hidden={!filtersOpen}>
             <label className="form-field"><span>{text("Discipline", "Discipline")}</span><select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{specLabel(item, language)}</option>)}</select></label>
             <label className="form-field"><span>{text("Status", "Status")}</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{text("All", "Alle")}</option>{documentStatuses.map((item) => <option key={item.id} value={item.id}>{item[language]}</option>)}</select></label>
             <label className="form-field"><span>{text("Originator", "Opsteller")}</span><select value={originator} onChange={(event) => setOriginator(event.target.value)}><option value="">{text("All", "Alle")}</option>{originators.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
@@ -317,6 +323,8 @@ function RegisterDocumentDialog({ client, projectId, folders, parties, buildings
   const [level, setLevel] = useState("");
   const levelChoices = levels.filter((item) => !selectedBuildings.length || selectedBuildings.includes(item.building_id));
   const [file, setFile] = useState<File | null>(null);
+  /** Registered already, only its level still failed: trying again must not register it a second time. */
+  const [registeredId, setRegisteredId] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -332,19 +340,24 @@ function RegisterDocumentDialog({ client, projectId, folders, parties, buildings
     }
     setBusy(true); setError("");
     try {
-      const uploaded = await uploadProjectFile(client, { projectId, buildingId: selectedBuildings[0] ?? defaultBuildingId, category: form.type === "drawing" ? "drawing" : "document", file, onProgress: setProgress });
-      const result = await client.rpc("register_project_document", {
-        p_project_id: projectId, p_document_number: form.number, p_title: form.title, p_folder_code: form.folder, p_discipline: form.discipline,
-        p_document_type: form.type, p_originator_party_id: form.originatorParty || null, p_originator_name: form.originatorParty ? null : form.originatorName,
-        p_building_ids: selectedBuildings, p_work_package: form.workPackage, p_revision: form.revision, p_review_status: form.status,
-        p_issue_date: form.issueDate || null, p_transmittal_ref: form.transmittal, p_notes: form.notes, p_file_id: uploaded.fileId,
-      });
-      if (result.error) throw result.error;
+      const register = async () => {
+        const uploaded = await uploadProjectFile(client, { projectId, buildingId: selectedBuildings[0] ?? defaultBuildingId, category: form.type === "drawing" ? "drawing" : "document", file, onProgress: setProgress });
+        const result = await client.rpc("register_project_document", {
+          p_project_id: projectId, p_document_number: form.number, p_title: form.title, p_folder_code: form.folder, p_discipline: form.discipline,
+          p_document_type: form.type, p_originator_party_id: form.originatorParty || null, p_originator_name: form.originatorParty ? null : form.originatorName,
+          p_building_ids: selectedBuildings, p_work_package: form.workPackage, p_revision: form.revision, p_review_status: form.status,
+          p_issue_date: form.issueDate || null, p_transmittal_ref: form.transmittal, p_notes: form.notes, p_file_id: uploaded.fileId,
+        });
+        if (result.error) throw result.error;
+        setRegisteredId(String(result.data));
+        return String(result.data);
+      };
+      const documentId = registeredId || await register();
       if (form.type === "drawing" && level && levelChoices.some((item) => item.id === level)) {
-        const levelResult = await client.rpc("set_document_level", { p_document_id: String(result.data), p_level_node_id: level });
+        const levelResult = await client.rpc("set_document_level", { p_document_id: documentId, p_level_node_id: level });
         if (levelResult.error) throw levelResult.error;
       }
-      done(String(result.data));
+      done(documentId);
     } catch (caught) {
       setError(registerError(caught, text));
     } finally {

@@ -245,7 +245,7 @@ const photoColumns = [
   column("location", "Location (drawing pin)", "Locatie (tekeningpin)", (r, s, c) => c.location(r, s)),
   column("related", "Related record", "Gekoppelde registratie", (r, s) => s.related_record),
   column("caption", "Caption", "Onderschrift", (r) => first(r.description, r.title)),
-  column("by", "Taken by", "Genomen door", (r, s, c) => c.author(r)),
+  column("by", "Taken by", "Genomen door", (r, s, c) => first(s.taken_by, c.author(r))),
 ];
 
 const workforceColumns = [

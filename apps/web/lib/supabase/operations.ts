@@ -72,6 +72,7 @@ export type Inspection = {
 
 export type Finding = {
   id: string;
+  version?: number;
   building_id: string;
   building_ids?: string[];
   location_node_id: string | null;
@@ -211,6 +212,7 @@ export type HseEvent = {
   signed_by?: string | null;
   signed_at?: string | null;
   signature_image?: string | null;
+  version?: number;
   /** Client, contractor or supervision: who has to act on it. */
   responsible_role?: string | null;
   contractor_signed_by?: string | null;
@@ -715,7 +717,7 @@ export async function loadProjectOperations(
     client.from("checklist_templates").select("id,project_id,module,code,name,description,version_number,status").or(`project_id.is.null,project_id.eq.${projectId}`).order("name"),
     client.from("checklist_library_templates").select("code,module,category,name,description,prompts,sort_order").eq("active", true).order("sort_order"),
     pageAll((from, to) => client.from("inspections").select("id,building_id,location_node_id,template_id,inspection_number,title,status,planned_at,started_at,completed_at,executed_by,signed_by,signed_at,signature_image,spec,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 10000),
-    pageAll((from, to) => client.from("findings").select("id,building_id,location_node_id,finding_number,finding_type,title,description,severity,priority,status,responsible_party_id,assigned_user_id,due_at,cause,proposed_correction,final_measure,issue_management,verified_by,verified_at,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("findings").select("id,building_id,location_node_id,finding_number,finding_type,title,description,severity,priority,status,responsible_party_id,assigned_user_id,due_at,cause,proposed_correction,final_measure,issue_management,verified_by,verified_at,version,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("finding_progress_updates").select("id,finding_id,progress_percent,disposition,note,inspected_at,created_at").eq("project_id", projectId).order("inspected_at", { ascending: false }).order("id").range(from, to), 20000),
     pageAll((from, to) => client.from("hse_events").select(`${hseSignedColumns},${hseExtraColumns}`).eq("project_id", projectId).order("occurred_at", { ascending: false }).order("id").range(from, to), 10000),
     pageAll((from, to) => client.from("project_register_entries").select("id,building_id,location_node_id,register_type,entry_number,title,status,occurred_at,due_at,details,signed_by,signed_at,signature_image,version,created_at").eq("project_id", projectId).order("occurred_at", { ascending: false }).order("id").range(from, to), 20000),
@@ -1007,20 +1009,22 @@ export async function updateMediaFolder(client: SupabaseClient, folderId: string
 export async function updateProjectFile(client: SupabaseClient, fileId: string, patch: {
   name?: string;
   folderId?: string | null;
-  buildingId?: string | null;
-  status?: string;
 }) {
+  // The building of a file never changes; its folder and its name do.
   const values: Record<string, unknown> = {};
   if (patch.name !== undefined) values.original_name = patch.name.trim();
   if (patch.folderId !== undefined) values.folder_id = patch.folderId || null;
-  if (patch.buildingId !== undefined) values.building_id = patch.buildingId || null;
-  if (patch.status !== undefined) values.status = patch.status;
   const result = await client.from("files").update(values).eq("id", fileId).select("id,building_id,folder_id,original_name,mime_type,size_bytes,category,status,document_code,created_at").single();
   const compatibleResult = schemaFeatureMissing(result.error, ["document_code"])
     ? await client.from("files").update(values).eq("id", fileId).select("id,building_id,folder_id,original_name,mime_type,size_bytes,category,status,created_at").single()
     : result;
   fail(compatibleResult.error);
   return compatibleResult.data as FileRecord;
+}
+
+/** Takes files out of the library, all of them or none; the database refuses a file that a record uses. */
+export async function removeLibraryFiles(client: SupabaseClient, fileIds: string[]) {
+  fail((await client.rpc("remove_library_files", { p_file_ids: fileIds })).error);
 }
 
 export async function createExternalShareLink(client: SupabaseClient, projectId: string, sourceType: "finding" | "action" | "inspection" | "visual", sourceId: string) {
@@ -1094,10 +1098,10 @@ export async function setRecordBuildings(
   return (result.data ?? []) as RecordBuilding[];
 }
 
-export async function startInspection(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; templateId: string; title: string; spec?: Record<string, unknown> }) {
+export async function startInspection(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; templateId: string; title: string; spec?: Record<string, unknown>; /** Kept by the caller, so the same start tried again is one inspection. */ startKey?: string }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
   // One key for every attempt below, so a retry or an older signature never starts a second inspection.
-  const idempotencyKey = `inspection:${crypto.randomUUID()}`;
+  const idempotencyKey = `inspection:${input.startKey ?? crypto.randomUUID()}`;
   const base = {
     p_project_id: input.projectId,
     p_building_id: input.buildingId,
@@ -1460,7 +1464,7 @@ export async function transitionFinding(
  * supervision) and the contractor's own signature. They are written after the record itself,
  * so a database that has not received the columns yet still stores the HSE record.
  */
-const hseSignedColumns = "id,building_id,location_node_id,event_number,event_type,hse_category,title,description,severity,status,confidential,immediate_measure,occurred_at,issue_type,issue_category,immediate_actions,immediate_action_other,responsible_person,responsible_user_id,due_at,priority,root_cause,corrective_action,notes,latitude,longitude,location_label,signed_by,signed_at,signature_image";
+const hseSignedColumns = "id,building_id,location_node_id,event_number,event_type,hse_category,title,description,severity,status,confidential,immediate_measure,occurred_at,issue_type,issue_category,immediate_actions,immediate_action_other,responsible_person,responsible_user_id,due_at,priority,root_cause,corrective_action,notes,latitude,longitude,location_label,signed_by,signed_at,signature_image,version";
 const hseExtraColumns = "responsible_role,contractor_signed_by,contractor_signed_at,contractor_signature_image,contractor_signed_position,spec";
 
 export type HseExtraFields = {

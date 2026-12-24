@@ -69,7 +69,7 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
   const refreshDocuments = useCallback(() => { void refetchDocuments(); }, [refetchDocuments]);
   const people = useMemo(() => {
     const listed = peopleQuery.data ?? [];
-    if (listed.length) return listed.map((person) => ({ ...person, role: roleName(person.role, language) }));
+    if (listed.length) return listed.map((person) => ({ ...person, role: person.role.split(", ").map((name) => roleName(name, language)).join(", ") }));
     // A database without the people function still offers the company staff it knows.
     return companyEmployees.map((member) => ({ id: member.userId, name: member.displayName?.trim() || member.email, role: member.projectRoles.find((role) => role.projectId === projectId)?.roleName ?? "" }));
   }, [companyEmployees, language, peopleQuery.data, projectId]);

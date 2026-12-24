@@ -68,7 +68,7 @@ test("no screen prints a stored status, type, priority or severity code directly
 test("the sign-off status and every history step are written in the chosen language", () => {
   assert.equal(signoffStatusText("Returned for Correction", nl), "Teruggestuurd ter correctie");
   assert.equal(signoffStatusText("Returned for Correction", en), "Returned for Correction");
-  assert.equal(signoffStatusText("Not submitted", nl), "Niet ingediend");
+  assert.equal(signoffStatusText("Not submitted", nl), "Niet gestart");
   assert.equal(signoffStatusText(null, nl), "—");
   // The actions the database accepts in the sign-off, portal, document and verification histories.
   for (const code of ["submit", "acknowledge", "review", "approve", "accept", "reject", "return", "respond", "resubmit", "verify", "close", "withdraw", "reopen", "witness",

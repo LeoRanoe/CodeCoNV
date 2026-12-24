@@ -536,6 +536,17 @@ export async function inviteInternalUser(
   return data?.invitation;
 }
 
+/** Everything that happened to one action, newest first. */
+export async function loadActionUpdates(client: SupabaseClient, actionId: string) {
+  const result = await client
+    .from("action_updates")
+    .select("id,action_id,update_type,message,from_status,to_status,created_by,created_at")
+    .eq("action_id", actionId)
+    .order("created_at", { ascending: false });
+  fail(result.error);
+  return (result.data ?? []) as ActionUpdate[];
+}
+
 export async function loadProjectDay(
   client: SupabaseClient,
   projectId: string,

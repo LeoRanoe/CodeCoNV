@@ -7,12 +7,15 @@ import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { AgreementSignatureFields, agreementSignatureDetails, emptyAgreementSignature } from "@/app/agreement-signature";
 import { resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { appendDictation, DictateButton, speechToTextAvailable } from "@/app/dictate-button";
+import { DraftNotice } from "@/app/forms/draft-notice";
 import { RecordBuildingsField, RecordFormSection, RecordFormShell, RecordSignatureField } from "@/app/forms/record-form-shell";
 import { LocationPicker, locationBreadcrumb } from "@/app/location-picker";
 import type { HandwrittenSignature } from "@/app/signature-pad";
 import { signatureFromDetails } from "@/lib/signatures/handwritten-signature.mjs";
 import { TimeField } from "@/app/time-field";
+import { detailsForEdit } from "@/lib/forms/edit-details.mjs";
 import { useLanguage } from "@/lib/i18n";
+import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import type { ProjectParty } from "@/lib/supabase/data";
 import { createRegisterEntry, updateRegisterRecord, type OperationSnapshot } from "@/lib/supabase/operations";
 import { calculateExpression } from "@/lib/field-tools/calculator.mjs";
@@ -37,7 +40,8 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
   run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
 }) {
   const { locale, text } = useLanguage();
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(new Date());
+  const siteDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" });
+  const today = siteDay.format(new Date());
   const currentTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" }).format(new Date());
   const emptyNote = { type: "notepad", title: "", body: "", agreementDate: today, agreementTime: currentTime, dueDate: "", responsiblePartyId: "", status: "agreed" };
   const [note, setNote] = useState(emptyNote);
@@ -49,8 +53,31 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
   /** The saved note being corrected, so saving updates it instead of writing a second one. */
   const [editingNoteId, setEditingNoteId] = useState("");
   const savingRef = useRef(false);
+  const editingNote = data.registerEntries.find((entry) => entry.id === editingNoteId);
   const [noteLocationNodeId, setNoteLocationNodeId] = useState("");
   const [dictated, setDictated] = useState(false);
+  const resetNote = () => {
+    setNote({ ...emptyNote });
+    setAgreement({ ...emptyAgreementSignature });
+    setNoteSignature(null);
+    setNoteLocationNodeId("");
+    setDictated(false);
+    setEditingNoteId("");
+  };
+  // Opening a saved note puts a new one aside; it comes back when that edit ends.
+  const noteAutosave = useFormAutosave({
+    id: `form:note:${projectId}`,
+    enabled: !editingNoteId,
+    value: { note, agreement, noteBuildingId, noteBuildingIds, noteLocationNodeId, dictated },
+    restore: (draft) => {
+      setNote((current) => ({ ...current, ...draft.note }));
+      setAgreement((current) => ({ ...current, ...draft.agreement }));
+      if (draft.noteBuildingId) setNoteBuildingId(draft.noteBuildingId);
+      if (draft.noteBuildingIds?.length) setNoteBuildingIds(draft.noteBuildingIds);
+      setNoteLocationNodeId(draft.noteLocationNodeId ?? "");
+      setDictated(Boolean(draft.dictated));
+    },
+  });
   const [dimensions, setDimensions] = useState({ length: "", width: "", height: "", quantity: "1" });
   const [expression, setExpression] = useState("");
   const [expressionResult, setExpressionResult] = useState<string>("");
@@ -73,8 +100,8 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
       body: String(details.text ?? details.description ?? ""),
       agreementDate: String(details.agreement_date ?? today),
       agreementTime: String(details.agreement_time ?? currentTime),
-      dueDate: String(details.due_date ?? ""),
-      responsiblePartyId: String(details.responsible_party_id ?? ""),
+      dueDate: String(details.due_date ?? (entry.due_at ? siteDay.format(new Date(entry.due_at)) : "")),
+      responsiblePartyId: String(details.responsible_party_id ?? parties.find((party) => party.name === details.responsible_party_name)?.id ?? ""),
       status: String(details.agreement_status ?? "agreed"),
     });
     setNoteBuildingId(entry.building_id ?? noteBuildingId);
@@ -131,8 +158,14 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
         locationNodeId: noteLocationNodeId,
         title: note.title.trim(),
         dueAt: note.dueDate || null,
-        details: noteDetails,
-        signature: note.type !== "agreement" && noteSignature
+        // An agreement made on its own form holds more than this screen shows: all of it stays, its signatures too.
+        details: detailsForEdit(editingNote?.details, {
+          ...noteDetails,
+          ...(editingNote?.details.description === undefined ? {} : { description: note.body.trim() }),
+          recorded_at: editingNote?.details.recorded_at ?? noteDetails.recorded_at,
+        }),
+        expectedVersion: editingNote?.version,
+        signature: noteSignature
           ? { name: noteSignature.name, signedAt: noteSignature.signedAt, image: noteSignature.image }
           : null,
       })
@@ -140,24 +173,17 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
       projectId, buildingId: targetBuildingIds[0], buildingIds: targetBuildingIds, locationNodeId: noteLocationNodeId, reportId, type: note.type, title: note.title.trim(),
       responsiblePartyId: note.responsiblePartyId || undefined,
       dueAt: note.dueDate || null,
-      details: {
-        text: note.body.trim(),
-        recorded_at: new Date().toISOString(),
-        source: dictated ? "voice_and_keyboard" : "keyboard",
-        agreement_date: note.type === "agreement" ? note.agreementDate : null,
-        agreement_time: note.type === "agreement" ? note.agreementTime : null,
-        agreement_status: note.type === "agreement" ? note.status : null,
-        ...(note.type === "agreement" ? agreementSignatureDetails(agreement) : {}),
-        responsible_party_name: parties.find((party) => party.id === note.responsiblePartyId)?.name ?? "",
-        due_date: note.dueDate || null,
-      },
+      details: noteDetails,
       signedBy: note.type === "agreement" ? undefined : noteSignature?.name,
       signedAt: note.type === "agreement" ? undefined : noteSignature?.signedAt,
       signatureImage: note.type === "agreement" ? null : noteSignature?.image ?? null,
     }), note.type === "agreement"
       ? text("Agreement saved.", "Afspraak opgeslagen.")
       : text("Field note saved.", "Veldnotitie opgeslagen."));
-    if (okay) { setNote({ ...emptyNote }); setAgreement({ ...emptyAgreementSignature }); setNoteSignature(null); setNoteLocationNodeId(""); setDictated(false); setEditingNoteId(""); }
+    if (okay) {
+      if (!editingNoteId) noteAutosave.discard();
+      resetNote();
+    }
     } finally { savingRef.current = false; }
   };
 
@@ -175,8 +201,9 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
         status={editingNoteId ? text("Editing", "Bewerken") : text("New", "Nieuw")}
         busy={busy}
         className="field-tool-card note-tool-card"
-        headerAside={editingNoteId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { setNote({ ...emptyNote }); setAgreement({ ...emptyAgreementSignature }); setDictated(false); setNoteSignature(null); setNoteLocationNodeId(""); setEditingNoteId(""); }}><Plus size={15} aria-hidden="true" /> {text("New note", "Nieuwe notitie")}</button> : null}
+        headerAside={editingNoteId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={resetNote}><Plus size={15} aria-hidden="true" /> {text("New note", "Nieuwe notitie")}</button> : null}
       >
+        <DraftNotice status={editingNoteId ? "idle" : noteAutosave.status} savedAt={noteAutosave.savedAt} onDiscard={() => { noteAutosave.discard(); resetNote(); }} />
         <RecordFormSection number={1} title={text("Context and subject", "Context en onderwerp")}>
         <RecordBuildingsField id="note-buildings" buildings={buildings} value={noteBuildingIds} onChange={(next) => { setNoteBuildingIds(next); setNoteBuildingId(next[0] ?? noteBuildingId); setNoteLocationNodeId(""); }} />
         <div className="form-grid-2"><label className="form-field"><span>{text("Record type", "Type registratie")}</span><select disabled={Boolean(editingNoteId)} value={note.type} onChange={(event) => setNote({ ...note, type: event.target.value })}><option value="notepad">{text("Notepad", "Notitieblok")}</option><option value="agreement">{text("Formal agreement", "Formele afspraak")}</option></select></label><label className="form-field"><span>{note.type === "agreement" ? text("Agreement subject", "Onderwerp afspraak") : text("Subject", "Onderwerp")}</span><input value={note.title} onChange={(event) => setNote({ ...note, title: event.target.value })} /></label></div>

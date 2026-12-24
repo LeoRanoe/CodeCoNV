@@ -2145,3 +2145,176 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* Each part of the day overview is a white panel, like the rest of the app. */
 .day-overview .day-overview-block.day-overview-block { background: var(--paper); border-block-start: 0; border-radius: var(--radius-card); padding: var(--space-4); }
 .day-overview-list > li:last-child { border-block-end: 0; }
+
+/* ---- More room for the work on a phone (owner, 24-12-2026). The order and the parts stay the same. ---- */
+@media (max-width: 640px) {
+  /* Height only: a wider form would move choices to another row than the client approved. */
+  .operation-form.wide.sectioned-record-form.sectioned-record-form { gap: var(--space-3); padding-block: 0; }
+  .sectioned-record-form :is(.record-form-actions.record-form-actions, .record-form-footer.sheet-action-bar) { padding-block-start: var(--space-2); row-gap: var(--space-2); }
+  .record-form-actions.record-form-actions .confirm-needs,
+  .record-form-footer.sheet-action-bar.sheet-action-bar .record-still-needed { -webkit-line-clamp: 1; line-clamp: 1; }
+  .form-auto-bar-item.form-auto-bar-item { padding-block: var(--space-2); }
+
+  /* Actions: the figures are one short table, so the first records are in view. */
+  .action-center-hero.action-center-hero { margin-block-end: var(--space-3); padding-block-end: 0; }
+  .action-center-summary.action-center-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .action-center-summary.action-center-summary > button { align-items: center; flex-direction: row; gap: var(--space-2); justify-content: flex-start; min-height: var(--control-h-lg); padding: var(--space-2) var(--space-3); text-align: start; }
+  .action-center-summary.action-center-summary > button strong { flex: none; font-size: var(--text-lg); min-width: 1.6em; }
+  .action-center-summary.action-center-summary > button span { line-height: 1.2; }
+  .action-center-toolbar.action-center-toolbar { display: grid; gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .action-center-toolbar.action-center-toolbar > * { grid-column: 1 / -1; min-width: 0; width: 100%; }
+  .action-center-toolbar.action-center-toolbar > .action-center-focus:not(:only-of-type) { grid-column: auto; }
+  .action-center-toolbar.action-center-toolbar > .action-center-focus select { text-overflow: ellipsis; }
+  .action-center-toolbar.action-center-toolbar > .action-center-search { order: -1; }
+  .action-center-toolbar.action-center-toolbar > .action-type-chips { order: 1; }
+}
+
+/* The record viewer: number, title and status side by side, the rest over the full width, and the buttons always in view. */
+.record-readonly-panel.record-readonly-panel { align-items: flex-start; display: flex; flex-flow: row wrap; }
+.record-readonly-panel.record-readonly-panel > * { flex: 1 1 100%; max-width: 100%; min-width: 0; }
+.record-readonly-panel.record-readonly-panel > :first-child { flex: 1 1 0; min-width: 60%; }
+.record-readonly-panel.record-readonly-panel > .task-status { flex: none; }
+.record-readonly-panel.record-readonly-panel > .record-readonly-actions { background: var(--paper); border-block-start: 1px solid var(--line); bottom: calc(var(--space-4) * -1); padding-block: var(--space-3) var(--space-4); position: sticky; z-index: 2; }
+.record-readonly-panel .signoff-panel .record-form-actions.record-form-actions { position: static; }
+
+/* No connection: amber in the header, and in words where the header has no room for them. */
+.topbar .storage-state.offline.offline { background: var(--yellow-soft); border-color: var(--yellow); color: var(--yellow); }
+.connection-strip { align-items: center; background: var(--yellow-soft); color: var(--yellow); display: none; font-size: var(--text-sm); font-weight: var(--weight-semibold); gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-4); }
+@media (max-width: 1024px) { .connection-strip { display: flex; } }
+
+/* Document register: filters behind their button, and short values on one line. */
+.document-register-filters[hidden] { display: none; }
+.document-register-table :is(th, td):is(:first-child, :nth-child(3), :nth-child(5), :last-child) { white-space: nowrap; }
+
+@media (max-width: 640px) {
+  /* The contractor's name is what the supervisor checks; the number needs three digits. */
+  .workforce-table .workforce-row { column-gap: var(--space-2); grid-template-columns: minmax(0, 1fr) 4rem auto; }
+  .workforce-table .workforce-cell select { padding-inline: var(--space-2); }
+}
+
+@media (max-width: 1024px) {
+  /* The folders are one row to swipe, so the documents are on the first screen. */
+  .document-folders { flex-wrap: nowrap; margin-inline: calc(var(--space-1) * -1); overflow-x: auto; padding: var(--space-1); scrollbar-width: thin; }
+  .document-folders button { flex: 0 0 auto; min-height: var(--control-h-lg); }
+}
+
+/* The same space between the title, the sections and the content on every screen. */
+.action-center-hero.action-center-hero.action-center-hero { margin-block-end: 0; padding-block: 0; }
+.action-center.action-center { gap: var(--space-5); }
+.verification-workspace.verification-workspace { gap: var(--space-5); }
+.verification-workspace.verification-workspace > :is(.ui-page-header, .section-nav) { margin-block: 0; }
+
+@media (max-width: 640px) {
+  .action-center.action-center { gap: var(--space-3); }
+  .management-overview .management-kpis.management-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .management-overview .management-kpis.management-kpis > button { padding: var(--space-3); }
+}
+
+.section-nav.action-center-views.action-center-views { background: transparent; border-radius: 0; padding: 0; }
+.section-nav--menu.action-center-views.action-center-views { display: block; }
+.action-center-views.action-center-views .section-nav__trigger { background: var(--paper); border: 1px solid var(--ink-400); gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+
+/* A form starts close under its title bar, with the same step between its parts. */
+@media (min-width: 640px) {
+  .operation-form.wide.sectioned-record-form.sectioned-record-form:has(.form-auto-bar) { gap: var(--space-3); }
+  .operation-form.wide.sectioned-record-form.sectioned-record-form:not(.photo-record-form):has(.form-auto-bar) { padding-block-start: var(--space-1); }
+  .sectioned-record-form.sectioned-record-form > .record-form-sections { gap: var(--space-3); }
+}
+.action-center-views.action-center-views > button.active { background: transparent; }
+.document-register-table th:nth-child(2) { width: 38%; }
+
+/* Follow-up per form and Form Logs: long text wraps, the header row stays while the table scrolls. */
+.form-logs { grid-template-columns: minmax(0, 1fr); }
+.auto-actions { grid-template-columns: minmax(0, 1fr); }
+.form-log-scroll { max-block-size: max(20rem, 70dvh); overflow: auto; }
+.form-log-table th, .form-log-table td { padding-inline: var(--space-2); }
+.form-log-table th { background: var(--paper); inset-block-start: 0; position: sticky; vertical-align: bottom; white-space: normal; z-index: 1; }
+.form-log-table td.is-long { max-inline-size: 24rem; min-inline-size: 11rem; overflow-wrap: anywhere; white-space: normal; }
+
+.form-log-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.form-log-toolbar > .document-register-search { flex: 1 1 14rem; min-inline-size: 0; }
+.form-log-filters[hidden] { display: none; }
+
+/* Records & Photos: the filters fold behind a button beside the search. */
+.records-search { display: flex; flex: 0 1 520px; gap: var(--space-2); min-inline-size: 0; }
+.records-search > .document-register-search { flex: 1 1 auto; min-inline-size: 0; }
+.records-archive .portal-filters[hidden] { display: none; }
+.records-count-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.records-empty { justify-items: start; display: grid; }
+
+@media (max-width: 640px) {
+  .records-search { flex: 0 0 auto; inline-size: 100%; }
+  [data-form-logs] .form-log-types { flex-wrap: nowrap; overflow-x: auto; padding-block: var(--space-1); position: relative; }
+  [data-form-logs] .form-log-type { flex: 0 0 auto; white-space: nowrap; }
+}
+
+/* Overview charts fill the row at any width; an empty chart is only as high as its sentence. */
+.overview-panels.overview-charts { display: flex; flex-wrap: wrap; }
+.overview-charts > .ui-panel { flex: 1 1 18rem; min-inline-size: 0; }
+.overview-charts > .ui-panel.overview-panel-wide { flex: 2 1 28rem; }
+.overview-charts > .ui-panel:has(.record-list-empty) { align-self: flex-start; min-block-size: 0; }
+
+/* The preview choice is a setting of the page, not a panel: one line above what it changes. */
+.portal-view-as.portal-view-as { align-items: center; background: transparent; border: 0; box-shadow: none; padding: 0; }
+.portal-view-as .form-field { align-items: center; display: flex; gap: var(--space-3); min-width: 0; }
+.portal-view-as .form-field > span { flex: none; margin: 0; }
+.portal-view-as .form-field select { min-inline-size: 14rem; }
+.portal-view-as + .portal-note { margin-block: var(--space-2) var(--space-4); }
+
+/* A Dutch weekday is lower case inside a sentence, not at the start of a heading. */
+.day-overview h2::first-letter { text-transform: uppercase; }
+
+/* The longest Dutch name stays clear of the edge of the menu. */
+.sidebar .side-nav .nav-button { gap: var(--space-2); padding-inline-end: var(--space-1); }
+
+/* Management: a panel uses the full width, and its fields the full width of their column. */
+.project-information > .operation-form, .spec-configuration > .operation-form { width: 100%; }
+.document-settings .portal-table td input { inline-size: 100%; min-block-size: var(--control-h-md); padding-inline: var(--space-3); }
+.document-settings .portal-table th:first-child { inline-size: 7rem; }
+/* On a phone the table scrolls sideways, so a folder name can be read while it is changed. */
+.document-settings .portal-table { min-inline-size: 44rem; }
+.document-settings .portal-table th:last-child { inline-size: 4rem; }
+.admin-card-grid > .module-card { display: grid; justify-items: start; min-height: 0; text-align: start; }
+.admin-card-grid > .module-card .module-card-icon, .mfa-card .module-card-icon { block-size: auto; inline-size: auto; }
+.mfa-card .module-card-icon { justify-self: start; }
+.admin-card-grid > .module-card { position: relative; }
+.admin-card-grid > .module-card > svg { inset-block-start: var(--space-5); inset-inline-end: var(--space-5); position: absolute; }
+.admin-card-grid > .module-card h2 { margin: var(--space-3) 0 var(--space-1); }
+
+/* Review & sign: the icon stands beside the name of the step. */
+.workflow-card { background: var(--paper); position: relative; }
+.workflow-card .workflow-icon { block-size: auto; inline-size: auto; inset-block-start: 1.25rem; inset-inline-start: 1.125rem; position: absolute; }
+.workflow-card > h2 { padding-inline-start: 1.75rem; }
+
+/* Reports: day, week and month are kinds, not states, so they carry no status colour. */
+.report-type-badge.report-type-badge { background: var(--ink-100); color: var(--ink-800); min-inline-size: 4.5rem; text-align: center; }
+.report-archive-list > article { border-color: var(--line); }
+.report-forms-link { margin-block-end: var(--space-4); }
+
+/* Prompts: one look for a button that copies, and sources without a pill. */
+.prompt-card > header > button { background: var(--paper); border-color: var(--ink-500); color: var(--text); }
+.prompt-card > header > button:hover { background: var(--ink-50); border-color: var(--ink-700); }
+.prompt-card > details > summary { color: var(--text); }
+.prompt-source { border-radius: var(--radius-control); }
+
+/* Project Documents: the category menu and the register sit on the same white as everywhere else. */
+.project-document-tabs.project-document-tabs { border-block-end: 0; }
+.project-document-tabs.project-document-tabs .section-nav__trigger { background: var(--paper); border: 1px solid var(--ink-400); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+.document-register-main > .portal-table-wrap { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-1) var(--space-2); }
+
+/* A field that only shows something looks different from one you can fill in. */
+.project-information input:read-only { background: var(--ink-100); border-color: var(--line); }
+
+/* The next step of a report: the button keeps its own width beside the text, and gets its own line when there is no room. */
+.report-next-step.report-next-step { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.report-next-step > svg { flex: none; }
+.report-next-step > div { flex: 1 1 14rem; min-inline-size: 0; }
+.report-next-step > .ui-button { flex: 0 0 auto; }
+
+/* The state dot stays in front of its word, also when the tile is narrow. */
+@media (max-width: 640px) { .management-overview .management-kpis > button.healthy strong { font-size: var(--text-lg); white-space: nowrap; } }
+
+/* Rows sit on white like every other list; in Follow-up per form the title takes the space that is left, so responsible, date and status stay in view. */
+.form-log-scroll { background: var(--paper); }
+.auto-actions .form-log-table :is(th, td):nth-child(3) { max-inline-size: 22rem; min-inline-size: 11rem; overflow-wrap: anywhere; white-space: normal; }
+.auto-actions .form-log-table :is(th, td):nth-child(4) { max-inline-size: 11rem; overflow-wrap: break-word; white-space: normal; }

@@ -237,7 +237,7 @@ const anyCodeLabels: Labels = { ...recordTypeLabels, ...priorityLabels, ...decis
 
 /** Sign-off statuses, which the database stores as English words ("Returned for Correction"). */
 const signoffStatusLabels: Labels = {
-  not_submitted: { en: "Not submitted", nl: "Niet ingediend" },
+  not_submitted: { en: "Not started", nl: "Niet gestart" },
   submitted: { en: "Submitted", nl: "Ingediend" },
   acknowledged: { en: "Acknowledged", nl: "Bevestigd ontvangen" },
   under_review: { en: "Under Review", nl: "In beoordeling" },

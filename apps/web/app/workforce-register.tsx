@@ -430,6 +430,8 @@ export function WorkforceForm({
     setSaving(false);
   };
 
+  const unsavedCount = JSON.stringify(Object.entries(rowsByBuilding).map(([id, rows]) => [id, mergeWorkforceRows(rows)])) !== JSON.stringify(Object.entries(rowsByBuilding).map(([id]) => [id, mergeWorkforceRows(storedByBuilding[id] ?? [])]));
+
   const signing = useSignedSubmit({
     value: signature,
     onChange: setSignature,
@@ -481,7 +483,7 @@ export function WorkforceForm({
             dateValue: today,
             byLabel: text("Submitted by", "Ingediend door"),
             byValue: currentUserName || "—",
-            statusValue: text("Draft", "Concept"),
+            statusValue: recordNumber && draftState !== "restored" && !unsavedCount ? text("Submitted", "Ingediend") : text("Draft", "Concept"),
             text,
           })} />
           <fieldset className="workforce-fieldset" disabled={readOnly}>

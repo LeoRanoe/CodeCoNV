@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CalendarClock, Loader2, RotateCcw, Save, Trash2, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { useLanguage } from "@/lib/i18n";
 import { addReportDays, reportPresetRange, reportPresets } from "@/lib/reports/report-builder.mjs";
 import { userFacingError } from "@/lib/user-facing-error";
@@ -114,7 +115,8 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
     await load();
   };
 
-  const remove = async (id: string) => {
+  const remove = async (id: string, templateName: string) => {
+    if (!await askConfirm({ title: text(`Delete template ${templateName}?`, `Sjabloon ${templateName} verwijderen?`), action: text("Delete", "Verwijderen"), danger: true })) return;
     setBusy(true);
     const result = await client.from("report_templates").delete().eq("id", id);
     setBusy(false);
@@ -130,7 +132,7 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
           {templates.map((template) => (
             <li key={template.id}>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onApply(template.settings)}>{template.name}</button>
-              {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(template.id)} aria-label={text(`Delete template ${template.name}`, `Sjabloon ${template.name} verwijderen`)}><Trash2 size={14} /></button> : null}
+              {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(template.id, template.name)} aria-label={text(`Delete template ${template.name}`, `Sjabloon ${template.name} verwijderen`)}><Trash2 size={14} /></button> : null}
             </li>
           ))}
         </ul>
@@ -250,7 +252,8 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     await load();
   };
 
-  const remove = async (id: string) => {
+  const remove = async (id: string, scheduleName: string) => {
+    if (!await askConfirm({ title: text(`Delete schedule ${scheduleName}?`, `Planning ${scheduleName} verwijderen?`), note: text("No more reports are sent for it.", "Er worden geen rapporten meer voor verstuurd."), action: text("Delete", "Verwijderen"), danger: true })) return;
     setBusy(true);
     const result = await client.from("report_schedules").delete().eq("id", id);
     setBusy(false);
@@ -280,7 +283,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
               {canEdit ? (
                 <>
                   <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void toggleActive(schedule)}>{schedule.active ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />} {schedule.active ? text("Pause", "Pauzeren") : text("Resume", "Hervatten")}</button>
-                  <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(schedule.id)} aria-label={text(`Delete schedule ${schedule.name}`, `Planning ${schedule.name} verwijderen`)}><Trash2 size={14} /></button>
+                  <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(schedule.id, schedule.name)} aria-label={text(`Delete schedule ${schedule.name}`, `Planning ${schedule.name} verwijderen`)}><Trash2 size={14} /></button>
                 </>
               ) : null}
             </li>

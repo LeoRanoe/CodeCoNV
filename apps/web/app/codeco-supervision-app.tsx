@@ -57,6 +57,7 @@ import { TimeField } from "@/app/time-field";
 import { ALL_BUILDINGS, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { actionStatusLabels as canonicalActionStatusLabels, labelMap, priorityText, typeText } from "@/lib/status-labels";
 import { screenFromSearch, useScreenHistory, type AppScreen } from "@/lib/navigation/app-history";
+import { owesSecondStep } from "@/lib/auth/second-step.mjs";
 import { notificationRecordScreen } from "@/lib/notifications/record-link.mjs";
 import { DictateButton, appendDictation } from "@/app/dictate-button";
 import { photoTitle, photoUploadDescription, samePhotoFile, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
@@ -64,7 +65,7 @@ import { ClientDashboard, type SearchDestination } from "@/app/client-dashboard"
 import { PortalApp } from "@/app/portal-app";
 import { PinSignIn } from "@/app/pin-sign-in";
 import { PinAccountPanel } from "@/app/pin-account-panel";
-import { isPinAccountEmail } from "@/lib/forms/pin-accounts";
+import { isPinAccountEmail, portalPinRoles } from "@/lib/forms/pin-accounts";
 import { ViewAsPortal } from "@/app/view-as-portal";
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { ActionCategoryField, RecordVerifications } from "@/app/verification-queue";
@@ -148,6 +149,7 @@ import {
   loadProjectRecentPhotos,
   loadProjectLocations,
   loadProjectNotifications,
+  loadActionUpdates,
   loadProjectDay,
   loadWorkspace,
   markNotificationRead,
@@ -440,6 +442,8 @@ export function CodecoSupervisionApp() {
   const [externalSubmissionIntent, setExternalSubmissionIntent] = useState(false);
   /** Which view the action centre opens on; the deadline tile asks for the deadlines. */
   const [actionCenterView, setActionCenterView] = useState<ActionCenterView>("work");
+  /** A figure on the Overview asks for the records it counts, not for an empty form. */
+  const [openAsList, setOpenAsList] = useState(false);
   /**
    * The record a workspace link sent the user to.
    */
@@ -1065,6 +1069,15 @@ export function CodecoSupervisionApp() {
     setModal(null);
   };
 
+  useEffect(() => {
+    const listener = (event: Event) => {
+      if ((event as CustomEvent<boolean>).detail) setToast(text("Your draft is saved.", "Je concept is bewaard."));
+      else setToast(text("Draft not saved: this device has no room for it.", "Concept niet bewaard: dit apparaat heeft er geen ruimte voor."), "error");
+    };
+    window.addEventListener("codeco:draft-saved", listener);
+    return () => window.removeEventListener("codeco:draft-saved", listener);
+  }, [setToast, text]);
+
   const navigateRef = useRef<((next: NavKey) => void) | null>(null);
   // The Workspace asks for another main menu item (for example "Open log" → Records & Photos).
   useEffect(() => {
@@ -1086,6 +1099,7 @@ export function CodecoSupervisionApp() {
     setActionCenterView("work");
     // A new destination is a new screen: the record the action centre pointed at is done.
     setFocusRecordId("");
+    setOpenAsList(false);
     // Any deliberate navigation ends the Management submission hand-off, so the
     // workspace never stays unlocked for contractor document types.
     setExternalSubmissionIntent(false);
@@ -1104,6 +1118,10 @@ export function CodecoSupervisionApp() {
   const openWorkspaceModule = (tab: ProjectTabKey) => {
     navigate("project");
     setInitialProjectTab(tab);
+  };
+  const openModuleRecords = (tab: ProjectTabKey) => {
+    openWorkspaceModule(tab);
+    setOpenAsList(true);
   };
 
   /**
@@ -1276,8 +1294,10 @@ export function CodecoSupervisionApp() {
   }, [applyScreen, initialSearch, text, workspaceQuery.data?.projects, session?.user.email]);
 
   const openNotificationRecord = (notification: Pick<ProjectNotification, "source_id" | "source_type">) => {
-    if (!selectedProject || !notification.source_id) return;
-    applyScreen(notificationRecordScreen(selectedProject.id, notification.source_type, notification.source_id, Boolean(portalModeFor(permissions))));
+    const record = notification.source_id;
+    if (!selectedProject || !record) return;
+    void notificationSourceType(supabase, notification.source_type, record)
+      .then((sourceType) => applyScreen(notificationRecordScreen(selectedProject.id, sourceType, record, Boolean(portalModeFor(permissions)))));
   };
 
   const notificationPortalMode = Boolean(portalModeFor(permissions));
@@ -1298,8 +1318,9 @@ export function CodecoSupervisionApp() {
       const { data } = await supabase.from("notifications").select("source_type,source_id")
         .eq("project_id", deliveryLink.project).eq("recipient_user_id", notificationUserId)
         .eq("id", deliveryLink.id).maybeSingle();
+      const sourceType = data?.source_id ? await notificationSourceType(supabase, data.source_type, data.source_id) : null;
       if (cancelled) return;
-      if (data?.source_id) applyScreen(notificationRecordScreen(deliveryLink.project, data.source_type, data.source_id, notificationPortalMode));
+      if (data?.source_id) applyScreen(notificationRecordScreen(deliveryLink.project, sourceType, data.source_id, notificationPortalMode));
       else setToast(text("This notification is unavailable to this account.", "Deze melding is niet beschikbaar voor dit account."), "error");
       setDeliveryLink(null);
     })();
@@ -1419,6 +1440,11 @@ export function CodecoSupervisionApp() {
 
   if (!session) {
     return <AuthScreen client={supabase} />;
+  }
+
+  // Without a connection no code can be checked; only what this device already holds is shown then.
+  if (isOnline && owesSecondStep(session)) {
+    return <SecondStepScreen client={supabase} signOut={() => void performSignOut({ discardUnsent: false })} />;
   }
 
   if (passwordRecovery || session.user.user_metadata?.must_set_password === true) {
@@ -1991,7 +2017,7 @@ export function CodecoSupervisionApp() {
             <LanguageSwitcher compact />
             {/* The connection chip is the way into the offline copy: it is where a
                 supervisor already looks when the connection is the question. */}
-            <button className={`storage-state ${waitingOnline ? "waiting" : syncState}`} type="button" title={storageStatus} onClick={() => setModal("offline")} aria-label={`${storageStatus}. ${text("Offline availability", "Offline beschikbaarheid")}`}>{syncState === "error" || !isOnline || waitingOnline ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />} <span>{storageStatus}</span></button>
+            <button className={`storage-state ${!isOnline ? "offline" : waitingOnline ? "waiting" : syncState}`} type="button" title={storageStatus} onClick={() => setModal("offline")} aria-label={`${storageStatus}. ${text("Offline availability", "Offline beschikbaarheid")}`}>{syncState === "error" || !isOnline || waitingOnline ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />} <span>{storageStatus}</span></button>
             <button className={`icon-button management-button ${activeNav === "meer" ? "active" : ""}`} type="button" aria-label={text("Open management and settings", "Open beheer en instellingen")} title={text("Management and settings", "Beheer en instellingen")} onClick={() => navigate("meer")}><Settings size={17} /></button>
             <button className="icon-button" type="button" aria-label={`${text("Notifications", "Meldingen")}${unreadNotificationCount ? `, ${unreadNotificationCount} ${text("unread", "ongelezen")}` : ""}`} onClick={() => setModal("notifications")}>
               <Bell size={17} />
@@ -1999,6 +2025,9 @@ export function CodecoSupervisionApp() {
             </button>
           </div>
         </header>
+
+        {/* On a phone and tablet the chip in the header has no words. */}
+        {!isOnline ? <p className="connection-strip"><AlertTriangle size={16} aria-hidden="true" /> {storageStatus}</p> : null}
 
         {/* Keyed on the project: a module that switches to another project starts over
             instead of carrying the previous project's selection, filters and drafts. */}
@@ -2038,7 +2067,7 @@ export function CodecoSupervisionApp() {
               organizationId={activeOrganizationId!}
               projectId={selectedProject!.id}
               reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
-              openActions={() => navigate("acties")}
+              openActions={() => { navigate("acties"); setActionCenterView("all"); }}
               openAction={openProjectAction}
               openWorkspace={() => navigate("project")}
               openDailyQuestions={() => selectedBuilding && openDayLog()}
@@ -2049,7 +2078,7 @@ export function CodecoSupervisionApp() {
               // A record found from the overview opens in its own module, on that record —
               // the same route the action centre already uses to point at one.
               openRecord={(tab, recordId) => {
-                openWorkspaceModule(tab);
+                openModuleRecords(tab);
                 setFocusRecordId(recordId);
               }}
               charts={(
@@ -2061,7 +2090,7 @@ export function CodecoSupervisionApp() {
                 reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
                 parties={dayQuery.data?.parties ?? []}
                 actions={dayActions}
-                openModule={(tab) => openWorkspaceModule(tab)}
+                openModule={openModuleRecords}
                 openNav={(nav) => navigate(nav)}
               />
               )}
@@ -2074,7 +2103,7 @@ export function CodecoSupervisionApp() {
               reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
               parties={dayQuery.data?.parties ?? []}
               actions={dayActions}
-              openModule={(tab) => openWorkspaceModule(tab)}
+              openModule={openModuleRecords}
               openNav={(nav) => navigate(nav)}
             />
             </>
@@ -2103,9 +2132,10 @@ export function CodecoSupervisionApp() {
               initialProjectTab={initialProjectTab}
               initialRecordPreset={projectTabPreset}
               onRecordPresetConsumed={() => setProjectTabPreset(undefined)}
-              onProjectTabChange={setInitialProjectTab}
+              onProjectTabChange={(tab) => { setOpenAsList(false); setInitialProjectTab(tab); }}
               externalSubmissionIntent={externalSubmissionIntent}
               actionCenterView={actionCenterView}
+              openAsList={openAsList}
               focusRecordId={focusRecordId}
               clearFocusedRecord={() => setFocusRecordId("")}
               initialCameraFiles={pendingQuickPhotos}
@@ -2323,6 +2353,8 @@ export function CodecoSupervisionApp() {
         <ActionDetailModal
           action={actionDetail}
           canMove={permissions.can("actions.manage") || actionDetail.owner_user_id === session.user.id}
+          canVerify={permissions.can("actions.manage")}
+          loadUpdates={() => loadActionUpdates(supabase, actionDetail.id)}
           partyName={dayQuery.data?.parties.find((party) => party.id === actionDetail.owner_party_id)?.name ?? text("Not assigned", "Niet toegewezen")}
           locationNodes={projectLocationsQuery.data ?? []}
           updates={(dayQuery.data?.actionUpdates ?? []).filter((update) => update.action_id === actionDetail.id)}
@@ -2676,6 +2708,48 @@ function AuthScreen({ client }: { client: SupabaseClient }) {
         <p className="security-note">{method === "pin"
           ? text("Contractor or client? CODECO gives you your name and PIN.", "Aannemer of opdrachtgever? Je naam en pincode krijg je van CODECO.")
           : text("No account? Ask your CODECO administrator for a personal invitation.", "Geen account? Vraag je CODECO-beheerder om een persoonlijke uitnodiging.")}</p>
+      </section>
+    </main>
+  );
+}
+
+/** Two-step verification: the code of the authenticator app, after the password. */
+function SecondStepScreen({ client, signOut }: { client: SupabaseClient; signOut: () => void }) {
+  const { text } = useLanguage();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const factors = await client.auth.mfa.listFactors();
+      if (factors.error) throw factors.error;
+      // The session that comes back carries the second step; the app opens by itself.
+      const result = await client.auth.mfa.challengeAndVerify({ factorId: factors.data.totp[0]?.id ?? "", code });
+      if (result.error) throw result.error;
+    } catch (caught) {
+      setCode("");
+      setError(/invalid|expired/i.test(caught instanceof Error ? caught.message : "")
+        ? text("That code is not right or has expired. Enter the newest code.", "Die code klopt niet of is verlopen. Vul de nieuwste code in.")
+        : userFacingError(caught, text));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <main className="access-shell">
+      <section className="access-card auth-card">
+        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Constructiesupervisie")} /></div><LanguageSwitcher /></div>
+        <div className="auth-heading"><h1>{text("Two-step verification", "Tweestapsverificatie")}</h1></div>
+        <form className="access-form" onSubmit={(event) => void submit(event)} noValidate>
+          <label className="form-field"><span>{text("Code from your authenticator app", "Code uit je authenticator-app")}</span><input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} aria-invalid={Boolean(error)} aria-describedby={error ? "second-step-error" : undefined} /></label>
+          {error ? <p className="access-message error" id="second-step-error" role="alert">{error}</p> : null}
+          <button className="ui-button ui-button--primary ui-button--lg access-submit" type="submit" disabled={busy || code.length !== 6}>{busy ? <Loader2 className="spin" size={16} /> : <LogIn size={16} />}{text("Sign in securely", "Veilig aanmelden")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={signOut}><LogOut size={14} /> {text("Sign out", "Afmelden")}</button>
+        </form>
+        <p className="security-note">{text("No access to the app any more? Ask your CODECO administrator.", "Geen toegang meer tot de app? Vraag je CODECO-beheerder.")}</p>
       </section>
     </main>
   );
@@ -3252,7 +3326,7 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <section className="modal notifications-modal" role="dialog" aria-modal="true" aria-labelledby="notifications-title">
-        <header className="modal-header"><div><h2 id="notifications-title">{text("Push notifications and deadlines", "Pushmeldingen en deadlines")}</h2></div><button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button></header>
+        <header className="modal-header"><div><h2 id="notifications-title">{text("Notifications", "Meldingen")}</h2></div><button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button></header>
         <div className="modal-body notification-list">
           <div className={`push-activation ${pushState}`}>
             {pushState === "ios-add-to-home-screen" ? <Share size={19} /> : <Bell size={19} />}
@@ -3267,6 +3341,7 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
               </strong>
               <small>
                 {pushState === "active" ? ""
+                  : pushState === "blocked" ? text("Allow notifications for this site in the browser's site settings, then reload the page.", "Sta meldingen voor deze site toe in de site-instellingen van de browser en laad de pagina opnieuw.")
                   : pushState === "not-configured" ? text("Push messages are not set up. Ask your administrator.", "Pushmeldingen zijn niet ingesteld. Vraag je beheerder.")
                   : pushState === "ios-add-to-home-screen" ? text("On iPhone and iPad, push works only from the Home Screen. Tap Share, then Add to Home Screen, and open the app from there.", "Op iPhone en iPad werkt push alleen vanaf het beginscherm. Tik op Deel, dan Zet op beginscherm, en open de app daar.")
                   : pushState === "inactive" ? text("Activate failed? Check that your browser allows Google push services (Brave: Settings → Privacy and security → Use Google services for push messaging).", "Activeren mislukt? Controleer of je browser Google-pushdiensten toestaat (Brave: Instellingen → Privacy en beveiliging → Google-services voor pushberichten gebruiken).")
@@ -3285,7 +3360,7 @@ function NotificationsModal({ client, notifications, loading, close, markRead, o
               openSource(notification);
             }}>
               <span className="notification-row-icon">{notification.notification_type.includes("overdue") || notification.notification_type.includes("critical") ? <AlertTriangle size={17} /> : <Bell size={17} />}</span>
-              <span><strong>{notificationTitle(notification.title, text)}</strong><span>{notification.body}</span><small>{notification.due_at ? `${text("Deadline", "Deadline")} ${new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(notification.due_at))}` : text("Immediate follow-up", "Directe opvolging")} · {notification.push_status === "sent" ? text("Push sent", "Push verzonden") : notification.push_status === "failed" ? text("Push retry pending", "Nieuwe pushpoging gepland") : notification.push_status === "skipped" ? text("Activate push on a device", "Activeer push op een apparaat") : text("Push queued", "Push in wachtrij")}</small></span>
+              <span><strong>{notificationTitle(notification.title, text)}</strong><span>{notification.body}</span><small>{notification.due_at ? `${text("Deadline", "Deadline")} ` : ""}{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(notification.due_at ?? notification.created_at))}</small></span>
               {!notification.read_at ? <i aria-label={text("Unread", "Ongelezen")} /> : null}
             </button>
           ))}
@@ -3503,7 +3578,7 @@ function UserAdminModal({
                     <span><KeyRound size={14} /><span><strong>{projectRole.projectName}</strong><small>{projectRole.roleName} · {text(roleAccessCopy[projectRole.roleCode]?.[0] ?? "Controlled project role", roleAccessCopy[projectRole.roleCode]?.[1] ?? "Gecontroleerde projectrol")}</small></span></span>
                     {member.userId !== currentUserId ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit({ userId: member.userId, projectId: projectRole.projectId, roleCode: projectRole.roleCode, reason: "" })}><Pencil size={15} aria-hidden="true" /> {text("Edit rights", "Rechten aanpassen")}</button> : null}
                   </div>)}
-                  {roleEdit?.userId === member.userId ? <div className="member-status-form role-editor"><label className="form-field"><span>{text("New project role", "Nieuwe projectrol")}</span><select value={roleEdit.roleCode} onChange={(event) => setRoleEdit({ ...roleEdit, roleCode: event.target.value })}>{projectRoles.map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select></label><label className="form-field"><span>{text("Reason for access change *", "Reden voor rechtenwijziging *")}</span><textarea rows={2} value={roleEdit.reason} onChange={(event) => setRoleEdit({ ...roleEdit, reason: event.target.value })} placeholder={text("Stored permanently in the access audit history", "Wordt blijvend opgeslagen in de toegangs-auditgeschiedenis")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || roleEdit.reason.trim().length < 5} onClick={() => void confirmProjectRole()}><Save size={14} /> {text("Save least-privilege role", "Sla minimale rol op")}</button></div></div> : null}
+                  {roleEdit?.userId === member.userId ? <div className="member-status-form role-editor"><label className="form-field"><span>{text("New project role", "Nieuwe projectrol")}</span><select value={roleEdit.roleCode} onChange={(event) => setRoleEdit({ ...roleEdit, roleCode: event.target.value })}>{projectRoles.filter((role) => !isPinAccountEmail(member.email) || (portalPinRoles as readonly string[]).includes(role.code) && role.code.split("_")[0] === roleEdit.roleCode.split("_")[0]).map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select></label><label className="form-field"><span>{text("Reason for access change *", "Reden voor rechtenwijziging *")}</span><textarea rows={2} value={roleEdit.reason} onChange={(event) => setRoleEdit({ ...roleEdit, reason: event.target.value })} placeholder={text("Stored permanently in the access audit history", "Wordt blijvend opgeslagen in de toegangs-auditgeschiedenis")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setRoleEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || roleEdit.reason.trim().length < 5} onClick={() => void confirmProjectRole()}><Save size={14} /> {text("Save least-privilege role", "Sla minimale rol op")}</button></div></div> : null}
                   {memberAction?.userId === member.userId ? <div className="member-status-form"><label className="form-field"><span>{text("Reason for", "Reden voor")} {memberAction.nextStatus === "active" ? text("reactivation", "heractivering") : memberAction.nextStatus === "suspended" ? text("suspension", "opschorting") : text("permanent revocation", "definitieve intrekking")} *</span><textarea rows={2} value={memberAction.reason} onChange={(event) => setMemberAction({ ...memberAction, reason: event.target.value })} placeholder={text("At least 5 characters; kept in the history", "Minimaal 5 tekens; blijft in de geschiedenis staan")} /></label><div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setMemberAction(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || memberAction.reason.trim().length < 5} onClick={() => void confirmMemberAction()}>{busy ? <Loader2 className="spin" size={14} /> : <ShieldCheck size={14} />} {text("Confirm status", "Status bevestigen")}</button></div></div> : null}
                 </div>;
               })}
@@ -3513,6 +3588,13 @@ function UserAdminModal({
       </section>
     </div>
   );
+}
+
+/** A sign-off notification names the record but not its kind; the sign-off itself knows. */
+async function notificationSourceType(client: SupabaseClient | null, sourceType: string | null, recordId: string) {
+  if (sourceType !== "signoff" || !client) return sourceType;
+  const { data } = await client.from("record_signoff_events").select("record_kind").eq("record_id", recordId).limit(1).maybeSingle();
+  return data?.record_kind === "hse_event" ? "hse" : data?.record_kind ?? sourceType;
 }
 
 /**
@@ -3527,6 +3609,7 @@ function notificationTitle(stored: string, text: (english: string, dutch: string
   };
   if (exact[stored]) return exact[stored];
   const prefixes: Array<[string, string]> = [
+    ["Urgente HSE-melding ", text("Urgent HSE report ", "Urgente HSE-melding ")],
     ["Actie verlopen: ", text("Action overdue: ", "Actie verlopen: ")],
     ["Actie nadert deadline: ", text("Action due soon: ", "Actie nadert deadline: ")],
     ["Bevinding nadert deadline: ", text("Finding due soon: ", "Bevinding nadert deadline: ")],
@@ -3535,6 +3618,25 @@ function notificationTitle(stored: string, text: (english: string, dutch: string
     ["Issue aan jou toegewezen: ", text("Issue assigned to you: ", "Issue aan jou toegewezen: ")],
     ["Inspectie ingepland: ", text("Inspection planned: ", "Inspectie ingepland: ")],
     ["Inspectie bijgewerkt: ", text("Inspection updated: ", "Inspectie bijgewerkt: ")],
+    ["Wijzigingsopdracht wacht op goedkeuring: ", text("Change order waiting for approval: ", "Wijzigingsopdracht wacht op goedkeuring: ")],
+    ["Report sent: ", text("Report sent: ", "Rapport verzonden: ")],
+    ["Document status: ", text("Document status: ", "Documentstatus: ")],
+    ["Day not finished: ", text("Day not finished: ", "Dag niet afgerond: ")],
+    ["Extern werk gereed voor verificatie", text("Outside work ready for verification", "Extern werk gereed voor verificatie")],
+    ["Extern probleem teruggemeld", text("Problem reported from outside", "Extern probleem teruggemeld")],
+    ["Portal acknowledge: ", text("Portal, acknowledged: ", "Portaal, bevestigd: ")],
+    ["Portal comment: ", text("Portal, comment: ", "Portaal, opmerking: ")],
+    ["Portal mark complete: ", text("Portal, reported complete: ", "Portaal, gereedgemeld: ")],
+    ["Portal respond: ", text("Portal, answered: ", "Portaal, beantwoord: ")],
+    ["Portal resubmit: ", text("Portal, answered again: ", "Portaal, opnieuw beantwoord: ")],
+    ["Portal submit evidence: ", text("Portal, evidence added: ", "Portaal, bewijs toegevoegd: ")],
+    ["Portal request clarification: ", text("Portal, question: ", "Portaal, vraag: ")],
+    ["Portal item overdue", text("Portal item overdue", "Portaalitem te laat")],
+    ["Portal item due soon", text("Portal item due soon", "Portaalitem bijna aan de beurt")],
+    ["Portal answer waiting for review", text("Portal answer waiting for review", "Portaalantwoord wacht op beoordeling")],
+    ["Portal update", text("Portal update", "Portaal bijgewerkt")],
+    ["Portal approve: ", text("Portal, approved: ", "Portaal, goedgekeurd: ")],
+    ["Portal reject: ", text("Portal, rejected: ", "Portaal, afgekeurd: ")],
   ];
   for (const [dutch, shown] of prefixes) if (stored.startsWith(dutch)) return shown + stored.slice(dutch.length);
   return stored;
@@ -3662,9 +3764,11 @@ function ActionCreateModal({
 function ActionDetailModal({
   action,
   canMove,
+  canVerify,
+  loadUpdates,
   partyName,
   locationNodes,
-  updates,
+  updates: recentUpdates,
   portalPanel,
   close,
   transition,
@@ -3672,6 +3776,9 @@ function ActionDetailModal({
   action: ProjectAction;
   /** The database lets the assigned person and whoever manages actions change the status. */
   canMove: boolean;
+  /** Verifying is for whoever manages actions. */
+  canVerify: boolean;
+  loadUpdates: () => Promise<ActionUpdate[]>;
   partyName: string;
   locationNodes: ProjectLocationOption[];
   updates: ActionUpdate[];
@@ -3683,6 +3790,9 @@ function ActionDetailModal({
   const statusLabels = language === "en" ? actionStatusLabelsEnglish : actionStatusLabels;
   const [busy, setBusy] = useState(false);
   const nextStatus = nextActionStatus[action.status];
+  // The project loads only the newest updates of all actions together; an older action reads its own.
+  const ownUpdates = useQuery({ queryKey: ["project-day", "action-updates", action.id, action.status, recentUpdates.length], queryFn: loadUpdates });
+  const updates = ownUpdates.data ?? recentUpdates;
   const localizedTransitionSchema = useMemo(() => createActionTransitionSchema(language), [language]);
   const { register, handleSubmit, reset, setValue, getValues, formState: { errors } } = useForm<ActionTransitionAnswers>({
     resolver: zodResolver(localizedTransitionSchema),
@@ -3730,8 +3840,10 @@ function ActionDetailModal({
               <article key={update.id}><span className="timeline-dot" /><div><strong>{update.update_type === "status" && update.to_status ? statusLabels[update.to_status as ProjectAction["status"]] : text("Created", "Aangemaakt")}</strong><p>{update.message}</p><time>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(update.created_at))}</time></div></article>
             ))}
           </section>
-          {nextStatus && !canMove ? (
-            <p className="form-helper">{text("Only the assigned person or someone who manages actions can change the status.", "Alleen de toegewezen persoon of iemand die acties beheert kan de status wijzigen.")}</p>
+          {nextStatus && (!canMove || (nextStatus === "verified" && !canVerify)) ? (
+            <p className="form-helper">{nextStatus === "verified"
+              ? text("Someone who manages actions checks the work and closes this action.", "Iemand die acties beheert controleert het werk en sluit deze actie.")
+              : text("Only the assigned person or someone who manages actions can change the status.", "Alleen de toegewezen persoon of iemand die acties beheert kan de status wijzigen.")}</p>
           ) : nextStatus ? (
             <form className="action-transition-form" onSubmit={handleSubmit(submit)} noValidate>
               <div className="quick-issue-presets" aria-label={text("Choose a standard status note", "Kies een standaard statusnotitie")}>{(transitionChoices[nextStatus] ?? []).map((choice) => <button type="button" onClick={() => setValue("note", choice, { shouldDirty: true, shouldValidate: true })} key={choice}>{choice}</button>)}</div>

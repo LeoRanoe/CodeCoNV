@@ -391,7 +391,7 @@ export function ClientDashboard({
     if (snapshot) {
       const files = snapshot.files.filter((file) => file.status !== "deleted" && matches(term, file.original_name, file.document_code, file.category));
       const isPhoto = (mime: string) => mime.startsWith("image/");
-      const isDrawing = (file: { mime_type: string; category: string }) => file.category === "drawing" || file.mime_type === "application/pdf";
+      const isDrawing = (file: { category: string }) => file.category === "drawing";
       add("photos", text("Photos", "Foto's"), <Camera size={15} />, files.filter((file) => isPhoto(file.mime_type)).map((file) => ({
         key: `photo:${file.id}`,
         title: file.original_name,

@@ -56,7 +56,8 @@ type ActionType = "all" | "action" | "wcr" | "rfi" | "rfa" | "wir" | "issue" | "
  * client asked for the action centre; the deadline tile of the workspace opens the same page
  * on its deadline view.
  */
-export type ActionCenterView = "mine" | "work" | "deadlines" | "followup";
+/** "work" starts on somebody's own work when they have any; "all" is always the whole project. */
+export type ActionCenterView = "mine" | "work" | "all" | "deadlines" | "followup";
 type WorkFilter = "open" | "escalated" | "verification" | "closed" | "all";
 /** The menu's action views: contractor, corrective and preventive actions. */
 type FocusFilter = "all" | "contractor" | "corrective" | "preventive";
@@ -181,6 +182,8 @@ export function ProjectActionCenter({
     // Everything with a deadline belongs on a deadline page: contractor submissions as
     // well as the controlled documents CODECO issues itself.
     const registers: UnifiedItem[] = data.registerEntries
+      // An agreement whose follow-up became an action of its own is already in the list, with its owner.
+      .filter((entry) => !actions.some((action) => action.id === (entry.details.spec as { follow_up_action_id?: string } | undefined)?.follow_up_action_id))
       .filter((entry) => entry.due_at || ["wcr", "rfi", "rfa", "inspection_request", "punch_list"].includes(entry.register_type))
       .map((entry) => ({
         id: entry.id,
@@ -214,7 +217,7 @@ export function ProjectActionCenter({
   // Somebody who has work of their own starts on it: that is the question the page exists
   // to answer. Somebody without assigned work would only see an empty page, so they start
   // on the whole project instead.
-  const [view, setView] = useState<ActionCenterView>(() => initialView === "work" && mine.some(isOpenItem) ? "mine" : initialView);
+  const [view, setView] = useState<ActionCenterView>(() => initialView === "work" && mine.some(isOpenItem) ? "mine" : initialView === "all" ? "work" : initialView);
 
   const isOpen = (item: UnifiedItem) => isOpenItem(item);
   const isEscalated = (item: UnifiedItem) => isEscalatedItem(item);
@@ -328,7 +331,7 @@ export function ProjectActionCenter({
         label={text("Action center view", "Weergave actiecentrum")}
         items={[
           { id: "mine", label: text("My work", "Mijn werk"), count: mine.filter(isOpen).length, icon: <UserRound size={18} />, selected: view === "mine", onSelect: () => setView("mine") },
-          { id: "work", label: text("All project work", "Al het projectwerk"), icon: <ClipboardCheck size={18} />, selected: view === "work", onSelect: () => setView("work") },
+          { id: "work", label: text("All project work", "Al het projectwerk"), count: items.filter(isOpen).length, icon: <ClipboardCheck size={18} />, selected: view === "work", onSelect: () => setView("work") },
           { id: "deadlines", label: text("Deadlines", "Deadlines"), count: items.filter(overdue).length, icon: <CalendarClock size={18} />, selected: view === "deadlines", onSelect: () => setView("deadlines") },
           { id: "followup", label: text("Follow-up per form", "Opvolging per formulier"), count: followUpCount, icon: <FileCheck2 size={18} />, selected: view === "followup", onSelect: () => setView("followup") },
         ]}

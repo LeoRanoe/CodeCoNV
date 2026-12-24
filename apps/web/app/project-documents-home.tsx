@@ -209,7 +209,7 @@ export function ProjectDocumentsHome({
   const connectPreviewFile = async () => {
     if (!preview) return;
     await run(async () => {
-      if (linkFolderId) await updateProjectFile(client, preview.fileId, { folderId: linkFolderId, buildingId: uploadBuildingId });
+      if (linkFolderId) await updateProjectFile(client, preview.fileId, { folderId: linkFolderId });
       if (linkRecordId) await linkFileToRecord(client, {
         organizationId,
         projectId,
@@ -289,7 +289,6 @@ export function ProjectDocumentsHome({
       </section> : null}
 
       <SectionNav
-        className="project-document-tabs"
         label={text("Document category", "Documentcategorie")}
         items={tabs.map((tab) => ({ id: tab.id, label: tab.label, count: tab.count, icon: tab.icon, selected: view === tab.id, onSelect: () => setView(tab.id) }))}
       />

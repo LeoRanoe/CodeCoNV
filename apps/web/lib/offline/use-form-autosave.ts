@@ -147,6 +147,8 @@ export function useFormAutosave<Value>({
     void saveFormDraft<Value>(id, valueRef.current).then((saved) => {
       if (finished.current) return;
       if (saved) { setSavedAt(new Date().toISOString()); setStatus("saved"); } else setStatus("idle");
+      // The line in the form can be screens away from the button that was tapped.
+      window.dispatchEvent(new CustomEvent("codeco:draft-saved", { detail: Boolean(saved) }));
     });
   }, [id]);
 

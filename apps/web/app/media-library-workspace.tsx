@@ -47,7 +47,7 @@ import { syncOfflineRecords } from "@/lib/offline/record-queue";
 import { downloadProjectFile, loadProjectFileObjectUrl, openProjectFile } from "@/lib/storage/gateway";
 import { createFileOriginResolver, type FileOriginKind } from "@/lib/supabase/file-origins";
 import { StoredPhotoDetail } from "@/app/stored-photo-detail";
-import { createMediaFolder, createVisualCapture, ensureMediaFolder, linkFileToRecord, updateMediaFolder, updateProjectFile, updateVisualCaptureDetails, updateVisualCaptureStack, type FileRecord, type MediaFolder, type OperationSnapshot } from "@/lib/supabase/operations";
+import { createMediaFolder, createVisualCapture, ensureMediaFolder, linkFileToRecord, removeLibraryFiles, updateMediaFolder, updateProjectFile, updateVisualCaptureDetails, updateVisualCaptureStack, type FileRecord, type MediaFolder, type OperationSnapshot } from "@/lib/supabase/operations";
 import { statusText } from "@/lib/status-labels";
 import { loadProjectThumbnailUrl, useNearViewport } from "@/lib/images/thumbnail";
 import { userFacingError } from "@/lib/user-facing-error";
@@ -628,7 +628,7 @@ export function MediaLibraryWorkspace({
 
   const softDeleteFiles = async (targets: FileRecord[]) => {
     if (!targets.length || !await askConfirm({ title: text(`Remove ${targets.length} file(s) from the library?`, `${targets.length} bestand(en) uit de bibliotheek verwijderen?`), action: text("Remove", "Verwijderen"), danger: true })) return;
-    const okay = await run(() => Promise.all(targets.map((file) => updateProjectFile(client, file.id, { status: "deleted" }))), text("Removed from the library.", "Uit de bibliotheek verwijderd."));
+    const okay = await run(() => removeLibraryFiles(client, targets.map((file) => file.id)), text("Removed from the library.", "Uit de bibliotheek verwijderd."));
     if (okay) setSelectedIds([]);
   };
 
@@ -673,7 +673,7 @@ export function MediaLibraryWorkspace({
     const capturedAt = firstCapture?.captured_at ?? first.created_at;
     const okay = await run(() => Promise.all(targets.map(async (file) => {
       const capture = data.visualCaptures.find((item) => item.file_id === file.id);
-      await updateProjectFile(client, file.id, { buildingId: libraryBuildingId, folderId: first.folder_id });
+      await updateProjectFile(client, file.id, { folderId: first.folder_id });
       if (capture && !capture.derived_from_file) {
         await updateVisualCaptureStack(client, capture.id, { stackId, buildingId: libraryBuildingId, title, description, capturedAt });
         return;
@@ -695,7 +695,7 @@ export function MediaLibraryWorkspace({
 
   const moveSelected = async () => {
     if (!selectedFiles.length) return;
-    const okay = await run(() => Promise.all(selectedFiles.map((file) => updateProjectFile(client, file.id, { folderId: bulkFolderId || null, buildingId: libraryBuildingId }))), text("Assets moved together.", "Middelen samen verplaatst."));
+    const okay = await run(() => Promise.all(selectedFiles.map((file) => updateProjectFile(client, file.id, { folderId: bulkFolderId || null }))), text("Assets moved together.", "Middelen samen verplaatst."));
     if (okay) setSelectedIds([]);
   };
 

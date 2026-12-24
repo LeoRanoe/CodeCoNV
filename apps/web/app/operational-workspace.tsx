@@ -85,6 +85,7 @@ import { AttachmentButtons } from "@/app/forms/attachment-buttons";
 import { WorkspaceSpecDirectory } from "@/app/forms/workspace-spec-directory";
 import { SpecConfigurationPanel } from "@/app/forms/spec-configuration-panel";
 import { ProjectInformationPanel } from "@/app/project-information";
+import { checklistText } from "@/lib/checklists/checklist-text.mjs";
 import { CompanyRegister } from "@/app/company-register";
 import { LocationBlock, LocationDetailContext, LocationDrawingSinkContext, PlaceFromDrawing } from "@/app/forms/location-block";
 import { PurchaseOrderRegister } from "@/app/purchase-order-register";
@@ -93,6 +94,7 @@ import { reportPreviewCounts, scopeReportSnapshot } from "@/lib/reports/report-s
 import { InspectionPlanForm, PlannedInspections } from "@/app/inspection-planner";
 import { SharedLessons } from "@/app/forms/shared-lessons";
 import { InspectionSpecEditor } from "@/app/forms/inspection-spec-editor";
+import { durationText } from "@/lib/forms/duration-text.mjs";
 import { SignoffPanel } from "@/app/forms/signoff-panel";
 import { loadSignoffHistory, recordSignoffAction, signoffHistoryEntries, type SignoffEvent } from "@/lib/forms/signoff";
 import { decideIssue, type IssueDecision } from "@/lib/forms/issue-decision";
@@ -943,6 +945,7 @@ export function OperationalWorkspace({
   openProjectAction,
   createProjectAction,
   focusRecordId = "",
+  openAsList = false,
   clearFocusedRecord,
 }: {
   mode: WorkspaceMode;
@@ -995,6 +998,8 @@ export function OperationalWorkspace({
   createProjectAction?: () => void;
   /** The record the action centre sent the user to; it opens expanded and scrolled to. */
   focusRecordId?: string;
+  /** Opened from a figure on the Overview: the records are what was asked for. */
+  openAsList?: boolean;
   clearFocusedRecord?: () => void;
 }) {
   const { text, locale } = useLanguage();
@@ -1071,8 +1076,8 @@ export function OperationalWorkspace({
     ]);
   };
 
-  /** `success` may be a function when only the finished operation knows what to say. */
-  const run = async (operation: () => Promise<unknown>, success: string | (() => string)) => {
+  /** `success` may be a function when only the finished operation knows what to say; `whenQueued` follows the message of a record that waits on this device. */
+  const run = async (operation: () => Promise<unknown>, success: string | (() => string), whenQueued = "") => {
     if (saveInFlight.current) return false;
     saveInFlight.current = true;
     setBusy(true);
@@ -1089,7 +1094,7 @@ export function OperationalWorkspace({
       const waiting = await listOfflineRecords(projectId).catch(() => []);
       setNoticeMode(mode);
       setNotice(waiting.length > queuedBefore
-        ? text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.")
+        ? text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.") + whenQueued
         : typeof success === "function" ? success() : success);
       // The form hears at once that it is saved, so it can empty itself and drop its draft. Waiting for the new data first
       // left the sent answers on the device for seconds, and a reload in that time offered them as a new record.
@@ -1175,6 +1180,7 @@ export function OperationalWorkspace({
           openActionCenter={openActionCenter}
           openRapidVerify={openRapidVerify}
           openManagement={openManagement}
+          openAsList={openAsList}
           focusRecordId={focusRecordId}
           clearFocusedRecord={clearFocusedRecord}
         />
@@ -1346,6 +1352,7 @@ function ProjectOperations({
   openManagement,
   externalSubmissionIntent = false,
   focusRecordId = "",
+  openAsList = false,
   clearFocusedRecord,
 }: {
   data: OperationSnapshot;
@@ -1368,7 +1375,7 @@ function ProjectOperations({
   parties: ProjectParty[];
   client: SupabaseClient;
   busy: boolean;
-  run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean>;
+  run: (operation: () => Promise<unknown>, success: string | (() => string), whenQueued?: string) => Promise<boolean>;
   initialTab: ProjectTab;
   initialRecordPreset?: WorkspaceTilePreset;
   onRecordPresetConsumed?: () => void;
@@ -1388,6 +1395,7 @@ function ProjectOperations({
   externalSubmissionIntent?: boolean;
   /** A record the action centre asked for; it opens expanded instead of only its module. */
   focusRecordId?: string;
+  openAsList?: boolean;
   clearFocusedRecord?: () => void;
 }) {
   // V5-03: a record is saved first; its pin on the chosen drawing revision follows. A pin that fails is said in the
@@ -1443,7 +1451,7 @@ function ProjectOperations({
   };
   const permissions = useProjectPermissions();
   // A module opens with its form ready, except when a link points at one record: that record is the page.
-  const [wantsForm, setShowForm] = useState(initialTab !== "home" && !focusRecordId);
+  const [wantsForm, setShowForm] = useState(initialTab !== "home" && !focusRecordId && !openAsList);
   // V5-01: the Photos tab shows the Photos form when it is opened from its Workspace tile.
   const [photoFormOpen, setPhotoFormOpen] = useState(false);
   // What a user may write depends on the module. A reader (the client) gets the list and the
@@ -1461,6 +1469,8 @@ function ProjectOperations({
   const [editingHseId, setEditingHseId] = useState("");
   const [editingRegisterId, setEditingRegisterId] = useState("");
   const [activeInspection, setActiveInspection] = useState<Inspection | null>(null);
+  /** The inspection whose stored answers are on screen. */
+  const [checklistLoadedId, setChecklistLoadedId] = useState("");
   const [inspectionResumeError, setInspectionResumeError] = useState("");
   const [inspectionTitle, setInspectionTitle] = useState("");
   const [inspectionTemplateId, setInspectionTemplateId] = useState("");
@@ -1650,9 +1660,12 @@ function ProjectOperations({
    * and leaving it writes nothing; sending the record or choosing "Start over" removes it.
    */
   const openForNew = showForm && !activeInspection;
+  // An edit has a draft of its own, tied to the version it started from: leaving halfway loses nothing, a record changed
+  // since then starts from what is stored, and the draft of a new record is never touched by it.
+  const editDraftId = (kind: string, id: string, version: number | undefined) => `form:${kind}-edit:${id}:${version ?? 0}`;
   const findingAutosave = useFormAutosave({
-    id: `form:${findingScope}:${projectId}`,
-    enabled: openForNew && (tab === "findings" || tab === "ncr") && !editingFindingId,
+    id: editingFindingId ? editDraftId("finding", editingFindingId, data.findings.find((item) => item.id === editingFindingId)?.version) : `form:${findingScope}:${projectId}`,
+    enabled: openForNew && (tab === "findings" || tab === "ncr"),
     value: { findingForm, findingSpec, findingPhotos, findingBuildingId, findingBuildingIds, findingLocationNodeId, findingDrawing },
     restore: (draft) => {
       setFindingForm((current) => ({ ...current, ...draft.findingForm }));
@@ -1669,8 +1682,8 @@ function ProjectOperations({
   // own draft, so opening one never puts back the other's.
   const hseDraftIsIncident = hseForm.issueType === "incident" || hseForm.issueType === "near_miss";
   const hseAutosave = useFormAutosave({
-    id: hseDraftIsIncident ? `form:hse-incident:${projectId}` : `form:hse:${projectId}`,
-    enabled: openForNew && tab === "hse" && !editingHseId,
+    id: editingHseId ? editDraftId("hse", editingHseId, data.hseEvents.find((item) => item.id === editingHseId)?.version) : hseDraftIsIncident ? `form:hse-incident:${projectId}` : `form:hse:${projectId}`,
+    enabled: openForNew && tab === "hse",
     value: { hseForm, hseSpec, hsePhotos, hseSignature, hseBuildingId, hseBuildingIds, hseLocationNodeId, hseDrawing },
     restore: (draft) => {
       setHseForm((current) => ({ ...current, ...draft.hseForm }));
@@ -1684,8 +1697,8 @@ function ProjectOperations({
     },
   });
   const registerAutosave = useFormAutosave({
-    id: `form:register:${registerForm.type}:${projectId}`,
-    enabled: openForNew && tab === "registers" && !editingRegisterId,
+    id: editingRegisterId ? editDraftId("register", editingRegisterId, data.registerEntries.find((item) => item.id === editingRegisterId)?.version) : `form:register:${registerForm.type}:${projectId}`,
+    enabled: openForNew && tab === "registers",
     value: {
       registerForm, registerSpec, registerSignature, registerContractorSignature, registerClientSignature, registerDrawingLocation, registerFiles, registerCertificates, registerLines, registerPhotos, registerNamedPhotos, registerOutcome,
       registerDrawingId, registerLocationNodeId, registerBuildingId, registerBuildingIds,
@@ -1724,6 +1737,26 @@ function ProjectOperations({
       setInspectionStartSpec(draft.inspectionStartSpec ?? {});
       setInspectionDrawing(draft.inspectionDrawing ?? null);
       setInspectionTemplateId(draft.inspectionTemplateId ?? "");
+      if (draft.inspectionBuildingId) setInspectionBuildingId(draft.inspectionBuildingId);
+      if (draft.inspectionBuildingIds?.length) setInspectionBuildingIds(draft.inspectionBuildingIds);
+      setInspectionLocationNodeId(draft.inspectionLocationNodeId ?? "");
+    },
+  });
+  /** The open checklist, on this device until it is saved: another screen, a reload or a dropped page loses nothing. */
+  const checklistAutosave = useFormAutosave({
+    id: `form:inspection:${activeInspection?.id ?? ""}`,
+    // Only after the stored answers are on screen, so the draft is laid over them and not the other way round.
+    enabled: Boolean(activeInspection) && checklistLoadedId === activeInspection?.id && inspectionOpen(activeInspection!),
+    value: { inspectionAnswers, inspectionSpec, inspectionDrawing, inspectionSignature, inspectionWitness, inspectionPhotos, inspectionSendToApp, inspectionTitle, inspectionBuildingId, inspectionBuildingIds, inspectionLocationNodeId },
+    restore: (draft) => {
+      setInspectionAnswers((current) => ({ ...current, ...draft.inspectionAnswers }));
+      setInspectionSpec(draft.inspectionSpec ?? {});
+      setInspectionDrawing(draft.inspectionDrawing ?? null);
+      setInspectionSignature(draft.inspectionSignature ?? null);
+      setInspectionWitness({ ...emptyContractorSignature, ...draft.inspectionWitness });
+      setInspectionPhotos(Array.isArray(draft.inspectionPhotos) ? draft.inspectionPhotos : []);
+      setInspectionSendToApp(Boolean(draft.inspectionSendToApp));
+      if (draft.inspectionTitle) setInspectionTitle(draft.inspectionTitle);
       if (draft.inspectionBuildingId) setInspectionBuildingId(draft.inspectionBuildingId);
       if (draft.inspectionBuildingIds?.length) setInspectionBuildingIds(draft.inspectionBuildingIds);
       setInspectionLocationNodeId(draft.inspectionLocationNodeId ?? "");
@@ -2669,8 +2702,8 @@ function ProjectOperations({
     setSubmittedFinding(null);
     setDismissedRecordId("");
     setViewedRecord(null);
-    // A link to one record shows that record; every other way in opens the module with its form.
-    setShowForm(tab !== "home" && !focusRecordId);
+    // A link to one record shows that record and a figure on the Overview its records; every other way in opens the module with its form.
+    setShowForm(tab !== "home" && !focusRecordId && !openAsList);
     setActiveInspection(null);
     leaveEditing(tab);
   // Only another module or record ends an edit; the answers of the form may change meanwhile.
@@ -2767,13 +2800,14 @@ function ProjectOperations({
     const template = data.templates.find((item) => item.id === templateId);
     const inspectionBuildingName = buildings.find((building) => building.id === inspectionBuildingId)?.name ?? buildingName;
     const resolvedTitle = inspectionTitle.trim() || `${template?.name ?? text("Inspection", "Inspectie")} · ${inspectionBuildingName}`;
-    if (!templateId) return;
-    await run(() => planInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, templateId, title: resolvedTitle, plannedAt, executedBy: executorId }),
+    if (!templateId) return false;
+    return run(() => planInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, templateId, title: resolvedTitle, plannedAt, executedBy: executorId }),
       text("Inspection planned. The colleague has been notified.", "Inspectie gepland. De collega is op de hoogte gebracht."));
   };
   const moveInspection = (inspectionId: string, plannedAt: string, executorId: string) => run(() => rescheduleInspection(client, { inspectionId, plannedAt, executedBy: executorId }),
     text("Inspection rescheduled. The colleague has been notified.", "Inspectie verplaatst. De collega is op de hoogte gebracht."));
 
+  const inspectionStart = useRef({ attempt: "", key: "" });
   const beginInspection = async () => {
     const templateId = inspectionTemplateId || inspectionTemplates[0]?.id;
     const template = data.templates.find((item) => item.id === templateId);
@@ -2784,14 +2818,19 @@ function ProjectOperations({
       // Card 1 of mockup 09 is stored with the inspection in the same server call; the server checks type,
       // category and discipline and pins the checklist's revision (Excel Inspections 7-10 and 14; V5-06).
       const spec = cleanSpecValues("inspection", { ...inspectionStartSpec, checklist_version: template ? `Rev ${template.version_number}` : "" });
-      const started = await startInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle, spec });
+      // The same start tried again is the same inspection, also when the first answer got lost on a weak connection.
+      const attempt = JSON.stringify([templateId, resolvedTitle, spec, inspectionBuildingIds, inspectionLocationNodeId]);
+      if (inspectionStart.current.attempt !== attempt) inspectionStart.current = { attempt, key: crypto.randomUUID() };
+      const started = await startInspection(client, { startKey: inspectionStart.current.key, projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, reportId, templateId, title: resolvedTitle, spec });
       await pinRecord("inspection", started.id, inspectionDrawing);
       created = { ...started, spec: (started as Inspection).spec && Object.keys((started as Inspection).spec ?? {}).length ? (started as Inspection).spec : spec } as Inspection;
     }, () => text("Inspection started; complete every required checkpoint.", "Inspectie gestart; vul nu ieder verplicht controlepunt in.") + pinWarning.current);
     if (okay && created) {
+      inspectionStart.current = { attempt: "", key: "" };
       inspectionAutosave.clear();
       savedInspectionProgress.current = null;
       setActiveInspection(created);
+      setChecklistLoadedId((created as Inspection).id);
       // The contractor of a re-inspection is asked only once there are findings; it is kept until then.
       const contractor = Object.fromEntries(Object.entries(inspectionStartSpec).filter(([key]) => key.startsWith("responsible_contractor")));
       setInspectionSpec({ ...contractor, ...((created as Inspection).spec ?? {}) } as SpecValues);
@@ -2845,6 +2884,7 @@ function ProjectOperations({
     }
     setInspectionResumeError("");
     savedInspectionProgress.current = null;
+    setChecklistLoadedId("");
     setActiveInspection(inspection);
     setInspectionBuildingId(inspection.building_id);
     setInspectionBuildingIds(inspection.building_ids?.length ? inspection.building_ids : [inspection.building_id]);
@@ -2872,6 +2912,7 @@ function ProjectOperations({
         "Eerdere antwoorden konden niet worden geladen. Vul de controlepunten opnieuw in vóór afronden.",
       ));
     }
+    setChecklistLoadedId(inspection.id);
   };
 
   /**
@@ -3001,12 +3042,16 @@ function ProjectOperations({
   };
 
   /** "Save draft" of an open checklist: the answers, the result, the pin and the photos. */
-  const saveInspectionProgress = (inspection: Inspection) => run(async () => {
+  const saveInspectionProgress = async (inspection: Inspection) => {
+    const saved = await run(async () => {
     await saveInspectionAnswers(client, inspection, inspectionAnswers);
     await updateInspectionSpec(client, inspection.id, cleanSpecValues("inspection", inspectionSpecValues));
     await pinRecord("inspection", inspection.id, inspectionDrawing);
     await queueInspectionPhotos(inspection);
-  }, () => text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.") + pinWarning.current);
+    }, () => text("Checklist progress saved.", "Voortgang van de checklist opgeslagen.") + pinWarning.current);
+    if (saved) checklistAutosave.clear();
+    return saved;
+  };
 
   const inspectionProgress = JSON.stringify([inspectionAnswers, inspectionSpec, inspectionDrawing, inspectionSignature, inspectionWitness]);
   /** What is stored of the open checklist; null until the opened answers are on screen. */
@@ -3018,6 +3063,7 @@ function ProjectOperations({
   const leaveInspection = async () => {
     if (activeInspection && (inspectionPhotos.length || inspectionProgress !== savedInspectionProgress.current)
       && !await askConfirm({ title: text("Leave this inspection?", "Deze inspectie verlaten?"), note: text("What you filled in since the last save is lost.", "Wat je sinds de laatste keer opslaan hebt ingevuld, gaat verloren."), action: text("Leave", "Verlaten"), danger: true })) return false;
+    checklistAutosave.clear();
     setActiveInspection(null);
     setInspectionPhotos([]);
     return true;
@@ -3040,7 +3086,7 @@ function ProjectOperations({
       referenceChecklist: inspection.inspection_number,
       title: current.title || inspection.title,
       description: current.description || (failed.length
-        ? `${text("Failed checkpoints:", "Afgekeurde controlepunten:")}\n${failed.map((item) => `- ${item.prompt}`).join("\n")}`
+        ? `${text("Failed checkpoints:", "Afgekeurde controlepunten:")}\n${failed.map((item) => `- ${checklistText(item.prompt, language)}`).join("\n")}`
         : ""),
     }));
     setFindingBuildingId(inspection.building_id);
@@ -3072,9 +3118,13 @@ function ProjectOperations({
         await updateInspectionSpec(client, activeInspection.id, cleanSpecValues("inspection", inspectionSpecValues));
         // The answers of a finished inspection are fixed; the server refuses them.
         if (inspectionOpen(activeInspection)) {
-          await finishInspection(client, inspectionToFinish, inspectionAnswers);
+          const finished = await finishInspection(client, inspectionToFinish, inspectionAnswers);
+          // Completed from here on: when a later step fails, trying again must not offer the fixed answers once more.
+          setActiveInspection((current) => current ? { ...current, status: finished.status, completed_at: finished.completed_at } : current);
         }
         await pinRecord("inspection", activeInspection.id, inspectionDrawing);
+        // Before the witness: photos leave the form once they are queued, a second witness signature would be refused.
+        await queueInspectionPhotos(activeInspection);
         // INSPECTION-WITNESS stage 2: the contractor's witness signature on this tablet, as an external representative.
         if (inspectionWitness.image && inspectionWitness.name.trim()) {
           await recordSignoffAction(client, {
@@ -3085,11 +3135,11 @@ function ProjectOperations({
         } else if (inspectionSendToApp) {
           await requestPortalSignatures("inspection", activeInspection.id, inspectionTitle.trim() || activeInspection.title, [{ audience: "contractor", name: inspectionWitness.name }], String(inspectionSpecValues.responsible_contractor_ref ?? ""));
         }
-        await queueInspectionPhotos(activeInspection);
       },
       () => (inspectionOpen(activeInspection) ? text("Inspection completed and signed.", "Inspectie afgerond en ondertekend.") : text("Inspection updated.", "Inspectie bijgewerkt.")) + pinWarning.current,
     );
     if (okay) {
+      checklistAutosave.clear();
       setActiveInspection(null);
       setInspectionTitle("");
       setInspectionLocationNodeId("");
@@ -3114,6 +3164,7 @@ function ProjectOperations({
     }));
   };
 
+  const maximumPhotos = 12;
   const addPhotosToStack = (
     files: FileList | null,
     setFiles: Dispatch<SetStateAction<PhotoEvidence[]>>,
@@ -3133,7 +3184,8 @@ function ProjectOperations({
         const key = `${file.name}:${file.size}:${file.lastModified}`;
         if (!keyed.has(key)) keyed.set(key, toPhotoEvidence(file));
       });
-      return [...keyed.values()].slice(0, 12);
+      if (keyed.size > maximumPhotos) queueMicrotask(() => setError(text(`A record holds ${maximumPhotos} photos. The others were not added.`, `Een registratie heeft ruimte voor ${maximumPhotos} foto's. De andere zijn niet toegevoegd.`)));
+      return [...keyed.values()].slice(0, maximumPhotos);
     });
     });
   };
@@ -3154,6 +3206,9 @@ function ProjectOperations({
     if (!findingTitleSuggestion) return;
     setFindingForm((current) => (titleFollowsSuggestion(current.title, previous) && current.title !== findingTitleSuggestion ? { ...current, title: findingTitleSuggestion } : current));
   }, [findingTitleSuggestion]);
+
+  // A portal request names a record the database knows, so one that waits on this device cannot have it yet.
+  const signatureRequestLater = ` ${text("The signature request is not sent yet: open the record when you're online, choose Edit and use Send to app again.", "Het handtekeningverzoek is nog niet verzonden: open de registratie zodra je online bent, kies Bewerken en gebruik opnieuw Naar app sturen.")}`;
 
   const addFinding = async () => {
     if (findingForm.description.trim().length < 3) return;
@@ -3311,13 +3366,14 @@ function ProjectOperations({
             dueAt: draft.expectedResolutionDate ? `${draft.expectedResolutionDate}T23:59:59-03:00` : null,
             recordType: findingType,
           },
+          pin: { recordType: "observation", location: findingDrawing },
           send: (idempotencyKey) => createFinding(client, { ...draft, reportId: effectiveReportId, idempotencyKey }),
         });
         queuedOffline = saved.queued;
         created = saved.record;
         createdRecordId = saved.id;
       }
-      // V5-03: the pin follows the saved record (an offline record is pinned when it is opened again online).
+      // V5-03: the pin follows the saved record (the pin of an offline record waits with it).
       if (editingFindingId || (created && !queuedOffline)) await pinRecord("observation", createdRecordId, findingDrawing);
       if (findingSendToApp && !findingForm.contractorSignature.image && (editingFindingId || (created && !queuedOffline))) {
         await requestPortalSignatures("finding", createdRecordId, findingForm.title, [{ audience: "contractor", name: findingForm.contractorSignature.name }],
@@ -3327,7 +3383,7 @@ function ProjectOperations({
         const folderName = text("Findings", "Bevindingen");
         const findingFolderId = existingMediaFolderId(folderName, findingPhotoBuildingId);
         const groupId = crypto.randomUUID();
-        await queueRecordPhotos({ id: createdRecordId, queued: queuedOffline, keepEditing: setEditingFindingId }, async (queue) => { for (const photo of findingPhotos) {
+        await queueRecordPhotos({ id: createdRecordId, queued: queuedOffline, keepEditing: (id) => { findingAutosave.clear(); setEditingFindingId(id); } }, async (queue) => { for (const photo of findingPhotos) {
           const prepared = prepareEvidencePhoto(photo.file);
           // The photo's own words win over the record's; without them the register shows a
           // dozen identical titles for one issue.
@@ -3400,7 +3456,7 @@ function ProjectOperations({
         } });
         await sendQueuedPhotos();
       }
-    }, () => success + pinWarning.current);
+    }, () => success + pinWarning.current, findingSendToApp && !findingForm.contractorSignature.image ? signatureRequestLater : "");
     if (okay) {
       // The issue is filed, so the parked draft of it has nothing left to protect.
       clearRecordDraft("issue", projectId);
@@ -3528,6 +3584,7 @@ function ProjectOperations({
               dueAt: Number.isNaN(hseDueAt.getTime()) ? null : hseDueAt.toISOString(),
               recordType: hseForm.type,
             },
+            pin: { recordType: "hse_event", location: hseDrawing },
             send: (idempotencyKey) => createHseEvent(client, { ...input, idempotencyKey }),
           });
           eventId = saved.id;
@@ -3540,7 +3597,7 @@ function ProjectOperations({
         if (hsePhotos.length && eventId) {
           const folderName = "HSE";
           const folderId = existingMediaFolderId(folderName, hsePhotoBuildingId);
-          await queueRecordPhotos({ id: eventId, queued: eventQueued, keepEditing: setEditingHseId }, async (queue) => { for (const photo of hsePhotos) {
+          await queueRecordPhotos({ id: eventId, queued: eventQueued, keepEditing: (id) => { hseAutosave.clear(); setEditingHseId(id); } }, async (queue) => { for (const photo of hsePhotos) {
             const prepared = prepareEvidencePhoto(photo.file);
             const caption = photoTitle(photo);
             await queue({
@@ -3574,6 +3631,7 @@ function ProjectOperations({
       typeof navigator !== "undefined" && !navigator.onLine
         ? text("Saved on this device. Photos are sent when you're online.", "Opgeslagen op dit apparaat. Foto's worden verzonden zodra je online bent.")
         : () => text("HSE saved.", "HSE opgeslagen.") + pinWarning.current,
+      hseSendToApp && !hseForm.contractorSignature.image ? signatureRequestLater : "",
     );
     if (okay) {
       // The issue is filed, so the parked draft of it has nothing left to protect.
@@ -3806,6 +3864,7 @@ function ProjectOperations({
               dueAt: registerForm.dueDate || null,
               recordType: registerForm.type,
             },
+            pin: { recordType: "register_entry", location: registerDrawingLocation },
             send: (idempotencyKey) => createRegisterEntry(client, { ...registerInput, idempotencyKey }),
           });
           // A queued item has no number yet; the database assigns it when the item is sent.
@@ -3827,7 +3886,7 @@ function ProjectOperations({
             ...registerPhotos.map((photo) => ({ photo, role: "" })),
           ];
           const queuedPhotoIds: string[] = [];
-          await queueRecordPhotos({ id: entry.id, queued: !editingRegisterId && !entry.entry_number, keepEditing: setEditingRegisterId }, async (queue) => { for (const { photo, role } of filedPhotos) {
+          await queueRecordPhotos({ id: entry.id, queued: !editingRegisterId && !entry.entry_number, keepEditing: (id) => { registerAutosave.clear(); setEditingRegisterId(id); } }, async (queue) => { for (const { photo, role } of filedPhotos) {
             const prepared = prepareEvidencePhoto(photo.file);
             const written = photoTitle(photo);
             const caption = role
@@ -3888,6 +3947,7 @@ function ProjectOperations({
             // instead of pointing at nothing.
             sourceCatalogSubject: entry.entry_number,
           };
+          // The punch item is stored: a finding that fails is a warning, or saving again would make a second item.
           await saveRecordOnlineOrQueue({
             kind: "finding",
             projectId,
@@ -3903,11 +3963,14 @@ function ProjectOperations({
               recordType: "deficiency",
             },
             send: (idempotencyKey) => createFinding(client, { ...punchInput, idempotencyKey }),
+          }).catch((caught) => {
+            pinWarning.current += ` ${text("The issue that belongs to it was not made", "De bijbehorende issue is niet aangemaakt")}: ${userFacingError(caught, text)}`;
           });
         }
         return entry;
       },
       () => text(`${registerNames[registerForm.type] ?? "Record"} saved.`, `${registerNames[registerForm.type] ?? "Registratie"} opgeslagen.`) + pinWarning.current,
+      registerSendToApp.contractor || registerSendToApp.client ? signatureRequestLater : "",
     );
     if (okay) {
       registerAutosave.clear();
@@ -4401,7 +4464,7 @@ function ProjectOperations({
             </div>
             {/* Mockups 01-15: the record's state beside the title while a form is open (shown on a desktop, final-pass.css OPUS-D10).
                 The day log shows its own state and the drawings are no form: "Draft" would be untrue there. */}
-            {(showForm || tab === "workforce") && !["documents", "daily", "drawings"].includes(tab) ? <span className="workspace-form-state">{editingRegisterId || editingFindingId || editingHseId ? text("Editing", "Bewerken") : text("Draft", "Concept")}</span> : null}
+            {(showForm || tab === "workforce") && !["documents", "daily", "drawings", "assets", "tools"].includes(tab) ? <span className="workspace-form-state">{editingRegisterId || editingFindingId || editingHseId ? text("Editing", "Bewerken") : text("Draft", "Concept")}</span> : null}
             {/* The Works tiles open the workbook's activity record; the one-box day log the client used before stays
                 one tap away, in the header beside "Open log" (OPUS-D01). */}
             {tab === "registers" && (registerForm.type === "works_ongoing" || registerForm.type === "works_completed") && !editingRegisterId ? <button className="ui-button ui-button--quiet ui-button--md workspace-day-log" type="button" onClick={() => { openDailyWork(registerForm.type === "works_completed" ? "works_completed" : "works_ongoing"); switchTab("daily"); setShowForm(true); }}>
@@ -4438,7 +4501,7 @@ function ProjectOperations({
             return (
               <>
                 <SpecLinkChips links={specLinks(signoff.form, signoff.values, language)} text={text} />
-                {signoff.kind === "inspection" && permissions.can("inspections.manage") ? <InspectionSpecEditor key={viewedRecord.id} client={client} inspectionId={viewedRecord.id} values={signoff.values} busy={busy} run={run} /> : null}
+                {signoff.kind === "inspection" && permissions.can("inspections.manage") ? <InspectionSpecEditor key={viewedRecord.id} client={client} inspectionId={viewedRecord.id} completed={["passed", "failed"].includes(data.inspections.find((item) => item.id === viewedRecord.id)?.status ?? "")} values={signoff.values} busy={busy} run={run} /> : null}
                 {facts.length ? (
                   <dl className="record-spec-facts">
                     {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -4506,6 +4569,7 @@ function ProjectOperations({
         <section className="operation-panel">
           {activeInspection && activeTemplate ? (
             <RecordFormShell code={activeInspection.inspection_number} title={activeInspection.title} icon={formIcons.inspection} status={activeInspectionStatus} busy={busy} className="wide sectioned-record-form inspection-form">
+              <DraftNotice status={checklistAutosave.status} savedAt={checklistAutosave.savedAt} onDiscard={() => { checklistAutosave.discard(); void resumeInspection(activeInspection); }} />
               <FormAutoBar items={autoBarItems({
                 idLabel: text("Inspection ID", "Inspectie-ID"),
                 idValue: activeInspection.inspection_number,
@@ -4577,7 +4641,7 @@ function ProjectOperations({
                     {checklistSections.map(({ section, items }) => (
                       <section className="checklist-section" key={section}>
                         <header>
-                          <span><strong>{section}</strong><small>{items.filter((item) => checklistItemAnswered(item, inspectionAnswers[item.id])).length} / {items.length}</small></span>
+                          <span><strong>{checklistText(section, language)}</strong><small>{items.filter((item) => checklistItemAnswered(item, inspectionAnswers[item.id])).length} / {items.length}</small></span>
                           {inspectionOpen(activeInspection) && items.every((item) => item.response_type === "yes_no_na" || item.response_type === "pass_fail_na") && items.some((item) => !checklistItemAnswered(item, inspectionAnswers[item.id])) ? <button type="button" onClick={() => approveChecklistSection(items)}><CheckCircle2 size={14} /> {text("Approve section", "Sectie akkoord")}</button> : null}
                         </header>
                         {checklistCollapsed ? null : items.filter((item) => checklistView === "all"
@@ -4588,9 +4652,9 @@ function ProjectOperations({
                           const failed = current.result === "no" || current.result === "fail";
                           return (
                             <fieldset className={`checklist-question${automaticWeather ? " automatic" : ""}${failed ? " failed" : ""}`} disabled={!inspectionOpen(activeInspection)} key={item.id}>
-                              <legend>{item.prompt}{item.required ? " *" : ""}</legend>
+                              <legend>{checklistText(item.prompt, language)}{item.required ? " *" : ""}</legend>
                               {automaticWeather ? <span className="checklist-auto-chip"><CloudSun size={13} /> {text("Weather prefilled · confirm", "Weer vooraf ingevuld · bevestig")}</span> : null}
-                              {checklistGuidance(item) ? <small>{checklistGuidance(item)}</small> : null}
+                              {checklistGuidance(item) ? <small>{checklistText(checklistGuidance(item) ?? "", language)}</small> : null}
                               {item.response_type === "number" ? (
                                 <label className="checklist-value-input"><input type="number" value={current.numericValue ?? ""} min={item.minimum_value ?? undefined} max={item.maximum_value ?? undefined} onChange={(event) => setInspectionAnswers((answers) => ({ ...answers, [item.id]: { ...current, result: event.target.value ? "value" : "", numericValue: event.target.value ? Number(event.target.value) : undefined } }))} />{item.unit ? <em>{item.unit}</em> : null}</label>
                               ) : item.response_type === "text" ? (
@@ -4752,7 +4816,7 @@ function ProjectOperations({
                   <SheetCard number={3} title={text("Checklist", "Checklist")} hint={text("Pick your checklist · its items appear when you start", "Kies je checklist · de punten verschijnen bij het starten")}>
                     <div className="sheet-card-grid">
                       <div className="sheet-cell" style={{ "--span": 8 } as CSSProperties}>
-                        <label className="form-field"><span>{text("Checklist", "Checklist")} <em className="record-section-required">*</em></span><select value={inspectionTemplateId || inspectionTemplates[0]?.id || ""} onChange={(event) => setInspectionTemplateId(event.target.value)}>{inspectionTemplates.map((template) => <option value={template.id} key={template.id}>{["LIB-101", "LIB-102", "LIB-103"].includes(template.code) ? "★ " : ""}{template.code ? `${template.code} · ` : ""}{template.name}</option>)}</select><small className="form-helper">{text("Recommended for today's work first", "Aanbevolen voor het werk van vandaag eerst")}</small></label>
+                        <label className="form-field"><span>{text("Checklist", "Checklist")} <em className="record-section-required">*</em></span><select value={inspectionTemplateId || inspectionTemplates[0]?.id || ""} onChange={(event) => setInspectionTemplateId(event.target.value)}>{inspectionTemplates.map((template) => <option value={template.id} key={template.id}>{["LIB-101", "LIB-102", "LIB-103"].includes(template.code) ? "★ " : ""}{template.code ? `${template.code} · ` : ""}{checklistText(template.name, language)}</option>)}</select><small className="form-helper">{text("Recommended for today's work first", "Aanbevolen voor het werk van vandaag eerst")}</small></label>
                       </div>
                       <div className="sheet-cell" style={{ "--span": 4 } as CSSProperties}>
                         <div className="form-field">
@@ -4841,7 +4905,7 @@ function ProjectOperations({
                 statusValue: issueStatusLabel,
                 text,
               })} />
-              <DraftNotice status={findingAutosave.status} savedAt={findingAutosave.savedAt} onDiscard={() => { findingAutosave.discard(); resetFindingForm(); }} />
+              <DraftNotice status={findingAutosave.status} savedAt={findingAutosave.savedAt} onDiscard={() => { findingAutosave.discard(); const stored = data.findings.find((item) => item.id === editingFindingId); if (stored) editFinding(stored); else resetFindingForm(); }} />
               {issueParkedDraft && findingAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
@@ -5158,7 +5222,7 @@ function ProjectOperations({
                 text,
               })} />
               {/* "Ik vermoed dat dag, datum & tijd zelf komen" — the form says so out loud. */}
-              <DraftNotice status={hseAutosave.status} savedAt={hseAutosave.savedAt} onDiscard={() => { hseAutosave.discard(); resetHseForm(); }} />
+              <DraftNotice status={hseAutosave.status} savedAt={hseAutosave.savedAt} onDiscard={() => { hseAutosave.discard(); const stored = data.hseEvents.find((item) => item.id === editingHseId); if (stored) editHse(stored); else resetHseForm(); }} />
               {hseParkedDraft && hseAutosave.status === "idle" ? (
                 <p className="form-helper record-draft-notice">
                   <Save size={13} /> {text("A saved draft of this screen is waiting on this device.", "Op dit apparaat staat een opgeslagen concept van dit scherm.")}
@@ -5372,7 +5436,7 @@ function ProjectOperations({
 
                 </>
               ) : null}
-              <DraftNotice status={registerAutosave.status} savedAt={registerAutosave.savedAt} onDiscard={discardRegisterDraft} />
+              <DraftNotice status={registerAutosave.status} savedAt={registerAutosave.savedAt} onDiscard={() => { const stored = data.registerEntries.find((item) => item.id === editingRegisterId); if (stored) { registerAutosave.discard(); editRegister(stored); } else discardRegisterDraft(); }} />
               {controlledRegister && !sheetRegister ? (
                 <div className="form-grid controlled-document-primary">
                   {/* The client's arrow runs from Discipline to the top of the form: it comes before the title. */}
@@ -6092,7 +6156,7 @@ function ProjectOperations({
                 // A delay report reads by how many days it slipped and where that puts the
                 // finish date; a delay whose new date you cannot see is just bad news.
                 entry.register_type === "delay_report" ? [
-                  entry.details?.delay_duration_days ? text(`${entry.details.delay_duration_days} days`, `${entry.details.delay_duration_days} dagen`) : "",
+                  durationText((entry.details?.spec as SpecValues | undefined)?.delay_duration ?? entry.details?.delay_duration_days, (entry.details?.spec as SpecValues | undefined)?.duration_unit ?? "Days", text),
                   entry.details?.new_expected_finish_date ? `${text("revised", "herzien")} ${formatDate(String(entry.details.new_expected_finish_date), locale)}` : "",
                   entry.details?.completion_status ? text("completed", "afgerond") : "",
                 ].filter(Boolean).join(" · ") : "",
@@ -6793,7 +6857,7 @@ function FindingList({ data, client, run, findings, progressUpdates, visualAnnot
             <div className="finding-card-main"><span className={`record-severity ${finding.severity}`}>{severityText(finding.severity, text)}</span><div><span className="record-number">{finding.finding_number}{finding.finding_type === "ncr" ? " · NCR" : ""}</span><h3>{finding.title}</h3><p>{finding.description}</p>{issue.action_steps ? <p className="finding-required-action"><strong>{text("Required action:", "Vereiste actie:")}</strong> {issue.action_steps}</p> : null}{issue.immediate_actions?.length || issue.immediate_action_other ? <p className="finding-immediate-action"><strong>{text("Already done:", "Al gedaan:")}</strong> {[...(issue.immediate_actions ?? []).map((action) => optionText(immediateActionsTaken, action, text)), issue.immediate_action_other ?? ""].filter(Boolean).join(" · ")}</p> : null}<small>{[issue.issue_category, issue.root_cause ? `${text("cause", "oorzaak")}: ${optionText(recordRootCauses, issue.root_cause, text)}` : "", issue.responsible_person].filter(Boolean).join(" · ")}{[issue.issue_category, issue.root_cause, issue.responsible_person].some(Boolean) ? " · " : ""}{recordBuildingName}{recordLocation ? ` → ${recordLocation}` : ""} · Deadline {formatDate(finding.due_at, locale)}{latestProgress ? ` · ${text("progress", "voortgang")} ${latestProgress.progress_percent}% · ${codeText(latestProgress.disposition, text)}` : ""}{finding.verified_at ? ` · ${text("verified", "geverifieerd")} ${formatDate(finding.verified_at, locale)}` : ""}</small></div><span className={`task-status ui-status-badge ${finding.status === "closed" ? "ui-status-badge--green" : finding.severity === "critical" ? "red" : ""}`}>{statusLabels[finding.status] ?? finding.status}</span></div>
             <div className="finding-actions" hidden={waitingToBeSent}>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => viewRecord(finding)}><FileText size={16} /> {text("View record", "Registratie bekijken")}</button>
-              {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setCorrection(""); setVerificationSignature(null); }}><ClipboardCheck size={15} aria-hidden="true" /> {nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
+              {nextStatus ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (nextStatus === "closed" && finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "verify" }); return; } setActive(active === finding.id ? null : finding.id); setNote(""); setMeasure(""); setCorrection(""); setVerification({ ...emptyVerification }); setVerificationSignature(null); }}><ClipboardCheck size={15} aria-hidden="true" /> {nextStatus === "closed" ? finding.finding_type === "ncr" ? text("Quality control · resolve", "Kwaliteitscontrole · afsluiten") : text("Verify", "Verifiëren") : nextStatus === "ready_for_verification" ? text("Mark repair ready", "Herstel gereedmelden") : finding.finding_type === "ncr" ? text("Record contractor answer", "Antwoord aannemer vastleggen") : text("Update status", "Status bijwerken")}</button> : null}
               {finding.status === "ready_for_verification" && permissions.can("findings.verify") ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { if (finding.finding_type !== "ncr") { setDecision({ findingId: finding.id, action: "return" }); return; } setReturning(returning === finding.id ? null : finding.id); setReturnReason(""); }}><Undo2 size={15} aria-hidden="true" /> {text("Return for correction", "Terug voor correctie")}</button> : null}
 
               <MoreActions>
@@ -7550,7 +7614,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
           </div>
           {openedState?.error ? <p className="form-error" role="alert">{openedState.error}</p> : null}
           <section className="workflow-grid">
-            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. Review</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}><Undo2 size={15} aria-hidden="true" /> {text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
+            <div className={`workflow-card ${workflowStep === 1 ? "current" : workflowStep > 1 ? "complete" : "locked"}`}><div className="workflow-icon"><ClipboardCheck size={19} /></div><h2>1. {text("Review", "Beoordeling")}</h2><p>{text("Approval fixes this version; it can no longer change. A returned report needs a reason.", "Goedkeuring zet deze versie vast; ze kan niet meer wijzigen. Retour vraagt een reden.")}</p><label className="form-field"><span>{text("Review comment", "Opmerking bij de beoordeling")}</span><textarea rows={3} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} /><DictateButton onText={(transcript) => setReviewComment((current) => appendDictation(current, transcript))} /></label><div className="button-row"><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "returned", reviewComment), text("Report returned for correction with a reason.", "Rapport gemotiveerd teruggestuurd voor correctie."))}><Undo2 size={15} aria-hidden="true" /> {text("Return", "Terugsturen")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canReview || reviewComment.trim().length < 2} onClick={() => void run(() => reviewReport(client, reportId!, "approved", reviewComment), text("Report approved. This version can no longer be changed.", "Rapport goedgekeurd. Deze versie kan niet meer worden gewijzigd."))}><FileCheck2 size={15} /> {text("Approve and freeze", "Goedkeuren & vastzetten")}</button></div></div>
             <div className={`workflow-card ${workflowStep === 2 ? "current" : workflowStep > 2 ? "complete" : "locked"}`}><div className="workflow-icon"><FileCheck2 size={19} /></div><h2>2. {text("Signing declaration", "Ondertekenverklaring")}</h2><p>{text("Your name, project role and declaration are stored with the digital fingerprint of this version and cannot be changed or removed. The legal level of this signature is", "Je naam, projectrol en verklaring worden bewaard met de digitale vingerafdruk van deze versie en kunnen niet worden gewijzigd of verwijderd. Het juridische niveau van deze handtekening is")} <strong>{text("not yet laid down in the contract", "nog niet in het contract vastgelegd")}</strong>{text("; CODECO still has to decide this formally.", "; CODECO moet dit nog formeel kiezen.")}</p><label className="form-field"><span>{text("Sign as", "Onderteken als")}</span><select value={effectiveSignerRole} onChange={(event) => setSignerRole(event.target.value)}>{signingWorkflow.map((rule) => <option value={rule.role} key={rule.role}>{roleLabels[rule.role] ?? rule.role.replaceAll("_", " ")}{rule.required ? ` · ${text("required", "verplicht")}` : ""}</option>)}</select><small>{text(`${signedRequiredRoles.length} of ${requiredRoles.length} required signatures recorded. You can only sign in a role you hold.`, `${signedRequiredRoles.length} van ${requiredRoles.length} verplichte handtekeningen gezet. Je kunt alleen tekenen in een rol die je hebt.`)}</small></label><label className="form-field"><span>{text("Declaration", "Verklaring")}</span><textarea rows={3} value={declaration} onChange={(event) => setDeclaration(event.target.value)} /><DictateButton onText={(transcript) => setDeclaration((current) => appendDictation(current, transcript))} /></label>{/* The declaration is signed here and now, by hand, like every other document in the app. */}<SignatureField label={text("Sign this declaration", "Onderteken deze verklaring")} declaration={declaration} hint={text("The signature is stored with this version and cannot be changed.", "De handtekening wordt met deze versie bewaard en kan niet worden gewijzigd.")} nameSuggestion={currentUserName} value={reportSignature} onChange={setReportSignature} disabled={!canSign} disabledHint={text("You can only sign in a project role you actually hold.", "Je kunt alleen tekenen in een projectrol die je echt hebt.")} /><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canSign || declaration.trim().length < 10 || !reportSignature} onClick={() => void run(async () => { await signReport(client, reportId!, effectiveSignerRole, reportSignature?.name || currentUserName, declaration, reportSignature?.image ?? null); setReportSignature(null); }, text("Signing declaration immutably linked to the report version.", "Ondertekenverklaring onveranderbaar aan de rapportversie gekoppeld."))}><FileCheck2 size={15} /> {text("Record signed declaration", "Ondertekende verklaring vastleggen")}</button></div>
             <div className={`workflow-card ${workflowStep === 3 ? "current" : "locked"}`}><div className="workflow-icon"><Users size={19} /></div><h2>3. {text("Distribution", "Distributie")}</h2><p>{text("Record only deliveries that took place.", "Leg alleen verzendingen vast die hebben plaatsgevonden.")}</p><label className="form-field"><span>{text("Recipient", "Ontvanger")}</span><input value={distribution.name} onChange={(event) => setDistribution({ ...distribution, name: event.target.value })} /></label><label className="form-field"><span>{text("Address / reference", "Adres / referentie")}</span><input value={distribution.address} onChange={(event) => setDistribution({ ...distribution, address: event.target.value })} /></label><label className="form-field"><span>{text("Channel", "Kanaal")}</span><select value={distribution.channel} onChange={(event) => setDistribution({ ...distribution, channel: event.target.value })}><option value="manual">{text("Manual transfer", "Handmatige overdracht")}</option><option value="email">{text("Email (sent externally)", "E-mail (extern verzonden)")}</option><option value="download">{text("Secure download", "Beveiligde download")}</option></select></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || !reportId || !canDistribute || distribution.name.trim().length < 2 || distribution.address.trim().length < 3} onClick={() => void run(() => recordDistribution(client, reportId!, distribution.name, distribution.address, distribution.channel), text("Noted who received this version.", "Genoteerd wie deze versie heeft ontvangen."))}><FileText size={15} /> {text("Record distribution", "Distributie registreren")}</button></div>
           </section>
@@ -7587,7 +7651,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
 }
 
 function AdminOperations({ focusRecordId, data, client, organizationId, projectId, projectName, reportStatus, buildingId, buildingName, buildings, companyEmployees, resolveUserName, projectActions, parties, canManageOrganization, openUserAdmin, openProjectArea, openActionCenter, createProjectAction, busy, run }: { focusRecordId: string; data: OperationSnapshot; client: SupabaseClient; organizationId: string; projectId: string; projectName: string; reportStatus: string; buildingId: string; buildingName: string; buildings: BuildingOption[]; companyEmployees: InternalMember[]; resolveUserName: (userId: string | null) => string; projectActions: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>; parties: ProjectParty[]; canManageOrganization: boolean; openUserAdmin: () => void; openProjectArea: (tab: "inspections" | "findings" | "registers" | "visual" | "submissions") => void; openActionCenter: () => void; createProjectAction: () => void; busy: boolean; run: (operation: () => Promise<unknown>, success: string) => Promise<boolean> }) {
-  const { text, locale } = useLanguage();
+  const { language, text, locale } = useLanguage();
   const permissions = useProjectPermissions();
   // A role that may not read a module sees a dash, not a zero that reads like a fact.
   const readsFindings = permissions.can("findings.read");
@@ -7719,10 +7783,10 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
       {section === "settings" ? (
         <section className="operation-panel">
           <div className="admin-card-grid">
-            {canManageOrganization ? <button className="module-card" type="button" onClick={openUserAdmin}><span className="module-card-icon"><Users size={19} /></span><h2>{text("Users and access", "Gebruikers en toegang")}</h2><p>{text("Only administrators can create accounts and assign roles.", "Alleen beheerders kunnen accounts aanmaken en rollen toewijzen.")}</p></button> : null}
+            {canManageOrganization ? <button className="module-card" type="button" onClick={openUserAdmin}><span className="module-card-icon"><Users size={19} /></span><h2>{text("Users and access", "Gebruikers en toegang")}</h2><p>{text("Only administrators can create accounts and assign roles.", "Alleen beheerders kunnen accounts aanmaken en rollen toewijzen.")}</p><ArrowRight size={16} aria-hidden="true" /></button> : null}
             <MfaSecurityCard client={client} />
             <div className="operation-form">
-              <div className="operation-form-heading"><div><h2>{text("Project rules", "Projectregels")}</h2></div><span className={`task-status ui-status-badge ${data.settings?.configuration_status === "active" ? "ui-status-badge--green" : ""}`}>{data.settings?.configuration_status ?? "setup"}</span></div>
+              <div className="operation-form-heading"><div><h2>{text("Project rules", "Projectregels")}</h2></div><span className={`task-status ui-status-badge ${data.settings?.configuration_status === "active" ? "ui-status-badge--green" : ""}`}>{data.settings?.configuration_status === "active" ? text("Active", "Actief") : data.settings?.configuration_status === "ready" ? text("Ready", "Gereed") : text("Not set up yet", "Nog niet ingericht")}</span></div>
               <div className="form-grid-2">
                 <label className="form-field"><span>{text("Report prefix", "Rapportprefix")}</span><input value={settings.reportPrefix} onChange={(event) => setSettings({ ...settings, reportPrefix: event.target.value.toUpperCase() })} /></label>
                 <label className="form-field"><span>{text("Default language", "Standaardtaal")}</span><select value={settings.defaultLanguage} onChange={(event) => setSettings({ ...settings, defaultLanguage: event.target.value })}><option value="en">English</option><option value="nl">Nederlands</option></select></label>
@@ -7803,17 +7867,17 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
         <section className="operation-panel checklist-management">
           <div className="checklist-library-header">
             <div><h2>{text(`${data.checklistLibrary.length} ready-to-install construction checklists`, `${data.checklistLibrary.length} direct installeerbare bouwchecklists`)}</h2><p>{text("Installing creates a project version; completed inspections keep their original version.", "Installeren maakt een projectversie; afgeronde inspecties behouden hun oorspronkelijke versie.")}</p></div>
-            <label className="form-field"><span>{text("Category", "Categorie")}</span><select value={libraryCategory} onChange={(event) => setLibraryCategory(event.target.value)}><option value="all">{text(`All ${data.checklistLibrary.length}`, `Alle ${data.checklistLibrary.length}`)}</option>{[...new Set(data.checklistLibrary.map((item) => item.category))].map((category) => <option value={category} key={category}>{category}</option>)}</select></label>
+            <label className="form-field"><span>{text("Category", "Categorie")}</span><select value={libraryCategory} onChange={(event) => setLibraryCategory(event.target.value)}><option value="all">{text(`All ${data.checklistLibrary.length}`, `Alle ${data.checklistLibrary.length}`)}</option>{[...new Set(data.checklistLibrary.map((item) => item.category))].map((category) => <option value={category} key={category}>{checklistText(category, language)}</option>)}</select></label>
           </div>
           <div className="checklist-library-grid">
             {data.checklistLibrary.filter((item) => libraryCategory === "all" || item.category === libraryCategory).map((item) => {
               const installed = data.templates.some((templateItem) => templateItem.project_id === projectId && templateItem.code === item.code && templateItem.status === "published");
-              return <article className="checklist-library-card" key={item.code}><span>{item.code} · {item.category}</span><h3>{item.name}</h3><small>{item.prompts.length} {text("mandatory checkpoints", "verplichte controlepunten")}</small><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || installed} onClick={() => void run(() => installChecklistLibraryTemplate(client, projectId, item.code), text(`${item.name} installed as a project checklist.`, `${item.name} als projectchecklist geïnstalleerd.`))}>{installed ? <CheckCircle2 size={15} /> : <Plus size={15} />} {installed ? text("Installed", "Geïnstalleerd") : text("Install checklist", "Installeer checklist")}</button></article>;
+              return <article className="checklist-library-card" key={item.code}><span>{item.code} · {checklistText(item.category, language)}</span><h3>{checklistText(item.name, language)}</h3><small>{item.prompts.length} {text("mandatory checkpoints", "verplichte controlepunten")}</small><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || installed} onClick={() => void run(() => installChecklistLibraryTemplate(client, projectId, item.code), text(`${item.name} installed as a project checklist.`, `${item.name} als projectchecklist geïnstalleerd.`))}>{installed ? <CheckCircle2 size={15} /> : <Plus size={15} />} {installed ? text("Installed", "Geïnstalleerd") : text("Install checklist", "Installeer checklist")}</button></article>;
             })}
           </div>
           <details className="custom-checklist-details"><summary>{text("Upload a checklist (xlsx or csv)", "Upload een checklist (xlsx of csv)")}</summary><div className="operation-form"><h2>{text("Upload a project checklist", "Projectchecklist uploaden")}</h2><p>{text("Columns: section, prompt, type, required, guidance, unit. Only prompt is required. A code that exists gets the next version; inspections already started keep their version.", "Kolommen: sectie, controlepunt, type, verplicht, toelichting, eenheid. Alleen het controlepunt is verplicht. Een bestaande code krijgt de volgende versie; gestarte inspecties behouden hun versie.")}</p><div className="form-grid-2"><label className="form-field"><span>{text("Module", "Module")}</span><select value={upload.module} onChange={(event) => setUpload({ ...upload, module: event.target.value })}><option value="inspection">{text("Inspection", "Inspectie")}</option><option value="hse">HSE</option><option value="delivery">{text("Delivery", "Levering")}</option><option value="test">{text("Test / measurement", "Test / meting")}</option></select></label><label className="form-field"><span>Code</span><input value={upload.code} onChange={(event) => setUpload({ ...upload, code: event.target.value })} placeholder={text("For example CONC-01", "Bijv. BETON-01")} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={upload.name} onChange={(event) => setUpload({ ...upload, name: event.target.value })} /></label><label className="form-field"><span>{text("File", "Bestand")}</span><input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; void readChecklistFile(file).then((result) => setUpload((current) => ({ ...current, fileName: file.name, items: result.items, errors: result.errors }))).catch(() => setUpload((current) => ({ ...current, fileName: file.name, items: [], errors: [text("The file could not be read.", "Het bestand kon niet worden gelezen.")] }))); }} /></label>{upload.fileName ? <p role="status">{upload.errors.length ? upload.errors.slice(0, 5).join(" ") : text(`${upload.items.length} checkpoints read from ${upload.fileName}.`, `${upload.items.length} controlepunten gelezen uit ${upload.fileName}.`)}</p> : null}<button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || upload.errors.length > 0 || upload.items.length === 0 || upload.code.trim().length < 2 || upload.name.trim().length < 2} onClick={() => void run(() => uploadChecklist(client, { projectId, module: upload.module, code: upload.code, name: upload.name, items: upload.items }), text("Checklist uploaded and published as the next version.", "Checklist geüpload en als volgende versie gepubliceerd.")).then((okay) => { if (okay) setUpload({ module: "inspection", code: "", name: "", fileName: "", items: [], errors: [] }); })}><Plus size={15} /> {text("Upload and publish", "Uploaden en publiceren")}</button></div></details>
           <details className="custom-checklist-details"><summary>{text("Create a custom project checklist", "Maak een eigen projectchecklist")}</summary><div className="operation-form"><h2>{text("Publish new project checklist", "Nieuwe projectchecklist publiceren")}</h2><div className="form-grid-2"><label className="form-field"><span>{text("Module", "Module")}</span><select value={template.module} onChange={(event) => setTemplate({ ...template, module: event.target.value })}><option value="inspection">{text("Inspection", "Inspectie")}</option><option value="hse">HSE</option><option value="delivery">{text("Delivery", "Levering")}</option><option value="test">{text("Test / measurement", "Test / meting")}</option></select></label><label className="form-field"><span>Code</span><input value={template.code} onChange={(event) => setTemplate({ ...template, code: event.target.value })} placeholder={text("For example CONC-01", "Bijv. BETON-01")} /></label></div><label className="form-field"><span>{text("Name", "Naam")}</span><input value={template.name} onChange={(event) => setTemplate({ ...template, name: event.target.value })} /></label><label className="form-field"><span>{text("Checkpoints · one per line", "Controlepunten · één per regel")}</span><textarea rows={6} value={template.prompts} onChange={(event) => setTemplate({ ...template, prompts: event.target.value })} /><DictateButton onText={(transcript) => setTemplate((current) => ({ ...current, prompts: appendDictation(current.prompts, transcript) }))} /></label><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={addTemplate}><Plus size={15} /> {text("Publish checklist", "Checklist publiceren")}</button></div></details>
-          <div className="template-grid">{data.templates.map((item) => <article className="template-card" key={item.id}><span>{item.code} · {text("version", "versie")} {item.version_number}</span><h3>{item.name}</h3><p>{item.items.length} {text("checkpoints", "controlepunten")} · {statusText(item.status, text)}</p></article>)}</div>
+          <div className="template-grid">{data.templates.map((item) => <article className="template-card" key={item.id}><span>{item.code} · {text("version", "versie")} {item.version_number}</span><h3>{checklistText(item.name, language)}</h3><p>{item.items.length} {text("checkpoints", "controlepunten")} · {statusText(item.status, text)}</p></article>)}</div>
         </section>
       ) : null}
       {section === "backup" ? (
@@ -7932,6 +7996,9 @@ function MfaSecurityCard({ client }: { client: SupabaseClient }) {
   const enroll = async () => {
     setLoading(true);
     setError("");
+    // A set-up that was never confirmed keeps its name and would refuse a new one.
+    const earlier = await client.auth.mfa.listFactors();
+    for (const factor of earlier.data?.all.filter((item) => item.status !== "verified") ?? []) await client.auth.mfa.unenroll({ factorId: factor.id });
     const result = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "CODECO Supervisie" });
     if (result.error) setError(userFacingError(result.error, text));
     else {
