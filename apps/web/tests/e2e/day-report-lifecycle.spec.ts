@@ -142,7 +142,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await openSection(page, /Review & sign/);
   await page.getByLabel("Review comment").fill("Workforce, day log and the start of both buildings match the site.");
   await page.getByRole("button", { name: /Approve and freeze/ }).click();
-  await expect(page.getByText(/approved and frozen/i)).toBeVisible();
+  await expect(page.getByText("Report approved. This version can no longer be changed.")).toBeVisible();
   await page.getByRole("button", { name: "Sign now" }).click();
   await drawSignature(page);
   await page.getByRole("button", { name: "Record signed declaration" }).click();

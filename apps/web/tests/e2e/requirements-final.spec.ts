@@ -102,7 +102,8 @@ test("the main menu follows the client's mind map and the overview shows every p
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     await page.locator(".mobile-module-sheet").getByRole("button", { name: "Close" }).click();
   }
-  const panels = page.locator(".overview-panels");
+  await expect(page.getByLabel("Charts of this project", { exact: true })).toBeVisible();
+  const panels = page.getByLabel("Project overview", { exact: true });
   await expect(panels).toBeVisible();
   for (const heading of ["Progress", "Quality", "HSE", "Inspections", "Verification", "Contractors", "Documents"]) {
     await expect(panels.getByRole("heading", { name: heading, exact: true })).toBeVisible();

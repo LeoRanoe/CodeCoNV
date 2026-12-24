@@ -121,7 +121,7 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   await expect(row).toBeVisible({ timeout: 30_000 });
 
   // A2: the rejected inspection offers a re-inspection with its checklist, location and classification filled in.
-  await page.locator(".record-row").filter({ has: row }).first().getByRole("button", { name: "Start re-inspection" }).click();
+  await page.locator(".record-row").filter({ hasText: /signed by Supervisor Alpha/ }).first().getByRole("button", { name: "Start re-inspection" }).click();
   await expect(start).toBeEnabled();
   await expect(page.locator("[data-spec-field='exact_location'] input").first()).toHaveValue("Level 1, grid B / 2");
   await start.click();
