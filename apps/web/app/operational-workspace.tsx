@@ -130,7 +130,7 @@ import { ProjectActionCenter, type ActionCenterView } from "@/app/project-action
 import { RapidVerifyHome } from "@/app/rapid-verify-workspace";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { ReportPresets, ReportSchedules, ReportTemplates, type ReportBuilderSettings } from "@/app/report-builder-tools";
-import { addOpenFromBefore, reportPresetRange, reportTypeForms, reportTypes, reportTypeSections } from "@/lib/reports/report-builder.mjs";
+import { addOpenFromBefore, reportPresetRange, reportTypeForms, reportTypes, reportTypeSections, savedClientForms } from "@/lib/reports/report-builder.mjs";
 import { type DrawingLocation } from "@/app/drawing-location-picker";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { detailsForEdit } from "@/lib/forms/edit-details.mjs";
@@ -7078,7 +7078,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
     ...(data.settings?.report_sections?.length ? [{
       id: "project",
       title: text("Client report", "Klantrapport"),
-      sections: data.settings.report_sections as PeriodReportSection[],
+      sections: ["management", "boq"] as PeriodReportSection[],
     }] : []),
     { id: "complete", title: text("Complete project report", "Compleet projectrapport"), sections: ["management", "workforce", "work", "quality", "hse", "actions", "logistics", "instructions", "commercial", "communications", "requests", "boq", "visual", "documents", "environment", "buildings"] },
     { id: "management", title: text("Management report", "Managementrapport"), sections: ["management", "workforce", "work", "actions", "commercial"] },
@@ -7155,6 +7155,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
   ];
   /** The forms that fill the sections of a report choice. */
   const formsOfChoice = (id: string) => {
+    if (id === "project") return savedClientForms(data.settings?.report_sections) ?? clientReportOptions.map((option) => option.id);
     const sections = reportChoices.find((choice) => choice.id === id)?.sections ?? [];
     return clientReportOptions.filter((option) => option.sections.some((section) => sections.includes(section))).map((option) => option.id);
   };
@@ -7610,7 +7611,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
     mediumDays: data.settings?.finding_deadlines?.medium ?? 7,
     highDays: data.settings?.finding_deadlines?.high ?? 3,
     criticalDays: data.settings?.finding_deadlines?.critical ?? 1,
-    reportSections: [
+    reportSections: savedClientForms(data.settings?.report_sections) ?? [
       "photos", "works_ongoing", "works_completed", "workforce", "delays", "issues", "hse",
       "materials_delivery", "inspections", "technical_instructions", "change_order", "ncr",
       "deadlines", "hse_incident", "agreements_made",
