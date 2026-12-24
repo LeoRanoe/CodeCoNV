@@ -102,8 +102,8 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Contractor with PIN | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every portal section it is offered without an error or a failed server call, signs out. `pin-sign-in`: a wrong PIN is refused, and a PIN never opens an email account |
 | Client with PIN | DONE | `account-journeys`, 24 December, on a production build: signs in on the screen, opens every portal section it is offered without an error or a failed server call, signs out. `pin-sign-in`: a wrong PIN is refused, and a PIN never opens an email account |
 | Password recovery | DONE | `account-journeys`: request, mail in the local mailbox, new password, old password refused, used link refused |
-| Every form, start to finish | OPEN | |
-| Offline and back online | OPEN | |
+| Every form, start to finish | DONE | 24 December, build of block 2 on an empty database: `sheet-forms` (12 forms), `v5-photo-record`, `inspection-workflow` and `v5-workforce-incident` fill in, save and read back every form. A finished inspection could not be saved after a correction; fixed, with a test |
+| Offline and back online | DONE | 24 December, build of block 2: `offline-records`, `offline-create-and-sync`, `offline-account-isolation`, `offline-app` and `v5-report-offline` pass |
 
 ## Look
 
@@ -129,11 +129,11 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Item | Status | Result and proof |
 |---|---|---|
 | A1 Reminder for an unfinished day | DONE | Built with migration 202612240001; database test 065: one reminder per day, in the app only, and nobody else can send it |
-| A2 Re-inspection after a failed inspection | OPEN | |
-| A3 No made-up answers at the start of the day | OPEN | Written: the form starts empty. Prove it on screen |
+| A2 Re-inspection after a failed inspection | DONE | 24 December: `inspection-workflow` fails an inspection and starts the re-inspection with checklist, location and classification filled in. Goes live with release 2 |
+| A3 No made-up answers at the start of the day | DONE | 24 December: `day-report-lifecycle` opens an empty start form on an unused day and must fill it in. Goes live with release 2 |
 | A4 Nightly check | DONE | Built with migration 202612240001; database test 065: finds each kind of fault and stays silent when there is none |
 | A5 Failed report delivery tries again | DONE | `report-v12-scheduled-run`: a failed delivery is tried once more in the same run |
-| A6 Screen tests on every change | OPEN | |
+| A6 Screen tests on every change | OPEN | CI has a second job, "Screens and forms". Its first run is on [release 2](https://github.com/LeoRanoe/CodeCoNV/pull/54) |
 | A7 Daily summary per contractor | WAITING FOR OWNER | |
 | A8 Weekly report as a draft | WAITING FOR OWNER | |
 | A9 Files in the backup | WAITING FOR OWNER | |
