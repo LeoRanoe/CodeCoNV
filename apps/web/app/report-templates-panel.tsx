@@ -392,11 +392,11 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
       </details>
       {type.ownText ? (
         <div className="report-own-text" data-report-own-text>
-          <label className="form-field"><span>{text("Executive Summary (own text)", "Executive Summary (eigen tekst)")} · {ownSummary.length}/10.000</span>
+          <label className="form-field"><span>{text("Executive Summary (own text)", "Executive Summary (eigen tekst)")} · {ownSummary.length}/{text("10,000", "10.000")}</span>
             <textarea rows={6} maxLength={10_000} value={ownSummary} onChange={(event) => setOwnSummary(event.target.value)} onPaste={pasteInto(setOwnSummary, ownSummary)} placeholder={text("Empty = the text from the sentence library", "Leeg = de tekst uit de zinnenbibliotheek")} data-own-summary />
           </label>
           <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" hidden onChange={(event) => void upload(setOwnSummary)(event.target.files?.[0])} /></label>
-          <label className="form-field"><span>{text("Narrative (own text)", "Toelichting (eigen tekst)")} · {ownNarrative.length}/10.000</span>
+          <label className="form-field"><span>{text("Narrative (own text)", "Toelichting (eigen tekst)")} · {ownNarrative.length}/{text("10,000", "10.000")}</span>
             <textarea rows={4} maxLength={10_000} value={ownNarrative} onChange={(event) => setOwnNarrative(event.target.value)} onPaste={pasteInto(setOwnNarrative, ownNarrative)} placeholder={text("Empty = not shown", "Leeg = niet getoond")} data-own-narrative />
           </label>
           <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" hidden onChange={(event) => void upload(setOwnNarrative)(event.target.files?.[0])} /></label>

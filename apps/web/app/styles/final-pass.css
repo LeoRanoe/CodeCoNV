@@ -1686,11 +1686,16 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .topbar .storage-state.saved,
 .topbar .storage-state.idle,
 .topbar .top-actions .field-guide-trigger,
+.portal-top-actions .field-guide-trigger,
+.portal-top-actions > .icon-button,
 .topbar .top-actions > .icon-button { background: transparent; border-color: transparent; }
+.portal-top-actions .field-guide-trigger { border-radius: var(--radius-control); }
 .topbar .live-weather-chip:not(.attention):hover,
 .topbar .storage-state.saved:hover,
 .topbar .storage-state.idle:hover,
 .topbar .top-actions .field-guide-trigger:hover,
+.portal-top-actions .field-guide-trigger:hover,
+.portal-top-actions > .icon-button:hover,
 .topbar .top-actions > .icon-button:hover { background: var(--ink-100); border-color: transparent; }
 
 /* Overview: the key figures are one ruled strip, the weather is a plain panel. */
