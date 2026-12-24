@@ -116,8 +116,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
   const toggle = (key: string) => saveLayout({ order, hidden: layout.hidden.includes(key) ? layout.hidden.filter((item) => item !== key) : [...layout.hidden, key] });
 
   const totals = formLogTotals(form, rows as never[], { nowIso }) as Array<{ key: string; label: { en: string; nl: string }; value: string }>;
-  // Discipline and status already have a list to choose from above; a second box for the same value only confuses.
-  const filterColumns = ((formLogFilters as unknown as Record<string, Array<[string, string]>>)[form] ?? []).filter(([key]) => key !== "discipline" && key !== "status");
+  const filterColumns = (formLogFilters as unknown as Record<string, Array<[string, string]>>)[form] ?? [];
   const disciplines = useMemo(() => Array.from(new Set((log.rows as Array<{ discipline: string }>).map((row) => row.discipline).filter(Boolean))).sort(), [log]);
   const periodLabel = periods.find((item) => item[0] === period)?.[lang === "nl" ? 2 : 1] ?? "";
   const filtersText = [
