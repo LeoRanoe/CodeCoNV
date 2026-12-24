@@ -112,7 +112,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Module icons from ChatGPT | DONE | 15 icons in `apps/web/public/illustrations/modules/` |
 | Status stamps, corners, borders, one orange button in Create report | DONE | 24 December, build of block 2: looked at Create report and both portals. One orange button (Download Word), one kind of status stamp. `ui-stability-audit` and the design checks pass |
 | Every screen at phone, tablet and laptop size | DONE | `ui-stability-audit` and `responsive-audit` on the block 2 build, 24 December: no overlap, cut-off text or sideways scrolling. Most Dutch screens were also looked at by eye, each in one to three of the sizes |
-| Portals, sign-in, error pages, public website | OPEN | 24 December: both portals and the sign-in page looked at on a laptop and a phone, good. The not-found and error pages mixed two languages; fixed in block 3 and still to go live. The expired share link stays Dutch on purpose |
+| Portals, sign-in, error pages, public website | DONE | 24 December: both portals and the sign-in page looked at on a laptop and a phone, good. The not-found and error pages mixed two languages; fixed and live since 24 December. The expired share link stays Dutch on purpose |
 | Remove old style rules | DONE | 338 rules for names that no longer exist are gone (block 2). Four checks that looked for such names now check the parts that replaced them |
 
 ## Added by the owner on 23 December
@@ -122,7 +122,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Visual dashboard, from real records only | DONE | Two charts under the figures: people on site in 14 days and open work by priority, both read from the project's own records. In block 2 |
 | One look on every screen | OPEN | 24 December: the look of every button, heading, stamp, empty list and message measured on 25 screens. One primary, one secondary and one quiet button; forms and lists share one style. Three things were different and are fixed in block 3: sixteen questions ("Remove?", "Why is this withdrawn?") used the window of the browser, with the site address and buttons in the language of the browser, and now use the window of the app; the weather note was the only round stamp. English dates came in two orders (24 Dec 2026 and 12/24/26) and now read day, month, year everywhere. Still to go live |
 | Clear words, one language at a time | OPEN | Blocks 2 and 3: statuses, messages, help and hints in the chosen language, one Dutch word per meaning. HSE and Photos count the same in Workspace and in Records & Photos. 24 December: 26 screens read in both languages and compared word by word. Left in English and now Dutch: the report names, the report sections, the title of a Dutch report and the disciplines of the document register. Removing a file from the library had four names and now has one. Still English on purpose: the names of the menus and forms the client approved, the trades from the client's own list and the sign-off codes on the forms. Still to go live |
-| Public website | OPEN | Written in block 3: plain headings, readable type, the real engineering images and search data in the language of the page. Looked at on a laptop, tablet and phone; still to go through the full check and go live |
+| Public website | DONE | Written in block 3: plain headings, readable type, the real engineering images and search data in the language of the page. Looked at on a laptop, tablet and phone; live since 24 December |
 
 ## Automation
 
@@ -150,6 +150,7 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 | Release | PR and commit | Migrations | Proof | Checked live |
 |---|---|---|---|---|
 | Before the first release | `42da1f6` (16 December) | `202612120002` | | 23 December, 19:13: `/api/release` shows `42da1f6470d7`, the sign-in page answers 200. Backups of 23 December, 07:47: three, all verified |
+| January release | [55](https://github.com/LeoRanoe/CodeCoNV/pull/55), `429082e`, merged 24 December 10:23. Replaces 53 and 54, both closed | `202612230001`, `202612230002`, `202612230003`, `202612240001`: applied one by one before the merge, 24 December 10:20 to 10:22. Each function is identical to the tested one; no record was changed | All six checks on GitHub green: 184 + 72 browser tests passed, 0 failed, 0 retried. Every test that is skipped in one screen size ran in another. Three verified backups of the same day | 10:27: the deployment succeeded, `/api/release` shows `429082e784f7` and `202612240001`, the sign-in page and the website open on a laptop and a phone without an error, the scheduled jobs refuse a visitor |
 
 ## Questions for the owner
 
