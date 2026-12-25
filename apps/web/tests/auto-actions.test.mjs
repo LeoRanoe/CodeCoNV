@@ -176,3 +176,13 @@ test("the overview counts what the client answered, the oldest first", () => {
   assert.deepEqual(answers.map((share) => share.id), ["old", "comment", "new"]);
   assert.deepEqual(clientAnswers(), []);
 });
+
+test("a decision of the client no longer waits once CODECO has settled the record; a comment still does", () => {
+  const shares = [
+    changeShare({ ...toClient, id: "decided", record_id: "done", status: "approved" }), changeShare({ ...toClient, id: "inspected", record_type: "inspection", record_id: "passed", status: "approved" }),
+    changeShare({ ...toClient, id: "undecided", record_id: "busy", status: "approved" }),
+    changeShare({ ...toClient, id: "comment", record_id: "done", requested_action: "comment", status: "responded" }),
+  ];
+  const records = [{ id: "done", status: "approved" }, { id: "busy", status: "submitted" }, { id: "passed", status: "passed" }];
+  assert.deepEqual(clientAnswers(shares, records).map((share) => share.id).sort(), ["comment", "undecided"]);
+});

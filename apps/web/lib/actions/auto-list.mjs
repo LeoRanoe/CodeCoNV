@@ -8,6 +8,7 @@
 import { siteDay } from "../reports/day-overview.ts";
 import { formTabOrder } from "../forms/record-defaults.mjs";
 import { buildFormLog, formLogLabels, isClosedStatus } from "../records/form-logs.mjs";
+import { isSettledStatus } from "./action-center.mjs";
 import { awaitsCodeco, awaitsParty, isClosedShare } from "../portal/portal-model.mjs";
 
 const str = (value) => (value === null || value === undefined ? "" : String(value).trim());
@@ -118,11 +119,16 @@ function changeOrderShare(shares, recordId) {
   return waiting.find((share) => share.audience === "client") ?? waiting[0] ?? null;
 }
 
-/** What the client answered and CODECO still has to handle, oldest first. A report that was only read asks nothing. */
-export function clientAnswers(shares = []) {
+/**
+ * What the client answered and CODECO still has to handle, oldest first. A report that was only read asks nothing, and
+ * neither does a decision on a record that CODECO has settled since: the database keeps that decision as it was given.
+ */
+export function clientAnswers(shares = [], records = []) {
+  const settled = new Set(records.filter((record) => record.status === "passed" || isSettledStatus(record.status)).map((record) => record.id));
   return shares
     .filter((share) => share.audience === "client" && !isClosedShare(share) && awaitsCodeco(share)
-      && !(share.status === "acknowledged" && share.requested_action === "information"))
+      && !(share.status === "acknowledged" && share.requested_action === "information")
+      && !(["approved", "rejected"].includes(share.status) && settled.has(share.record_id)))
     .sort((a, b) => str(a.updated_at).localeCompare(str(b.updated_at)));
 }
 

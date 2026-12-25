@@ -127,7 +127,7 @@ export function OverviewPanels({
     const missed = summary?.inspections.overdue ?? 0;
     const review = permissions.can("documents.read") ? summary?.documents.awaitingReview ?? 0 : 0;
     // The register that opens needs this right.
-    const answers = permissions.can("portal.share") ? clientAnswers(portalQuery.data?.shares ?? []) : [];
+    const answers = permissions.can("portal.share") ? clientAnswers(portalQuery.data?.shares ?? [], [...(data?.registerEntries ?? []), ...(data?.hseEvents ?? []), ...(data?.inspections ?? [])]) : [];
     const rows = [
       { id: "late", count: late, red: true, icon: <AlarmClock size={18} />, open: openOverdue, label: late === 1 ? text("follow-up item is overdue", "opvolgpunt is te laat") : text("follow-up items are overdue", "opvolgpunten zijn te laat") },
       { id: "missed", count: missed, red: true, icon: <CalendarX size={18} />, open: () => openModule("inspections"), label: missed === 1 ? text("planned inspection is overdue", "geplande inspectie is te laat") : text("planned inspections are overdue", "geplande inspecties zijn te laat") },
