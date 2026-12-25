@@ -49,6 +49,8 @@ async function openHelp(page: Page) {
 
 /** Behind "All help" stand the tours, the 15 forms and the reference. */
 async function openAllHelp(page: Page) {
+  // From an open window too: start again at its first view.
+  if (await dialog(page).count()) { await page.keyboard.press("Escape"); await expect(dialog(page)).toHaveCount(0); }
   await openHelp(page);
   await dialog(page).getByRole("button", { name: "All help" }).click();
 }
