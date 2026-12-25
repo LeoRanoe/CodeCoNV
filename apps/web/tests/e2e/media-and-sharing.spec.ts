@@ -156,6 +156,7 @@ async function uploadAndMarkPanorama(page: Page, title: string) {
 async function uploadDrawingAndCreatePin(page: Page, findingTitle: string) {
   // The coordinated drawing opens from the Action center.
   await openModule(page, "Actions");
+  await page.locator(".action-center-hero").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: /Drawings & pins/ }).click();
   await expect(page.getByRole("heading", { name: "Drawings and pins" })).toBeVisible();
   await page.locator(".drawing-upload-strip input[type='file']").setInputFiles(drawing!);
@@ -378,6 +379,7 @@ test("a placed pin is confirmed on screen, its record opens from the pin, and a 
   const before = await photoCount();
 
   await openModule(page, "Actions");
+  await page.locator(".action-center-hero").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: /Drawings & pins/ }).click();
   await page.locator(".drawing-upload-strip input[type='file']").setInputFiles(drawing!);
   await page.getByRole("button", { name: "Upload drawing" }).click();

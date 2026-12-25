@@ -269,13 +269,17 @@ test("the client answers a question twice, CODECO hears both, and the client is 
   await answer(question, "Comment", "The grey one.");
   await expect(question.getByText(turn.codeco).first()).toBeVisible();
 
-  // The Overview of CODECO names it. The row opens the item, or the list that holds it.
+  // The Overview of CODECO names it. The row opens the oldest answer; the others stand in the list behind it.
   await reopenCodeco();
   await codeco.getByRole("button", { name: /Answers? from the client/i }).click();
   const asked = item(codeco, title);
   const listed = codeco.getByRole("button", { name: new RegExp(`${literal(code)}.*${literal(title)}`) });
-  await expect(asked.or(listed).first()).toBeVisible({ timeout: 30_000 });
-  if (!(await asked.isVisible())) await listed.click();
+  const oldest = codeco.getByRole("dialog");
+  await expect(oldest).toBeVisible({ timeout: 30_000 });
+  if (!(await asked.isVisible())) {
+    await closeItem(oldest);
+    await listed.click();
+  }
   await expect(asked.getByText("The grey one.")).toBeVisible();
 
   // A second comment is a second notification, not a silent one.

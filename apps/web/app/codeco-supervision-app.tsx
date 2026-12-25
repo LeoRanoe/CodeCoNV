@@ -2535,6 +2535,7 @@ export function CodecoSupervisionApp() {
           key={actionSource?.key ?? "new"}
           source={actionSource}
           projectId={selectedProject.id}
+          currentUserId={session.user.id}
           parties={dayQuery.data?.parties ?? []}
           employees={companyEmployees}
           projectName={projectName}
@@ -4010,6 +4011,7 @@ async function notificationSourceType(client: SupabaseClient | null, sourceType:
 function ActionCreateModal({
   source,
   projectId,
+  currentUserId,
   parties,
   employees,
   projectName,
@@ -4024,6 +4026,7 @@ function ActionCreateModal({
   /** What the action follows from; its text can be changed before saving. */
   source: { shareId: string; title: string; description: string } | null;
   projectId: string;
+  currentUserId: string;
   parties: ProjectParty[];
   employees: InternalMember[];
   projectName: string;
@@ -4041,7 +4044,8 @@ function ActionCreateModal({
   const [buildingId, setBuildingId] = useState(() => resolveDefaultBuildingId(buildings, defaultBuildingId));
   const [locationNodeId, setLocationNodeId] = useState("");
   const defaultParty = parties.find((party) => party.type === "contractor")?.id ?? parties[0]?.id ?? "";
-  const defaultEmployee = employees[0]?.userId ?? "";
+  // Your own until you choose somebody: the first of the list is an arbitrary colleague, who would get the notification.
+  const defaultEmployee = employees.some((employee) => employee.userId === currentUserId) ? currentUserId : "";
   const { register, handleSubmit, setValue, getValues, reset, control, formState: { errors } } = useForm<ProjectActionAnswers>({
     resolver: zodResolver(localizedActionSchema),
     defaultValues: {
