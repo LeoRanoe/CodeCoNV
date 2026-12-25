@@ -68,7 +68,7 @@ export const recordStatusLabels: Labels = {
   planned: { en: "Planned", nl: "Gepland" },
   passed: { en: "Passed", nl: "Goedgekeurd" },
   failed: { en: "Failed", nl: "Afgekeurd" },
-  ready_for_reinspection: { en: "Ready for reinspection", nl: "Gereed voor herinspectie" },
+  ready_for_reinspection: { en: "Ready for reinspection", nl: "Gereed voor herkeuring" },
   investigating: { en: "Investigating", nl: "In onderzoek" },
   action_required: { en: "Action required", nl: "Actie vereist" },
   ready_for_review: { en: "Ready for review", nl: "Gereed voor beoordeling" },

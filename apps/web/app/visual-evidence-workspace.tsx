@@ -437,8 +437,8 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
     if (generation !== stagedImageRef.current) return;
     if (!prepared.fits) {
       setFileError(text(
-        `This 360° image is ${humanFileSize(file.size)} and could not be reduced to the project limit of ${data.settings?.max_file_size_mb ?? 100} MB on this device. Export it at a smaller resolution, or raise the limit in project settings.`,
-        `Dit 360°-beeld is ${humanFileSize(file.size)} en kon op dit apparaat niet worden teruggebracht tot de projectlimiet van ${data.settings?.max_file_size_mb ?? 100} MB. Exporteer het op een lagere resolutie of verhoog de limiet in de projectinstellingen.`,
+        `This 360° image is ${humanFileSize(file.size)} and could not be reduced to the project limit of ${data.settings?.max_file_size_mb ?? 100} MB on this device. Export it at a smaller resolution, or raise the limit in Management → Team & rules.`,
+        `Dit 360°-beeld is ${humanFileSize(file.size)} en kon op dit apparaat niet worden teruggebracht tot de projectlimiet van ${data.settings?.max_file_size_mb ?? 100} MB. Exporteer het op een lagere resolutie of verhoog de limiet bij Beheer → Team & regels.`,
       ));
       return;
     }

@@ -5,6 +5,7 @@ import { Download, Eye, FileArchive, FileText, Loader2, Send, Upload, ClipboardC
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import JSZip from "jszip";
 import { askConfirm, askText } from "@/app/ask-dialog";
+import type { ReportBuilderSettings } from "@/app/report-builder-tools";
 import { DocumentPreview } from "@/app/document-preview";
 import { useLanguage } from "@/lib/i18n";
 import { validAccessToken } from "@/lib/supabase/access-token";
@@ -63,7 +64,7 @@ async function fileToOwnText(file: File) {
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-export function ReportTemplatesPanel({ client, projectId, today, filters, filterText, onTemplateSaved, forms, records, clientParties, canEdit, canPublish, menuType }: {
+export function ReportTemplatesPanel({ client, projectId, today, filters, filterText, onTemplateSaved, forms, records, clientParties, canEdit, canPublish, menuType, applied }: {
   client: SupabaseClient;
   projectId: string;
   today: string;
@@ -80,6 +81,8 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
   canPublish: boolean;
   /** Daily, Weekly or Monthly report in the menu; a new choice there switches the type and keeps what was typed. */
   menuType: string;
+  /** The template that was chosen last; what belongs to this report comes back with it. */
+  applied: { settings: ReportBuilderSettings } | null;
 }) {
   const { text, locale } = useLanguage();
   const [typeId, setTypeId] = useState(menuType);
@@ -103,13 +106,14 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
   const [summary, setSummary] = useState<Summary | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [online, setOnline] = useState(true);
-  const [language, setLanguage] = useState<"en" | "nl">("en");
-  const languageChosen = useRef(false);
+  const [projectLanguage, setProjectLanguage] = useState<"en" | "nl">("en");
+  const [chosenLanguage, setLanguage] = useState<"en" | "nl" | null>(null);
+  const language = chosenLanguage ?? projectLanguage;
   // The project's own setting is where the choice starts; a choice made here meanwhile stays.
   useEffect(() => {
     let alive = true;
     void client.from("project_settings").select("language:report_template_settings->>language").eq("project_id", projectId).maybeSingle().then((result) => {
-      if (alive && !languageChosen.current && (result.data as { language?: string | null } | null)?.language === "nl") setLanguage("nl");
+      if (alive && (result.data as { language?: string | null } | null)?.language === "nl") setProjectLanguage("nl");
     });
     return () => { alive = false; };
   }, [client, projectId]);
@@ -147,6 +151,19 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
   if (shownMenuType !== menuType) {
     setShownMenuType(menuType);
     if (typeId !== menuType) chooseType(menuType);
+  }
+  const [shownTemplate, setShownTemplate] = useState<typeof applied>(null);
+  if (shownTemplate !== applied) {
+    setShownTemplate(applied);
+    const saved = applied?.settings;
+    if (saved?.v12 && reportTypeById(saved.reportChoice)) {
+      chooseType(saved.reportChoice);
+      setSections(saved.v12.sections);
+      setMaxPhotosPerRecord(saved.v12.maxPhotosPerRecord);
+      setLanguage(saved.v12.language);
+      setAnonymize(saved.v12.anonymize);
+      if (saved.photoMode) setPhotoMode(saved.photoMode);
+    }
   }
   const typeRecords = useMemo(() => records.filter((record) => type.record && (type.form === "any" || record.form === type.form)), [records, type]);
 
@@ -381,11 +398,12 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
   const disabled = Boolean(busy) || !ready;
   // One record is a report of its own: the filters and the chosen forms do not apply to it.
   const formCount = selectableForms.length;
+  const canSendToClient = canEdit && canPublish && clientParties.length > 0;
   const limited = !type.record && Boolean(filterText || (forms && forms.length < formCount));
   const errorFor = (at: typeof errorAt) => error && errorAt === at ? <p className="operation-alert error" role="alert">{error}</p> : null;
   return (
     <section className="ui-panel report-templates-v12" data-report-templates-v12 aria-label={text("Report templates", "Rapportsjablonen")}>
-      <div className="period-report-copy"><h2>{text("Word and PDF report", "Rapport in Word en PDF")}</h2></div>
+      <div className="period-report-copy"><h2>{text("Ready-made report", "Kant-en-klaar rapport")}</h2></div>
       {!online ? <p className="form-helper" role="status">{text("No connection. Choose a download and the report is made once you are online.", "Geen verbinding. Kies een download en het rapport wordt gemaakt zodra je online bent.")}</p> : null}
       {queued.length ? (
         <div className="report-offline-queue" data-report-queue={queued.length}>
@@ -401,16 +419,8 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
           {online ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void flushQueue()} data-report-queue-retry><RefreshCw size={15} aria-hidden="true" /> {text("Try again now", "Nu opnieuw proberen")}</button> : null}
         </div>
       ) : null}
-      <label className="form-field"><span>{text("Report language", "Rapporttaal")}</span>
-        <select value={language} onChange={(event) => { languageChosen.current = true; setLanguage(event.target.value as "en" | "nl"); }} data-report-language>
-          <option value="en">English</option><option value="nl">Nederlands</option>
-        </select>
-      </label>
-      <label className="form-field"><span>{text("Report type", "Rapporttype")}</span>
-        <select value={type.id} onChange={(event) => chooseType(event.target.value)} data-report-type>
-          {reportTypes.map((item) => <option key={item.id} value={item.id}>{reportTypeName(item, text("en", "nl"))}</option>)}
-        </select>
-      </label>
+      <h3>{type.record ? text("1. Which record?", "1. Welke registratie?") : text("1. Which period?", "1. Welke periode?")}</h3>
+      <strong>{reportTypeName(type, text("en", "nl"))}</strong>
       {type.record ? (
         <label className="form-field"><span>{text("Record", "Registratie")}</span>
           <select value={recordId} onChange={(event) => setRecordId(event.target.value)} data-report-record>
@@ -420,14 +430,74 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
         </label>
       ) : (
         <>
-          <div className="report-presets" role="group" aria-label={text("Quick periods", "Snelle periodes")}>
-            {(reportPresets as string[]).map((preset) => <button key={preset} className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPeriod(reportPresetRange(preset, today))}>{text(...presetLabels[preset])}</button>)}
-          </div>
           <div className="form-grid-2">
             <label className="form-field"><span>{text("From", "Van")}</span><input type="date" value={period.start} max={period.end} onChange={(event) => setPeriod({ ...period, start: event.target.value })} /></label>
             <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={period.end} min={period.start} onChange={(event) => setPeriod({ ...period, end: event.target.value })} /></label>
           </div>
         </>
+      )}
+      <h3>{canSendToClient ? text("2. For whom?", "2. Voor wie?") : text("2. In which language?", "2. In welke taal?")}</h3>
+      <div className="form-grid-2">
+        {canSendToClient ? (
+          <label className="form-field"><span>{text("Client", "Opdrachtgever")}</span>
+            <select value={publishParty} onChange={(event) => setPublishParty(event.target.value)}>
+              <option value="">{text("Only for myself", "Alleen voor mijzelf")}</option>
+              {clientParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
+            </select>
+          </label>
+        ) : null}
+        <label className="form-field"><span>{text("Report language", "Rapporttaal")}</span>
+          <select value={language} onChange={(event) => { setLanguage(event.target.value as "en" | "nl"); }} data-report-language>
+            <option value="en">English</option><option value="nl">Nederlands</option>
+          </select>
+        </label>
+      </div>
+      <h3>{text("3. Make the report", "3. Rapport maken")}</h3>
+      {limited ? (
+        <p className="form-helper report-limited" data-report-limited>
+          <span>{text("Limited to", "Beperkt tot")}: {filterText ? `${filterText}. ` : ""}{forms ? text(`${forms.length} of ${formCount} forms.`, `${forms.length} van ${formCount} formulieren.`) : ""}</span>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => {
+            const own = document.querySelector<HTMLDetailsElement>(".period-report-own");
+            if (!own) return;
+            own.open = true;
+            own.scrollIntoView({ block: "start" });
+          }}><SlidersHorizontal size={15} aria-hidden="true" /> {text("Change", "Wijzigen")}</button>
+        </p>
+      ) : null}
+      <div className="report-templates-actions">
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("preview", "preview")} data-report-preview-pdf><Eye size={15} />{text("Preview", "Voorbeeld")}</button>
+        <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("docx", "docx")} data-report-word><Download size={15} />{text("Download Word", "Word downloaden")}</button>
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("pdf", "pdf")} data-report-pdf><Download size={15} />{text("Download PDF", "PDF downloaden")}</button>
+      </div>
+      {canSendToClient && publishParty ? (
+        <div className="report-templates-actions">
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void publishToClient()} data-report-publish><Send size={15} />{text("Publish to client portal", "Publiceren naar opdrachtgeversportaal")}</button>
+        </div>
+      ) : null}
+      {errorFor("main")}
+      {errorFor("issue")}
+      {busy ? <p className="form-helper" role="status"><Loader2 size={14} className="spin" /> {message}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
+      {retryBody ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void retry()} data-report-retry><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button> : null}
+      {/* The preview draws the PDF's own pages with pdf.js: a PDF in an iframe stays blank on Android Chrome, shows part of
+          the first page on an iPad and is blocked by the CSP's object-src. */}
+      {previewUrl ? (
+        <div className="report-preview-open" ref={previewRef}>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPreviewUrl((old) => { URL.revokeObjectURL(old); return ""; })}><X size={15} aria-hidden="true" /> {text("Close preview", "Voorbeeld sluiten")}</button>
+          <section className="report-preview-pdf" aria-label={text("Report preview (PDF)", "Voorbeeld van het rapport (PDF)")} data-report-preview><DocumentPreview key={previewUrl} url={previewUrl} mimeType="application/pdf" title="report-preview.pdf" /></section>
+        </div>
+      ) : null}
+      <details className="report-fold" data-report-fold>
+        <summary><SlidersHorizontal size={16} aria-hidden="true" /> {text("More choices", "Meer keuzes")}</summary>
+        <div className="report-fold-body">
+      <label className="form-field"><span>{text("Report type", "Rapporttype")}</span>
+        <select value={type.id} onChange={(event) => chooseType(event.target.value)} data-report-type>
+          {reportTypes.map((item) => <option key={item.id} value={item.id}>{reportTypeName(item, text("en", "nl"))}</option>)}
+        </select>
+      </label>
+      {type.record ? null : (
+        <div className="report-presets" role="group" aria-label={text("Quick periods", "Snelle periodes")}>
+          {(reportPresets as string[]).map((preset) => <button key={preset} className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPeriod(reportPresetRange(preset, today))}>{text(...presetLabels[preset])}</button>)}
+        </div>
       )}
       {forms && !type.record ? (
         <p className="form-helper" data-report-forms={forms.length}>{forms.length
@@ -435,7 +505,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
           : text("No forms are ticked under \"Include in this report\": the report holds only the summary, the weather and the sign-off.", "Er zijn geen formulieren aangevinkt onder \"Opnemen in dit rapport\": het rapport bevat alleen de samenvatting, het weer en de ondertekening.")}</p>
       ) : null}
       <fieldset className="report-source-checklist" data-report-sections>
-        <legend>{text("Sections", "Secties")}</legend>
+        <legend>{text("Sections", "Onderdelen")}</legend>
         {type.sections.filter((section) => section.id !== "signature").map((section) => (
           <label key={section.id}><input type="checkbox" checked={sections.includes(section.id)} onChange={() => setSections((current) => current.includes(section.id) ? current.filter((id) => id !== section.id) : type.sections.map((item) => item.id).filter((id) => id === section.id || current.includes(id)))} /><span>{sectionWords(type, section, text("en", "nl")).title}</span></label>
         ))}
@@ -456,8 +526,8 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
       </details>
       {type.ownText ? (
         <div className="report-own-text" data-report-own-text>
-          <label className="form-field"><span>{text("Executive Summary (own text)", "Executive Summary (eigen tekst)")} · {ownSummary.length}/{text("10,000", "10.000")}</span>
-            <textarea rows={6} maxLength={10_000} value={ownSummary} onChange={(event) => setOwnSummary(event.target.value)} onPaste={pasteInto(setOwnSummary, ownSummary)} placeholder={text("Empty = the text from the sentence library", "Leeg = de tekst uit de zinnenbibliotheek")} data-own-summary />
+          <label className="form-field"><span>{text("Executive Summary (own text)", "Samenvatting (eigen tekst)")} · {ownSummary.length}/{text("10,000", "10.000")}</span>
+            <textarea rows={6} maxLength={10_000} value={ownSummary} onChange={(event) => setOwnSummary(event.target.value)} onPaste={pasteInto(setOwnSummary, ownSummary)} placeholder={text("Empty = the standard text", "Leeg = de standaardtekst")} data-own-summary />
           </label>
           <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" className="sr-only" onChange={(event) => void upload(setOwnSummary)(takeFile(event.target))} /></label>
           <label className="form-field"><span>{text("Narrative (own text)", "Toelichting (eigen tekst)")} · {ownNarrative.length}/{text("10,000", "10.000")}</span>
@@ -478,53 +548,25 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
           ) : null}
         </div>
       ) : null}
-      {limited ? (
-        <p className="form-helper report-limited" data-report-limited>
-          <span>{text("Limited to", "Beperkt tot")}: {filterText ? `${filterText}. ` : ""}{forms ? text(`${forms.length} of ${formCount} forms.`, `${forms.length} van ${formCount} formulieren.`) : ""}</span>
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => document.querySelector(".period-report-card")?.scrollIntoView({ block: "start" })}><SlidersHorizontal size={15} aria-hidden="true" /> {text("Change", "Wijzigen")}</button>
-        </p>
-      ) : null}
       <div className="report-templates-actions">
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("preview", "preview")} data-report-preview-pdf><Eye size={15} />{text("Preview", "Voorbeeld")}</button>
-        <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("docx", "docx")} data-report-word><Download size={15} />{text("Download Word", "Word downloaden")}</button>
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("pdf", "pdf")} data-report-pdf><Download size={15} />{text("Download PDF", "PDF downloaden")}</button>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("xlsx", "xlsx")} data-report-excel><Download size={15} />{text("Download Excel", "Excel downloaden")}</button>
         {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}><Save size={15} aria-hidden="true" /> {text("Save as template", "Opslaan als sjabloon")}</button> : null}
+        {canEdit ? (
+          <span data-report-issue>
+            <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}><FileCheck2 size={15} aria-hidden="true" /> {text("Issue version (Word + PDF)", "Definitieve versie maken (Word + PDF)")}</button>
+          </span>
+        ) : null}
       </div>
-      {errorFor("main")}
-      {/* The preview draws the PDF's own pages with pdf.js: a PDF in an iframe stays blank on Android Chrome, shows part of
-          the first page on an iPad and is blocked by the CSP's object-src. */}
-      {previewUrl ? (
-        <div className="report-preview-open" ref={previewRef}>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setPreviewUrl((old) => { URL.revokeObjectURL(old); return ""; })}><X size={15} aria-hidden="true" /> {text("Close preview", "Voorbeeld sluiten")}</button>
-          <section className="report-preview-pdf" aria-label={text("Report preview (PDF)", "Voorbeeld van het rapport (PDF)")} data-report-preview><DocumentPreview key={previewUrl} url={previewUrl} mimeType="application/pdf" title="report-preview.pdf" /></section>
-        </div>
-      ) : null}
       <div className="report-templates-actions report-data-package">
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Gegevens exporteren voor samenvatting")}</button>
         <label><input type="checkbox" checked={withoutPhotos} onChange={(event) => setWithoutPhotos(event.target.checked)} /> {text("Data package without photos", "Datapakket zonder foto's")}</label>
         <label><input type="checkbox" checked={anonymize} onChange={(event) => setAnonymize(event.target.checked)} /> {text("Anonymise names (role + number)", "Namen anonimiseren (rol + nummer)")}</label>
       </div>
       {errorFor("data")}
-      {canEdit ? (
-        <div className="report-templates-actions" data-report-issue>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}><FileCheck2 size={15} aria-hidden="true" /> {text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
-          {canPublish && clientParties.length ? (
-            <>
-              <select value={publishParty} onChange={(event) => setPublishParty(event.target.value)} aria-label={text("Client", "Opdrachtgever")}>
-                <option value="">{text("Client portal of…", "Opdrachtgeversportaal van…")}</option>
-                {clientParties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
-              </select>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled || !publishParty} onClick={() => void publishToClient()} data-report-publish><Send size={15} />{text("Publish to client portal", "Publiceren naar opdrachtgeversportaal")}</button>
-            </>
-          ) : null}
         </div>
-      ) : null}
-      {errorFor("issue")}
-      {busy ? <p className="form-helper" role="status"><Loader2 size={14} className="spin" /> {message}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
-      {retryBody ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void retry()} data-report-retry><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button> : null}
+      </details>
       {issues.length ? (
-        <details className="report-issues" data-report-issues open>
+        <details className="report-issues" data-report-issues>
           <summary>{text("Issued versions", "Uitgegeven versies")}</summary>
           {errorFor("issued")}
           <table>

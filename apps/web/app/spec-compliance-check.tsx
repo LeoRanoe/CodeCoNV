@@ -284,7 +284,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       const failed = check.rows.filter((row) => row.result === "does_not_comply");
       const finding = await createFinding(client, {
         projectId,
-        buildingId,
+        buildingId: projectFiles.find((file) => file.id === check.subject_file_id)?.building_id || buildingId,
         type: kind === "ncr" ? "ncr" : "deficiency",
         title: `${check.subject_label} — ${text("does not comply with", "voldoet niet aan")} ${check.clause}`.slice(0, 240),
         description: [

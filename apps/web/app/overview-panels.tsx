@@ -7,6 +7,7 @@ import { useMemo, type ReactNode } from "react";
 import { LoadError } from "@/app/load-error";
 import { ContractorChart, PriorityChart, WorkersChart } from "@/app/overview-charts";
 import { useLanguage } from "@/lib/i18n";
+import { settlePlurals } from "@/lib/plural.mjs";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/project-cache";
@@ -143,7 +144,6 @@ export function OverviewPanels({
             </button>
           )) : <p className="overview-all-clear"><CheckCircle2 size={18} /> {text("Nothing is overdue and nothing waits for a check.", "Niets is te laat en niets wacht op controle.")}</p>}
         </section>
-        {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
       </div>
     );
   }
@@ -155,6 +155,7 @@ export function OverviewPanels({
       {panel(text("Open work by contractor", "Open werk per aannemer"), () => openNav("meer"), !summary ? waiting : summary.contractors.length ? (
         <ContractorChart contractors={summary.contractors} />
       ) : <p className="record-list-empty">{text("No contractor has open items.", "Geen aannemer heeft open items.")}</p>)}
+      {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
     </div>
   );
   if (!summary) return null;
@@ -163,11 +164,13 @@ export function OverviewPanels({
   /** One subject on one line. Zeros are left out; a subject without anything open says so. */
   const subject = (title: string, open: () => void, facts: Fact[], none: string, note?: string) => {
     const present = facts.filter(([count]) => count);
+    // The figure is bold and apart from its label, so "NCR('s)" is settled here instead of in text().
+    const settled = (count: number, label: string) => settlePlurals(`${count} ${label}`).slice(`${count} `.length);
     return (
       <button className="overview-subject" type="button" onClick={open} key={title}>
         <strong>{title}</strong>
         <span>
-          {present.length ? present.map(([count, label, tone]) => <span className={tone ? `is-${tone}` : undefined} key={label}><b>{count}</b> {label}</span>) : <span>{none}</span>}
+          {present.length ? present.map(([count, label, tone]) => <span className={tone ? `is-${tone}` : undefined} key={label}><b>{count}</b> {settled(count, label)}</span>) : <span>{none}</span>}
           {note ? <span>{note}</span> : null}
         </span>
         <ArrowRight size={16} />
@@ -180,24 +183,24 @@ export function OverviewPanels({
     <section className="ui-panel overview-status" aria-labelledby="overview-status-title">
       <div className="ui-panel__heading"><h2 id="overview-status-title">{text("Status per subject", "Stand per onderwerp")}</h2></div>
       <div className="overview-subjects">
-        {subject(text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ items with progress", "BOQ-posten met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
+        {subject(text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ item(s) with progress", "BOQ-post(en) met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
           // The app holds no planned percentage, so it says so instead of comparing with one.
           summary.progress.actual === null ? undefined : text(`${summary.progress.actual}% done on average, no planning in the app to compare with`, `gemiddeld ${summary.progress.actual}% gereed, geen planning in de app om mee te vergelijken`))}
         {subject(text("Quality", "Kwaliteit"), () => openModule("ncr"), [
-          [summary.quality.openNcr, text("open NCRs", "open NCR's"), "amber"],
+          [summary.quality.openNcr, text("open NCR(s)", "open NCR('s)"), "amber"],
           [summary.quality.severe, text("critical or high", "kritiek of hoog"), "red"],
-          [summary.quality.openIssues, text("open issues", "open issues")],
+          [summary.quality.openIssues, text("open issue(s)", "open issue(s)")],
         ], nothingOpen, summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => `${row.name}: ${row.count} NCR`).join(", ") || undefined)}
         {subject("HSE", () => openModule("hse"), [
-          [summary.hse.incidents30, text("incidents in 30 days", "incidenten in 30 dagen"), "red"],
-          [summary.hse.openObservations, text("open observations", "open observaties")],
+          [summary.hse.incidents30, text("incident(s) in 30 days", "incident(en) in 30 dagen"), "red"],
+          [summary.hse.openObservations, text("open observation(s)", "open observatie(s)")],
           [summary.hse.openFollowUp, text("open follow-up", "open opvolging")],
         ], nothingOpen)}
         {subject(text("Actions and instructions", "Acties en instructies"), () => openNav("acties"), [
           [summary.actions.overdue, text("overdue", "te laat"), "red"],
-          [summary.actions.open, text("open actions", "open acties")],
-          [summary.registers.changeOrders, text("change orders", "wijzigingsopdrachten")],
-          [summary.registers.instructions, text("technical instructions", "technische instructies")],
+          [summary.actions.open, text("open action(s)", "open actie(s)")],
+          [summary.registers.changeOrders, text("change order(s)", "wijzigingsopdracht(en)")],
+          [summary.registers.instructions, text("technical instruction(s)", "technische instructie(s)")],
         ], nothingOpen)}
         {subject(text("Inspections", "Inspecties"), () => openModule("inspections"), [
           [summary.inspections.overdue, text("overdue", "te laat"), "red"],
@@ -205,8 +208,8 @@ export function OverviewPanels({
           [summary.inspections.upcoming, text("in the next 7 days", "in de komende 7 dagen")],
         ], text("None planned this week", "Geen gepland deze week"))}
         {permissions.can("documents.read") ? subject(text("Documents", "Documenten"), () => openModule("documents"), [
-          [summary.documents.awaitingReview, text("wait for review", "wachten op beoordeling"), "amber"],
-          [summary.documents.recentRevisions.length, text("new revisions in 7 days", "nieuwe revisies in 7 dagen")],
+          [summary.documents.awaitingReview, text("waiting for review", "wacht(en) op beoordeling"), "amber"],
+          [summary.documents.recentRevisions.length, text("new revision(s) in 7 days", "nieuwe revisie(s) in 7 dagen")],
         ], text("Nothing new this week", "Niets nieuws deze week")) : null}
       </div>
     </section>

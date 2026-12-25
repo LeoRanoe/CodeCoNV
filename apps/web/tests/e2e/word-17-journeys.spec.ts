@@ -54,7 +54,8 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 }
 
 async function openSection(page: Page, scope: string, name: RegExp) {
-  await page.locator(scope).locator("[role='tablist'], button[aria-haspopup='true']").first().waitFor({ timeout: 60_000 });
+  // A kind stands in the bar only while it has work, so wait for the tab itself, in view or in the closed menu.
+  await page.locator(scope).getByRole("tab", { name, includeHidden: true }).first().waitFor({ state: "attached", timeout: 60_000 });
   const tab = page.locator(scope).getByRole("tab", { name }).first();
   if (!(await tab.isVisible().catch(() => false))) await page.locator(`${scope} button[aria-haspopup='true']`).first().click();
   await page.locator(scope).getByRole("tab", { name }).first().click();
@@ -241,6 +242,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await expect(detail.locator(".document-link-stale")).toContainText("rev B approved since", { timeout: 30_000 });
   await detail.getByRole("button", { name: "Close" }).click();
   await register.getByRole("textbox", { name: "Search the register" }).fill(documentNumber);
+  await register.getByRole("button", { name: "More actions" }).click();
   const [workbook] = await Promise.all([
     page.waitForEvent("download"),
     register.getByRole("button", { name: "Excel (XLSX)" }).click(),

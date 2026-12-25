@@ -1,9 +1,9 @@
 "use client";
 
-import { AlertTriangle, Download, Eraser, Eye, FileUp, Filter, Paperclip, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download, Eraser, Eye, FileUp, Filter, Paperclip, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { askConfirm } from "@/app/ask-dialog";
 import { DocumentWindow } from "@/app/document-preview";
 import { LoadError } from "@/app/load-error";
@@ -117,6 +117,7 @@ export function DocumentRegister({
   parties,
   data,
   defaultBuildingId,
+  otherAdditions,
 }: {
   initialDocumentId?: string;
   client: SupabaseClient;
@@ -126,6 +127,8 @@ export function DocumentRegister({
   parties: Party[];
   data: OperationSnapshot;
   defaultBuildingId: string;
+  /** The other ways to add something, for the "More actions" menu. */
+  otherAdditions?: ReactNode;
 }) {
   const { language, locale, text } = useLanguage();
   const permissions = useProjectPermissions();
@@ -148,6 +151,7 @@ export function DocumentRegister({
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [openId, setOpenId] = useState<string | null>(initialDocumentId || null);
   const [creating, setCreating] = useState(false);
+  const [allFolders, setAllFolders] = useState(false);
   const [saved, setSaved] = useState("");
   const queryKey = ["document-register", projectId];
   const query = useQuery({ queryKey, queryFn: () => loadRegister(client, projectId) });
@@ -186,7 +190,7 @@ export function DocumentRegister({
   const filtersActive = [discipline, status, originator, building, revision, from, to].filter(Boolean).length;
   const narrowed = filtersActive > 0 || toReview || Boolean(folder) || Boolean(search);
   const clearFilters = () => { setFolder(""); setSearch(""); setDiscipline(""); setStatus(""); setOriginator(""); setBuilding(""); setRevision(""); setFrom(""); setTo(""); setToReview(false); };
-  const clearButton = <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={clearFilters}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Filters wissen")}</button>;
+  const clearButton = <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={clearFilters}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button>;
   const exportFilters = [
     folder && folderName(folder),
     toReview && text("To review", "Te beoordelen"),
@@ -211,6 +215,7 @@ export function DocumentRegister({
 
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(row.document.folder_code, (counts.get(row.document.folder_code) ?? 0) + 1);
+  const shownFolders = allFolders ? folders : folders.filter((item) => counts.get(item.code) || item.code === folder);
 
   return (
     <section className="document-register" aria-label={text("Document register", "Documentregister")}>
@@ -219,7 +224,7 @@ export function DocumentRegister({
           <button type="button" className={folder === "" ? "active" : ""} aria-current={folder === "" ? "true" : undefined} onClick={() => setFolder("")}>
             <span>{text("All folders", "Alle mappen")}</span><b>{rows.length}</b>
           </button>
-          {folders.map((item) => (
+          {shownFolders.map((item) => (
             <button key={item.code} type="button" className={folder === item.code ? "active" : ""} aria-current={folder === item.code ? "true" : undefined} onClick={() => setFolder(item.code)}>
               <span><small>{item.code}</small> {language === "nl" ? item.nl : item.en}</span><b>{counts.get(item.code) ?? 0}</b>
             </button>
@@ -229,27 +234,38 @@ export function DocumentRegister({
               <span>{folderName(otherFolders)}</span><b>{strayRows.length}</b>
             </button>
           ) : null}
+          {shownFolders.length < folders.length ? <button type="button" className="document-folders-all" onClick={() => setAllFolders(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all folders (${folders.length})`, `Toon alle mappen (${folders.length})`)}</button> : null}
         </nav>
         <div className="document-register-main">
           <div className="document-register-toolbar">
             <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search the register", "Doorzoek het register")}</span>
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Number, title, keyword or file name", "Nummer, titel, trefwoord of bestandsnaam")} />
             </label>
-            {canReview && (waiting || toReview) ? (
-              <button className={`ui-button ui-button--secondary ui-button--md${toReview ? " active" : ""}`} type="button" aria-pressed={toReview} onClick={() => { setToReview(!toReview); if (!toReview) setFolder(""); }}>
-                <ClipboardCheck size={15} aria-hidden="true" /> {text("To review", "Te beoordelen")} ({waiting})
-              </button>
-            ) : null}
             <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${filtersOpen ? " active" : ""}`} type="button" aria-expanded={filtersOpen} aria-controls="document-register-filters" onClick={() => setFiltersOpen((open) => !open)}>
               <Filter size={15} /> {text("Filters", "Filters")}
               {filtersActive ? <b>{filtersActive}</b> : null}
             </button>
-            {narrowed && filtered.length ? clearButton : null}
             <div className="document-register-actions">
-              <RegisterExportButtons getReport={exportReport} filename={`${projectName.replace(/[^a-z0-9]+/gi, "-")}-document-register`} disabled={query.isError || query.isLoading || !filtered.length} />
+              <MoreActions>
+                {otherAdditions}
+                <small className="more-actions-caption">{text("Save this list", "Deze lijst bewaren")}</small>
+                <div className="download-group">
+                  <RegisterExportButtons getReport={exportReport} filename={`${projectName.replace(/[^a-z0-9]+/gi, "-")}-document-register`} disabled={query.isError || query.isLoading || !filtered.length} />
+                </div>
+              </MoreActions>
               {canManage ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => { setSaved(""); setCreating(true); }}><Plus size={15} /> {text("Register document", "Document registreren")}</button> : null}
             </div>
           </div>
+          {(canReview && (waiting || toReview)) || (narrowed && filtered.length) ? (
+            <div className="document-register-state">
+              {canReview && (waiting || toReview) ? (
+                <button className={`ui-button ui-button--secondary ui-button--md${toReview ? " active" : ""}`} type="button" aria-pressed={toReview} onClick={() => { setToReview(!toReview); if (!toReview) setFolder(""); }}>
+                  <ClipboardCheck size={15} aria-hidden="true" /> {text("To review", "Te beoordelen")} ({waiting})
+                </button>
+              ) : null}
+              {narrowed && filtered.length ? clearButton : null}
+            </div>
+          ) : null}
           <div className="document-register-filters" id="document-register-filters" hidden={!filtersOpen}>
             <label className="form-field"><span>{text("Discipline", "Discipline")}</span><select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{specLabel(item, language)}</option>)}</select></label>
             <label className="form-field"><span>{text("Status", "Status")}</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{text("All", "Alle")}</option>{documentStatuses.map((item) => <option key={item.id} value={item.id}>{item[language]}</option>)}</select></label>
@@ -295,7 +311,7 @@ export function DocumentRegister({
                 </tbody>
               </table>
             </div>
-          ) : <div className="record-list-empty">{rows.length ? <>{text("No document matches these filters.", "Geen document voldoet aan deze filters.")} {clearButton}</> : text("No documents registered yet.", "Nog geen documenten geregistreerd.")}</div>}
+          ) : rows.length ? <div className="record-list-empty">{text("No document matches these filters.", "Geen document voldoet aan deze filters.")} {clearButton}</div> : <div className="record-list-empty">{text("No documents yet. The official drawings, contracts and other documents come here.", "Nog geen documenten. Hier komen de officiële tekeningen, contracten en andere documenten.")}</div>}
         </div>
       </div>
       {creating ? (
@@ -553,6 +569,8 @@ function DocumentDetail({ client, projectId, row, names, fileNames, folderName, 
   };
   const uploadRevision = (file: File) => run(async () => {
     if (!revision.trim()) throw new Error(text("Enter the revision mark.", "Vul de revisie in."));
+    // Refused before the upload: a file without a revision would stand between the drawings as a valid one.
+    if (row.history.some((item) => item.revision.toLowerCase() === revision.trim().toLowerCase())) throw new Error("This revision already exists");
     const uploaded = await uploadProjectFile(client, { projectId, buildingId: row.document.building_ids[0] ?? defaultBuildingId, category: row.document.document_type === "drawing" ? "drawing" : "document", file, onProgress: setProgress });
     const result = await client.rpc("add_project_document_revision", { p_document_id: row.document.id, p_revision: revision.trim(), p_file_id: uploaded.fileId, p_review_status: revisionStatus, p_issue_date: issueDate || null, p_transmittal_ref: transmittal, p_notes: notes });
     if (result.error) throw result.error;

@@ -1,4 +1,4 @@
-import { openSection } from "./section-nav";
+import { openReportChoices, openSection } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 
 const email = process.env.CODECO_E2E_EMAIL;
@@ -121,7 +121,13 @@ test("mobile navigation exposes reports, management and uncluttered report steps
   // Reports opens on the central day overview: everything recorded today under Workspace.
   await expect(page.locator(".day-overview")).toBeVisible();
   await openSection(page, /^Create report$/);
+  // First the short path (period, for whom, download); the other choices are folded.
+  await expect(page.locator("[data-report-word]")).toBeVisible();
+  await expect(page.locator(".period-report-card")).toBeHidden();
+  await openReportChoices(page);
   await expect(page.locator(".period-report-card")).toBeVisible();
+  await openSection(page, /^Weekly report$/);
+  await expect(page.locator("[data-report-type]")).toHaveValue("weekly");
   await expectNoHorizontalOverflow(page);
 
   await openSection(page, /Review & sign/);
@@ -228,6 +234,10 @@ test("desktop reports show one calm task area at a time and secondary actions ar
   await expect(page.locator(".day-overview")).toBeVisible();
   await expect(page.locator(".workflow-grid")).toHaveCount(0);
   await openSection(page, /^Create report$/);
+  // First the short path (period, for whom, download); the other choices are folded.
+  await expect(page.locator("[data-report-word]")).toBeVisible();
+  await expect(page.locator(".period-report-card")).toBeHidden();
+  await openReportChoices(page);
   await expect(page.locator(".period-report-card")).toBeVisible();
 
   await openSection(page, /Review & sign/);

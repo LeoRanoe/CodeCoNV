@@ -62,7 +62,7 @@ const openers: Opener[] = [
   { name: "offline manager", open: (page) => page.locator(".storage-state") },
   { name: "switch project", open: (page) => page.locator(".project-context-card, .breadcrumb-project").locator("visible=true").first() },
   { name: "manage buildings", open: (page) => page.locator(".breadcrumb-building, .mobile-nav-button:has-text('More')").locator("visible=true").first() },
-  { name: "report check", open: (page) => page.getByRole("button", { name: "Check report" }) },
+  { name: "report check", open: async (page) => { await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click(); await page.getByRole("button", { name: "Check report" }).click(); } },
   { name: "new action", open: async (page) => { await goTo(page, "Actions"); await page.getByRole("button", { name: /New action/ }).first().click(); } },
   { name: "team and access", open: async (page) => { await goTo(page, "Management"); await page.getByRole("button", { name: /Manage team/ }).first().click(); } },
 ];

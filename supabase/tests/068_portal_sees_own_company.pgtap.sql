@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- A portal account reads its own company and membership, not the other companies, the settings or their people.
-select plan(12);
+select plan(19);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000068a1', 'authenticated', 'authenticated', 'admin68@example.test', now(), now()),
@@ -46,6 +46,18 @@ where membership.user_id = '00000000-0000-0000-0000-0000000068c1';
 insert into public.project_settings (organization_id, project_id, created_by)
 select organization_id, project_id, '00000000-0000-0000-0000-0000000068a1' from ids on conflict (project_id) do nothing;
 
+-- Two issues: one the supervisor recorded, one the administrator recorded and gave to person B, with an action.
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000068c1","role":"authenticated"}';
+insert into public.findings (id, organization_id, project_id, building_id, finding_number, finding_type, title, description, severity, priority, idempotency_key, created_by, assigned_user_id)
+select '00000000-0000-0000-0000-0000000068f1', ids.organization_id, ids.project_id, building.id, 'ISS-68-1', 'deficiency', 'ISS-68-1', 'Text', 'medium', 'normal', 'ISS-68-1', '00000000-0000-0000-0000-0000000068c1', null
+from ids join public.buildings building on building.project_id = ids.project_id;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000068a1","role":"authenticated"}';
+insert into public.findings (id, organization_id, project_id, building_id, finding_number, finding_type, title, description, severity, priority, idempotency_key, created_by, assigned_user_id)
+select '00000000-0000-0000-0000-0000000068f2', ids.organization_id, ids.project_id, building.id, 'ISS-68-2', 'deficiency', 'ISS-68-2', 'Text', 'medium', 'normal', 'ISS-68-2', '00000000-0000-0000-0000-0000000068a1', '00000000-0000-0000-0000-0000000068b2'
+from ids join public.buildings building on building.project_id = ids.project_id;
+insert into public.actions (organization_id, project_id, action_number, title, source_type, idempotency_key, created_by, owner_user_id)
+select organization_id, project_id, 'ACT-68-1', 'Repair', 'manual', 'ACT-68-1', '00000000-0000-0000-0000-0000000068a1', '00000000-0000-0000-0000-0000000068b2' from ids;
+
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000068b1","role":"authenticated"}';
 set local role authenticated;
 select is((select array_agg(name order by name) from public.parties), array['Contractor A NV'], 'a contractor reads its own company only');
@@ -57,6 +69,8 @@ select is((select count(*) from public.profiles where id = '00000000-0000-0000-0
 select is((select party_name from public.my_portal_context((select project_id from ids))), 'Contractor A NV', 'the portal still knows its company');
 select is((select count(*) from public.projects), 1::bigint, 'the project itself stays readable');
 select is((select count(*) from public.buildings), 1::bigint, 'and its building');
+select throws_ok(format('select * from public.create_site_registration(%L, null, current_date, %L, %L, %L, null, now(), %L, null)', (select project_id from ids), 'visitor', 'Name', 'Company', 'key-68'),
+  '42501', 'Missing records.create permission', 'a contractor does not write in the site register');
 reset role;
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000068c1","role":"authenticated"}';
@@ -64,6 +78,21 @@ set local role authenticated;
 select cmp_ok((select count(*) from public.parties), '>=', 2::bigint, 'a supervisor still reads every company');
 select is((select count(*) from public.project_settings), 1::bigint, 'and the settings');
 select is((select count(*) from public.profiles where id = '00000000-0000-0000-0000-0000000068b2'), 1::bigint, 'and every member''s name');
+select lives_ok(format('select * from public.set_record_buildings(%L, %L, %L, array[%L]::uuid[])', (select project_id from ids), 'finding', '00000000-0000-0000-0000-0000000068f1', (select id from public.buildings limit 1)),
+  'a supervisor sets the buildings of an issue it recorded');
+select throws_ok(format('select * from public.set_record_buildings(%L, %L, %L, array[%L]::uuid[])', (select project_id from ids), 'finding', '00000000-0000-0000-0000-0000000068f2', (select id from public.buildings limit 1)),
+  '42501', 'Missing record edit permission', 'but not those of someone else''s issue');
+reset role;
+
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000068b2","role":"authenticated"}';
+set local role authenticated;
+select is((select count(*) from public.findings), 1::bigint, 'someone reads the issue assigned to them');
+select is((select count(*) from public.actions), 1::bigint, 'and the action');
+reset role;
+update public.project_memberships set status = 'suspended' where user_id = '00000000-0000-0000-0000-0000000068b2';
+set local role authenticated;
+select is((select count(*) from public.findings), 0::bigint, 'but no longer once their access has stopped');
+select is((select count(*) from public.actions), 0::bigint, 'nor the action');
 reset role;
 
 select * from finish();

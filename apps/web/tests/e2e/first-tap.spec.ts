@@ -49,6 +49,8 @@ async function signIn(page: Page) {
 }
 
 test("a figure on the overview opens the records it counts", async ({ page }) => {
+  // The "Still open" tile is only drawn when the project has follow-up.
+  await createIssue(`Counted ${Date.now()}`);
   await signIn(page);
   await page.locator(".overview-metric", { hasText: "Quality issues" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible();

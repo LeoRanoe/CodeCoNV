@@ -61,3 +61,12 @@ export async function openModule(page: Page, module: string) {
   await nav.getByRole("button", { name: /^(More|Meer)$/ }).click();
   await page.locator(".mobile-module-sheet").getByRole("button", { name: new RegExp(module) }).first().click();
 }
+
+/** Create report shows the period, for whom and the download; every other choice is folded. This opens the folds. */
+export async function openReportChoices(page: Page) {
+  const folds = page.locator("[data-report-fold]");
+  await folds.first().waitFor();
+  for (const fold of await folds.all()) {
+    if (await fold.getAttribute("open") === null) await fold.locator("xpath=./summary").click();
+  }
+}

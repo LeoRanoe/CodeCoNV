@@ -928,7 +928,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
               onDelete={() => void deletePin(selectedPin)}
             /> : (
               <div className="drawing-unplaced-panel">
-                <div className="visual-panel-empty"><MapPin size={24} /><strong>{placing ? placing.code : mayPin ? text("Place or select a drawing pin", "Plaats of selecteer een tekeningspin") : text("Select a drawing pin", "Selecteer een tekeningspin")}</strong><span role="status">{placing ? text("Tap its place on the drawing.", "Tik de plek aan op de tekening.") : mayPin ? text("Choose the pin tool and tap the drawing.", "Kies de pin en tik op de tekening.") : text("Tap a pin on the drawing to open it.", "Tik op een pin op de tekening om hem te openen.")}</span></div>
+                <div className="visual-panel-empty"><MapPin size={24} /><strong>{placing ? placing.code : mayPin ? text("Place or select a drawing pin", "Plaats of selecteer een tekeningspin") : text("Select a drawing pin", "Selecteer een tekeningspin")}</strong><span role="status">{placing ? text("Tap its place on the drawing.", "Tik de plek aan op de tekening.") : mayPin ? text("Choose Link pin and tap the drawing.", "Kies Pin plaatsen en tik op de tekening.") : text("Tap a pin on the drawing to open it.", "Tik op een pin op de tekening om hem te openen.")}</span></div>
                 {/* Everything in this building that has no spot yet, so placing the backlog
                     is a tap on a name rather than a hunt through the modules. */}
                 {mayPin && unplacedRecords.length ? <section className="drawing-unplaced-list" aria-label={text("Records without a spot", "Registraties zonder plek")}>

@@ -29,7 +29,7 @@ export type FollowUpPlace = { view: string; form: string; contractor: string; bu
 
 /** Words auto-list.mjs writes itself, outside the lists that already have Dutch labels. */
 const fixedTexts: Record<string, string> = {
-  "Project Manager": "Projectmanager",
+  "Project Manager": "Projectleider",
   "Submitting contractor": "Indienende aannemer",
   "Does not comply": "Voldoet niet",
   "Complies with comments": "Voldoet met opmerkingen",
@@ -77,17 +77,18 @@ export function AutoActionList({ data, buildings, parties, openRecord, openCheck
   const filtered = useMemo(() => filterAutoActions(rows, { form, contractor, buildingId: building, discipline, priority, search }) as Row[], [rows, form, contractor, building, discipline, priority, search]);
   const shown = filtered.filter((row) => inView(row, view, today));
   const counts = autoActionCounts(rows) as Record<string, number>;
+  const viewCount = (id: string) => filtered.filter((row) => inView(row, id, today)).length;
   const disciplines = useMemo(() => Array.from(new Set(rows.map((row) => row.discipline).filter(Boolean))).sort(), [rows]);
   const priorities = useMemo(() => Array.from(new Set(rows.map((row) => row.priority).filter(Boolean))).sort(), [rows]);
   /** A stored code or a choice of the client's own lists, in the words of the interface. */
   const valueText = (value: string) => fixedTexts[value] ? text(value, fixedTexts[value]) : specLabel(codeText(value, text), lang);
   const dayText = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)) : value;
-  const waitingText = (value: string) => value === "pm" ? text("Project Manager", "Projectmanager") : value === "supervision" ? text("Supervision", "Supervisie") : value === "client" ? text("Client", "Opdrachtgever") : text("Contractor", "Aannemer");
+  const waitingText = (value: string) => value === "pm" ? text("Project Manager", "Projectleider") : value === "supervision" ? text("Supervision", "Supervisie") : value === "client" ? text("Client", "Opdrachtgever") : text("Contractor", "Aannemer");
 
   /** Long text wraps; codes, dates and short states stay on one line. */
   const wrap = (value: string) => value.length > 24 ? "is-long" : undefined;
 
-  const filtersActive = [contractor.trim(), building, discipline, priority].filter(Boolean).length;
+  const filtersActive = [form, contractor.trim(), building, discipline, priority].filter(Boolean).length;
   const open = (row: Row) => {
     if (row.tab === "verify") openCheck(row.id); else openRecord(row.tab, row.id);
     // Last: going to another screen starts that screen clean.
@@ -106,6 +107,12 @@ export function AutoActionList({ data, buildings, parties, openRecord, openCheck
         </button>
       </div>
       <div className="form-log-filters" id="auto-action-filters" hidden={!filtersOpen}>
+        <label className="form-field"><span>{text("Form", "Formulier")}</span>
+          <select value={form} onChange={(event) => setForm(event.target.value)} data-action-form>
+            <option value="">{text("All forms", "Alle formulieren")} ({rows.length})</option>
+            {autoActionForms.filter((key: string) => counts[key]).map((key: string) => <option key={key} value={key}>{autoActionFormLabel(key, lang)} ({counts[key]})</option>)}
+          </select>
+        </label>
         <label className="form-field"><span>{text("Contractor / owner", "Aannemer / actiehouder")}</span><input value={contractor} onChange={(event) => setContractor(event.target.value)} /></label>
         <label className="form-field"><span>{text("Location", "Locatie")}</span>
           <select value={building} onChange={(event) => setBuilding(event.target.value)}><option value="">{text("All", "Alle")}</option>{buildings.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
@@ -121,18 +128,7 @@ export function AutoActionList({ data, buildings, parties, openRecord, openCheck
       <div className="auto-action-views" role="tablist" aria-label={text("Views", "Weergaven")}>
         {autoActionViews.map((id: string) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} className={`form-log-type${view === id ? " is-selected" : ""}`} onClick={() => setView(id)}>
-            {viewLabels[id][lang === "nl" ? 1 : 0]}<span>{filtered.filter((row) => inView(row, id, today)).length}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="form-log-types" role="tablist" aria-label={text("Actions by form", "Acties per formulier")}>
-        <button type="button" role="tab" aria-selected={form === ""} className={`form-log-type${form === "" ? " is-selected" : ""}`} onClick={() => setForm("")}>
-          {text("All forms", "Alle formulieren")}<span>{rows.length}</span>
-        </button>
-        {autoActionForms.filter((key: string) => counts[key]).map((key: string) => (
-          <button key={key} type="button" role="tab" aria-selected={form === key} className={`form-log-type${form === key ? " is-selected" : ""}`} onClick={() => setForm(key)}>
-            {autoActionFormLabel(key, lang)}<span>{counts[key]}</span>
+            {viewLabels[id][lang === "nl" ? 1 : 0]}<span>{viewCount(id)}</span>
           </button>
         ))}
       </div>

@@ -117,7 +117,6 @@ test("a document is registered, revised and superseded without losing the earlie
   await nav(page, "Project Documents");
   const register = page.locator(".document-register");
   await expect(register).toBeVisible();
-  await expect(register.getByRole("button", { name: /Shop Drawings/ })).toBeVisible();
   await register.getByRole("button", { name: "Register document" }).click();
   const dialog = page.getByRole("dialog", { name: "Register document" });
   await dialog.getByLabel("Document number").fill(documentNumber);
@@ -126,6 +125,11 @@ test("a document is registered, revised and superseded without losing the earlie
   await dialog.getByLabel("File").setInputFiles({ name: `${documentNumber}-A.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
   await dialog.getByRole("button", { name: "Register", exact: true }).click();
   await expect(dialog).toHaveCount(0, { timeout: 60_000 });
+  // Folders without documents stand behind one button.
+  const allFolders = register.getByRole("button", { name: /^Show all folders/ });
+  await expect(register.getByRole("button", { name: `Ground floor plan ${suffix}` })).toBeVisible({ timeout: 60_000 });
+  if (await allFolders.count()) await allFolders.click();
+  await expect(register.getByRole("button", { name: /Shop Drawings/ })).toBeVisible();
   await register.getByRole("button", { name: `Ground floor plan ${suffix}` }).click();
   const detail = page.locator(".document-detail");
   await expect(detail).toBeVisible({ timeout: 60_000 });
@@ -248,8 +252,9 @@ test("Records & Photos, the register reports, the action views and document sett
   }
 
   await nav(page, "Actions");
+  await page.locator(".action-center").getByRole("button", { name: "Filters" }).click();
   const focus = page.getByLabel("Show actions");
-  await expect(focus.locator("option")).toHaveText(["All responsible parties and kinds", "Contractor actions", "Corrective actions", "Preventive actions"]);
+  await expect(focus.locator("option")).toHaveText(["All responsible parties and kinds", "Contractor actions", "Corrective actions", "Preventive actions", /^Without an owner \(\d+\)$/, /^Due within 7 days \(\d+\)$/]);
   await expect(page.locator(".action-center-summary button", { hasText: "Completed / closed" })).toBeVisible();
 
   await nav(page, "Management");

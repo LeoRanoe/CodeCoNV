@@ -70,7 +70,7 @@ export function LocationPicker({
         ))}
       </select>
       {!available.length ? (
-        <small>{text("No location tree for this building. Add floors, rooms or elements in Project settings.", "Geen locatieboom voor dit gebouw. Voeg verdiepingen, ruimtes of elementen toe in Projectinstellingen.")}</small>
+        <small>{text("This building has no levels yet. The administrator or project manager adds them under Management → Project setup.", "Dit gebouw heeft nog geen verdiepingen. De beheerder of projectleider voegt ze toe bij Beheer → Projectinrichting.")}</small>
       ) : null}
     </label>
   );

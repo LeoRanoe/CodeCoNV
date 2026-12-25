@@ -641,7 +641,7 @@ h2:has(> .record-form-heading-icon) { align-items: center; display: flex; gap: 0
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--space-3);
 }
 .day-overview-recent button.active { background: var(--signal-soft); border-color: var(--signal); color: var(--ink-950); }
@@ -1218,11 +1218,8 @@ html { scroll-padding-bottom: calc(var(--mobile-nav-height, 0px) + 96px); }
   .workspace-section-controls--form { align-items: baseline; column-gap: var(--space-2); display: flex; flex-wrap: wrap; }
   .workspace-section-controls--form > .workspace-current-module { align-items: baseline; display: flex; gap: var(--space-3); order: 0; padding: 0; }
   .workspace-section-controls--form .workspace-current-module > h1 { order: 0; }
-  .workspace-section-controls--form .workspace-current-module > span { order: 1; }
-  .workspace-section-controls--form .workspace-current-module > span::after { content: " ›"; }
   .workspace-section-controls--form .workspace-current-module > b { display: none; }
   .workspace-section-controls--form > .workspace-back-button { background: transparent; border: 0; color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-normal); min-height: var(--control-h-sm); order: 1; padding: 0 var(--space-1); text-decoration: underline; text-underline-offset: 3px; }
-  .workspace-section-controls--form > .workspace-back-button > svg { display: none; }
   .workspace-section-controls--form > .workspace-open-log { order: 2; }
   .workspace-section-controls--form > .workspace-module-create { order: 3; }
   .workspace-section-controls--form > .workspace-module-create:only-of-type { margin-left: auto; }
@@ -1622,12 +1619,11 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 /* The photo library filter row: search, kind, status and dates at the height of the grid/list toggle beside them. */
 :is(.asset-library-filters, .asset-bulk-actions) :is(input:not([type="checkbox"]), select) { background-color: var(--paper); min-height: 44px; min-width: 0; width: 100%; }
 .asset-bulk-actions select { border: 1px solid var(--ink-500); border-radius: var(--radius-sm); padding-inline: var(--space-2); }
-/* Until the day is started, Start today is the one thing to do on Overview: it carries the primary colour, so a
-   supervisor on a phone sees which of the three day buttons comes first. Wider screens keep their one orange action, Take photo in the top bar. */
-@media (max-width: 640px) {
-  .project-overview .overview-icon-button.overview-start-button { background: var(--signal); border-color: var(--signal-dark); color: var(--ink-950); }
-  .project-overview .overview-icon-button.overview-start-button:hover { background: var(--signal-dark); border-color: var(--signal-dark); color: var(--paper); }
-}
+/* Until the day is started, Start today is the one thing to do on Overview: it carries the primary colour, and Take photo
+   in the top bar steps back to white. Once the day runs, Take photo is the orange one. */
+.project-overview .overview-task.overview-start-button { background: var(--signal); border-color: var(--signal-dark); }
+.project-overview .overview-task.overview-start-button:hover { background: var(--signal); border-color: var(--ink-900); }
+body:has(.overview-start-button) .topbar .quick-add-side.ui-button { background: var(--paper); border-color: var(--ink-500); color: var(--ink-900); }
 /* Phone: "Technical instructions" and "Agreements Made" split mid-word in the 74 px label column of the Workspace
    tiles. Tighter tile padding and gaps give the label the 8 px it needs, down to a 360 px phone, at full type size. */
 @media (max-width: 640px) {
@@ -1701,24 +1697,6 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .project-overview .overview-site-panel { background: var(--paper); border-color: var(--ink-300); }
 .project-overview .overview-site-panel .overview-weather-register > span { background: transparent; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; padding-inline: 0; }
 .overview-fact:last-child { border-block-end: 0; }
-
-/* The steps of the day carry their name; an icon alone said nothing on a phone. */
-.project-overview .overview-day-action {
-  align-items: center;
-  display: inline-flex;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  gap: var(--space-2);
-  justify-content: center;
-  padding-inline: var(--space-3);
-  white-space: nowrap;
-  width: auto;
-}
-@media (max-width: 640px) {
-  .project-overview .overview-hero-actions:has(.overview-day-action) { display: flex; flex-wrap: wrap; }
-  .project-overview .overview-hero-actions:has(.overview-day-action) .overview-search { flex: 1 0 100%; }
-  .project-overview .overview-day-action { flex: 1 1 0; gap: var(--space-1); padding-inline: var(--space-2); }
-}
 
 /* Workspace tiles: a count that is zero steps back, a real count stands out. */
 .workspace-launcher-grid .workspace-launcher-icon { color: var(--ink-700); }
@@ -1939,7 +1917,8 @@ input, textarea { caret-color: var(--signal-dark); }
 
 /* Overview: what stands below the day's records waits for them, so nothing moves under a finger that is about to tap. */
 .overview-day-state.is-unknown,
-.overview-day-action.is-unknown,
+.overview-task.is-unknown,
+.overview-tasks.is-unknown,
 .overview-primary-grid.is-waiting + .overview-secondary-grid { visibility: hidden; }
 @media (max-width: 1024px) { .overview-primary-grid.is-waiting .overview-priority-panel { visibility: hidden; } }
 
@@ -2073,7 +2052,6 @@ input:placeholder-shown { text-overflow: ellipsis; }
 }
 /* Title first, the project under it, and the search box at the far end: the same head on every page. */
 .workspace-section-controls:not(.workspace-section-controls--form, :has(.workspace-back-button)) .workspace-current-module { border: 0; padding: 0; }
-.workspace-section-controls:not(.workspace-section-controls--form) .workspace-current-module > span { grid-row: 2; }
 .ui-page-header > .document-register-search { flex: 0 1 420px; }
 /* The module tiles of Records & Photos stand on the same edges as those of the Workspace. */
 .records-folders.ui-panel { border: 0; padding: 0; }
@@ -2439,10 +2417,33 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .punchlist-command > .form-helper { margin: 0; }
 .punchlist-cycle-card { margin-block-start: var(--space-3); }
 .ncr-form-details > summary { align-content: center; cursor: pointer; font-size: var(--text-sm); font-weight: var(--weight-semibold); min-height: 44px; }
-.saved-records-fold-body > .inspection-search { background: none; border: 0; box-shadow: none; margin: 0; padding: 0; }
 /* On a phone the activity button is a plus with its record code, so it is not mistaken for "New". */
 .workspace-day-log-code { display: none; }
 @media (max-width: 640px) { .workspace-day-log-code { display: inline; } }
+
+/* One line in plain words under the name of a tile and under the title of a module. It wraps; it is never cut off. */
+:root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row { row-gap: 2px; }
+:root .workspace-launcher-grid .workspace-launcher-tile > small { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-normal); grid-column: 2 / -1; grid-row: 2; line-height: 1.3; margin: 0; overflow-wrap: break-word; padding: 0; }
+/* In the menu over a list "Day log" and "Open log" carry their words on a phone too. */
+.workspace-section-controls > .more-actions :is(.workspace-day-log-label, .workspace-open-log-label) { clip: auto; height: auto; margin: 0; position: static; width: auto; }
+.workspace-section-controls > .more-actions .workspace-day-log-code { display: none; }
+.workspace-section-controls > .more-actions .workspace-open-log { margin: 0; }
+.workspace-section-controls > .more-actions { order: 10; }
+.workspace-module-line { color: var(--ink-700); flex: 1 1 100%; font-size: var(--text-sm); line-height: 1.3; margin: 0; order: 9; }
+.spec-facet-toggle-row { align-items: center; gap: var(--space-3); }
+@media (min-width: 640px) {
+  :root .workspace-launcher-grid .workspace-launcher-tile:has(> small) > .workspace-launcher-icon { grid-row: 1 / span 2; }
+  .workspace-section-controls > .more-actions { grid-column: 4; grid-row: 1; }
+  .workspace-module-line { grid-column: 2 / -1; grid-row: 2; padding-inline: var(--space-2); }
+  .workspace-section-controls:not(:has(.workspace-back-button)) > .workspace-module-line { grid-column: 1 / -1; padding: 0; }
+}
+@media (min-width: 1024px) { .workspace-section-controls--form > .workspace-module-line { padding: 0; } }
+@media (max-width: 640px) {
+  /* On a phone the line takes the whole width of its tile, and of the page. */
+  :root .workspace-launcher-grid .workspace-launcher-tile > small { grid-column: 1 / -1; }
+  .workspace-section-controls { flex-wrap: wrap; }
+  .workspace-section-controls .workspace-current-module { flex: 1 1 0; }
+}
 
 /* Contractor and client portals (outside parties), CODECO's share panel and the public link. */
 .portal-page-note { flex-wrap: wrap; margin-block-end: var(--space-4); }
@@ -2452,13 +2453,39 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .portal-upload-list .icon-button { flex: none; }
 .external-response-success .ui-button { margin-block-start: var(--space-2); }
 
+/* Overview, "What do you want to do?", 24-12-2026: large tiles with the pictures of the modules, two next to each other on a phone. */
+.project-overview .overview-hero-copy .overview-plain { color: var(--ink-700); display: block; margin: 0; }
+.overview-tasks { display: grid; gap: var(--space-3); }
+.overview-tasks > h2 { color: var(--ink-950); font-size: var(--text-lg); margin: 0; }
+.overview-tasks-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+.overview-task { align-content: center; background: var(--paper); border: 1px solid var(--ink-300); border-radius: var(--radius-card); color: var(--ink-950); cursor: pointer; display: grid; font: inherit; font-size: var(--text-md); font-weight: var(--weight-semibold); gap: var(--space-2); justify-items: center; min-block-size: 112px; min-inline-size: 0; padding: var(--space-3); text-align: center; }
+.overview-task:hover { background: var(--ink-50); border-color: var(--ink-700); }
+.overview-task > :is(svg, .module-icon) { block-size: 40px; display: block; flex: none; inline-size: 40px; object-fit: contain; }
+.overview-task > span { overflow-wrap: anywhere; }
+.project-overview .overview-hero-actions.overview-hero-actions { align-items: center; display: flex; flex-wrap: nowrap; gap: var(--space-2); }
+.project-overview .overview-hero-actions > .overview-search { flex: 1 1 0; min-inline-size: 0; }
+.overview-day-menu { flex: none; }
+.action-center-hero.action-center-hero > .action-center-hero-actions { align-items: center; display: flex; flex: none; flex-wrap: wrap; gap: var(--space-2); }
+:is(.overview-day-menu, .action-center-hero-actions) .more-actions { display: inline-block; inline-size: auto; }
+:is(.overview-day-menu, .action-center-hero-actions) .more-actions > .more-actions-trigger { inline-size: auto; }
+:is(.overview-day-menu, .action-center-hero-actions) .more-actions-menu { inset-inline: auto 0; min-inline-size: 14rem; position: absolute; }
+.overview-charts > .ui-panel.overview-attention { min-block-size: 0; }
+.overview-charts > .ui-panel.overview-attention:only-child { flex: 1 1 100%; }
+@media (max-width: 1024px) { .overview-tasks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .action-center-hero.action-center-hero { flex-wrap: wrap; }
+  .action-center-hero.action-center-hero > div { flex: 1 1 100%; }
+  .action-center-hero.action-center-hero > .action-center-hero-actions { flex: 1 1 100%; }
+  .overview-tasks { gap: var(--space-2); }
+  .overview-tasks-grid { gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-task { gap: var(--space-1); min-block-size: 88px; padding: var(--space-2); }
+  .overview-task > :is(svg, .module-icon) { block-size: 36px; inline-size: 36px; }
+}
+
 /* Pages Actions and Rapid Verify, 24-12-2026. */
-.action-focus-count { align-items: center; background: transparent; border: 0; border-block-end: 1px solid var(--line); color: var(--ink-900); cursor: pointer; display: flex; font: inherit; font-size: var(--text-sm); gap: var(--space-2); inline-size: 100%; min-block-size: var(--control-h-lg); padding: 0; text-align: start; }
-.action-focus-count strong { font-variant-numeric: tabular-nums; min-inline-size: 2ch; }
-.action-focus-count svg { flex: none; margin-inline-start: auto; }
-.action-focus-count:hover:not(:disabled) span { text-decoration: underline; text-underline-offset: 3px; }
-.action-focus-count:disabled { color: var(--ink-600); cursor: default; }
-.action-focus-count:disabled svg { display: none; }
+.action-center-worklist > .form-log-toolbar { padding: var(--space-4); }
+.action-center-worklist > .form-log-filters { padding: 0 var(--space-4) var(--space-4); }
+.action-center .form-log-toolbar > .document-register-search { flex-basis: 8rem; }
 [data-auto-actions] tbody tr { cursor: pointer; }
 [data-auto-actions] tbody tr:hover { background: var(--ink-025); }
 [data-auto-actions] td.is-overdue { color: var(--red); }
@@ -2470,19 +2497,13 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .rapid-entry-count { font-variant-numeric: tabular-nums; margin-inline-start: auto; }
 .rapid-entry > strong > .rapid-entry-count + svg:last-child { margin-inline-start: 0; }
 .verification-figures.portal-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.verification-row .ui-button--quiet { background: transparent; }
+.verification-row .ui-button--quiet:hover { background: var(--ink-100); }
 .verification-figures > button { align-content: start; background: transparent; color: inherit; cursor: pointer; font: inherit; min-block-size: 44px; text-align: start; }
 .verification-figures > button:hover .ui-stat__label { text-decoration: underline; text-underline-offset: 3px; }
-@media (min-width: 1024px) {
-  /* Search and the two pickers share one line, the types stand under it. */
-  .action-center-toolbar .action-center-search { flex: 1 1 16rem; order: -2; }
-  .action-center-toolbar > :is(.action-center-focus, .ui-button) { flex: 0 1 auto; order: -1; }
-  .action-center-toolbar > .action-type-tabs { flex: 1 1 100%; }
-}
 @media (max-width: 1024px) { .rapid-query-panel { order: -1; } }
 @media (max-width: 640px) {
-  .action-type-tabs.action-type-chips,
   [data-auto-actions] :is(.form-log-types, .auto-action-views) { flex-wrap: nowrap; overflow-x: auto; padding-block: var(--space-1); position: relative; }
-  .action-type-tabs.action-type-chips > button,
   [data-auto-actions] .form-log-type { flex: 0 0 auto; white-space: nowrap; }
   /* The explanation of an entry stays for a screen reader; the tables of follow-up and of verified work are read as
      cards, so nothing has to be pushed sideways and their header row is only read out. */
@@ -2537,6 +2558,12 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .report-history-heading { margin-block: var(--space-5) var(--space-2); }
 .report-history-heading > :is(h2, p) { margin: 0; }
 .day-overview .empty-list-state > .ui-button { margin-block-start: var(--space-3); }
+.report-templates-v12 h3 { font-size: var(--text-md); margin: var(--space-2) 0 0; }
+.report-fold-body { display: grid; gap: var(--space-3); min-inline-size: 0; padding-block: var(--space-2); }
+.period-report-own { padding: var(--space-2) var(--space-4); scroll-margin-block-start: 90px; }
+.period-report-own > summary > h2 { font-size: var(--text-lg); }
+.period-report-own > .period-report-card { border: 0; margin: 0; padding: var(--space-3) 0; }
+.day-overview-signoff { border-block-start: 1px solid var(--line); margin-block-start: var(--space-3); }
 
 /* Project Documents, Drawings & pins, Calculator & notes (page round, report 06). */
 .document-preview-modal { grid-template-rows: auto auto minmax(0, 1fr); }
@@ -2544,6 +2571,30 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .document-preview-body > :only-child { grid-column: 1 / -1; }
 .document-register .record-list-empty { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 [data-revision-file] { color: var(--ink-700); font-size: var(--text-sm); min-inline-size: 0; overflow-wrap: anywhere; }
+/* The bar of sections: an icon of 16 px and 8 px of space, the width section-nav.tsx counts with. */
+.section-nav--bar > button > svg { block-size: 16px; flex: none; inline-size: 16px; }
+@media (max-width: 640px) {
+  .section-nav--segmented > button svg { display: block; }
+}
+.document-folders .document-folders-all { gap: var(--space-2); justify-content: flex-start; min-block-size: 44px; }
+.document-register-state { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.document-register-toolbar > .document-register-actions { margin-inline-start: auto; }
+.document-register-actions .more-actions-menu,
+.form-log-actions .more-actions-menu { min-width: 20rem; }
+.form-log-actions { margin-inline-start: auto; }
+.form-logs-show-all { justify-self: start; }
+.form-log-type > .module-icon { block-size: 20px; inline-size: 20px; }
+.more-actions-menu .download-group > .field-error { grid-column: 1 / -1; }
+.project-documents > .project-documents-actions { flex-wrap: wrap; justify-content: flex-end; }
+.project-documents > .project-documents-all-kinds,
+.verification-all-sections { justify-self: start; }
+@media (max-width: 640px) {
+  .document-register-actions { inline-size: 100%; }
+  .document-register-actions .more-actions { flex: 1 1 auto; width: auto; }
+  .document-register-actions .more-actions:has(.more-actions-menu:not([hidden])) { flex-basis: 100%; }
+  .document-register-actions .more-actions-menu,
+  .form-log-actions .more-actions-menu { min-width: 0; }
+}
 .drawing-pin[data-moving] { outline: 3px solid var(--signal); outline-offset: 2px; }
 .drawing-canvas-frame > .visual-load-state.error { flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
 .drawing-canvas-frame > .visual-load-state.error > p { margin: 0; text-align: center; }
@@ -2598,3 +2649,12 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .offline-filled-in dd { color: var(--ink-900); font-size: var(--text-sm); margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .walk-phone-note { display: none; }
 @media (max-width: 1024px) { .walk-phone-note { display: block; } }
+
+/* Portal rows open an item: the arrow at the end says so, the way it does in Management. */
+.portal-main .portal-list > .portal-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.portal-main .portal-list > .portal-row::after { border-block-start: 2px solid var(--ink-600); border-inline-end: 2px solid var(--ink-600); block-size: 7px; content: ""; inline-size: 7px; margin-inline: 0 var(--space-2); transform: rotate(45deg); }
+@media (max-width: 640px) {
+  .portal-main .portal-list > .portal-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .portal-main .portal-list > .portal-row > * { grid-column: 1; }
+  .portal-main .portal-list > .portal-row::after { grid-column: 2; grid-row: 1; }
+}

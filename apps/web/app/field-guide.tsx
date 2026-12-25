@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   BookOpen,
   Camera,
-  CheckCircle2,
   ChevronDown,
   ClipboardCheck,
   CloudSun,
@@ -17,7 +16,6 @@ import {
   Menu,
   PackageCheck,
   Settings,
-  ShieldCheck,
   Wrench,
   X,
   type LucideIcon,
@@ -25,7 +23,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@/lib/i18n";
-import { VisualWalkthrough, type GuideTarget } from "./visual-walkthrough";
+import { GuideWelcome, VisualWalkthrough, type GuideTarget, type GuideTask } from "./visual-walkthrough";
 
 const guideStorageKey = "codeco-field-guide-seen-v3";
 
@@ -35,19 +33,9 @@ type FieldGuideProps = {
   canManage: boolean;
   onOpenDestination: (destination: FieldGuideDestination) => void;
   /** Opens the real screen for a guided-tour step. It must only navigate, never submit anything. */
-  onNavigateGuide?: (target: GuideTarget) => void;
+  onNavigateGuide: (target: GuideTarget) => void;
   /** Opens the first-use tour by itself once the account is known to be internal (default: yes). */
   autoOpen?: boolean;
-};
-
-type GuideTask = {
-  id: FieldGuideDestination | "finish";
-  icon: LucideIcon;
-  title: string;
-  summary: string;
-  steps: string[];
-  action: string;
-  destination: FieldGuideDestination;
 };
 
 type GuideReferenceSection = {
@@ -60,22 +48,25 @@ type GuideReferenceSection = {
 export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, autoOpen = true }: FieldGuideProps) {
   const { text } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"tours" | "quick">("tours");
+  const [welcome, setWelcome] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [activeTask, setActiveTask] = useState<GuideTask["id"]>("today");
 
   useEffect(() => {
     // The first-use tour waits until the account is known to be an internal one: a portal account gets its own tour.
     if (!autoOpen) return;
-    let seen = false;
-    try {
-      seen = window.localStorage.getItem(guideStorageKey) === "yes";
-    } catch {
-      // The guide still works when private browsing blocks localStorage.
-    }
-    if (seen) return;
-    // The shared dialog manager returns focus to whatever had it, so the Help button must have it.
-    const timer = window.setTimeout(() => { triggerRef.current?.focus(); setOpen(true); }, 700);
+    const timer = window.setTimeout(() => {
+      try {
+        if (window.localStorage.getItem(guideStorageKey) === "yes") return;
+        // Remembered on opening, so a reload or a closed tab does not bring it back either.
+        window.localStorage.setItem(guideStorageKey, "yes");
+      } catch {
+        // The guide still works when private browsing blocks localStorage.
+      }
+      // The shared dialog manager returns focus to whatever had it, so the Help button must have it.
+      triggerRef.current?.focus();
+      setWelcome(true);
+      setOpen(true);
+    }, 700);
     return () => window.clearTimeout(timer);
   }, [autoOpen]);
 
@@ -116,7 +107,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
 
   const openGuideTarget = (target: GuideTarget) => {
     close();
-    onNavigateGuide?.(target);
+    onNavigateGuide(target);
   };
 
   const tasks: GuideTask[] = [
@@ -131,7 +122,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         text("Fill in the working hours, the number of workers expected and the plan for today. Then tap Start daily report centrally.", "Vul de werktijden, het verwachte aantal mensen en de planning voor vandaag in. Tik daarna op Werkdag starten."),
       ],
       action: text("Open overview", "Open overzicht"),
-      destination: "today",
+      open: () => openTask("today"),
     },
     {
       id: "photo",
@@ -145,7 +136,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         text("With no signal the photo waits on your phone. It is sent when you are online again.", "Zonder bereik wacht de foto op je telefoon. Hij wordt verstuurd zodra je weer online bent."),
       ],
       action: text("Open camera", "Open camera"),
-      destination: "photo",
+      open: () => openTask("photo"),
     },
     {
       id: "inspection",
@@ -158,7 +149,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         text("Add photos where needed, then tap Sign, submit & notify.", "Voeg waar nodig foto’s toe en tik dan op Ondertekenen, indienen & melden."),
       ],
       action: text("Open inspections", "Open inspecties"),
-      destination: "inspection",
+      open: () => openTask("inspection"),
     },
     {
       id: "finding",
@@ -171,7 +162,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
         text("Name who must fix it and by what date. The issue stays open until the repair has been checked.", "Geef aan wie het moet herstellen en voor welke datum. Het issue blijft open tot het herstel is gecontroleerd."),
       ],
       action: text("Open issues", "Open issues"),
-      destination: "finding",
+      open: () => openTask("finding"),
     },
     {
       id: "finish",
@@ -179,16 +170,14 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       title: text("Finish the day", "Werkdag afronden"),
       summary: text("See what is still missing before you go home.", "Kijk wat nog ontbreekt voordat je naar huis gaat."),
       steps: [
-        text("On Overview, open the Day log. Fill in what was done and the plan for tomorrow, then save.", "Open bij Overzicht het Daglog. Vul in wat er is gedaan en de planning voor morgen en sla op."),
-        text("Tap Check report on Overview. Tap Fill in next to anything that is missing.", "Tik bij Overzicht op Rapport controleren. Tik op Aanvullen bij wat nog ontbreekt."),
+        text("On Overview, tap More actions and then Day log. Fill in what was done and the plan for tomorrow, then save.", "Tik bij Overzicht op Meer acties en dan op Daglog. Vul in wat er is gedaan en de planning voor morgen en sla op."),
+        text("On Overview, tap More actions and then Check report. Tap Fill in next to anything that is missing.", "Tik bij Overzicht op Meer acties en dan op Rapport controleren. Tik op Aanvullen bij wat nog ontbreekt."),
         text("Open Actions to see follow-up that is still open.", "Open Acties om te zien welke opvolging nog open staat."),
       ],
       action: text("Open reports", "Open rapporten"),
-      destination: "reports",
+      open: () => openTask("reports"),
     },
   ];
-  const selectedTask = tasks.find((task) => task.id === activeTask) ?? tasks[0];
-  const SelectedIcon = selectedTask.icon;
   const navigationItems = [
     { icon: House, label: text("Overview", "Overzicht"), copy: text("Today", "Vandaag") },
     { icon: Wrench, label: text("Workspace", "Werkruimte"), copy: text("Do work", "Werk uitvoeren") },
@@ -242,7 +231,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
           copy: text("Tap the photo, tap the spot and write what is wrong there. You can also draw an arrow or a frame.", "Tik op de foto, tik op de plek en schrijf wat daar mis is. Je kunt ook een pijl of kader tekenen."),
         },
         {
-          title: text("Assets & folders", "Middelen & mappen"),
+          title: text("Where photos and documents are", "Waar foto's en documenten staan"),
           copy: text("Photos are shown by the day they were taken. For documents and drawings you can make your own folder: open Project Documents and choose Create a folder and upload.", "Foto’s staan op de dag waarop ze zijn gemaakt. Voor documenten en tekeningen kun je een eigen map maken: open Projectdocumenten en kies Map maken en uploaden."),
         },
         {
@@ -458,7 +447,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
 
   return (
     <>
-      <button ref={triggerRef} className="field-guide-trigger" type="button" onClick={() => setOpen(true)} aria-label={text("Help: open built-in guide", "Help: open ingebouwde gids")}>
+      <button ref={triggerRef} className="field-guide-trigger" type="button" onClick={() => { rememberGuide(); setWelcome(false); setOpen(true); }} aria-label={text("Help: open built-in guide", "Help: open ingebouwde gids")}>
         <HelpCircle size={18} />
         <span>{text("Help", "Help")}</span>
       </button>
@@ -469,56 +458,17 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
           <section className="field-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="field-guide-title">
             <header>
               <div>
-                <h2 id="field-guide-title">{text("What do you want to do?", "Wat wil je nu doen?")}</h2>
+                <h2 id="field-guide-title">{welcome ? text("Welcome", "Welkom") : text("What do you want to do?", "Wat wil je nu doen?")}</h2>
               </div>
               <button type="button" onClick={close} aria-label={text("Close guide", "Sluit gids")}><X size={20} /></button>
             </header>
 
-            {onNavigateGuide ? (
-              <div className="walk-views" role="group" aria-label={text("Guide view", "Gidsweergave")}>
-                <button type="button" aria-pressed={view === "tours"} onClick={() => setView("tours")}>{text("Guided tours", "Rondleidingen")}</button>
-                <button type="button" aria-pressed={view === "quick"} onClick={() => setView("quick")}>{text("Quick help and reference", "Snelle hulp en naslag")}</button>
-              </div>
-            ) : null}
-
-            {onNavigateGuide && view === "tours" ? (
-              <VisualWalkthrough audience="supervisor" canManage={canManage} onNavigate={openGuideTarget} onSkip={close} />
-            ) : (<>
-            <div className="field-guide-body">
-              <nav className="field-guide-task-picker" aria-label={text("Guide topics", "Gidsonderwerpen")}>
-                {tasks.map((task) => {
-                  const Icon = task.icon;
-                  return (
-                    <button
-                      className={task.id === selectedTask.id ? "active" : ""}
-                      type="button"
-                      aria-pressed={task.id === selectedTask.id}
-                      onClick={() => setActiveTask(task.id)}
-                      key={task.id}
-                    >
-                      <span><Icon size={19} /></span>
-                      <strong>{task.title}</strong>
-                    </button>
-                  );
-                })}
-              </nav>
-
-              <article className="field-guide-task-detail">
-                <header>
-                  <span><SelectedIcon size={24} /></span>
-                  <div><h3>{selectedTask.title}</h3><p>{selectedTask.summary}</p></div>
-                </header>
-                <ol>
-                  {selectedTask.steps.map((step, index) => (
-                    <li key={step}><span>{index + 1}</span><p>{step}</p></li>
-                  ))}
-                </ol>
-                <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => openTask(selectedTask.destination)}>
-                  {selectedTask.action}
-                </button>
-              </article>
-            </div>
-
+            {welcome ? (
+              <GuideWelcome onClose={close} facts={[
+                { icon: House, copy: text("Overview shows how the project stands today.", "Op Overzicht zie je hoe het project er vandaag voor staat.") },
+                { icon: Camera, copy: text("Record what you see: take a photo or report a problem.", "Leg vast wat je ziet: maak een foto of meld een probleem.") },
+              ]} />
+            ) : <VisualWalkthrough audience="supervisor" canManage={canManage} onNavigate={openGuideTarget} onSkip={close} daily={tasks} reference={<>
             <section className="field-guide-navigation" aria-label={text("Bottom navigation explained", "Uitleg onderste navigatie")}>
               <header><strong>{text("The five buttons at the bottom", "De vijf knoppen onderaan")}</strong></header>
               <div>
@@ -528,7 +478,6 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
                 })}
               </div>
             </section>
-
             <details className="field-guide-reference">
               <summary>
                 <span><BookOpen size={19} /><span><strong>{text("All functions from A to Z", "Alle functies van A tot Z")}</strong><small>{text("Open the complete in-app manual", "Open de volledige handleiding in de app")}</small></span></span>
@@ -551,13 +500,9 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
                 })}
               </div>
             </details>
-            </>)}
-
-            <footer>
-              <span className="field-guide-automation"><ShieldCheck size={17} /> {text("Automatic: the weather, sending photos that wait, and the daily backup.", "Automatisch: het weer, het versturen van wachtende foto’s en de dagelijkse back-up.")}</span>
-              <span className="field-guide-no-typing">{text("Fields marked * must be filled in.", "Velden met een * zijn verplicht.")}</span>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={close}><CheckCircle2 size={16} /> {text("I understand", "Ik begrijp het")}</button>
-            </footer>
+            <p className="walk-note">{text("Fields marked * must be filled in.", "Velden met een * zijn verplicht.")}</p>
+            <p className="walk-note">{text("Automatic: the weather, sending photos that wait, and the daily backup.", "Automatisch: het weer, het versturen van wachtende foto’s en de dagelijkse back-up.")}</p>
+            </>} />}
           </section>
         </div>,
         document.body,

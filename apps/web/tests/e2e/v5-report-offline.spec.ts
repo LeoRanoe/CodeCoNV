@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openModule, openSection } from "./section-nav";
+import { openModule, openSection, openReportChoices } from "./section-nav";
 
 /**
  * Gecombineerde audit 28-11-2026 · G06 (Rapportsjablonen v1.2 §3 Offline): a report asked for without a connection waits
@@ -34,6 +34,7 @@ async function signIn(page: Page) {
 async function openPanel(page: Page) {
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();
   return panel;

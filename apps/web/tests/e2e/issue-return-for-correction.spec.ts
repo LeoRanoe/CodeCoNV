@@ -69,6 +69,7 @@ test("supervision sends a finished repair back with a reason, and the issue is o
 
   const card = page.locator("article", { hasText: title });
   await expect(card).toContainText("Pending verification");
+  await card.getByRole("button", { name: "More actions" }).click();
   await card.getByRole("button", { name: "Return for correction" }).click();
 
   // v5: the card opens the Verify / Return dialog; nothing is sent until the reason and the next responsible are filled in.
@@ -82,5 +83,5 @@ test("supervision sends a finished repair back with a reason, and the issue is o
   await expect(dialog).toHaveCount(0);
 
   await expect(card).toContainText("Reopened");
-  await expect(card.getByRole("button", { name: "Return for correction" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Return for correction", includeHidden: true })).toHaveCount(0);
 });

@@ -263,6 +263,7 @@ export function buildPeriodReportDocxDocument(source: PeriodReportSnapshot, opti
       children.push(new Paragraph({ children: [new TextRun({ text: "Geen dagrapporten in deze periode.", italics: true, size: 16 })] }));
     }
     children.push(heading("Dagregistraties, activiteiten en locatie"), ...recordRows(snapshot.registrations));
+    if (topics.has("works_ongoing") || topics.has("works_completed")) children.push(heading("Werkzaamheden"), ...recordRows([...(topics.has("works_ongoing") ? register("works_ongoing") : []), ...(topics.has("works_completed") ? register("works_completed") : [])]));
   }
 
   if (sections.has("quality") && !summary) {
@@ -280,9 +281,10 @@ export function buildPeriodReportDocxDocument(source: PeriodReportSnapshot, opti
   if (!summary && sections.has("environment")) children.push(heading("Milieu, social en housekeeping"), ...recordRows(register("environmental_report"), "Geen milieurapport of housekeepingobservatie in deze periode."));
   if (!summary && sections.has("actions") && topics.has("deadlines")) children.push(heading("Open deadlines en acties"), ...recordRows(snapshot.open_actions));
   if (!summary && sections.has("logistics") && topics.has("materials_delivery")) children.push(heading("Materialen en leveringen"), ...recordRows(register("delivery")));
-  if (!summary && sections.has("logistics") && topics.has("delays")) children.push(heading("Vertragingen"), ...recordRows(register("delay")));
+  if (!summary && sections.has("logistics") && topics.has("delays")) children.push(heading("Vertragingen"), ...recordRows([...register("delay"), ...register("delay_report")]));
   if (!summary && sections.has("instructions") && topics.has("technical_instructions")) children.push(heading("Technische instructies"), ...recordRows([...register("technical_instruction"), ...register("site_instruction")]));
   if (!summary && sections.has("commercial") && topics.has("change_order")) children.push(heading("Change orders en meer-/minderwerk"), ...recordRows([...register("change_order"), ...register("variation")]));
+  if (!summary && sections.has("communications") && topics.has("lessons_learned")) children.push(heading("Lessons learned"), ...recordRows(register("lessons_learned"), "Geen lessons learned in deze periode."));
   if (!summary && sections.has("communications") && topics.has("agreements_made")) children.push(heading("Afspraken, communicatie en besluiten"), ...recordRows([...register("agreement"), ...register("communication"), ...register("meeting")]));
   if (!summary && sections.has("requests")) children.push(heading("RFA, RFI en inspectieverzoeken"), ...recordRows([...register("rfa"), ...register("rfi"), ...register("inspection_request")]));
   if (!summary && sections.has("documents")) children.push(heading("Document control matrix"), ...recordRows(controlledDocuments, "Geen beheerde klantdocumenten in deze periode."));

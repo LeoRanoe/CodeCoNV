@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Download, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
-import { openModule, openSection } from "./section-nav";
+import { openModule, openSection, openReportChoices } from "./section-nav";
 
 /**
  * Rapportsjablonen v1.2 through the normal Reports route in a browser: type, period, own text (paste with bullets and
@@ -77,6 +77,7 @@ test("Rapportsjablonen v1.2 in the Reports tab, without any external text servic
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();
   // The measurement covers the report work from here on (page load and sign-in are outside it).
@@ -190,6 +191,7 @@ async function signInAs(page: Page, address: string) {
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
 }
 
 test("A11 / O-13 the Project Admin edits a sentence and the weather rule in the app; the next report uses the sentence", async ({ page }, testInfo) => {
@@ -243,6 +245,7 @@ test("O-1 / O-11 / O-5 Dutch monthly report as a background job, issued versions
 
   await panel.locator("[data-report-issue]").getByRole("button", { name: "Issue version (Word + PDF)" }).click();
   await expect(panel.getByRole("status")).toContainText(/issued as version \d+/i, { timeout: 180_000 });
+  await panel.locator("[data-report-issues] > summary").click();
   const issued = panel.locator("[data-report-issues] tbody tr").first();
   await expect(issued).toContainText("Maandrapport voortgang");
   const [word] = await Promise.all([page.waitForEvent("download"), issued.getByRole("button", { name: "Word", exact: true }).click()]);
@@ -262,6 +265,7 @@ test("the PDF preview shows the report's own pages on desktop and tablet", async
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const panel = page.locator("[data-report-templates-v12]");
   await panel.locator("[data-report-type]").selectOption("weekly");
   await panel.getByLabel("From").fill("2026-11-16");

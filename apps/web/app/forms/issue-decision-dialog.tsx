@@ -65,7 +65,7 @@ export function IssueDecisionDialog({ action, issueNumber, title, defaultNextAct
         <div className="modal-body">
           <label className="form-field">
             <span>{verify ? text("Resolution / closure note *", "Oplossing / afsluitnotitie *") : text("What still has to be corrected *", "Wat er nog gecorrigeerd moet worden *")}</span>
-            <textarea ref={noteRef} rows={3} maxLength={verify ? 4000 : 1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder={verify ? text("What was checked and why this issue can be closed.", "Wat is gecontroleerd en waarom deze issue gesloten kan worden.") : text("The contractor reads this and sees the issue open again.", "De aannemer leest dit en ziet de issue weer open.")} />
+            <textarea ref={noteRef} rows={3} maxLength={verify ? 4000 : 1000} value={note} onChange={(event) => setNote(event.target.value)} placeholder={verify ? text("What was checked and why this issue can be closed.", "Wat is gecontroleerd en waarom dit issue gesloten kan worden.") : text("The contractor reads this and sees the issue open again.", "De aannemer leest dit en ziet het issue weer open.")} />
             <DictateButton onText={(transcript) => setNote((current) => appendDictation(current, transcript))} />
           </label>
           {verify ? null : (
@@ -75,8 +75,8 @@ export function IssueDecisionDialog({ action, issueNumber, title, defaultNextAct
             </label>
           )}
           <p className="form-hint">{verify
-            ? text("Recorded in the sign-off log with your name and the time. The issue is closed.", "Wordt met je naam en tijdstip in het ondertekeningslog vastgelegd. De issue wordt gesloten.")
-            : text("Recorded in the sign-off log. The issue is open again for the contractor.", "Wordt in het ondertekeningslog vastgelegd. De issue staat weer open voor de aannemer.")}</p>
+            ? text("Recorded in the sign-off log with your name and the time. The issue is closed.", "Wordt met je naam en tijdstip in het ondertekeningslog vastgelegd. Het issue wordt gesloten.")
+            : text("Recorded in the sign-off log. The issue is open again for the contractor.", "Wordt in het ondertekeningslog vastgelegd. Het issue staat weer open voor de aannemer.")}</p>
           {missing.length ? <small className="confirm-needs">{text("Still needed", "Nog nodig")}: {missing.join(" · ")}</small> : null}
         </div>
         <div className="modal-actions">

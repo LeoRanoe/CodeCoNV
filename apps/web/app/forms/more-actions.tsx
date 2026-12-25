@@ -48,7 +48,10 @@ export function MoreActions({ children, label }: { children: ReactNode; label?: 
         // A chosen action closes the menu; a download keeps it open, its spinner and its error stand in here.
         onClick={(event) => {
           const button = (event.target as HTMLElement).closest("button");
-          if (button && !button.closest(".record-report-export, .download-group")) setOpen(false);
+          if (!button || button.closest(".record-report-export, .download-group")) return;
+          // A dialog gives the focus back to where it was: that has to be a button still in view.
+          root.current?.querySelector<HTMLButtonElement>(".more-actions-trigger")?.focus({ preventScroll: true });
+          setOpen(false);
         }}
       >
         {children}

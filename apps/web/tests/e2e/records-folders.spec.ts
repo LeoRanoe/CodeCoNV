@@ -46,6 +46,9 @@ test("Records & Photos folders carry the Workspace names and open their records"
   await expect(page.getByRole("heading", { name: "Records & Photos" })).toBeVisible();
   const folders = page.locator("[data-records-folder]").filter({ hasNot: page.locator("xpath=self::*[@data-records-folder='all' or @data-records-folder='back']") });
   await expect(folders.first()).toBeVisible();
+  // Folders without records stand behind one button.
+  const showAll = page.locator("[data-records-show-empty]");
+  if (await showAll.count()) await showAll.click();
   const names = (await page.locator(".records-folders [data-records-folder] strong").allTextContents()).map((name) => name.trim());
   for (const tile of tiles) expect(names, `folder "${tile}"`).toContain(tile);
   expect(names[0]).toBe("Photos");

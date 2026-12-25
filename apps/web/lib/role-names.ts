@@ -43,9 +43,9 @@ export const roleAccess: Record<string, [string, string]> = {
   supervisor: ["Records, inspections, actions and reports of this project.", "Registraties, inspecties, acties en rapporten van dit project."],
   lead_supervisor: [
     "As a supervisor, and also reviews inspections, verifies issues, reviews documents and sends reports.",
-    "Als een supervisor, en beoordeelt ook inspecties, verifieert issues, beoordeelt documenten en verstuurt rapporten.",
+    "Doet wat een supervisor doet en beoordeelt ook inspecties, verifieert issues, beoordeelt documenten en verstuurt rapporten.",
   ],
-  project_manager: ["As a lead supervisor, and also sets up the project (rules, buildings, companies) and manages the notifications.", "Als een lead supervisor, en richt ook het project in (regels, gebouwen, bedrijven) en beheert de meldingen."],
+  project_manager: ["As a lead supervisor, and also sets up the project (rules, buildings, companies) and manages the notifications.", "Doet wat een lead supervisor doet en richt ook het project in (regels, gebouwen, bedrijven) en beheert de meldingen."],
   quality_hse_manager: [
     "Manages checklists, inspections, issues and HSE, and verifies them. Does not send reports.",
     "Beheert checklists, inspecties, issues en HSE en verifieert ze. Verstuurt geen rapporten.",

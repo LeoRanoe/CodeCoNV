@@ -261,9 +261,11 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   await expect(register.getByRole("row").filter({ hasText: ownDiscipline })).not.toHaveCount(0);
 
   // Export: the Excel file carries the saved discipline.
+  await register.getByRole("button", { name: "More actions" }).click();
   const [download] = await Promise.all([page.waitForEvent("download"), register.getByRole("button", { name: /Excel/ }).click()]);
   const path = testInfo.outputPath("document-register.xlsx");
   await download.saveAs(path);
+  await page.keyboard.press("Escape");
   const zip = await JSZip.loadAsync(await (await import("node:fs/promises")).readFile(path));
   const strings = (await Promise.all(Object.keys(zip.files).filter((name) => /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/.test(name)).map((name) => zip.file(name)!.async("string")))).join(" ");
   expect(strings).toContain(ownDiscipline);

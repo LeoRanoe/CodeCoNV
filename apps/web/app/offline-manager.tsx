@@ -154,7 +154,7 @@ export function OfflineManagerModal({
           `${waiting} niet verstuurd. Wat wacht blijft veilig op dit apparaat.`,
         )}`);
       } else setNotice(sent);
-      if (records.unpinned && !waiting) setError(text(`${records.unpinned} pin(s) could not be placed on the drawing. Open the record and place the pin again.`, `${records.unpinned} pin(s) konden niet op de tekening worden geplaatst. Open de registratie en plaats de pin opnieuw.`));
+      if (records.unpinned && !waiting) setError(text(`${records.unpinned} pin(s) could not be placed on the drawing. Open the record and place the pin again.`, `${records.unpinned} pin(s) ${records.unpinned === 1 ? "kon" : "konden"} niet op de tekening worden geplaatst. Open de registratie en plaats de pin opnieuw.`));
     } catch {
       setError(text(
         "Not everything could be sent. What is waiting stays safely on this device.",
@@ -218,8 +218,8 @@ export function OfflineManagerModal({
       const waiting = waitingTotal(waitingQuery.data ?? []);
       setNotice(waiting
         ? text(
-          `The offline copy has been removed. ${waiting} unsent item(s) stay on this device until they are sent.`,
-          `De offline kopie is verwijderd. ${waiting} niet-verstuurd(e) item(s) blijven op dit apparaat tot ze zijn verstuurd.`,
+          `The offline copy has been removed. ${waiting} unsent item(s) kept on this device until everything is sent.`,
+          `De offline kopie is verwijderd. ${waiting} niet-verstuurd(e) item(s) op dit apparaat, tot alles is verstuurd.`,
         )
         : text("The offline copy has been removed.", "De offline kopie is verwijderd."));
     } catch {
@@ -263,8 +263,8 @@ export function OfflineManagerModal({
       setSummary(result);
       setNotice(result.skippedFiles
         ? text(
-          `Everything is on this device. ${result.skippedFiles} file(s) could not be fetched; their records are complete.`,
-          `Alles staat op dit apparaat. ${result.skippedFiles} bestand(en) konden niet worden opgehaald; hun registraties zijn wel volledig.`,
+          `Everything is on this device. ${result.skippedFiles} file(s) could not be fetched; the records are complete.`,
+          `Alles staat op dit apparaat. ${result.skippedFiles} bestand(en) niet opgehaald; de registraties zijn wel volledig.`,
         )
         : text("Everything this account can read is now on this device.", "Alles wat dit account mag inzien staat nu op dit apparaat."));
     } catch (caught) {

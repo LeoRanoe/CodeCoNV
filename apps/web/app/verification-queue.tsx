@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Camera, CheckCircle2, CircleDashed, ClipboardCheck, Download, Eraser, FileText, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, CheckCircle2, ChevronDown, CircleDashed, ClipboardCheck, ClipboardList, Download, Eraser, FileText, HardHat, History, LayoutDashboard, ListChecks, Loader2, MapPin, OctagonAlert, Paperclip, Search, ShieldCheck, X, XCircle } from "lucide-react";
 
 const resultIcons = { pass: <CheckCircle2 size={15} />, partial: <CircleDashed size={15} />, further_action: <AlertTriangle size={15} />, fail: <XCircle size={15} /> };
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -10,6 +10,7 @@ import { DraftNotice } from "@/app/forms/draft-notice";
 import { LoadError } from "@/app/load-error";
 import { SectionNav } from "@/app/section-nav";
 import { useLanguage } from "@/lib/i18n";
+import { plainWord } from "@/lib/plain-words";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import { useReturnToRow } from "@/lib/navigation/record-focus";
@@ -123,7 +124,6 @@ export function RecordVerifications({ client, projectId, recordType, recordId }:
 export function VerificationWorkspace({
   client,
   projectId,
-  projectName,
   data,
   actions,
   buildings,
@@ -136,7 +136,6 @@ export function VerificationWorkspace({
 }: {
   client: SupabaseClient;
   projectId: string;
-  projectName: string;
   data: OperationSnapshot;
   actions: Array<{ id: string; title: string; action_number: string; status: string; due_at: string | null; source_type?: string | null; source_id?: string | null }>;
   buildings: Array<{ id: string; name: string }>;
@@ -156,6 +155,7 @@ export function VerificationWorkspace({
   /** The document search and the spec check stay in the page once opened: their input survives a look at another section. */
   const [opened, setOpened] = useState<string[]>([section]);
   const [notice, setNotice] = useState("");
+  const [allSections, setAllSections] = useState(false);
   const goTo = (next: string, keepSearch = false) => {
     setSection(next);
     setOpened((current) => current.includes(next) ? current : [...current, next]);
@@ -193,17 +193,19 @@ export function VerificationWorkspace({
   const today = libraryDayKey(new Date());
 
   const sections = [
-    { id: "dashboard", label: text("Verification dashboard", "Verificatiedashboard"), count: queue.all.length },
-    { id: "work", label: text("Work verification", "Werkverificatie"), count: queue.work.length },
-    { id: "ncr", label: text("NCR verification", "NCR-verificatie"), count: queue.ncr.length },
-    { id: "action", label: text("Action verification", "Actieverificatie"), count: queue.action.length },
-    { id: "inspection", label: text("Inspection follow-up", "Inspectie-opvolging"), count: queue.inspection.length },
-    { id: "evidence", label: text("Evidence review", "Bewijs beoordelen"), count: queue.evidence.length },
-    { id: "pending", label: text("Pending verification", "Wacht op verificatie"), count: queue.all.length },
-    { id: "history", label: text("Verification history", "Verificatiehistorie"), count: historyQuery.data?.verifications.length },
-    { id: "specs", label: text("Search project documents", "Zoeken in projectdocumenten") },
-    { id: "compliance", label: text("Start spec compliance check", "Bestekcontrole starten") },
+    { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Verification dashboard", "Verificatiedashboard"), count: queue.all.length },
+    { id: "work", icon: <HardHat size={16} />, label: text("Work verification", "Werkverificatie"), count: queue.work.length },
+    { id: "ncr", icon: <OctagonAlert size={16} />, label: text("NCR verification", "NCR-verificatie"), count: queue.ncr.length },
+    { id: "action", icon: <ListChecks size={16} />, label: text("Action verification", "Actieverificatie"), count: queue.action.length },
+    { id: "inspection", icon: <ClipboardList size={16} />, label: text("Inspection follow-up", "Inspectie-opvolging"), count: queue.inspection.length },
+    { id: "evidence", icon: <Paperclip size={16} />, label: text("Evidence review", "Bewijs beoordelen"), count: queue.evidence.length },
+    { id: "pending", icon: <ShieldCheck size={16} />, label: text("Pending verification", "Wacht op verificatie"), count: queue.all.length },
+    { id: "history", icon: <History size={16} />, label: text("Verification history", "Verificatiehistorie"), count: historyQuery.data?.verifications.length },
+    { id: "specs", icon: <Search size={16} />, label: text("Search project documents", "Zoeken in projectdocumenten") },
+    { id: "compliance", icon: <ClipboardCheck size={16} />, label: text("Start spec compliance check", "Bestekcontrole starten") },
   ];
+  // The kinds without work, and what the first screen opens with a large button, stand behind "Show all sections".
+  const navSections = allSections ? sections : sections.filter((item) => item.id === section || ["dashboard", "history"].includes(item.id) || (["work", "ncr", "action", "inspection", "evidence"].includes(item.id) && item.count));
 
   const loading = section === "history" ? historyQuery.isLoading : portalQuery.isLoading || (section === "dashboard" && historyQuery.isLoading);
   useReturnToRow(section === "compliance" ? "" : place?.openedId ?? "", !loading);
@@ -211,6 +213,8 @@ export function VerificationWorkspace({
   const nothingFound = <div className="verification-nothing-found"><p className="record-list-empty">{text(`Nothing found for “${search.trim()}”.`, `Niets gevonden voor “${search.trim()}”.`)}</p><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setSearch("")}><Eraser size={15} aria-hidden="true" /> {text("Clear search", "Zoekterm wissen")}</button></div>;
   const list = (items: QueueItem[], empty: string, limit?: number) => {
     const shown = filter(items).slice(0, limit);
+    // One orange button: the first record this person may check.
+    const first = shown.find(canVerify);
     return shown.length ? (
       <div className="portal-list">
         {shown.map((item) => (
@@ -226,7 +230,7 @@ export function VerificationWorkspace({
                 // Last: going to another screen starts that screen clean.
                 keepPlace?.({ section, search, openedId: item.key });
               }}><FileText size={14} /> {text("Open record", "Registratie openen")}</button> : null}
-              {canVerify(item) ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setNotice(""); setOpenKey(item.key); }}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
+              {canVerify(item) ? <button className={`ui-button ${item === first ? "ui-button--primary" : "ui-button--secondary"} ui-button--sm`} type="button" onClick={() => { setNotice(""); setOpenKey(item.key); }}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
             </span>
           </div>
         ))}
@@ -262,7 +266,7 @@ export function VerificationWorkspace({
               </tbody>
             </table>
           </div>
-        ) : needle && historyQuery.data?.verifications.length ? nothingFound : <p className="record-list-empty">{text("No verifications recorded yet.", "Nog geen verificaties vastgelegd.")}</p>}
+        ) : needle && historyQuery.data?.verifications.length ? nothingFound : <p className="record-list-empty">{text("No verifications recorded yet.", "Nog niets gecontroleerd.")}</p>}
       </section>
     );
   } else if (section === "dashboard") {
@@ -275,23 +279,23 @@ export function VerificationWorkspace({
         <div className="rapid-entries">
           <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("pending")}>
             <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Te verifiëren werk")} <span className="rapid-entry-count">{queue.all.length}</span><ArrowRight size={16} aria-hidden="true" /></strong>
-            <span>{text("Finished work, NCR corrections and contractor evidence.", "Afgerond werk, NCR-correcties en bewijs van de aannemer.")}</span>
+            <span>{text("Is the finished work right?", "Klopt het werk dat klaar is?")}</span>
           </button>
           <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("compliance")}>
             <strong><ClipboardCheck size={20} aria-hidden="true" /> {text("Start spec compliance check", "Bestekcontrole starten")}<ArrowRight size={16} aria-hidden="true" /></strong>
-            <span>{text("Compare a submittal or delivery with the specification.", "Vergelijk een inzending of levering met het bestek.")}</span>
+            <span>{text("Does the material match what was agreed?", "Klopt het materiaal met wat is afgesproken?")}</span>
           </button>
           <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("specs")}>
             <strong><Search size={20} aria-hidden="true" /> {text("Search project documents", "Zoeken in projectdocumenten")}<ArrowRight size={16} aria-hidden="true" /></strong>
-            <span>{text("Find a requirement in the specification or a drawing.", "Zoek een eis op in het bestek of op een tekening.")}</span>
+            <span>{text("Look something up in a drawing or contract.", "Zoek iets op in een tekening of contract.")}</span>
           </button>
         </div>
-        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")} ({waiting})</h2></div>
-          {list(queue.all, text("Nothing is waiting for verification.", "Er wacht niets op verificatie."), 5)}
+        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>
+          {list(queue.all, text("Nothing to check now. Finished work comes here by itself.", "Nu niets te controleren. Werk dat klaar is, komt hier vanzelf."), 5)}
           {waiting > 5 ? <button className="ui-button ui-button--secondary ui-button--md verification-show-all" type="button" onClick={() => goTo("pending", true)}><ArrowRight size={15} aria-hidden="true" /> {text(`Show all ${waiting}`, `Toon alle ${waiting}`)}</button> : null}
         </section>
         <div className="portal-stats verification-figures">
-          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("ncr")}><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("Issues and NCRs", "Issues en NCR's")}</span></button>
+          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("ncr")}><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></button>
           <button className="ui-stat portal-stat" type="button" onClick={() => goTo("history")}><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></button>
           <button className={`ui-stat portal-stat${notAccepted ? " portal-stat--amber" : ""}`} type="button" onClick={() => goTo("history")}><span className="ui-stat__value">{historyQuery.isError ? "–" : notAccepted}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></button>
         </div>
@@ -299,16 +303,17 @@ export function VerificationWorkspace({
     );
   } else {
     const items = section === "pending" ? queue.all : queue[section as "work" | "ncr" | "action" | "inspection" | "evidence"];
-    body = <section className="ui-panel"><div className="ui-panel__heading"><h2>{sections.find((item) => item.id === section)?.label}</h2></div>{list(items, text("Nothing is waiting here.", "Hier wacht niets."))}</section>;
+    body = <section className="ui-panel"><div className="ui-panel__heading"><h2>{sections.find((item) => item.id === section)?.label}</h2></div>{list(items, text("Nothing to check here.", "Hier is niets te controleren."))}</section>;
   }
 
   const openItem = queue.all.find((item) => item.key === openKey) ?? null;
   return (
     <section className="verification-workspace">
-      <header className="secondary-header ui-page-header"><div><h1>Rapid Verify</h1><p>{projectName}</p></div>
+      <header className="secondary-header ui-page-header"><div><h1>Rapid Verify</h1><p>{plainWord("rapid-verify", text)}</p></div>
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
-      <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => goTo(item.id) }))} />
+      <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={navSections.map((item) => ({ id: item.id, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => goTo(item.id) }))} />
+      {navSections.length < sections.length ? <button className="ui-button ui-button--quiet ui-button--md verification-all-sections" type="button" onClick={() => setAllSections(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all sections (${sections.length})`, `Toon alle onderdelen (${sections.length})`)}</button> : null}
       {portalQuery.isError && !["specs", "compliance", "history"].includes(section) ? <LoadError message={text("Contractor evidence could not be loaded. This list is not complete.", "Het bewijs van de aannemer kon niet worden geladen. Deze lijst is niet volledig.")} retry={() => void portalQuery.refetch()} /> : null}
       {notice ? <p className="form-helper verification-notice" role="status">{notice}</p> : null}
       <div className="portal-section">{body}

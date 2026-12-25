@@ -214,6 +214,10 @@ set issue_management = jsonb_build_object(
   'signature_image', 'data:image/png;base64,ENGINEER')
 where id = (select finding_id from ncr_scenario where label = 'assigned');
 
+-- The assigned person is an active member of the project, without the right to manage findings.
+insert into public.project_memberships (organization_id, project_id, user_id, status)
+select organization_id, id, '00000000-0000-0000-0000-0000000000f8', 'active' from public.projects where code = 'NCR-SIG-001';
+
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f8","role":"authenticated"}';
 
 select throws_ok(

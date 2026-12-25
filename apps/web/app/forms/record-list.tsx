@@ -11,7 +11,7 @@ import { pendingStatus } from "@/lib/offline/pending-records";
 import { useLanguage } from "@/lib/i18n";
 import { matchesWords } from "@/lib/records/record-rules";
 import { MoreActions } from "@/app/forms/more-actions";
-import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
+import { SpecFacetFilterBar, type ExtraFilters } from "@/app/forms/spec-facet-filter";
 import { matchesSpecFacets, type SpecFacetFilter, type SpecFacets } from "@/lib/forms/spec-facets";
 
 export type RecordListRow = {
@@ -57,10 +57,15 @@ export function RecordList({
   empty,
   rows,
   focusRecordId = "",
+  start,
+  extraFilters,
 }: {
   empty: string;
   rows: RecordListRow[];
   focusRecordId?: string;
+  /** The button that makes the first record, under the sentence of an empty list. */
+  start?: ReactNode;
+  extraFilters?: ExtraFilters;
 }) {
   const { text } = useLanguage();
   const [facetFilter, setFacetFilter] = useState<SpecFacetFilter>({});
@@ -72,19 +77,19 @@ export function RecordList({
   const shownRows = rows.filter((row) => row.id === focusRecordId
     || ((!row.facets || matchesSpecFacets(row.facets, facetFilter)) && matchesWords(query, row.title, row.meta)));
 
-  if (!rows.length) {
-    return <div className="empty-list-state record-list-empty"><span>{empty}</span></div>;
+  if (!rows.length && !extraFilters?.total) {
+    return <div className="empty-list-state record-list-empty"><span>{empty}</span>{start}</div>;
   }
 
-  return <>{searchable || facets.length > 1 ? <div className="record-list-tools">
+  return <>{searchable || facets.length > 1 || extraFilters ? <div className="record-list-tools">
     {searchable ? <ListSearch value={search} onChange={setSearch} /> : null}
-    {facets.length > 1 ? <SpecFacetFilterBar foldable id="record-list-facets" labels={{ status: text("Status on the form", "Status in formulier") }} facets={facets} value={facetFilter} onChange={setFacetFilter} shown={shownRows.length} /> : null}
+    {facets.length > 1 || extraFilters ? <SpecFacetFilterBar foldable id="record-list-facets" labels={{ status: text("Status on the form", "Status in formulier") }} facets={facets} value={facetFilter} onChange={setFacetFilter} shown={shownRows.length} extra={extraFilters} /> : null}
   </div> : null}<div className="record-stack">{shownRows.map((row) => {
     const Icon = row.icon;
     const waiting = isPendingRecordId(row.id);
     const open = row.onOpen ?? row.open?.onOpen;
     const editInMenu = row.onEdit && !row.editLabel;
-    const menu = Boolean(editInMenu || row.onWithdraw);
+    const menu = Boolean(editInMenu || row.onWithdraw || row.actions);
     return (
       <article
         className={`record-row ui-list-row ${waiting ? "record-waiting" : ""} ${focusRecordId === row.id ? "record-focused" : ""} ${open ? "record-row-clickable" : ""}`}
@@ -97,15 +102,15 @@ export function RecordList({
         {!waiting && (open || row.onEdit || row.onWithdraw || row.next || row.actions) ? (
           <div className="record-row-actions">
             {open ? <button className="ui-button ui-button--secondary ui-button--sm record-row-open" type="button" onClick={(event) => { event.stopPropagation(); open(); }}><Eye size={14} /> {row.open?.label ?? text("View", "Bekijken")}</button> : null}
-            {row.onEdit && row.editLabel ? <button className="ui-button ui-button--primary ui-button--sm record-row-edit" type="button" onClick={(event) => { event.stopPropagation(); row.onEdit?.(); }}><Pencil size={14} /> {row.editLabel}</button> : null}
+            {row.onEdit && row.editLabel ? <button className="ui-button ui-button--secondary ui-button--sm record-row-edit" type="button" onClick={(event) => { event.stopPropagation(); row.onEdit?.(); }}><Pencil size={14} /> {row.editLabel}</button> : null}
             {/* The whole row is a tap target; what happens in here is not "open the record". */}
-            {row.next || row.actions || menu ? <div className="record-row-extra" onClick={(event) => event.stopPropagation()}>
+            {row.next || menu ? <div className="record-row-extra" onClick={(event) => event.stopPropagation()}>
               {row.next}
               {menu ? <MoreActions>
                 {editInMenu ? <button className="ui-button ui-button--secondary ui-button--md record-row-edit" type="button" onClick={row.onEdit}><Pencil size={15} aria-hidden="true" /> {text("Edit", "Bewerken")}</button> : null}
                 {row.actions}
                 {row.onWithdraw ? <button className="ui-button ui-button--danger ui-button--md record-row-withdraw" type="button" onClick={row.onWithdraw}><Ban size={15} aria-hidden="true" /> {text("Withdraw", "Intrekken")}</button> : null}
-              </MoreActions> : row.actions}
+              </MoreActions> : null}
             </div> : null}
           </div>
         ) : null}

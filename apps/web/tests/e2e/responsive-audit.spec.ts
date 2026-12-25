@@ -61,7 +61,7 @@ const fixture = `<main style="padding:12px">
   </div>
   <div class="punchlist-command">
     <div class="punchlist-stages">
-      ${[["Open", 1], ["In uitvoering", 0], ["Gereed voor verificatie", 0], ["Geverifieerd", 0]].map(([label, count], index) => `<div${index === 2 ? ' class="attention"' : ""}><span>${index + 1}</span><strong>${count}</strong><small>${label}</small></div>`).join("")}
+      ${[["Open", 1], ["In uitvoering", 0], ["Gereed voor verificatie", 0], ["Geverifieerd", 0]].map(([label, count], index) => `<button type="button"${index === 2 ? ' class="attention"' : ""}><span>${index + 1}</span><strong>${count}</strong><small>${label}</small></button>`).join("")}
     </div>
   </div>
   <div class="record-form-sections workforce-sections">
@@ -140,7 +140,7 @@ async function measure(page: import("@playwright/test").Page, html: string): Pro
       }).length,
       dotEscapesRow: !dotBox || !rowBox ? true : dotBox.top < rowBox.top - 1 || dotBox.bottom > rowBox.bottom + 1,
       dotHeight: dotBox?.height ?? 0,
-      clippedStageLabels: [...document.querySelectorAll(".punchlist-stages > div small")]
+      clippedStageLabels: [...document.querySelectorAll(".punchlist-stages > button small")]
         .filter((label) => label.scrollWidth > label.clientWidth + 1).length,
       shortTargets: [
         ...document.querySelectorAll(".workspace-launcher-tile, .project-document-tabs > button, .section-nav--segmented > button, .record-row-actions button"),

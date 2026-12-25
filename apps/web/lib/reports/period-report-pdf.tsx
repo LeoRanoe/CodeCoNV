@@ -408,6 +408,7 @@ export function PeriodReportDocument({ snapshot: source, options = {}, logoSourc
           </View>;
         }) : <Text style={styles.empty}>Geen dagrapporten in deze periode.</Text>}
         <Text style={styles.heading} minPresenceAhead={40}>Dagregistraties, activiteiten en locatie</Text><RecordRows rows={snapshot.registrations} />
+        {topics.has("works_ongoing") || topics.has("works_completed") ? <><Text style={styles.heading}>Werkzaamheden</Text><RecordRows rows={[...(topics.has("works_ongoing") ? register("works_ongoing") : []), ...(topics.has("works_completed") ? register("works_completed") : [])]} /></> : null}
         <Text style={styles.footer} fixed>CODECO Supervisie | dagverloop</Text>
       </Page> : null}
 
@@ -429,7 +430,7 @@ export function PeriodReportDocument({ snapshot: source, options = {}, logoSourc
       {!summary ? <Page size="A4" style={styles.page}>
         <ReportBrand label="PROJECTLOGS" logoSource={logoSource} />
         {sections.has("logistics") && topics.has("materials_delivery") ? <><Text style={styles.heading}>Materialen en leveringen</Text><RecordRows rows={register("delivery")} /></> : null}
-        {sections.has("logistics") && topics.has("delays") ? <><Text style={styles.heading}>Vertragingen</Text><RecordRows rows={register("delay")} /></> : null}
+        {sections.has("logistics") && topics.has("delays") ? <><Text style={styles.heading}>Vertragingen</Text><RecordRows rows={[...register("delay"), ...register("delay_report")]} /></> : null}
         {sections.has("instructions") && topics.has("technical_instructions") ? <><Text style={styles.heading}>Technische instructies</Text><RecordRows rows={[...register("technical_instruction"), ...register("site_instruction")]} /></> : null}
         {sections.has("commercial") && topics.has("change_order") ? <><Text style={styles.heading}>Change orders en meer-/minderwerk</Text><RecordRows rows={[...register("change_order"), ...register("variation")]} /></> : null}
         {sections.has("communications") && topics.has("lessons_learned") ? <><Text style={styles.heading}>Lessons learned</Text><RecordRows rows={register("lessons_learned")} empty="Geen lessons learned in deze periode." /></> : null}

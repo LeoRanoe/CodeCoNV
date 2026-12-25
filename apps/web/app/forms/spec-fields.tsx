@@ -841,7 +841,7 @@ export function RevisionStanding({ standing, text }: { standing: ReturnType<type
   if (!standing?.stale) return null;
   const message = standing.newerApproved
     ? text(`Rev ${standing.newerApproved.revision} is approved; this record refers to rev ${standing.pinned.revision}.`, `Rev ${standing.newerApproved.revision} is goedgekeurd; deze registratie verwijst naar rev ${standing.pinned.revision}.`)
-    : text(`Rev ${standing.pinned.revision} is no longer valid (${standing.pinned.review_status.replace(/_/g, " ")}).`, `Rev ${standing.pinned.revision} is niet meer geldig (${standing.pinned.review_status.replace(/_/g, " ")}).`);
+    : text(`Rev ${standing.pinned.revision} is no longer valid (${statusMeta(standing.pinned.review_status).en}).`, `Rev ${standing.pinned.revision} is niet meer geldig (${statusMeta(standing.pinned.review_status).nl}).`);
   return <p className="form-helper spec-revision-stale" role="status" data-revision-stale="true">{message}</p>;
 }
 

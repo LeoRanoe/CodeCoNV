@@ -345,6 +345,7 @@ export type AttendanceRecord = {
   entry_type?: "workforce" | "visitor" | null;
   spec?: Record<string, unknown> | null;
   signed_by?: string | null;
+  notes?: string | null;
   created_at: string;
 };
 
@@ -739,7 +740,7 @@ export async function loadProjectOperations(
     pageAll((from, to) => client.from("file_links").select("id,file_id,record_type,record_id,relationship,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 50000),
     pageAll((from, to) => client.from("day_closeouts").select("id,building_id,day_report_id,day_summary,work_ongoing,work_performed,progress_percent,delay_cause,delay_hours,delay_reason,contractor_company,contractor_signed_by,contractor_signed_at,contractor_signature_image,signed_by,signed_at,signature_image,tomorrow_plan,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("record_buildings").select("record_type,record_id,building_id").eq("project_id", projectId).order("id").range(from, to), 50000),
-    pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,entry_type,signed_by,spec,created_at").eq("project_id", projectId).gt("headcount", 0).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,entry_type,signed_by,notes,spec,created_at").eq("project_id", projectId).gt("headcount", 0).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
   ]);
   // The specification's project settings and the restricted incident data (readable with
   // hse.manage only) are newer than the rest; a database or a role without them reads nothing.

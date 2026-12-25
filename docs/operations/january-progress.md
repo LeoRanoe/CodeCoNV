@@ -4,7 +4,7 @@ The loop updates this file after every item. Statuses: `OPEN`, `DONE`, `BLOCKED`
 
 ## State on 24 December
 
-Three releases are live, the last one ([59](https://github.com/LeoRanoe/CodeCoNV/pull/59)) since 16:21. The full check is done and the [release report](january-release-report.md) is written. What is left waits for the owner.
+The table under Releases shows what is live. The [release report](january-release-report.md) covers the first releases of 24 December. What is left waits for the owner.
 
 ## Start here
 

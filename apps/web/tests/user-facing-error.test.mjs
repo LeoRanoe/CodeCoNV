@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { projectCodeInUse } from "../lib/forms/workspace.ts";
 import { userFacingError } from "../lib/user-facing-error.ts";
 
 const nl = (_english, dutch) => dutch;
@@ -11,6 +12,15 @@ test("business rules are explained in the interface language", () => {
   assert.equal(userFacingError(dbError("Project start check is required", "23514"), nl), "De projectstart ontbreekt nog; start eerst de werkdag.");
   assert.equal(userFacingError(dbError("Project start check is required", "23514"), en), "Project start check is required.");
   assert.match(userFacingError(dbError("Invalid finding transition: open -> closed", "23514"), nl), /statuswijziging/);
+});
+
+test("a project code that is in use is refused; a creation that stopped halfway is finished", () => {
+  assert.equal(projectCodeInUse(true, null), false);
+  assert.equal(projectCodeInUse(false, { configuration_status: "active", version: 4 }), true);
+  assert.equal(projectCodeInUse(false, null), true);
+  assert.equal(projectCodeInUse(false, { configuration_status: "setup", version: 2 }), false);
+  assert.equal(projectCodeInUse(false, { configuration_status: "active", version: 1 }), false);
+  assert.match(userFacingError(new Error("A project with this code already exists. Use another code"), nl), /bestaat al een project/);
 });
 
 test("database internals never reach the screen", () => {

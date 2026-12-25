@@ -115,6 +115,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
 
   // 3. The day log, for both buildings, on its own workspace page.
   await openModule(page, "Overview");
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Day log", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today on site" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -132,6 +133,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await openModule(page, "Overview");
 
   // 4. Check and submit.
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Check report" }).click();
   await expect(dialog(page).getByText("All checks passed")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Ready for review" }).click();

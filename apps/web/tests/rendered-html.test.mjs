@@ -1343,7 +1343,7 @@ test("keeps the action centre and makes its deadlines and choices true on site",
   assert.match(styles, /\.action-center-views/);
   assert.match(actionCenter, /type WorkFilter = "open" \| "escalated" \| "verification" \| "closed" \| "all"/);
   assert.match(actionCenter, /Waiting for verification|Wacht op verificatie/);
-  assert.match(actionCenter, /Late or urgent|Te laat of urgent/);
+  assert.match(actionCenter, /Escalations · late or urgent|Escalaties · te laat of urgent/);
   // Deadlines are counted in the day on site, and an NCR opens in the NCR module — on the
   // record itself, not on the list it stands in.
   assert.match(rules, /timeZone: siteTimeZone \}\)\.format\(value\)\}T00:00:00Z/);
@@ -1557,9 +1557,13 @@ test("makes the action centre say what the user has to do and open the record it
   assert.match(styles, /\.record-focused/);
 
   // The decorative floor plan is replaced by what actually needs a decision today.
-  assert.match(actionCenter, /action-focus-card/);
-  assert.match(actionCenter, /Needs attention now|Vraagt nu aandacht/);
-  assert.match(styles, /\.action-focus-card/);
+  // 24-12-2026: the figures above the list already count the late and urgent work, so the card beside it is gone;
+  // "without an owner" is a choice in the filters.
+  assert.doesNotMatch(actionCenter, /action-focus-card/);
+  assert.match(actionCenter, /Escalations · late or urgent", "Escalaties · te laat of urgent/);
+  assert.match(actionCenter, /<option value="unassigned">/);
+  assert.match(actionCenter, /<option value="week">/);
+  assert.match(actionCenter, /Drawings & pins", "Tekeningen & pins/);
   assert.doesNotMatch(actionCenter, /plan-mass/);
   assert.doesNotMatch(actionCenter, /action-plan-preview/);
 });
@@ -2921,7 +2925,8 @@ test("the photo screen has no folders, and nothing sends the user to a screen th
 
   // The guide sent people to the photo screen to manage folders that are not there.
   assert.doesNotMatch(guide, /Photo folders|Fotomappen/);
-  assert.match(guide, /Assets & folders|Middelen & mappen/);
+  assert.doesNotMatch(guide, /Assets & folders|Middelen & mappen/);
+  assert.match(guide, /text\("Where photos and documents are", "Waar foto's en documenten staan"\)/);
 
   // "Photos & folders" is not a screen in this app; the sync queue lives under Photos.
   for (const [name, source] of [["app", app], ["workspace", workspace], ["visual evidence", visual], ["guide", guide], ["media", media]]) {
@@ -3457,22 +3462,22 @@ test("the overview reads the day instead of writing it", async () => {
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
 
-  // Nothing on the overview may hand the user to the camera or to a blank record. The
-  // photo button in the bottom bar is on every screen already, which is what made a
-  // second route to it from a dashboard tile read as a mistake.
-  assert.doesNotMatch(dashboard, /openQuickAdd/);
+  // The owner asked for "What do you want to do?" on top of the overview (24-12-2026): its tiles start the day, take a
+  // photo and report a problem. The camera stays the one of the top bar; the dashboard has no second one of its own.
+  assert.match(dashboard, /What do you want to do\?", "Wat wil je doen\?/);
   assert.doesNotMatch(dashboard, /openCamera|captureInputRef|capture="environment"/);
-  // The dashboard is mounted without that route at all, so it cannot grow one by accident.
   const mountStart = app.indexOf("<ClientDashboard");
   assert.ok(mountStart > 0, "the overview must still be mounted from the app shell");
   const dashboardMount = app.slice(mountStart, app.indexOf("/>", mountStart));
   assert.match(dashboardMount, /openActions=/, "the mount slice must cover the props");
-  assert.doesNotMatch(dashboardMount, /openQuickAdd/);
-  // Every remaining route out of it leads to something that already exists.
+  assert.match(dashboardMount, /takePhoto=\{openQuickAdd\}/);
+  // A tile is offered only to somebody with the right to do it.
+  for (const right of [/may\("records\.create", "files\.manage"\) \? \[\{ id: "photo"/, /may\("findings\.create"\) \? \[\{ id: "problem"/, /may\("attendance\.manage"\) \? \[\{ id: "workforce"/]) assert.match(dashboard, right);
+  // Every other route out of it leads to something that already exists.
   for (const viewRoute of [
     /onClick=\{openWorkspace\}/,
-    /onClick=\{openActions\}/,
     /Open workspace", "Open werkruimte/,
+    /onClick=\{openActions\}/,
     /View all", "Alles bekijken/,
   ]) {
     assert.match(dashboard, viewRoute);

@@ -40,6 +40,7 @@ import { PortalGuide } from "@/app/visual-walkthrough";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import { notificationTitle } from "@/lib/notification-text.mjs";
+import { plainWord } from "@/lib/plain-words";
 import { formDraftKey } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { downloadProjectFile, loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
@@ -47,7 +48,6 @@ import { statusMeta } from "@/lib/documents/document-register.mjs";
 import { priorityText, statusText, typeText } from "@/lib/status-labels";
 import { userFacingError } from "@/lib/user-facing-error";
 import {
-  awaitsParty,
   clientSections,
   contractorSections,
   decisionLog,
@@ -228,8 +228,6 @@ export function PortalApp({
 
   const contractor = useMemo(() => contractorSections(shares) as Record<"assigned" | "pendingActions" | "sharedDocuments" | "history" | "awaiting" | "overdue" | "returned" | "upcoming", PortalShare[]>, [shares]);
   const clientView = useMemo(() => clientSections(shares) as Record<"publications" | "currentPublications" | "progress" | "photos" | "documents" | "review" | "openReview" | "overdueReview" | "issues" | "correspondence", PortalShare[]>, [shares]);
-  // What the contractor still has to answer already stands in the list above it.
-  const waitingOnCodeco = contractor.upcoming.filter((share) => !awaitsParty(share));
   // Decided items (approved, accepted, verified) are no longer open, whatever their share state.
   const openIssues = clientView.issues.filter((share) => !isClosedShare(share) && !["approved", "rejected", "accepted", "verified"].includes(share.status));
   const openShare = shares.find((share) => share.id === (openShareId ?? focusShareId)) ?? null;
@@ -280,14 +278,17 @@ export function PortalApp({
     if (section === "dashboard") {
       body = (
         <>
+          {/* The one thing only the contractor can do comes first. */}
+          {contractor.awaiting.length
+            ? <PortalPanel title={text("Needs your response", "Wacht op jouw reactie")}>{list(contractor.awaiting, "")}</PortalPanel>
+            : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for you.", "Er wacht niets op jou.")}</p>}
           <div className="portal-stats" role="list">
             <PortalStat value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
             <PortalStat value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
             <PortalStat value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
             <PortalStat value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
           </div>
-          <PortalPanel title={text("Needs your response", "Wacht op jouw reactie")}>{list(contractor.awaiting, text("Nothing is waiting for you.", "Er wacht niets op jou."))}</PortalPanel>
-          {waitingOnCodeco.length ? <PortalPanel title={text("Waiting on CODECO, due within 7 days", "Wacht op CODECO, deadline binnen 7 dagen")}>{list(waitingOnCodeco, "")}</PortalPanel> : null}
+          {contractor.upcoming.length ? <PortalPanel title={text("Upcoming deadlines", "Komende deadlines")}>{list(contractor.upcoming, "")}</PortalPanel> : null}
         </>
       );
     } else if (section === "assigned") {
@@ -377,7 +378,7 @@ export function PortalApp({
         {preview ? (
           <header className="secondary-header ui-page-header"><div>
             <h1>{mode === "contractor" ? text("Contractor Portal", "Aannemersportaal") : text("Client Portal", "Opdrachtgeversportaal")}</h1>
-            <p>{projectName}</p>
+            <p>{plainWord(mode === "contractor" ? "contractor-portal" : "client-portal", text)}</p>
           </div></header>
         ) : null}
         {viewAs ? (
@@ -757,7 +758,7 @@ function DecisionLog({ snapshot, correspondence, open }: { snapshot: PortalSnaps
   const letters = [...correspondence, ...snapshot.shares.filter((share) => share.record_type === "document" && snapshot.documents.get(share.record_id)?.folder_code === "09")];
   return (
     <>
-      <PortalPanel title={text("Decisions, questions and remarks", "Besluiten, vragen en opmerkingen")}>
+      <PortalPanel title={text("Decision log", "Besluitenlog")}>
         {decisions.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">

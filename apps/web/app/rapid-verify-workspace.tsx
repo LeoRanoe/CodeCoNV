@@ -239,7 +239,7 @@ export function RapidVerifyWorkspace({
   const differing = valueChecks.filter((check) => check.status === "differs");
 
   const conclusion = mode === "compare" && differing.length
-    ? { tone: "error", title: text("Submitted values differ from the specification", "Aangeleverde waarden wijken af van de specificatie"), copy: text(`${differing.length} value${differing.length === 1 ? "" : "s"} below do not match the project sources. Human technical verification remains required.`, `${differing.length} waarde${differing.length === 1 ? "" : "n"} hieronder komt niet overeen met de projectbronnen. Menselijke technische verificatie blijft vereist.`) }
+    ? { tone: "error", title: text("Submitted values differ from the specification", "Aangeleverde waarden wijken af van de specificatie"), copy: text(`${differing.length} value${differing.length === 1 ? "" : "s"} below ${differing.length === 1 ? "does" : "do"} not match the project sources. Human technical verification remains required.`, `${differing.length} waarde${differing.length === 1 ? "" : "n"} hieronder ${differing.length === 1 ? "komt" : "komen"} niet overeen met de projectbronnen. Menselijke technische verificatie blijft vereist.`) }
     : mode === "compare"
     ? coverage >= 60
       ? { tone: "success", title: text("Relevant requirements found", "Relevante eisen gevonden"), copy: text(`${coverage}% of the submitted specification terms occur in the selected project sources. Human technical verification remains required.`, `${coverage}% van de termen uit de aangeleverde specificatie komt terug in de geselecteerde projectbronnen. Menselijke technische verificatie blijft vereist.`) }

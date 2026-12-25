@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Search, ChevronDown, Eraser, Filter, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, ChevronDown, ClipboardList, Eraser, Filter, History, Image as ImageIcon, Paperclip, RefreshCw, Table2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -11,6 +11,7 @@ import { SectionNav } from "@/app/section-nav";
 import { tileName, workspaceFolders } from "@/lib/records/workspace-folders";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { useLanguage } from "@/lib/i18n";
+import { plainWord, type PlainWordKey } from "@/lib/plain-words";
 import { buildRecordDirectory, filterRecordDirectory, recordKindTabs, recordRowDay } from "@/lib/records/record-directory.mjs";
 import { signoffStatusText, statusText, stepText, typeText } from "@/lib/status-labels";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
@@ -96,10 +97,9 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
  * produced: submitted forms with their filters, the photo library, attachments, and one
  * record history across sign-offs, portal rounds, document revisions and verifications.
  */
-export function RecordsArchive({ client, projectId, data, projectName, buildings, photoLibrary, attachments, openRecord, initialView = null, keepView }: {
+export function RecordsArchive({ client, projectId, data, buildings, photoLibrary, attachments, openRecord, initialView = null, keepView }: {
   client: SupabaseClient;
   projectId: string;
-  projectName: string;
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
   /** Both open records through the function they are given, so the way back leads here. */
@@ -141,6 +141,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
     keepView?.({ section, query, kind, folder, status, building, from, to, historySource, discipline, party, responsible, linkedAction, shown, filtersOpen, openedId: recordId, logs });
   };
   const [historyDepth, setHistoryDepth] = useState(300);
+  const [allFolders, setAllFolders] = useState(false);
   const partiesQuery = useQuery({
     queryKey: ["archive-parties", projectId],
     queryFn: async () => {
@@ -244,8 +245,9 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
     const day = recordRowDay(entry);
     return day ? new Date(`${day}T12:00:00-03:00`).toLocaleDateString(locale, { timeZone: "America/Paramaribo" }) : "";
   };
-  const sectionHelp = section === "forms" ? text("Find and open one record.", "Zoek en open één registratie.")
-    : section === "formlogs" ? text("One table per form, to filter and export to Excel, PDF or CSV.", "Per formulier één tabel, om te filteren en als Excel, PDF of CSV te bewaren.") : "";
+  const folderCount = (item: (typeof workspaceFolders)[number]) => item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
+  const filledFolders = workspaceFolders.filter((item) => folderCount(item));
+  const shownFolders = allFolders || !filledFolders.length ? workspaceFolders : filledFolders;
 
   let body: ReactNode;
   if (section === "photos") body = photoLibrary(query, openFromHere);
@@ -286,19 +288,21 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
     body = (
       <section className="ui-panel records-folders">
         <div className="workspace-launcher-grid client-workspace-grid" role="list" aria-label={text("Folders", "Mappen")}>
-          {workspaceFolders.map((item) => {
-            const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
+          {shownFolders.map((item) => {
+            const count = folderCount(item);
             return (
-              <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" data-records-folder={item.id} key={item.id}
+              <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" aria-describedby={`records-line-${item.id}`} data-records-folder={item.id} key={item.id}
                 onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); setFiltersOpen([status, building, discipline, party, responsible.trim(), linkedAction, from, to].some(Boolean)); } else setSection("photos"); }}>
                 <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
                 <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span>
                 <strong>{tileName(text(item.en, item.nl))}</strong>
+                <small id={`records-line-${item.id}`} aria-hidden="true">{plainWord(item.id as PlainWordKey, text)}</small>
                 <ArrowRight className="workspace-launcher-arrow" size={15} />
               </button>
             );
           })}
         </div>
+        {shownFolders.length < workspaceFolders.length ? <button className="ui-button ui-button--quiet ui-button--md" type="button" data-records-show-empty onClick={() => setAllFolders(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all folders (${workspaceFolders.length})`, `Toon alle mappen (${workspaceFolders.length})`)}</button> : null}
         <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => { setFolder("*"); setFiltersOpen(filtersActive > 0); }}>{text("All records", "Alle registraties")} ({directory.length}) <ArrowRight size={15} aria-hidden="true" /></button>
       </section>
     );  } else {
@@ -364,7 +368,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
 
   return (
     <section className="verification-workspace records-archive">
-      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{projectName}</p></div>
+      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{plainWord("records", text)}</p></div>
         {section === "forms" || section === "history" ? (
           <div className="records-search">
             <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={section === "history" ? text("Number, person or remark", "Nummer, persoon of opmerking") : text("Number or title", "Nummer of titel")} /></label>
@@ -378,13 +382,13 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
         ) : null}
       </header>
       <SectionNav label={text("Records & Photos sections", "Onderdelen registraties & foto's")} items={[
-        { id: "forms", label: text("Submitted forms", "Ingediende formulieren"), count: directory.length },
-        { id: "photos", label: text("Photo library", "Fotobibliotheek") },
-        { id: "attachments", label: text("Attachments", "Bijlagen") },
-        { id: "formlogs", label: text("Form Logs", "Logboeken") },
-        { id: "history", label: text("Record history", "Registratiehistorie") },
+        { id: "forms", icon: <ClipboardList size={16} />, label: text("Submitted forms", "Ingediende formulieren"), count: directory.length },
+        { id: "photos", icon: <ImageIcon size={16} />, label: text("Photo library", "Fotobibliotheek") },
+        { id: "attachments", icon: <Paperclip size={16} />, label: text("Attachments", "Bijlagen") },
+        { id: "formlogs", icon: <Table2 size={16} />, label: text("Form Logs", "Logboeken") },
+        { id: "history", icon: <History size={16} />, label: text("Record history", "Registratiehistorie") },
       ].map((item) => ({ ...item, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
-      <div className="portal-section">{sectionHelp ? <p className="portal-note">{sectionHelp}</p> : null}{body}</div>
+      <div className="portal-section">{body}</div>
     </section>
   );
 }

@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
   CloudSun,
   CloudUpload,
+  Copy,
   Eye,
   EyeOff,
   FileText,
@@ -152,6 +153,7 @@ import {
 } from "@/lib/forms/actions";
 import {
   bootstrapOrganization,
+  copyFloors,
   createBuilding,
   createProjectAction,
   createOrGetReport,
@@ -164,6 +166,7 @@ import {
   loadProjectNotifications,
   loadActionUpdates,
   loadProjectDay,
+  loadProjectEmployees,
   loadWorkspace,
   markNotificationRead,
   reportDateInSuriname,
@@ -188,7 +191,7 @@ import {
 } from "@/lib/supabase/data";
 import type { DailyReportPdfSnapshot, FormalReportSnapshot } from "@/lib/reports/daily-report-pdf";
 import type { CurrentProjectWeather } from "@/lib/weather";
-import { accessInLanguage, roleAccess } from "@/lib/role-names";
+import { accessInLanguage, roleAccess, roleName } from "@/lib/role-names";
 
 function CompanyLogo({ subtitle }: { subtitle?: string }) {
   return (
@@ -564,7 +567,7 @@ export function CodecoSupervisionApp() {
           ]);
         }
         if (records?.synced) setToast(text(`${records.synced} record(s) sent.`, `${records.synced} registratie(s) verzonden.`));
-        if (records?.unpinned) setToast(text(`${records.unpinned} pin(s) could not be placed on the drawing. Open the record and place the pin again.`, `${records.unpinned} pin(s) konden niet op de tekening worden geplaatst. Open de registratie en plaats de pin opnieuw.`), "error");
+        if (records?.unpinned) setToast(text(`${records.unpinned} pin(s) could not be placed on the drawing. Open the record and place the pin again.`, `${records.unpinned} pin(s) ${records.unpinned === 1 ? "kon" : "konden"} niet op de tekening worden geplaatst. Open de registratie en plaats de pin opnieuw.`), "error");
         if (records?.failed && !retry) setToast(text(
           `${records.failed} record(s) not sent. They are still on this device. Open the connection status and tap Send now.`,
           `${records.failed} registratie(s) niet verzonden. Ze staan nog op dit apparaat. Open de verbindingsstatus en tik op Nu verzenden.`,
@@ -618,9 +621,18 @@ export function CodecoSupervisionApp() {
     () => internalAccessQuery.data ? accessInLanguage(internalAccessQuery.data, language) : null,
     [internalAccessQuery.data, language],
   );
+  const permissions = useProjectPermissionsQuery(supabase as SupabaseClient | null, session?.user.id, selectedProject?.id);
+  const projectEmployeesQuery = useQuery({
+    queryKey: ["project-employees", selectedProject?.id],
+    queryFn: () => loadProjectEmployees(supabase as SupabaseClient, selectedProject!.id),
+    enabled: Boolean(supabase && session && selectedProject && !internalAccess && permissions.known && !portalModeFor(permissions)),
+    staleTime: 5 * 60_000,
+  });
   const companyEmployees = useMemo(() => {
+    // The company's member list is only there for its administrators; everyone else assigns from the project's own people.
+    if (!internalAccess) return (projectEmployeesQuery.data ?? []).map((member) => ({ ...member, organizationRoles: member.organizationRoles.map((role) => ({ ...role, name: roleName(role.name, language) })) }));
     const employeeProjectRoles = new Set(["supervisor", "lead_supervisor", "project_manager", "quality_hse_manager"]);
-    return (internalAccess?.members ?? []).filter((member) => (
+    return internalAccess.members.filter((member) => (
       member.membershipStatus === "active"
       && member.accessStatus === "active"
       && (
@@ -628,9 +640,8 @@ export function CodecoSupervisionApp() {
         || member.projectRoles.some((role) => role.projectId === selectedProject?.id && employeeProjectRoles.has(role.roleCode))
       )
     ));
-  }, [internalAccess?.members, selectedProject?.id]);
+  }, [internalAccess, language, projectEmployeesQuery.data, selectedProject?.id]);
 
-  const permissions = useProjectPermissionsQuery(supabase as SupabaseClient | null, session?.user.id, selectedProject?.id);
   /** The project this visit knows the account as a supervisor of; a later refusal does not close the screen it is working in. */
   const [supervisorOf, setSupervisorOf] = useState("");
   const accountInProject = session && selectedProject ? `${session.user.id}:${selectedProject.id}` : "";
@@ -1514,6 +1525,18 @@ export function CodecoSupervisionApp() {
     return true;
   };
 
+  const addFloors = async (buildingId: string, floors: ProjectLocationOption[]) => {
+    if (!selectedProject || !supabase || !activeOrganizationId) return false;
+    lastSaveErrorRef.current = "";
+    const copied = await runSynced(
+      async () => { await copyFloors(supabase, { organizationId: activeOrganizationId, projectId: selectedProject.id, buildingId, floors }); return true; },
+      text("Levels added.", "Verdiepingen toegevoegd."),
+    );
+    if (!copied) return lastSaveErrorRef.current || false;
+    await Promise.all(["project-locations", "project-operations"].map((name) => queryClient.invalidateQueries({ queryKey: [name, selectedProject.id] })));
+    return true;
+  };
+
   /** A change in Manage team: true, or the reason it was refused. The toast stands behind that window. */
   const saveAccess = async (operation: () => Promise<unknown>, successMessage: string): Promise<true | string> => {
     lastSaveErrorRef.current = "";
@@ -1743,7 +1766,7 @@ export function CodecoSupervisionApp() {
     return (
       <div className="access-shell">
         <section className="access-card state-card">
-          <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Constructiesupervisie")} /></div><LanguageSwitcher /></div>
+          <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Bouwsupervisie")} /></div><LanguageSwitcher /></div>
           <span className="state-icon"><AlertTriangle size={26} /></span>
           <h1>{text("This project has no building yet", "Dit project heeft nog geen gebouw")}</h1>
           <p>{canAddBuilding
@@ -1898,8 +1921,8 @@ export function CodecoSupervisionApp() {
               if (navigator.onLine) {
                 try {
                   await forceSyncOfflineUploads(supabase, selectedProject.id, {
-                    paused: text("Day log saved. Connection lost before the photos were confirmed. They are still on this device. Open Photos and tap Send now.", "Daglog opgeslagen. Verbinding verbroken vóór bevestiging van de foto's. Ze staan nog op dit apparaat. Open Foto's en tik op Nu verzenden."),
-                    failed: (pendingCount) => text(`Day log saved. ${pendingCount} photo upload(s) not confirmed. They are still on this device. Open Photos and tap Send now.`, `Daglog opgeslagen. ${pendingCount} foto-upload(s) niet bevestigd. Ze staan nog op dit apparaat. Open Foto's en tik op Nu verzenden.`),
+                    paused: text("Day log saved. Connection lost before the photos were confirmed. They are still on this device. Open the connection status and tap Send now.", "Daglog opgeslagen. Verbinding verbroken vóór bevestiging van de foto's. Ze staan nog op dit apparaat. Open de verbindingsstatus en tik op Nu verzenden."),
+                    failed: (pendingCount) => text(`Day log saved. ${pendingCount} photo upload(s) not confirmed. They are still on this device. Open the connection status and tap Send now.`, `Daglog opgeslagen. ${pendingCount} foto-upload(s) niet bevestigd. Ze staan nog op dit apparaat. Open de verbindingsstatus en tik op Nu verzenden.`),
                   });
                 } catch (error) {
                   photosUnconfirmed = error instanceof Error ? error.message : "";
@@ -2019,7 +2042,7 @@ export function CodecoSupervisionApp() {
                 }
               }
             },
-            text(`${total} people recorded for today.`, `${total} personen vastgelegd voor vandaag.`),
+            text(`${total} ${total === 1 ? "person" : "people"} recorded for today.`, `${total} ${total === 1 ? "persoon" : "personen"} vastgelegd voor vandaag.`),
           );
           if (!saved) return false;
           await Promise.all([
@@ -2160,7 +2183,7 @@ export function CodecoSupervisionApp() {
             <button
               className="breadcrumb-step breadcrumb-building"
               type="button"
-              aria-label={text(`Manage buildings. ${buildingCount} buildings in this project.`, `Gebouwen beheren. ${buildingCount} gebouwen in dit project.`)}
+              aria-label={text(`Manage buildings. ${buildingCount} building(s) in this project.`, `Gebouwen beheren. ${buildingCount} gebouw(en) in dit project.`)}
               onClick={() => setModal("manage_buildings")}
             >
               <strong>{buildingContextLabel}</strong>
@@ -2255,6 +2278,11 @@ export function CodecoSupervisionApp() {
               openActions={() => { navigate("acties"); setActionCenterView("all"); }}
               openAction={openProjectAction}
               openWorkspace={() => navigate("project")}
+              openTasks={navAllowed("acties") ? () => { navigate("acties"); setActionCenterView("mine"); } : undefined}
+              takePhoto={openQuickAdd}
+              reportProblem={() => openWorkspaceModule("findings")}
+              openWorkforce={() => openWorkspaceModule("workforce")}
+              openReports={navAllowed("rapporten") ? () => navigate("rapporten") : undefined}
               openDailyQuestions={() => selectedBuilding && openDayLog()}
               openProjectStart={() => selectedBuilding && openProjectStartForAllBuildings()}
               openReportCheck={() => setModal("report")}
@@ -2519,7 +2547,7 @@ export function CodecoSupervisionApp() {
                     dueAt: answers.dueAt || null,
                     recordType: "action",
                   },
-                  send: () => createProjectAction(supabase, input),
+                  send: (idempotencyKey) => createProjectAction(supabase, { ...input, idempotencyKey }),
                 });
               })),
               text("Action created.", "Actie aangemaakt."),
@@ -2663,7 +2691,7 @@ export function CodecoSupervisionApp() {
           currentUserId={session.user.id}
           invite={(answers) => saveAccess(
             () => inviteInternalUser(supabase, answers),
-            text(`Invitation sent to ${answers.email}.`, `Uitnodiging is verzonden naar ${answers.email}.`),
+            text(`Invitation sent to ${answers.email}.`, `De uitnodiging is verzonden naar ${answers.email}.`),
           )}
           addToProject={(member, projectId, roleCode, successMessage) => saveAccess(
             () => addMemberToProject(supabase, { organizationId: activeOrganizationId, userId: member.userId, displayName: member.displayName || member.email, projectId, roleCode }),
@@ -2686,6 +2714,8 @@ export function CodecoSupervisionApp() {
           close={() => setModal(null)}
           canAddBuilding={permissions.can("project.configure")}
           addBuilding={addBuilding}
+          floors={(projectLocationsQuery.data ?? []).filter((node) => node.node_type === "floor")}
+          addFloors={addFloors}
         />
       ) : null}
 
@@ -2782,7 +2812,7 @@ function AppStateScreen({
   return (
     <div className={`access-shell ${loading ? "loading-shell" : ""}`}>
       <section className={`access-card state-card ${loading ? "loading-card" : ""}`}>
-        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Constructiesupervisie")} /></div><LanguageSwitcher /></div>
+        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Bouwsupervisie")} /></div><LanguageSwitcher /></div>
         <div className="state-body">
           <span className="state-icon">{loading ? <Loader2 className="spin" size={26} /> : <AlertTriangle size={26} />}</span>
           <h1>{title}</h1>
@@ -2922,7 +2952,7 @@ function AuthScreen({ client }: { client: SupabaseClient }) {
   return (
     <main className="access-shell">
       <section className="access-card auth-card">
-        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Constructiesupervisie")} /></div><LanguageSwitcher /></div>
+        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Bouwsupervisie")} /></div><LanguageSwitcher /></div>
         <div className="auth-heading">
           <h1>{text("Sign in", "Aanmelden")}</h1>
         </div>
@@ -2976,7 +3006,7 @@ function SecondStepScreen({ client, signOut }: { client: SupabaseClient; signOut
   return (
     <main className="access-shell">
       <section className="access-card auth-card">
-        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Constructiesupervisie")} /></div><LanguageSwitcher /></div>
+        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Bouwsupervisie")} /></div><LanguageSwitcher /></div>
         <div className="auth-heading"><h1>{text("Two-step verification", "Tweestapsverificatie")}</h1></div>
         <form className="access-form" onSubmit={(event) => void submit(event)} noValidate>
           <label className="form-field"><span>{text("Code from your authenticator app", "Code uit je authenticator-app")}</span><input autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} aria-invalid={Boolean(error)} aria-describedby={error ? "second-step-error" : undefined} /></label>
@@ -3042,7 +3072,7 @@ function AccessPendingScreen({ email, checking, checkAgain, signOut }: { email: 
   return (
     <div className="access-shell">
       <section className="access-card state-card">
-        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Constructiesupervisie")} /></div><LanguageSwitcher /></div>
+        <div className="setup-top"><div className="access-brand"><CompanyLogo subtitle={text("Construction supervision", "Bouwsupervisie")} /></div><LanguageSwitcher /></div>
         <span className="state-icon"><ShieldCheck size={26} /></span>
         <h1>{text("No project access yet", "Nog geen projecttoegang")}</h1>
         <p>{text("The signed-in account", "Het account")} <strong>{email}</strong> {text("has no organization or project. Ask an administrator for access.", "heeft geen organisatie of project. Vraag een beheerder om toegang.")}</p>
@@ -3886,7 +3916,7 @@ function UserAdminModal({
                 return <div className="member-access-card" key={member.userId}>
                   <article className="member-row">
                     <span className="avatar">{initials(member.displayName || member.email)}</span>
-                    <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{isPinAccountEmail(member.email) ? text("Signs in with name and PIN", "Meldt aan met naam en pincode") : member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
+                    <span className="member-copy"><strong>{member.displayName || member.email}</strong><span>{isPinAccountEmail(member.email) ? text("Signs in with name and PIN", "Meldt zich aan met naam en pincode") : member.email}</span><small>{roles.join(" · ") || text("No role yet", "Nog geen rol")}</small></span>
                     <span className="member-access-controls"><span className={`task-status ui-status-badge ${member.membershipStatus === "active" && member.accessStatus === "active" ? "ui-status-badge--green" : ""}`}>{statusLabel}</span>{member.userId === currentUserId ? <small>{text("Own account", "Eigen account")}</small> : member.membershipStatus !== "revoked" ? <span>{member.membershipStatus === "suspended" ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "active", reason: "" })}><RotateCcw size={15} aria-hidden="true" /> {text("Give access again", "Toegang teruggeven")}</button> : <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "suspended", reason: "" })}><PauseCircle size={15} aria-hidden="true" /> {text("Suspend", "Opschorten")}</button>}<button className="ui-button ui-button--danger ui-button--md danger" type="button" disabled={busy} onClick={() => setMemberAction({ userId: member.userId, nextStatus: "revoked", reason: "" })}><Ban size={15} aria-hidden="true" /> {text("Revoke", "Intrekken")}</button></span> : null}</span>
                   </article>
                   {member.projectRoles.map((projectRole) => <div className="member-project-permission" key={`${member.userId}:${projectRole.projectId}:${projectRole.roleCode}`}>
@@ -4203,8 +4233,8 @@ function SignOutDialog({
         {confirmDiscard ? (
           <div className="modal-body">
             <p className="field-error" role="alert">{text(
-              `The ${unsent} unsent item(s) will be deleted permanently. They exist nowhere else and cannot be recovered.`,
-              `De ${unsent} niet-verstuurde item(s) worden definitief verwijderd. Ze bestaan nergens anders en kunnen niet worden hersteld.`,
+              `${unsent} unsent item(s) will be deleted permanently. This work exists nowhere else and cannot be recovered.`,
+              `Definitief verwijderen: ${unsent} niet-verstuurd(e) item(s). Dit werk bestaat nergens anders en kan niet worden hersteld.`,
             )}</p>
           </div>
         ) : null}
@@ -4325,12 +4355,17 @@ function ManageBuildingsModal({
   close,
   canAddBuilding,
   addBuilding,
+  floors = [],
+  addFloors,
 }: {
   buildings: BuildingContext[];
   close: () => void;
   canAddBuilding: boolean;
   /** True when the building was added; otherwise false or the reason it was refused. */
   addBuilding: (input: { code: string; name: string; description: string }) => Promise<boolean | string>;
+  /** The floors of the project's buildings, to give a new building the same ones. */
+  floors?: ProjectLocationOption[];
+  addFloors?: (buildingId: string, floors: ProjectLocationOption[]) => Promise<boolean | string>;
 }) {
   const { text } = useLanguage();
   const [busy, setBusy] = useState(false);
@@ -4338,13 +4373,28 @@ function ManageBuildingsModal({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [buildingError, setBuildingError] = useState("");
-  const [added, setAdded] = useState(false);
+  /** The code of the building just added: it has no floors yet. */
+  const [added, setAdded] = useState("");
+  const [floorsAdded, setFloorsAdded] = useState(false);
+  const newBuilding = buildings.find((building) => added && building.code.toUpperCase() === added);
+  const example = buildings.find((building) => building.id !== newBuilding?.id && floors.some((floor) => floor.building_id === building.id));
+
+  const copyLevels = async () => {
+    if (!newBuilding || !example || !addFloors) return;
+    setBusy(true);
+    setBuildingError("");
+    const saved = await addFloors(newBuilding.id, floors.filter((floor) => floor.building_id === example.id));
+    setBusy(false);
+    if (typeof saved === "string") setBuildingError(saved);
+    else if (saved) setFloorsAdded(true);
+  };
 
   const submit = async () => {
     if (code.trim().length < 1 || name.trim().length < 2) return;
     setBusy(true);
     setBuildingError("");
-    setAdded(false);
+    setAdded("");
+    setFloorsAdded(false);
     const saved = await addBuilding({ code: code.trim(), name: name.trim(), description: description.trim() });
     setBusy(false);
     if (typeof saved === "string") {
@@ -4355,7 +4405,7 @@ function ManageBuildingsModal({
       setCode("");
       setName("");
       setDescription("");
-      setAdded(true);
+      setAdded(code.trim().toUpperCase());
     }
   };
 
@@ -4384,7 +4434,10 @@ function ManageBuildingsModal({
               <label className="form-field wide"><span>{text("Description", "Omschrijving")}</span><input value={description} onChange={(event) => setDescription(event.target.value)} /></label>
             </div>
             {buildingError ? <p className="field-error" role="alert">{buildingError}</p> : null}
-            {added ? <p className="access-message success" role="status">{text("Building added.", "Gebouw toegevoegd.")}</p> : null}
+            {added ? <p className="access-message success" role="status">{floorsAdded
+              ? text("Building and levels added.", "Gebouw en verdiepingen toegevoegd.")
+              : text("Building added. Now add its levels under Management → Project setup.", "Gebouw toegevoegd. Voeg nu de verdiepingen toe bij Beheer → Projectinrichting.")}</p> : null}
+            {newBuilding && example && addFloors && !floorsAdded ? <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void copyLevels()}><Copy size={15} aria-hidden="true" /> {text(`Use the same levels as ${example.name}`, `Zelfde verdiepingen als ${example.name}`)}</button> : null}
             <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || code.trim().length < 1 || name.trim().length < 2} onClick={() => void submit()}>{busy ? <Loader2 className="spin" size={15} /> : <Plus size={15} />} {text("Add building", "Gebouw toevoegen")}</button>
           </details> : null}
         </div>

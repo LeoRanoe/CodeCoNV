@@ -648,6 +648,15 @@ test("says what has to happen next with a record in the action centre", () => {
   assert.equal(sorted[3], items[0]);
 });
 
+test("knows the lost connection of each browser after supabase-js turned it into text", () => {
+  for (const words of ["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed", "The network connection was lost.", "The Internet connection appears to be offline."]) {
+    assert.equal(isConnectionFailure(new Error(words), true), true, words);
+    assert.equal(isConnectionFailure(new Error(`TypeError: ${words}`), true), true, words);
+  }
+  // A mistake in the code is no lost connection: queued, it would be tried again forever.
+  assert.equal(isConnectionFailure(new Error("TypeError: Cannot read properties of undefined (reading 'id')"), true), false);
+});
+
 test("only lets a connection failure put a field record in the offline queue", () => {
   // No connection: the registration waits on the device, whatever the error looked like.
   assert.equal(isConnectionFailure(new Error("anything"), false), true);

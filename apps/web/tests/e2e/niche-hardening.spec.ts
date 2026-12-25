@@ -7,9 +7,7 @@ test.skip(!email || !password, "Local fixture credentials required.");
 
 /** Rapid Verify opens on the verification queue; the source check is its own view. */
 async function openSpecCheck(page: Page) {
-  const tab = page.getByRole("tab", { name: /Search project documents/ }).first();
-  if (!(await tab.isVisible().catch(() => false))) await page.locator(".verification-workspace button[aria-haspopup='true']").first().click();
-  await page.getByRole("tab", { name: /Search project documents/ }).first().click();
+  await page.locator(".rapid-entries").getByRole("button", { name: /Search project documents/ }).click();
 }
 
 async function open(page: Page, nav: string, tab?: string) {

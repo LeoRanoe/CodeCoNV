@@ -54,6 +54,8 @@ test("audit 20: evidence that failed to load is not shown as no evidence", async
 
 async function uploadDocument(page: Page, name: string) {
   await openModule(page, "Project Documents");
+  // From the register, uploading a file without a number stands under "More actions".
+  await page.locator(".document-register").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: /Upload file/ }).first().click();
   const intake = page.locator("#project-document-upload");
   await intake.getByLabel("New folder name").fill("Audit folder");
@@ -80,7 +82,7 @@ test("audit 22: Rapid Verify does not call every project file approved", async (
   await uploadDocument(page, "audit-22.txt");
   await expect(page.getByText("Documents saved.")).toBeVisible({ timeout: 45_000 });
   await openModule(page, "Rapid Verify");
-  await openSection(page, /Search project documents/);
+  await page.locator(".rapid-entries").getByRole("button", { name: /Search project documents/ }).click();
   const library = page.locator(".rapid-project-library");
   await expect(library.locator(".rapid-index-all")).toContainText("whatever their status");
   await expect(library).not.toContainText(/Index approved/);

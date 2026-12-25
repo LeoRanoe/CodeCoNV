@@ -50,6 +50,9 @@ export function SectionNav({
   return <MenuNav label={label} items={items} className={className} />;
 }
 
+/** What an icon and the space after it take in the bar. */
+const barIconWidth = 24;
+
 /** The bar when every section fits on one line in the current language and window, otherwise the menu. */
 function FittingNav({ label, items, className }: { label: string; items: SectionNavItem[]; className: string }) {
   const [node, setNode] = useState<HTMLElement | null>(null);
@@ -64,7 +67,9 @@ function FittingNav({ label, items, className }: { label: string; items: Section
       if (!node.isConnected) return;
       setRoom(node.clientWidth);
       if (!node.matches(".section-nav--bar") || !node.lastElementChild) return;
-      const width = Math.ceil(node.lastElementChild.getBoundingClientRect().right - node.firstElementChild!.getBoundingClientRect().left);
+      const drawnIcons = node.querySelectorAll("button > svg").length;
+      // The width of the words alone, whichever of the two bars is drawn.
+      const width = Math.ceil(node.lastElementChild.getBoundingClientRect().right - node.firstElementChild!.getBoundingClientRect().left) - drawnIcons * barIconWidth;
       setNeeded((current) => current.key === key && current.width === width ? current : { key, width });
     };
     measure();
@@ -75,8 +80,9 @@ function FittingNav({ label, items, className }: { label: string; items: Section
     return () => observer.disconnect();
   }, [key, node]);
 
+  const icons = needed.key === key && needed.width + items.filter((item) => item.icon).length * barIconWidth <= room;
   return needed.key !== key || needed.width <= room
-    ? <UnderlineNav label={label} items={items} className={className} navRef={setNode} />
+    ? <UnderlineNav label={label} items={items} className={className} navRef={setNode} icons={icons} />
     : <MenuNav label={label} items={items} className={className} navRef={setNode} />;
 }
 
@@ -100,12 +106,13 @@ function SegmentedNav({ label, items, className }: { label: string; items: Secti
 
 type NavRef = (node: HTMLElement | null) => void;
 
-function UnderlineNav({ label, items, className, navRef }: { label: string; items: SectionNavItem[]; className: string; navRef: NavRef }) {
+function UnderlineNav({ label, items, className, navRef, icons }: { label: string; items: SectionNavItem[]; className: string; navRef: NavRef; icons: boolean }) {
   return (
     <div ref={navRef} className={`section-nav section-nav--bar ${className}`.trim()} role="tablist" aria-label={label}>
       {items.map((item) => (
         <button type="button" role="tab" aria-selected={item.selected} className={item.selected ? "active" : ""} onClick={item.onSelect} key={item.id}>
-          {/* No icon in the one-line bar: the labels must fit on one line. The menu and segmented views show it. */}
+          {/* The words go first: the icons are drawn only when everything still fits on one line. */}
+          {icons ? item.icon : null}
           <span className="section-nav__label">{item.label}</span>
           <Count value={item.count} />
         </button>

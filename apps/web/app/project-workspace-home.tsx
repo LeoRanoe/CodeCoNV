@@ -16,6 +16,7 @@ import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
 import { filterRecordDirectory, kindsWithoutProgress, recordRowDay } from "@/lib/records/record-directory.mjs";
 import { tileName } from "@/lib/records/workspace-folders";
+import { plainWord, type PlainWordKey } from "@/lib/plain-words";
 import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
 import type { SpecFacets } from "@/lib/forms/spec-facets";
 import type { BuildingOption } from "@/app/building-picker";
@@ -48,7 +49,6 @@ export type WorkspaceSearch = { query: string; filters: typeof emptyFilters; fil
 const resultsStep = 50;
 
 type ProjectWorkspaceHomeProps = {
-  projectName?: string;
   counts: {
     inspections: number;
     issues: number;
@@ -86,7 +86,7 @@ type ProjectWorkspaceHomeProps = {
 };
 
 type WorkspaceTile = {
-  id: string;
+  id: PlainWordKey;
   label: string;
   icon: FormIconKey;
   count?: number;
@@ -107,7 +107,6 @@ export function ProjectWorkspaceHome({
   openWorkforce,
   openFinding,
   openActionCenter,
-  projectName,
 }: ProjectWorkspaceHomeProps) {
   const { locale, text } = useLanguage();
   const permissions = useProjectPermissions();
@@ -262,7 +261,7 @@ export function ProjectWorkspaceHome({
     if (!moduleEnabled(tile.module)) return false;
     if (!permissions.can(readPermission[tile.id] ?? "records.read")) return false;
     const term = query.trim().toLocaleLowerCase(locale);
-    return !term || tile.label.toLocaleLowerCase(locale).includes(term);
+    return !term || `${tile.label} ${plainWord(tile.id, text)}`.toLocaleLowerCase(locale).includes(term);
   });
 
   /**
@@ -353,10 +352,11 @@ export function ProjectWorkspaceHome({
     <div className="workspace-launcher-grid client-workspace-grid">
       {visibleTiles.map((tile) => {
         return (
-          <button className="workspace-launcher-tile ui-list-row" type="button" onClick={tile.action} aria-describedby={typeof tile.count === "number" ? `workspace-count-${tile.id}` : undefined} data-workspace-destination={tile.id} key={tile.id}>
+          <button className="workspace-launcher-tile ui-list-row" type="button" onClick={tile.action} aria-describedby={`workspace-line-${tile.id}${typeof tile.count === "number" ? ` workspace-count-${tile.id}` : ""}`} data-workspace-destination={tile.id} key={tile.id}>
             <span className="workspace-launcher-icon"><ModuleIcon name={tile.icon} /></span>
             {typeof tile.count === "number" ? <span className={`workspace-launcher-count${tile.count ? "" : " is-zero"}`} id={`workspace-count-${tile.id}`} aria-hidden="true">{tile.count}</span> : null}
             <strong>{tileName(tile.label)}</strong>
+            <small id={`workspace-line-${tile.id}`} aria-hidden="true">{plainWord(tile.id, text)}</small>
             <ArrowRight className="workspace-launcher-arrow" size={15} />
           </button>
         );
@@ -370,7 +370,7 @@ export function ProjectWorkspaceHome({
       <div className="workspace-launcher-toolbar ui-page-header">
         <div className="workspace-launcher-title">
           <h1 id="workspace-launcher-title">{text("Workspace", "Werkruimte")}</h1>
-          {projectName ? <p>{projectName}</p> : null}
+          <p>{plainWord("workspace", text)}</p>
         </div>
         <div className="workspace-launcher-tools">
           <label className="workspace-launcher-search">
@@ -391,7 +391,7 @@ export function ProjectWorkspaceHome({
       {filtersOpen ? <div className="workspace-search-filters" id="workspace-search-filters" aria-label={text("Search filters", "Zoekfilters")}>
         <label><span>{text("Kind", "Soort")}</span><select value={filters.kind} onChange={(event) => changeFilters({ ...filters, kind: event.target.value })}><option value="">{text("All kinds", "Alle soorten")}</option>{Object.entries(kindLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         <label><span>{text("Building", "Gebouw")}</span><select value={filters.buildingId} onChange={(event) => changeFilters({ ...filters, buildingId: event.target.value })}><option value="">{text("All buildings", "Alle gebouwen")}</option>{buildings.map((building) => <option value={building.id} key={building.id}>{building.name}</option>)}</select></label>
-        <label><span>{text("Status", "Status")}</span><select value={filters.status} onChange={(event) => changeFilters({ ...filters, status: event.target.value })}><option value="">{text("All statuses", "Alle statussen")}</option><option value="open">Open</option><option value="closed">{text("Closed", "Gesloten")}</option><option value="completed">{text("Completed", "Afgerond")}</option><option value="urgent">{text("Urgent", "Dringend")}</option></select></label>
+        <label><span>{text("Status", "Status")}</span><select value={filters.status} onChange={(event) => changeFilters({ ...filters, status: event.target.value })}><option value="">{text("All statuses", "Alle statussen")}</option><option value="open">Open</option><option value="closed">{text("Closed", "Gesloten")}</option><option value="completed">{text("Completed", "Afgerond")}</option><option value="urgent">{text("Urgent", "Urgent")}</option></select></label>
         <label><span>{text("From", "Van")}</span><input type="date" value={filters.dateFrom} onChange={(event) => changeFilters({ ...filters, dateFrom: event.target.value })} /></label>
         <label><span>{text("Through", "Tot en met")}</span><input type="date" value={filters.dateTo} onChange={(event) => changeFilters({ ...filters, dateTo: event.target.value })} /></label>
         {authors.length ? <label><span>{text("Author", "Auteur")}</span><select value={filters.author} onChange={(event) => changeFilters({ ...filters, author: event.target.value })}><option value="">{text("All authors", "Alle auteurs")}</option>{authors.map((author) => <option value={author} key={author}>{author}</option>)}</select></label> : null}

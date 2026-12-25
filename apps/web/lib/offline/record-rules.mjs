@@ -33,5 +33,8 @@ export function isConnectionFailure(error, online = true) {
     || message.includes("networkerror")
     || message.includes("network request failed")
     || message.includes("load failed")
-    || message.includes("fetch failed");
+    || message.includes("fetch failed")
+    // Safari on an iPhone. supabase-js passes these on as plain text, without the TypeError name.
+    || message.includes("network connection was lost")
+    || message.includes("internet connection appears to be offline");
 }

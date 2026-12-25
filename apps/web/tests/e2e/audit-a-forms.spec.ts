@@ -22,6 +22,7 @@ async function savedCloseout(project: OwnProject, buildingId: string, workOngoin
 }
 
 async function openDayLog(page: Page) {
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Day log", exact: true }).click();
   const form = page.locator(".daily-log-form");
   await expect(form).toBeVisible();

@@ -1,7 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Columns3, Download, Filter, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Columns3, Download, Filter, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ModuleIcon } from "@/app/forms/module-icon";
+import type { FormIconKey } from "@/app/forms/form-icons";
+import { MoreActions } from "@/app/forms/more-actions";
 import { RegisterExportButtons } from "@/app/register-export-buttons";
 import { downloadBlob } from "@/lib/browser/download";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
@@ -135,7 +138,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
   const disciplines = useMemo(() => Array.from(new Set((log.rows as Array<{ discipline: string }>).map((row) => row.discipline).filter(Boolean))).sort(), [log]);
   const filtersActive = [period, status, building, discipline, contractor.trim(), author.trim(), ...Object.values(extra).map((value) => value.trim())].filter(Boolean).length;
   const periodLabel = periods.find((item) => item[0] === period)?.[lang === "nl" ? 2 : 1] ?? "";
-  const filterLabel = (filterKey: string, columnKey: string) => filterKey === "status" ? text("Workflow status", "Werkstroomstatus") : (log.columns.find((column: { key: string }) => column.key === columnKey) as { label: { en: string; nl: string } } | undefined)?.label[lang] ?? "";
+  const filterLabel = (filterKey: string, columnKey: string) => filterKey === "status" ? text("Workflow status", "Workflowstatus") : (log.columns.find((column: { key: string }) => column.key === columnKey) as { label: { en: string; nl: string } } | undefined)?.label[lang] ?? "";
   const filtersText = [
     `${text("Period", "Periode")}: ${range.from || range.to ? `${range.from || "…"} – ${range.to || "…"}` : periodLabel}`,
     status ? `${text("Status", "Status")}: ${status === "open" ? text("Open", "Open") : text("Closed", "Gesloten")}` : "",
@@ -156,16 +159,19 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
     for (const key of formTabOrder) byForm[key] = (buildFormLog(snapshot, key, { now: nowIso }).rows as unknown[]).length;
     return byForm;
   }, [snapshot, nowIso]);
+  const [allForms, setAllForms] = useState(false);
+  const shownForms = allForms ? formTabOrder : formTabOrder.filter((key) => counts[key] || key === form);
 
   return (
     <section className="form-logs" data-form-logs>
       <div className="form-log-types" ref={typesRef} role="tablist" aria-label={text("Form logs", "Logboeken")}>
-        {formTabOrder.map((key) => (
+        {shownForms.map((key) => (
           <button key={key} type="button" role="tab" aria-selected={key === form} className={`form-log-type${key === form ? " is-selected" : ""}`} onClick={() => { setForm(key); setExtra({}); setDiscipline(""); setSort(null); }}>
-            {(formLogLabels as Record<string, { en: string; nl: string }>)[key][lang]}<span>{counts[key]}</span>
+            <ModuleIcon name={(key === "photo" ? "photos" : key) as FormIconKey} />{(formLogLabels as Record<string, { en: string; nl: string }>)[key][lang]}<span>{counts[key]}</span>
           </button>
         ))}
       </div>
+      {shownForms.length < formTabOrder.length ? <button className="ui-button ui-button--quiet ui-button--md form-logs-show-all" type="button" data-form-logs-show-all onClick={() => setAllForms(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all lists (${formTabOrder.length})`, `Toon alle lijsten (${formTabOrder.length})`)}</button> : null}
 
       <div className="form-log-toolbar">
         <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search ID, title and text", "Zoek op ID, titel en tekst")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search ID, title and text", "Zoek op ID, titel en tekst")} /></label>
@@ -212,8 +218,10 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
         </ul>
         <div className="form-log-actions">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}><Columns3 size={15} /> {text("Columns", "Kolommen")}</button>
+          <MoreActions><small className="more-actions-caption">{text("Save this list", "Deze lijst bewaren")}</small><div className="download-group">
           <RegisterExportButtons getReport={getReport} filename={filename} disabled={!rows.length} />
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!rows.length} onClick={() => downloadBlob(new Blob([`﻿${formLogCsv(getReport())}`], { type: "text/csv;charset=utf-8" }), `${filename}.csv`)}><Download size={15} /> CSV</button>
+          </div></MoreActions>
         </div>
       </div>
 

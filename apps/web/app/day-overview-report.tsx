@@ -4,7 +4,7 @@ import { loadSignoffHistory, signoffHistoryEntries, type SignoffEvent } from "@/
 import { SignoffPanel } from "@/app/forms/signoff-panel";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, PenLine, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { delayCauseLabels } from "@/app/daily-work-register";
@@ -215,6 +215,8 @@ export function DayOverviewReport({
           <p><strong>{text(`${overview.workforce.headcount} on site`, `${overview.workforce.headcount} aanwezig`)}</strong>{overview.workforce.visitors ? <span>{text(` · ${overview.workforce.visitors} visitor(s)`, ` · ${overview.workforce.visitors} bezoeker(s)`)}</span> : null}</p>
           <dl>{workforceGroups.map((group) => <div key={group.label}><dt>{group.label}</dt><dd>{group.headcount}</dd></div>)}</dl>
           {dayReport && projectId ? (
+            <details className="report-fold day-overview-signoff">
+              <summary><PenLine size={16} aria-hidden="true" /> {text("Check and sign who was on site", "Aanwezigheid controleren en ondertekenen")}</summary>
             <SignoffPanel
               client={client}
               projectId={projectId}
@@ -226,6 +228,7 @@ export function DayOverviewReport({
               canReview={permissions.can("findings.verify") || permissions.can("reports.review") || permissions.can("attendance.manage")}
               partyNames={Object.values(partyNames)}
             />
+            </details>
           ) : null}
         </div>
       ) : null,
@@ -379,7 +382,7 @@ export function DayOverviewReport({
       <header className="day-overview-header">
         <div>
           <h2>{dayLabel}</h2>
-          <p>{text(`${projectName} · ${overview.total} ${overview.total === 1 ? "record" : "records"} from Workspace`, `${projectName} · ${overview.total} ${overview.total === 1 ? "registratie" : "registraties"} uit Werkruimte`)}</p>
+          <p>{text(`${projectName} · ${overview.total} ${overview.total === 1 ? "record" : "records"} on this day`, `${projectName} · ${overview.total} ${overview.total === 1 ? "registratie" : "registraties"} op deze dag`)}</p>
         </div>
         <div className="day-overview-day-picker">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(shiftDay(day, -1))} aria-label={text("Previous day", "Vorige dag")}><ChevronLeft size={16} /></button>
@@ -392,13 +395,16 @@ export function DayOverviewReport({
         </div>
       </header>
       {recordedDays.length ? (
-        <div className="day-overview-recent" role="group" aria-label={text("Days with records", "Dagen met registraties")}>
-          {recordedDays.slice(0, 14).map((recorded) => (
-            <button type="button" className={recorded === day ? "active" : ""} aria-pressed={recorded === day} onClick={() => setDay(recorded)} key={recorded}>
-              {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: SITE_TIME_ZONE }).format(new Date(`${recorded}T12:00:00-03:00`))}
-            </button>
-          ))}
-        </div>
+        <details className="report-fold">
+          <summary><CalendarDays size={16} aria-hidden="true" /> {text("Days with records", "Dagen met registraties")}</summary>
+          <div className="day-overview-recent" role="group" aria-label={text("Days with records", "Dagen met registraties")}>
+            {recordedDays.slice(0, 14).map((recorded) => (
+              <button type="button" className={recorded === day ? "active" : ""} aria-pressed={recorded === day} onClick={() => setDay(recorded)} key={recorded}>
+                {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: SITE_TIME_ZONE }).format(new Date(`${recorded}T12:00:00-03:00`))}
+              </button>
+            ))}
+          </div>
+        </details>
       ) : null}
       <ReportDownloadButtons
         disabled={busy}
@@ -418,7 +424,7 @@ export function DayOverviewReport({
         <DayBlock icon={block.icon} title={block.title} count={block.count} key={block.key}>{block.content}</DayBlock>
       )) : (
         <div className="empty-list-state"><strong>{text("Nothing recorded on this day", "Niets geregistreerd op deze dag")}</strong><span>{text("Records made under Workspace appear here on the day they were made.", "Registraties uit de Werkruimte verschijnen hier op de dag dat ze zijn gemaakt.")}</span>
-          {day !== today && previousRecordedDay ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(previousRecordedDay)}><ChevronLeft size={15} aria-hidden="true" /> {text("Previous day with records", "Vorige dag met registraties")}</button> : null}</div>
+          {previousRecordedDay ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(previousRecordedDay)}><ChevronLeft size={15} aria-hidden="true" /> {text("Previous day with records", "Vorige dag met registraties")}</button> : null}</div>
       )}
       {filled.length && empty.length ? (
         <p className="day-overview-nothing">

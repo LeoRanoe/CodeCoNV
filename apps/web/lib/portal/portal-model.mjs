@@ -284,6 +284,7 @@ export function clientSections(shares, now = new Date()) {
   const live = shares.filter((share) => share.status !== "withdrawn");
   const publications = live.filter((share) => share.record_type === "publication")
     .sort((a, b) => String(b.assigned_at).localeCompare(String(a.assigned_at)));
+  const forReview = (share) => ["approve", "review", "sign"].includes(share.requested_action);
   const isSchedule = (share) => share.publication_type === "schedule" || share.publication_type === "progress";
   return {
     publications,
@@ -291,9 +292,9 @@ export function clientSections(shares, now = new Date()) {
     progress: publications.filter(isSchedule),
     photos: live.filter((share) => share.record_type === "file"),
     documents: live.filter((share) => share.record_type === "document"),
-    review: live.filter((share) => share.requested_action === "approve" || share.requested_action === "review"),
-    openReview: live.filter((share) => (share.requested_action === "approve" || share.requested_action === "review") && awaitsParty(share)),
-    overdueReview: live.filter((share) => (share.requested_action === "approve" || share.requested_action === "review") && isOverdueShare(share, now)),
+    review: live.filter(forReview),
+    openReview: live.filter((share) => forReview(share) && awaitsParty(share)),
+    overdueReview: live.filter((share) => forReview(share) && isOverdueShare(share, now)),
     issues: live.filter((share) => ["finding", "hse", "inspection", "action"].includes(share.record_type)),
     correspondence: live.filter((share) => share.record_type === "register_entry"),
   };

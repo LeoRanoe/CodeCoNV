@@ -332,6 +332,7 @@ export function recordsByForm(snapshot) {
   for (const inspection of data.inspections ?? []) out.inspection.push(inspection);
   for (const capture of data.visualCaptures ?? []) out.photo.push(capture);
   const reports = new Map((data.dayReports ?? []).map((report) => [report.id, report]));
+  const partyNames = new Map((data.parties ?? []).map((party) => [party.id, party.name]));
   const days = new Map();
   for (const row of data.attendance ?? []) {
     if (row.entry_type === "visitor") continue;
@@ -342,7 +343,7 @@ export function recordsByForm(snapshot) {
     day.total += count;
     const discipline = first(row.discipline, row.trade, row.crew_name, row.role) || "-";
     day.byDiscipline[discipline] = (day.byDiscipline[discipline] ?? 0) + count;
-    const contractor = first(row.party_name, row.contractor, row.party_id) || "-";
+    const contractor = partyNames.get(row.party_id) || "-";
     day.byContractor[contractor] = (day.byContractor[contractor] ?? 0) + count;
     if (str(row.notes)) day.remarks = day.remarks ? `${day.remarks}; ${str(row.notes)}` : str(row.notes);
     if (row.signed_by) day.by = str(row.signed_by);
@@ -391,7 +392,7 @@ export function buildFormLog(snapshot, form, options = {}) {
       date: dayOf(first(cells.date, cells.start, record.created_at, record.occurred_at)),
       buildingIds,
       discipline: first(s.discipline, cells.discipline),
-      contractor: first(cells.party, cells.contractor, cells.crew, cells.to, cells.supplier, context.party(record)),
+      contractor: first(cells.party, cells.contractor, cells.contractors, cells.crew, cells.to, cells.supplier, context.party(record)),
       author: context.author(record),
       text: Object.values(cells).flatMap((value) => [value, inWords(str(value), "en"), inWords(str(value), "nl")]).join(" ").toLowerCase(),
     };

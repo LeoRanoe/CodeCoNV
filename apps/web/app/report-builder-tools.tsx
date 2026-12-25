@@ -20,6 +20,8 @@ export type ReportBuilderSettings = {
   signatures?: boolean;
   signoffLog?: boolean;
   openFromBefore?: boolean; groupBy?: string; detail?: string; contractorResponses?: boolean;
+  /** What the Word and PDF report keeps beside the shared settings. */
+  v12?: { sections: string[]; maxPhotosPerRecord: number; language: "en" | "nl"; anonymize: boolean };
 };
 
 type ReportPresetId = "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month";

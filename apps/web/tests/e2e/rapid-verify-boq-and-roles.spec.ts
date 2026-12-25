@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
-import { openModule, openSection } from "./section-nav";
+import { openModule } from "./section-nav";
 
 /**
  * Rapid Verify, Word 10.1: a BOQ item is a source of a compliance check (stored with source, status and clause per row),
@@ -96,7 +96,7 @@ test("a BOQ item is a source of a check and is stored with source, status and cl
   await page.reload();
 
   await openModule(page, "Rapid Verify");
-  await openSection(page, /Start spec compliance check/);
+  await page.locator(".rapid-entries").getByRole("button", { name: /Start spec compliance check/ }).click();
   const check = page.locator(".spec-compliance");
   const pick = async (select: ReturnType<Page["locator"]>, text: string) => {
     const option = select.locator("option", { hasText: text });

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
-import { openModule, openSection } from "./section-nav";
+import { openModule } from "./section-nav";
 
 /**
  * Rapid Verify, review round of 7 December 2026, on phone, tablet and desktop:
@@ -152,7 +152,7 @@ test("a drawing and a BOQ item are sources of a check, and a new revision during
 
   // Check 1: the drawing is the source. It stays open (unsigned) while the drawing gets a new revision.
   await openModule(page, "Rapid Verify");
-  await openSection(page, /Start spec compliance check/);
+  await page.locator(".rapid-entries").getByRole("button", { name: /Start spec compliance check/ }).click();
   const check = page.locator(".spec-compliance");
   await pick(check.getByLabel("Submittal / datasheet to check"), `SB-${stamp}`);
   await check.getByLabel("Kind of source").selectOption("document");

@@ -50,6 +50,7 @@ export function ProjectDocumentsHome({
   busy,
   run,
   openDrawings,
+  openFiles,
   openRegisters,
   createDocument,
 }: {
@@ -67,6 +68,7 @@ export function ProjectDocumentsHome({
   run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean>;
   openDrawings: () => void;
   /** With an id: open that record. */
+  openFiles: () => void;
   openRegisters: (recordId?: string) => void;
   createDocument: () => void;
 }) {
@@ -96,6 +98,7 @@ export function ProjectDocumentsHome({
   // The folder and upload steps open from "Upload file"; closed, the documents come first.
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [shownCount, setShownCount] = useState(12);
+  const [allKinds, setAllKinds] = useState(false);
   const [preview, setPreview] = useState<{ fileId: string; title: string } | null>(null);
   const availableFiles = data.files.filter((file) => file.status === "available");
   // Site photos have their own library; the document list would drown in them.
@@ -109,7 +112,7 @@ export function ProjectDocumentsHome({
   const folders = data.mediaFolders.filter((folder) => folder.status === "active");
   const filtering = Boolean(query.trim() || dateFrom) || [folderFilter, buildingFilter, typeFilter].some((value) => value !== "all");
   const clearFilters = () => { setQuery(""); setFolderFilter("all"); setBuildingFilter("all"); setTypeFilter("all"); setDateFrom(""); };
-  const clearButton = <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={clearFilters}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Filters wissen")}</button>;
+  const clearButton = <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={clearFilters}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button>;
   const documentTypes = Array.from(new Set([...documentFiles.map((file) => file.category || "file"), ...controlled.map((entry) => entry.register_type)])).sort();
 
   const items = (() => {
@@ -136,7 +139,7 @@ export function ProjectDocumentsHome({
       });
   })();
 
-  const tabs: Array<{ id: DocumentView; label: string; count?: number; icon: React.ReactNode }> = [
+  const allTabs: Array<{ id: DocumentView; label: string; count?: number; icon: React.ReactNode }> = [
     ...(canReadRegister ? [{ id: "register" as const, label: text("Document register", "Documentregister"), icon: <ShieldCheck size={17} /> }] : []),
     { id: "all", label: text("All documents", "Alle documenten"), count: documentFiles.length + controlled.length, icon: <Archive size={17} /> },
     { id: "drawings", label: text("Drawings", "Tekeningen"), count: drawings.length, icon: <MapPin size={17} /> },
@@ -145,6 +148,7 @@ export function ProjectDocumentsHome({
     { id: "specifications", label: text("Technical specs", "Technische specs"), count: specifications.length, icon: <FileText size={17} /> },
     { id: "contracts", label: text("Contracts", "Contracten"), count: contracts.length, icon: <ShieldCheck size={17} /> },
   ];
+  const tabs = allKinds ? allTabs : allTabs.filter((tab) => tab.count || tab.id === "register" || tab.id === "all" || tab.id === view);
 
   const createFolderHere = async () => {
     if (newFolderName.trim().length < 2 || !folderBuildingId) return;
@@ -235,17 +239,16 @@ export function ProjectDocumentsHome({
     setLinkRecordId("");
     setPreview({ fileId: item.id, title: item.title });
   };
-  const uploadsHere = view === "drawings" || view === "renders";
+  const uploadsFirst = canManageFiles && ["all", "drawings", "renders"].includes(view);
+  // From the register the upload goes to "All documents": that list holds the files without a number.
+  const uploadFromRegister = () => { setView("all"); openUpload(); };
 
   return (
     <section className="project-documents">
-      <div className="project-documents-summary">
-        <div><h2>{text("Files and formal documents", "Bestanden en formele documenten")}</h2></div>
-        <div className="project-documents-actions">
-          {canManageFiles ? <button className={`ui-button ui-button--secondary ui-button--md${intakeOpen ? " active" : ""}`} type="button" aria-expanded={intakeOpen} aria-controls="project-document-upload" onClick={() => setIntakeOpen((open) => !open)}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button> : null}
-          {canCreateRecords ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New formal document", "Nieuw formeel document")}</button> : null}
-        </div>
-      </div>
+      {view !== "register" && (canManageFiles || canCreateRecords) ? <div className="project-documents-actions">
+        {canManageFiles ? <button className={`ui-button ${uploadsFirst ? "ui-button--primary" : "ui-button--secondary"} ui-button--md`} type="button" aria-expanded={intakeOpen} aria-controls="project-document-upload" onClick={() => { if (intakeOpen) setIntakeOpen(false); else openUpload(); }}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button> : null}
+        {canCreateRecords ? <button className={`ui-button ${uploadsFirst ? "ui-button--secondary" : "ui-button--primary"} ui-button--md`} type="button" onClick={createDocument}><Plus size={15} /> {text("New formal document", "Nieuw formeel document")}</button> : null}
+      </div> : null}
 
       {canManageFiles && intakeOpen ? <section className="project-document-intake" id="project-document-upload" aria-label={text("Create a folder and upload", "Map maken en uploaden")}>
         <div className="project-document-folder-create">
@@ -283,13 +286,17 @@ export function ProjectDocumentsHome({
         label={text("Document category", "Documentcategorie")}
         items={tabs.map((tab) => ({ id: tab.id, label: tab.label, count: tab.count, icon: tab.icon, selected: view === tab.id, onSelect: () => setView(tab.id) }))}
       />
+      {view !== "register" && tabs.length < allTabs.length ? <button className="ui-button ui-button--quiet ui-button--md project-documents-all-kinds" type="button" onClick={() => setAllKinds(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all kinds (${allTabs.length})`, `Toon alle soorten (${allTabs.length})`)}</button> : null}
 
       {view === "register" ? (
-        <DocumentRegister initialDocumentId={focusRecordId} client={client} projectId={projectId} projectName={projectName} buildings={buildings} parties={parties} data={data} defaultBuildingId={buildingId} />
+        <DocumentRegister initialDocumentId={focusRecordId} client={client} projectId={projectId} projectName={projectName} buildings={buildings} parties={parties} data={data} defaultBuildingId={buildingId} otherAdditions={<>
+          {canManageFiles ? <><small className="more-actions-caption">{text("A file without number or approval", "Een bestand zonder nummer of goedkeuring")}</small><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={uploadFromRegister}><Upload size={15} /> {text("Upload file", "Bestand uploaden")}</button></> : null}
+          {canCreateRecords ? <><small className="more-actions-caption">{text("A question or request, such as a request for information (RFI)", "Een vraag of aanvraag, zoals een verzoek om informatie (RFI)")}</small><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={createDocument}><Plus size={15} /> {text("New formal document", "Nieuw formeel document")}</button></> : null}
+        </>} />
       ) : (
       <div className="project-document-browser">
         <header>
-          <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("visible records", "zichtbare registraties")}</span></div>
+          <div><h3>{tabs.find((tab) => tab.id === view)?.label}</h3><span>{items.length} {text("documents", "documenten")}</span></div>
           {filtering && items.length ? clearButton : null}
           <label><Search size={15} /><span className="sr-only">{text("Search project documents", "Zoeken in projectdocumenten")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search name, type or status", "Zoek naam, type of status")} /></label>
         </header>
@@ -315,11 +322,12 @@ export function ProjectDocumentsHome({
           )) : filtering ? (
             <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{text("No document matches these filters.", "Geen document voldoet aan deze filters.")}</strong></div>{clearButton}</div>
           ) : (
-            <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{text("No documents in this category yet", "Nog geen documenten in deze categorie")}</strong></div>{(uploadsHere ? canManageFiles : canCreateRecords) ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={uploadsHere ? openUpload : createDocument}><Plus size={14} /> {text("Add first item", "Voeg eerste item toe")}</button> : null}</div>
+            <div className="project-document-empty"><span><FolderOpen size={25} /></span><div><strong>{uploadsFirst ? text("Nothing here yet. Add the first file with Upload file.", "Hier staat nog niets. Voeg het eerste bestand toe met Bestand uploaden.") : text("Nothing here yet.", "Hier staat nog niets.")}</strong></div>{(uploadsFirst || canCreateRecords) ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={uploadsFirst ? openUpload : createDocument}><Plus size={14} /> {text("Add first item", "Voeg eerste item toe")}</button> : null}</div>
           )}
         </div>
         {items.length > shownCount ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShownCount((count) => count + 24)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show more (${items.length - shownCount})`, `Meer tonen (${items.length - shownCount})`)}</button> : null}
         {view === "drawings" && items.length ? <button className="project-document-footer" type="button" onClick={openDrawings}><MapPin size={14} aria-hidden="true" /> {text("Open Drawings & pins", "Open Tekeningen & pins")}</button> : null}
+        {view !== "drawings" && items.length ? <button className="project-document-footer" type="button" onClick={() => { if (view === "renders") openFiles(); else openRegisters(); }}>{text("Open the document and its approval", "Open het document en de goedkeuring")} <ArrowRight size={14} aria-hidden="true" /></button> : null}
       </div>
       )}
       {preview ? (

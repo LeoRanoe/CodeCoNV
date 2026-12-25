@@ -138,7 +138,7 @@ export async function idbPut<T>(store: OfflineStore, value: T) {
   if (ownedStores.has(store)) {
     const owner = (value as Owned).ownerUserId ?? activeUserId;
     // Unsent work without an author could later be sent by whoever signs in next.
-    if (!owner) throw new Error("Offline werk kan alleen worden opgeslagen terwijl u bent aangemeld.");
+    if (!owner) throw new Error("Offline werk kan alleen worden opgeslagen terwijl je bent aangemeld.");
     stored = { ...(stored as object), ownerUserId: owner };
   }
   const database = await openDatabase();
