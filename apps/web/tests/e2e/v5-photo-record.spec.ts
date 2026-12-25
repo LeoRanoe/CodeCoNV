@@ -146,3 +146,16 @@ test("the Photos tile opens the Photos form; a saved photo is a PH record", asyn
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "New photo record" })).toBeVisible();
 });
+
+test("correcting the photo date keeps the form as wide as a phone", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-office", "The width is set by the test.");
+  await signIn(page);
+  const form = await openPhotos(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await form.getByRole("button", { name: /tap to correct/ }).click();
+  const date = form.getByLabel("Photo date/time");
+  await expect(date).toBeFocused();
+  const box = await date.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});

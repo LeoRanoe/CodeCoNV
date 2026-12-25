@@ -262,7 +262,7 @@ function PhotoRecordSheet({
           idNote: text("one per photo", "één per foto"),
           dateLabel: text("Photo date/time", "Datum/tijd foto"),
           dateValue: correcting ? (
-            <input type="datetime-local" aria-label={text("Photo date/time", "Datum/tijd foto")} value={localInput(takenAt)} max={localInput(new Date().toISOString())}
+            <input className="form-auto-bar-input" type="datetime-local" aria-label={text("Photo date/time", "Datum/tijd foto")} value={localInput(takenAt)} max={localInput(new Date().toISOString())}
               onChange={(event) => { if (event.target.validity.valid && event.target.value) { setTakenAt(fromLocalInput(event.target.value)); setTakenAtTouched(true); } }}
               onBlur={() => setCorrecting(false)} autoFocus />
           ) : (
