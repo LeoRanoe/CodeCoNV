@@ -130,6 +130,9 @@ test("a drawing and a BOQ item are sources of a check, and a new revision during
   };
   await registerDocument(`DR-${stamp}`, `Drawing ${stamp}`, "drawing", ["Foundation beam detail", "Concrete class C30/37", "Cover 40 mm"]);
   await registerDocument(`SB-${stamp}`, `Datasheet ${stamp}`, "submittal", ["Datasheet concrete", "Concrete class C25/30", "Cover 45 mm"]);
+  // The app still writes its own address right after the dialog closes; a reload in that same instant is cancelled by it.
+  await expect(register.getByText(`Datasheet ${stamp}`).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.reload();
 
   const pick = async (select: ReturnType<Page["locator"]>, text: string) => {

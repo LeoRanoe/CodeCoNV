@@ -2596,7 +2596,7 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .report-fold > summary::after { content: "+"; font-size: var(--text-lg); margin-inline-start: auto; }
 .report-fold[open] > summary::after { content: "\2212"; }
 .report-fold > summary > h2 { margin: 0; }
-.register-reports > .report-fold[open] { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.register-reports > .report-fold[open] { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
 .report-fold-bordered { border: 1px solid var(--ink-300); border-radius: var(--radius-md); grid-column: 1 / -1; min-inline-size: 0; padding-inline: var(--space-4); }
 .report-fold-bordered > .report-schedules { border: 0; padding: var(--space-2) 0 var(--space-4); }
 .report-schedule-note { grid-column: 1 / -1; margin: 0; }
