@@ -101,13 +101,16 @@ test("the main menu follows the client's mind map and the overview shows every p
     await page.locator(".mobile-module-sheet").getByRole("button", { name: "Close" }).click();
   }
   await expect(page.getByLabel("Charts of this project", { exact: true })).toBeVisible();
-  const panels = page.getByLabel("Project overview", { exact: true });
-  await expect(panels).toBeVisible();
-  for (const heading of ["Progress", "Quality", "HSE", "Inspections", "Verification", "Contractors", "Documents"]) {
-    await expect(panels.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  // Release 8 replaced the block "Project overview": one line per subject, the contractors as a chart, and what waits for
+  // verification under "Needs attention". Every subject of the client's mind map still has its place.
+  const subjects = page.getByRole("region", { name: "Status per subject", exact: true });
+  for (const subject of ["Progress", "Quality", "HSE", "Actions and instructions", "Inspections", "Documents"]) {
+    await expect(subjects.getByRole("button", { name: new RegExp(`^${subject}`) })).toBeVisible();
   }
+  await expect(page.getByRole("heading", { name: "Open work by contractor", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /records? waits? for verification/ })).toBeVisible();
   // A planned figure is never invented without a schedule.
-  await expect(panels.getByText("No baseline schedule in the app")).toBeVisible();
+  await expect(subjects.getByRole("button", { name: /^Progress.*(No progress recorded|no planning in the app)/ })).toBeVisible();
 });
 
 test("a document is registered, revised and superseded without losing the earlier revision", async ({ page }, testInfo) => {

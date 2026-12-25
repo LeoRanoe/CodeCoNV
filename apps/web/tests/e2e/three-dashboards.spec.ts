@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
-import { ok, type OwnProject, ownProject, requireFixture, signIn } from "./audit-a-helpers";
+import { draw, ok, type OwnProject, ownProject, requireFixture, signIn } from "./audit-a-helpers";
 import { makePinAccount, signInWithPin } from "./pin-helpers";
 import { openModule, openSection } from "./section-nav";
 
@@ -320,4 +320,96 @@ test("a published report is opened and acknowledged by the client, and CODECO is
 
   const detail = await codecoOpens(new RegExp(`Portal, acknowledged: ${literal(published.record_code ?? title)}`), title);
   await expect(detail.getByText("Receipt acknowledged").first()).toBeVisible();
+});
+
+/** An action for the contractor to carry out, shared with the contractor. */
+async function contractorAction(label: string) {
+  const title = `${label} ${run}`;
+  const action = ok(await project.client.rpc("create_project_action", {
+    p_project_id: project.id, p_building_id: project.buildings[0].id, p_owner_party_id: project.contractorId, p_owner_user_id: null, p_title: title, p_description: "Close the joint.",
+    p_due_at: new Date(Date.now() + 10 * 86_400_000).toISOString(), p_priority: "normal", p_idempotency_key: `three-dashboards-${label}-${run}`, p_location_node_id: null,
+  })) as { id: string; action_number: string };
+  // An action for a contractor may already stand in its portal; sharing it again would make a second item.
+  const present = ok(await project.client.from("portal_shares").select("id").eq("record_id", action.id)) as Array<{ id: string }>;
+  if (!present.length) await share({ audience: "contractor", type: "action", id: action.id, title, summary: "Close the joint.", requested: "implement" });
+  return { title, id: action.id, code: action.action_number };
+}
+
+test("on a phone: an action goes back with its reason, and an approval in the portal item settles the action itself", async () => {
+  await contractor.setViewportSize({ width: 390, height: 844 });
+  const { title, id, code } = await contractorAction("Joint at the north wall");
+  const status = async () => (ok(await project.client.from("actions").select("status").eq("id", id).single()) as { status: string }).status;
+  const reported = new RegExp(`Portal, reported complete: ${literal(code)}`);
+  let detail = await partyOpens(contractor, code, title);
+  await answer(detail, "Report complete", "Joint closed.");
+  await expect(detail.getByText(turn.codeco).first()).toBeVisible();
+
+  // CODECO sends it back in the portal item: one notification, with the reason on the item.
+  detail = await codecoOpens(reported, title);
+  await detail.getByRole("button", { name: "Return for correction", exact: true }).click();
+  await detail.getByRole("textbox", { name: /comment \(required/i }).fill("The corner is still open.");
+  await send(detail, "Return for correction");
+  await expect(detail.getByText(/^Saved\./)).toBeVisible();
+  detail = await partyOpens(contractor, code, title);
+  await expect(detail.getByText("The corner is still open.").first()).toBeVisible();
+  await expect(detail.getByText(turn.you).first()).toBeVisible();
+  await answer(detail, "Report complete", "Corner closed as well.");
+
+  // Approved in the portal item: the contractor reads "Finished", and the action no longer waits at CODECO.
+  detail = await codecoOpens(reported, title);
+  await detail.getByRole("button", { name: "Verify", exact: true }).click();
+  await send(detail, "Verify");
+  await expect(detail.getByText(/^Saved\./)).toBeVisible();
+  expect(await status()).toBe("verified");
+  detail = await partyOpens(contractor, code, title);
+  await expect(detail.getByText(turn.finished).first()).toBeVisible();
+  await expect(detail.getByText(turn.codeco)).toHaveCount(0);
+});
+
+test("on a phone: the contractor signs, and CODECO is told", async () => {
+  const title = `Site agreement ${run}`;
+  const entry = ok(await project.client.rpc("create_project_register_entry", {
+    p_project_id: project.id, p_building_id: null, p_day_report_id: null, p_register_type: "agreement", p_title: title, p_occurred_at: new Date().toISOString(),
+    p_due_at: null, p_responsible_party_id: project.contractorId, p_details: {}, p_idempotency_key: `three-dashboards-agreement-${run}`,
+  })) as { id: string; entry_number: string };
+  await share({ audience: "contractor", type: "register_entry", id: entry.id, title, summary: "Working hours on site.", requested: "sign" });
+  const detail = await partyOpens(contractor, entry.entry_number, title);
+  await detail.getByRole("button", { name: "Sign", exact: true }).first().click();
+  await detail.getByRole("button", { name: "Sign now" }).first().click();
+  await draw(contractor);
+  await send(detail, "Sign");
+  await expect(detail.getByText("Sent to CODECO.")).toBeVisible();
+  await expect(detail.getByText(turn.you)).toHaveCount(0);
+  await expect(await codecoNotifications(new RegExp(`Portal, signed: ${literal(title)}`))).toHaveCount(1);
+});
+
+test("a message of the client becomes an action without typing it again, with its location and priority", async () => {
+  await client.setViewportSize({ width: 390, height: 844 });
+  const title = `Crack above the door ${run}`;
+  const location = ok(await project.client.from("location_nodes").insert({
+    organization_id: project.organizationId, project_id: project.id, building_id: project.buildings[0].id, name: `Floor ${run}`, code: `F${run}`, node_type: "floor", created_by: project.userId,
+  }).select("id,name").single()) as { id: string; name: string };
+  const finding = ok(await project.client.rpc("create_project_finding", {
+    p_project_id: project.id, p_building_id: project.buildings[0].id, p_day_report_id: null, p_inspection_id: null, p_inspection_response_id: null,
+    p_finding_type: "deficiency", p_title: title, p_description: "A crack above the door.", p_severity: "medium",
+    p_responsible_party_id: null, p_assigned_user_id: null, p_idempotency_key: `three-dashboards-crack-${run}`, p_issue_management: {},
+  })) as { id: string; finding_number: string };
+  await share({ audience: "client", type: "finding", id: finding.id, title, summary: "Do you see this as well?", requested: "comment" });
+  // What CODECO asks stands on the dashboard of the client, not only in the bell.
+  await client.reload();
+  await expect(client.locator(".portal-main").getByRole("button", { name: new RegExp(literal(title)) }).first()).toBeVisible({ timeout: 60_000 });
+  const question = await partyOpens(client, finding.finding_number, title);
+  await answer(question, "Comment", "Yes, it grows every week.");
+
+  const detail = await codecoOpens(new RegExp(`Portal, comment: ${literal(finding.finding_number)}`), title);
+  await detail.getByRole("button", { name: "Create action", exact: true }).click();
+  const form = codeco.getByRole("dialog", { name: "Create central action", exact: true });
+  await expect(form.getByRole("textbox", { name: /^Action \*/ })).toHaveValue(title);
+  await expect(form.getByRole("textbox", { name: /^Context and acceptance criterion/ })).toHaveValue("Yes, it grows every week.");
+  await form.locator("#action-location").selectOption({ value: location.id });
+  await form.getByRole("combobox", { name: "Priority" }).selectOption("high");
+  await form.getByRole("button", { name: /^Save/ }).click();
+  await expect(form).toHaveCount(0, { timeout: 30_000 });
+  const made = ok(await project.client.from("actions").select("title,priority,location_node_id,source_type,source_id").eq("project_id", project.id).eq("title", title)) as unknown[];
+  expect(made).toEqual([{ title, priority: "high", location_node_id: location.id, source_type: "finding", source_id: finding.id }]);
 });
