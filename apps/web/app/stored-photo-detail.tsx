@@ -106,6 +106,8 @@ function StoredPanorama({ client, file, markers }: { client: SupabaseClient; fil
   );
 }
 
+const intoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: "nearest" });
+
 export function StoredPhotoDetail({ data, buildings, file, client, busy, run, close, openMarking, projectId, stackFiles = [file], showFolder = false, onDelete, onDescribe, openRecord, onPrevious, onNext }: {
   data: OperationSnapshot;
   buildings: BuildingOption[];
@@ -201,6 +203,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
       openMarking(file.id);
       return;
     }
+    setFileError("");
     const okay = await run(
       () => createVisualCapture(client, {
         projectId,
@@ -213,7 +216,11 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
         }),
         locationLabel: buildingName,
         capturedAt: file.created_at,
-      }).then(() => undefined),
+      }).then(() => undefined, (caught: unknown) => {
+        // The page says it too, but behind this window.
+        setFileError(userFacingError(caught, text));
+        throw caught;
+      }),
       text("This photo can now carry marked problems.", "Op deze foto kunnen nu problemen worden gemarkeerd."),
     );
     if (!okay) return;
@@ -301,7 +308,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
           <PortalSharePanel client={client} projectId={projectId} recordType="file" recordId={file.id} recordTitle={file.original_name.replace(/\.[^.]+$/, "")} defaultAudience="client" />
           {/* G08 · Rapportsjablonen §7.4 / §12.2: a photo record has Export and Export data like every other record. */}
           {capture?.capture_number ? <RecordReportExport client={client} projectId={projectId} recordId={capture.id} form="photo" /> : null}
-          {fileError ? <p className="field-error" role="alert">{fileError}</p> : null}
+          {fileError ? <p className="field-error" role="alert" ref={intoView}>{fileError}</p> : null}
         </div>
 
         <footer className="modal-actions media-detail-actions">

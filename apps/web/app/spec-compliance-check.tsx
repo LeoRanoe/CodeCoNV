@@ -101,6 +101,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const [saveKey, setSaveKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** A refused follow-up is said at the check it belongs to; the form above can be screens away. */
+  const [rowError, setRowError] = useState<{ checkId: string; message: string } | null>(null);
   const [saved, setSaved] = useState<StoredCheck | null>(null);
   /** The page of the submittal the viewer shows (the page reference of the row being checked). */
   const [viewPage, setViewPage] = useState(1);
@@ -279,7 +281,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   /** "Does not comply → one tap creates an NCR or Issue (pre-filled)". */
   const createFollowUp = async (check: StoredCheck, kind: "ncr" | "issue") => {
     setBusy(true);
-    setError("");
+    setRowError(null);
     try {
       const failed = check.rows.filter((row) => row.result === "does_not_comply");
       const finding = await createFinding(client, {
@@ -299,7 +301,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       await load();
       setSaved(null);
     } catch (caught) {
-      setError(userFacingError(caught, text));
+      setRowError({ checkId: check.id, message: userFacingError(caught, text) });
     } finally {
       setBusy(false);
     }
@@ -308,19 +310,19 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   /** "…or returns the submittal to the contractor via the Contractor Portal" (Revise & resubmit with the reason). */
   const returnSubmittal = async (check: StoredCheck) => {
     const reason = (notes[check.id] ?? "").trim() || `${text("Does not comply with", "Voldoet niet aan")} ${check.clause} (${check.check_number})`;
-    setBusy(true); setError("");
+    setBusy(true); setRowError(null);
     const result = await client.rpc("return_spec_check_submittal", { p_check_id: check.id, p_comment: reason });
     setBusy(false);
-    if (result.error) { setError(userFacingError(result.error, text)); return; }
+    if (result.error) { setRowError({ checkId: check.id, message: userFacingError(result.error, text) }); return; }
     setSaved(null);
     await load();
   };
   /** "Complies with comments → stays in Actions until resolved". */
   const resolveCheck = async (check: StoredCheck) => {
-    setBusy(true); setError("");
+    setBusy(true); setRowError(null);
     const result = await client.rpc("resolve_spec_compliance_check", { p_check_id: check.id, p_note: (notes[check.id] ?? "").trim() });
     setBusy(false);
-    if (result.error) { setError(userFacingError(result.error, text)); return; }
+    if (result.error) { setRowError({ checkId: check.id, message: userFacingError(result.error, text) }); return; }
     setSaved(null);
     await load();
   };
@@ -329,6 +331,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const waiting = checks.filter((check) => failedOpen(check) || commentsOpen(check)).length;
   const followUpActions = (check: StoredCheck) => {
     if (!canVerify) return null;
+    const refusal = rowError?.checkId === check.id ? <small className="field-error" role="alert">{rowError.message}</small> : null;
     if (failedOpen(check)) {
       return (
         <span className="spec-compliance-follow-up">
@@ -340,6 +343,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
               <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void returnSubmittal(check)}><Undo2 size={15} /> {text("Return to contractor", "Terugsturen naar aannemer")}</button>
             </>
           ) : null}
+          {refusal}
         </span>
       );
     }
@@ -348,6 +352,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
         <span className="spec-compliance-follow-up">
           <input aria-label={text(`How the comments of ${check.check_number} were resolved`, `Hoe de opmerkingen van ${check.check_number} zijn opgelost`)} placeholder={text("How were the comments resolved?", "Hoe zijn de opmerkingen opgelost?")} value={notes[check.id] ?? ""} maxLength={1000} onChange={(event) => setNotes({ ...notes, [check.id]: event.target.value })} />
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || (notes[check.id] ?? "").trim().length < 3} onClick={() => void resolveCheck(check)}><CheckCircle2 size={15} /> {text("Mark resolved", "Markeren als opgelost")}</button>
+          {refusal}
         </span>
       );
     }

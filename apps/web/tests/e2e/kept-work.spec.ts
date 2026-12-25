@@ -96,6 +96,25 @@ test("a loose file can be removed from the library, a file on a record cannot", 
   ok(await admin.from("files").update({ status: "deleted", deleted_at: new Date().toISOString(), deleted_by: project.userId }).eq("id", used).select("id").single());
 });
 
+test("a photo that never arrived says so inside its own window when a problem is marked on it", async ({ page }) => {
+  test.skip(!secretKey || !localApi, "The local secret key is required to place a stored file.");
+  const project = await ownProject();
+  const admin = createClient(url, secretKey!, { auth: { persistSession: false } });
+  const { id } = ok(await admin.from("files").insert({
+    organization_id: project.organizationId, project_id: project.id, building_id: project.buildings[0].id, original_name: "half-sent.jpg", mime_type: "image/jpeg",
+    size_bytes: 10, status: "pending", category: "photo", storage_object_key: `test/${project.id}/half-sent.jpg`, sha256: "a".repeat(64), created_by: project.userId,
+  }).select("id").single()) as { id: string };
+
+  await signIn(page, project.name);
+  await page.goto(`/supervisie?project=${project.id}&nav=project&tab=assets`);
+  await page.getByRole("button", { name: "Open the details of half-sent.jpg" }).click();
+  const details = page.getByRole("dialog").filter({ hasText: "half-sent" });
+  await details.getByRole("button", { name: "Mark a problem on this photo" }).click();
+  const refusal = details.getByRole("alert").filter({ hasText: "JPEG, PNG or WebP project image" });
+  await expect(refusal).toBeInViewport();
+  ok(await admin.from("files").update({ status: "deleted", deleted_at: new Date().toISOString(), deleted_by: project.userId }).eq("id", id).select("id").single());
+});
+
 /** The code an authenticator app shows for this secret (RFC 6238). */
 function totp(secret: string) {
   const bits = [...secret.replace(/=+$/, "")].map((letter) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
