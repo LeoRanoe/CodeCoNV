@@ -430,7 +430,7 @@ export function PortalApp({
                   ? text(`${contractor.awaiting.length} ${contractor.awaiting.length === 1 ? "task is" : "tasks are"} waiting for you on ${projectName}.`, `${contractor.awaiting.length} ${contractor.awaiting.length === 1 ? "taak wacht" : "taken wachten"} op jou in ${projectName}.`)
                   : text(`Nothing is waiting for you on ${projectName}.`, `Er wacht niets op jou in ${projectName}.`)
                 : clientView.openReview.length
-                  ? text(`${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item is" : "items are"} waiting for you on ${projectName}.`, `${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item wacht" : "items wachten"} op u in ${projectName}.`)
+                  ? text(`${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item is" : "items are"} waiting for you on ${projectName}.`, `${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item wacht" : "items wachten"} op jou in ${projectName}.`)
                   : text(`Here is the status of ${projectName}.`, `Hier zie je de status van ${projectName}.`)}
               {mode === "contractor" && contractor.overdue.length ? <strong className="portal-welcome-late"> {text(`${contractor.overdue.length} overdue.`, `${contractor.overdue.length} over tijd.`)}</strong> : null}
             </p>
