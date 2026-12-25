@@ -134,6 +134,7 @@ test("a document is registered, revised and superseded without losing the earlie
   await detail.getByRole("button", { name: "Upload new revision" }).click();
   await expect(detail.getByLabel("Revision mark")).toHaveValue("B");
   await detail.locator("input[type='file']").setInputFiles({ name: `${documentNumber}-B.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n2 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
+  await detail.getByRole("button", { name: "Upload revision B" }).click();
   const history = detail.locator("table").first();
   // Nothing is approved yet, so the newest live revision is shown as current; A keeps its status (Word 4.3).
   await expect(history.getByText("B · current")).toBeVisible({ timeout: 60_000 });
@@ -198,7 +199,7 @@ test("a contractor reports an action complete with a photo and Rapid Verify clos
   await item.locator("input[type='file']").setInputFiles(photo!);
   await expect(item.locator(".portal-upload-list li")).toHaveCount(1, { timeout: 60_000 });
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("Submitted for verification").first()).toBeVisible();
+  await expect(item.getByText("CODECO is checking").first()).toBeVisible();
   await contractorPage.context().close();
 
   const page = await (await browser.newContext()).newPage();
@@ -240,6 +241,7 @@ test("Records & Photos, the register reports, the action views and document sett
   await openSection(page, "#main-content", /^Create report$/);
   const reports = page.getByRole("region", { name: "Register reports" });
   await expect(reports).toBeVisible();
+  await reports.locator("summary").click();
   for (const option of ["Action register / overdue actions", "Document register / outstanding submittals", "Contractor performance summary"]) {
     await reports.getByLabel("Report").selectOption({ label: option });
     await expect(reports.getByText(/data cut-off/)).toBeVisible();

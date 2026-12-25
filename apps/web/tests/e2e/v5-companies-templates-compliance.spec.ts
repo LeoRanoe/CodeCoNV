@@ -92,6 +92,7 @@ test("a report template and a schedule can be saved, used and removed, and the n
   await templates.getByRole("button", { name: "Save as template" }).click();
   await expect(templates.getByRole("button", { name: templateName, exact: true })).toBeVisible();
 
+  await page.locator(".report-fold > summary").filter({ hasText: "Schedules" }).click();
   const schedules = page.locator(".report-schedules");
   const scheduleName = `Daily ${suffix}`;
   await schedules.getByLabel("Name", { exact: true }).fill(scheduleName);

@@ -110,7 +110,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const settingsResult = await userClient
+    // A portal account may upload but does not read the project settings; its access is checked above.
+    const adminClient = createStorageAdminClient();
+    const settingsResult = await adminClient
       .from("project_settings")
       .select("max_file_size_mb")
       .eq("project_id", input.data.projectId)
@@ -179,7 +181,6 @@ export async function POST(request: Request) {
       prepareMetadata = reservationNeedsPreparation;
     }
 
-    const adminClient = createStorageAdminClient();
     if (prepareMetadata) {
       const pathResult = await adminClient
         .from("files")

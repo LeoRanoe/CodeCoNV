@@ -33,6 +33,8 @@ export function buildVerificationQueue({ findings = [], inspections = [], regist
     .map((entry) => ({
       key: `register_entry:${entry.id}`, kind: "work", recordType: "register_entry", recordId: entry.id, code: entry.entry_number,
       title: entry.title, status: entry.status, buildingId: entry.building_id ?? null, partyId: entry.responsible_party_id ?? null, since: entry.occurred_at ?? entry.created_at ?? null,
+      // Without an answer the server treats finished work as waiting for its inspection.
+      inspectionStatus: entry.details?.spec?.inspection_status || "Completed - Awaiting Inspection",
       locationNodeId: entry.location_node_id ?? null, exactLocation: exactLocationOf(entry),
     }));
   const ncr = findings

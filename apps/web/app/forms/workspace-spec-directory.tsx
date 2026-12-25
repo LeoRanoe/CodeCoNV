@@ -14,6 +14,7 @@ import { markerReadings as readingsOf } from "@/lib/forms/technical-calc.mjs";
 import { roleName } from "@/lib/role-names";
 import { loadProjectPeople, type OperationSnapshot } from "@/lib/supabase/operations";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { schemaFeatureMissing } from "@/lib/supabase/schema-compatibility.mjs";
 import type { SpecDocument, SpecRevision } from "@/app/forms/spec-directory";
 import type { InternalMember, ProjectParty } from "@/lib/supabase/data";
 
@@ -51,6 +52,8 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
         pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,level_node_id,discipline,drawing_grid").eq("project_id", projectId).order("id").range(from, to), 50000),
         pageAll((from: number, to: number) => client.from("project_document_revisions").select("id,document_id,revision,review_status,uploaded_at,superseded_at,file_id").eq("project_id", projectId).order("id").range(from, to), 100000),
       ]);
+      // Read as "no revisions", a replaced drawing would look valid.
+      if (revisions.error && !schemaFeatureMissing(revisions.error, ["project_document_revisions"])) throw revisions.error;
       // A database before migration 202611270007 has no level column: read the register without it.
       if (documents.error && /drawing_grid/.test(documents.error.message ?? "")) {
         const withoutGrid = await pageAll((from: number, to: number) => client.from("project_documents").select("id,document_number,title,current_revision_id,document_type,building_ids,level_node_id,discipline").eq("project_id", projectId).order("id").range(from, to), 50000);
@@ -65,6 +68,7 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
     },
     staleTime: 60_000,
   });
+  const revisionsUnknown = !documentsQuery.data && (documentsQuery.isError || documentsQuery.fetchStatus === "paused");
   const refetchDocuments = documentsQuery.refetch;
   const refreshDocuments = useCallback(() => { void refetchDocuments(); }, [refetchDocuments]);
   const people = useMemo(() => {
@@ -93,6 +97,7 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
     locations,
     documents: documentsQuery.data?.documents ?? [],
     revisions: documentsQuery.data?.revisions ?? [],
+    revisionsUnknown,
     refreshDocuments,
     config: snapshot.settings?.spec_configuration ?? null,
     canDecide: (form: SpecFormKey) => canReview || ((form === "hse" || form === "hse_incident") && permissions.can("hse.manage")) || (form === "inspection" && permissions.can("inspections.manage")),
@@ -104,6 +109,6 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
       if (!id) return;
       openRecord((recordKindTabs as Record<string, string>)[kind] ?? "home", id);
     },
-  }), [documentsQuery.data, refreshDocuments, canReview, currentUserId, currentUserName, language, locations, markerReadings, openRecord, parties, people, permissions, records, snapshot.settings?.spec_configuration]);
+  }), [documentsQuery.data, revisionsUnknown, refreshDocuments, canReview, currentUserId, currentUserName, language, locations, markerReadings, openRecord, parties, people, permissions, records, snapshot.settings?.spec_configuration]);
   return <SpecDirectoryProvider value={value}>{children}</SpecDirectoryProvider>;
 }

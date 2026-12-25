@@ -18,7 +18,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     // A browser that does not know "standalone" still gets something app-like.
     display_override: ["standalone", "minimal-ui"],
-    orientation: "portrait-primary",
+    orientation: "any",
     lang: "nl",
     dir: "ltr",
     categories: ["business", "productivity", "utilities"],

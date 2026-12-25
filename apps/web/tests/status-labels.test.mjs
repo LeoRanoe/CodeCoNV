@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { codeText, optionText, priorityText, recordStatusLabels, recordTypeLabels, severityText, signoffStatusText, statusText, stepText, typeText } from "../lib/status-labels.ts";
+import { codeText, optionText, priorityText, recordStatusLabels, recordTypeLabels, severityText, signoffStatusText, statusBadgeClass, statusText, statusTone, stepText, typeText } from "../lib/status-labels.ts";
 
 const nl = (_english, dutch) => dutch;
 const en = (english) => english;
@@ -24,6 +24,12 @@ const storedTypes = [
   "environmental_report", "lessons_learned", "delay_report",
   "zone", "floor", "room", "element", "work_package", "registration", "inspection", "visual",
 ];
+
+test("a badge is green when a record ended well, red when it was refused, and grey otherwise", () => {
+  assert.deepEqual(["closed", "approved", "completed", "passed", "rejected", "failed", "open", "cancelled", undefined].map(statusTone), ["green", "green", "green", "green", "red", "red", "", "", ""]);
+  assert.equal(statusBadgeClass("failed"), "ui-status-badge--red");
+  assert.equal(statusBadgeClass("open"), "");
+});
 
 test("every stored status and record type has wording in both languages", () => {
   for (const code of storedStatuses) assert.ok(recordStatusLabels[code], `status ${code} has no label`);

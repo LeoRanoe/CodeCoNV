@@ -1,15 +1,19 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Camera, CheckCircle2, CircleDashed, ClipboardCheck, Download, FileText, History, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, CheckCircle2, CircleDashed, ClipboardCheck, Download, Eraser, FileText, Loader2, MapPin, Search, ShieldCheck, X, XCircle } from "lucide-react";
 
 const resultIcons = { pass: <CheckCircle2 size={15} />, partial: <CircleDashed size={15} />, further_action: <AlertTriangle size={15} />, fail: <XCircle size={15} /> };
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DraftNotice } from "@/app/forms/draft-notice";
 import { LoadError } from "@/app/load-error";
 import { SectionNav } from "@/app/section-nav";
 import { useLanguage } from "@/lib/i18n";
+import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { useBackToClose } from "@/lib/navigation/app-history";
+import { useReturnToRow } from "@/lib/navigation/record-focus";
+import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { locateCoordinates } from "@/lib/browser/geolocation";
 import { libraryDayKey } from "@/lib/media/photo-library.mjs";
@@ -33,6 +37,8 @@ type QueueItem = {
   since: string | null;
   locationNodeId?: string | null;
   exactLocation?: string;
+  /** Finished work: where its inspection stands, in the words of the form. */
+  inspectionStatus?: string;
   sourceRecordType?: string;
   sourceRecordId?: string;
 };
@@ -42,6 +48,25 @@ type Verification = {
   file_ids: string[]; location_label: string | null; latitude: number | null; longitude: number | null; previous_status: string | null;
   resulting_status: string | null; follow_up_action_id: string | null; verified_by: string; verified_at: string;
 };
+
+/** The list as it stood when a record was opened, to return to; `openedId` is a queue key, or a stored check in "compliance". */
+export type VerifyPlace = { section: string; search: string; openedId: string };
+
+type Text = (english: string, dutch: string) => string;
+
+const statusOf = (item: QueueItem, language: "en" | "nl", text: Text) => item.inspectionStatus ? specLabel(item.inspectionStatus, language) : statusText(item.status, text);
+
+/** What the saved result did to the record: some records keep waiting, and the list alone does not say why. */
+function savedMessage(item: QueueItem, result: string, followUp: boolean, text: Text) {
+  const effect = result === "pass" ? text("accepted.", "is akkoord.")
+    : item.kind === "ncr" ? text("reopened.", "is heropend.")
+    : item.kind === "action" ? text("back to in progress.", "staat weer op in uitvoering.")
+    : item.kind === "evidence" ? text("returned to the contractor.", "is teruggestuurd naar de aannemer.")
+    : item.kind === "inspection" ? text("recorded. It stays in this list until the inspection is accepted.", "is vastgelegd. Het blijft in deze lijst tot de inspectie akkoord is.")
+    : result === "fail" ? text("rejected.", "is afgekeurd.")
+    : text("recorded. It stays in this list until you accept or reject it.", "is vastgelegd. Het blijft in deze lijst tot je het goedkeurt of afkeurt.");
+  return `${item.code || item.title} ${effect}${followUp ? ` ${text("Follow-up action created.", "Vervolgactie aangemaakt.")}` : ""}`;
+}
 
 const toneClass: Record<string, string> = {
   pass: "ui-status-badge ui-status-badge--green",
@@ -106,6 +131,8 @@ export function VerificationWorkspace({
   specSearch,
   specCompliance,
   openRecord,
+  place = null,
+  keepPlace,
 }: {
   client: SupabaseClient;
   projectId: string;
@@ -118,11 +145,23 @@ export function VerificationWorkspace({
   /** The spec compliance check, an entry of its own in the section menu. */
   specCompliance: ReactNode;
   openRecord?: (recordType: string, recordId: string) => void;
+  /** Where the user was before opening a record; only read when the page opens. */
+  place?: VerifyPlace | null;
+  keepPlace?: (place: VerifyPlace) => void;
 }) {
   const { language, locale, text } = useLanguage();
   const permissions = useProjectPermissions();
-  const [section, setSection] = useState("dashboard");
-  const [search, setSearch] = useState("");
+  const [section, setSection] = useState(place?.section ?? "dashboard");
+  const [search, setSearch] = useState(place?.search ?? "");
+  /** The document search and the spec check stay in the page once opened: their input survives a look at another section. */
+  const [opened, setOpened] = useState<string[]>([section]);
+  const [notice, setNotice] = useState("");
+  const goTo = (next: string, keepSearch = false) => {
+    setSection(next);
+    setOpened((current) => current.includes(next) ? current : [...current, next]);
+    setNotice("");
+    if (!keepSearch) setSearch("");
+  };
   const [openKey, setOpenKey] = useState<string | null>(null);
   const portalQuery = useQuery({
     queryKey: ["portal-register", projectId],
@@ -166,31 +205,38 @@ export function VerificationWorkspace({
     { id: "compliance", label: text("Start spec compliance check", "Bestekcontrole starten") },
   ];
 
+  const loading = section === "history" ? historyQuery.isLoading : portalQuery.isLoading || (section === "dashboard" && historyQuery.isLoading);
+  useReturnToRow(section === "compliance" ? "" : place?.openedId ?? "", !loading);
+
+  const nothingFound = <div className="verification-nothing-found"><p className="record-list-empty">{text(`Nothing found for “${search.trim()}”.`, `Niets gevonden voor “${search.trim()}”.`)}</p><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setSearch("")}><Eraser size={15} aria-hidden="true" /> {text("Clear search", "Zoekterm wissen")}</button></div>;
   const list = (items: QueueItem[], empty: string, limit?: number) => {
     const shown = filter(items).slice(0, limit);
     return shown.length ? (
       <div className="portal-list">
         {shown.map((item) => (
-          <div key={item.key} className="ui-list-row verification-row">
+          <div key={item.key} data-row-id={item.key} className="ui-list-row verification-row">
             <span className="portal-row-main">
               <span className="ui-list-row__code">{item.code} · {({ work: text("Work", "Werk"), ncr: "NCR / issue", action: text("Action", "Actie"), inspection: text("Inspection", "Inspectie"), evidence: text("Contractor evidence", "Bewijs aannemer") } as Record<string, string>)[item.kind]}</span>
               <span className="ui-list-row__title">{item.title}</span>
-              <span className="ui-list-row__meta">{[statusText(item.status, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
+              <span className="ui-list-row__meta">{[statusOf(item, language, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="portal-row-side">
-              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => openRecord(item.recordType, item.recordId)}><FileText size={14} /> {text("Open record", "Registratie openen")}</button> : null}
-              {canVerify(item) ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => setOpenKey(item.key)}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
+              {openRecord && item.recordType !== "portal_share" ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => {
+                openRecord(item.recordType, item.recordId);
+                // Last: going to another screen starts that screen clean.
+                keepPlace?.({ section, search, openedId: item.key });
+              }}><FileText size={14} /> {text("Open record", "Registratie openen")}</button> : null}
+              {canVerify(item) ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setNotice(""); setOpenKey(item.key); }}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
             </span>
           </div>
         ))}
       </div>
-    ) : <p className="record-list-empty">{empty}</p>;
+    ) : needle && items.length ? nothingFound : <p className="record-list-empty">{empty}</p>;
   };
 
-  let body: ReactNode;
-  if (section === "specs") body = specSearch;
-  else if (section === "compliance") body = specCompliance;
-  else if (section === "history" ? historyQuery.isLoading : portalQuery.isLoading || (section === "dashboard" && historyQuery.isLoading)) {
+  let body: ReactNode = null;
+  if (section === "specs" || section === "compliance") body = null;
+  else if (loading) {
     body = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading verification…", "Verificatie laden…")}</p>;
   }
   else if (section === "history" && historyQuery.isError) body = <LoadError message={text("The verification history could not be loaded.", "De verificatiehistorie kon niet worden geladen.")} retry={() => void historyQuery.refetch()} />;
@@ -205,46 +251,50 @@ export function VerificationWorkspace({
               <tbody>
                 {history.map((row) => (
                   <tr key={row.id}>
-                    <td>{when(row.verified_at, locale)}</td>
-                    <td>{row.record_code ?? ""}<small className="portal-cell-meta">{row.previous_status && row.resulting_status && row.previous_status !== row.resulting_status ? `${statusText(row.previous_status, text)} → ${statusText(row.resulting_status, text)}` : ""}</small></td>
-                    <td><span className={toneClass[row.result] ?? "ui-status-badge"}>{verificationResultLabels[row.result as keyof typeof verificationResultLabels]?.[language] ?? row.result}</span>{row.follow_up_action_id ? <small className="portal-cell-meta">{text("Follow-up action created", "Vervolgactie aangemaakt")}</small> : null}</td>
-                    <td>{historyQuery.data?.names.get(row.verified_by) ?? ""}</td>
-                    <td>{row.location_label ?? (row.latitude ? `${row.latitude}, ${row.longitude}` : "")}</td>
-                    <td>{row.comment ?? ""}</td>
+                    <td data-cell="when">{when(row.verified_at, locale)}</td>
+                    <td data-cell="record">{row.record_code ?? ""}<small className="portal-cell-meta">{row.previous_status && row.resulting_status && row.previous_status !== row.resulting_status ? `${specLabel(statusText(row.previous_status, text), language)} → ${specLabel(statusText(row.resulting_status, text), language)}` : ""}</small></td>
+                    <td data-cell="result"><span className={toneClass[row.result] ?? "ui-status-badge"}>{verificationResultLabels[row.result as keyof typeof verificationResultLabels]?.[language] ?? row.result}</span>{row.follow_up_action_id ? <small className="portal-cell-meta">{text("Follow-up action created", "Vervolgactie aangemaakt")}</small> : null}</td>
+                    <td data-cell="verifier">{historyQuery.data?.names.get(row.verified_by) ?? ""}</td>
+                    <td data-cell="place">{row.location_label ?? (row.latitude ? `${row.latitude}, ${row.longitude}` : "")}</td>
+                    <td data-cell="comment">{row.comment ?? ""}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <p className="record-list-empty">{text("No verifications recorded yet.", "Nog geen verificaties vastgelegd.")}</p>}
+        ) : needle && historyQuery.data?.verifications.length ? nothingFound : <p className="record-list-empty">{text("No verifications recorded yet.", "Nog geen verificaties vastgelegd.")}</p>}
       </section>
     );
   } else if (section === "dashboard") {
     const done = historyQuery.data?.verifications ?? [];
     const todayDone = done.filter((row) => libraryDayKey(row.verified_at) === today);
+    const notAccepted = done.filter((row) => row.result !== "pass").length;
+    const waiting = filter(queue.all).length;
     body = (
       <>
         <div className="rapid-entries">
-          <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("pending")}>
-            <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Te verifiëren werk")}<ArrowRight size={16} aria-hidden="true" /></strong>
+          <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("pending")}>
+            <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Te verifiëren werk")} <span className="rapid-entry-count">{queue.all.length}</span><ArrowRight size={16} aria-hidden="true" /></strong>
             <span>{text("Finished work, NCR corrections and contractor evidence.", "Afgerond werk, NCR-correcties en bewijs van de aannemer.")}</span>
           </button>
-          <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("compliance")}>
+          <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("compliance")}>
             <strong><ClipboardCheck size={20} aria-hidden="true" /> {text("Start spec compliance check", "Bestekcontrole starten")}<ArrowRight size={16} aria-hidden="true" /></strong>
             <span>{text("Compare a submittal or delivery with the specification.", "Vergelijk een inzending of levering met het bestek.")}</span>
           </button>
-          <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("specs")}>
+          <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("specs")}>
             <strong><Search size={20} aria-hidden="true" /> {text("Search project documents", "Zoeken in projectdocumenten")}<ArrowRight size={16} aria-hidden="true" /></strong>
             <span>{text("Find a requirement in the specification or a drawing.", "Zoek een eis op in het bestek of op een tekening.")}</span>
           </button>
         </div>
-        <div className="portal-stats" role="list">
-          <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.all.length}</span><span className="ui-stat__label">{text("Waiting for verification", "Wacht op verificatie")}</span></div>
-          <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></div>
-          <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></div>
-          <div className={`ui-stat portal-stat${done.filter((row) => row.result !== "pass").length ? " portal-stat--amber" : ""}`} role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : done.filter((row) => row.result !== "pass").length}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></div>
+        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")} ({waiting})</h2></div>
+          {list(queue.all, text("Nothing is waiting for verification.", "Er wacht niets op verificatie."), 5)}
+          {waiting > 5 ? <button className="ui-button ui-button--secondary ui-button--md verification-show-all" type="button" onClick={() => goTo("pending", true)}><ArrowRight size={15} aria-hidden="true" /> {text(`Show all ${waiting}`, `Toon alle ${waiting}`)}</button> : null}
+        </section>
+        <div className="portal-stats verification-figures">
+          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("ncr")}><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("Issues and NCRs", "Issues en NCR's")}</span></button>
+          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("history")}><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></button>
+          <button className={`ui-stat portal-stat${notAccepted ? " portal-stat--amber" : ""}`} type="button" onClick={() => goTo("history")}><span className="ui-stat__value">{historyQuery.isError ? "–" : notAccepted}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></button>
         </div>
-        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>{list(queue.all, text("Nothing is waiting for verification.", "Er wacht niets op verificatie."), 10)}</section>
       </>
     );
   } else {
@@ -255,14 +305,17 @@ export function VerificationWorkspace({
   const openItem = queue.all.find((item) => item.key === openKey) ?? null;
   return (
     <section className="verification-workspace">
-      {/* The source check carries its own "Rapid Verify" heading. */}
-      <header className="secondary-header ui-page-header">{section !== "specs" ? <div><h1>Rapid Verify</h1><p>{projectName}</p></div> : null}
+      <header className="secondary-header ui-page-header"><div><h1>Rapid Verify</h1><p>{projectName}</p></div>
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
-      <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
+      <SectionNav label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={sections.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: section === item.id, onSelect: () => goTo(item.id) }))} />
       {portalQuery.isError && !["specs", "compliance", "history"].includes(section) ? <LoadError message={text("Contractor evidence could not be loaded. This list is not complete.", "Het bewijs van de aannemer kon niet worden geladen. Deze lijst is niet volledig.")} retry={() => void portalQuery.refetch()} /> : null}
-      <div className="portal-section">{body}</div>
-      {openItem ? <VerifyDialog client={client} projectId={projectId} item={openItem} buildingName={placeOf(openItem)} defaultBuildingId={openItem.buildingId ?? buildings[0]?.id ?? ""} parties={parties} close={() => setOpenKey(null)} /> : null}
+      {notice ? <p className="form-helper verification-notice" role="status">{notice}</p> : null}
+      <div className="portal-section">{body}
+        {opened.includes("specs") ? <div hidden={section !== "specs"}>{specSearch}</div> : null}
+        {opened.includes("compliance") ? <div hidden={section !== "compliance"}>{specCompliance}</div> : null}
+      </div>
+      {openItem ? <VerifyDialog client={client} projectId={projectId} item={openItem} buildingName={placeOf(openItem)} defaultBuildingId={openItem.buildingId ?? buildings[0]?.id ?? ""} parties={parties} close={(message = "") => { setOpenKey(null); setNotice(message); }} /> : null}
     </section>
   );
 }
@@ -288,12 +341,12 @@ function EvidenceImage({ client, fileId, name }: { client: SupabaseClient; fileI
 
 function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId, parties, close }: {
   client: SupabaseClient; projectId: string; item: QueueItem; buildingName: string; defaultBuildingId: string;
-  parties: Array<{ id: string; name: string; type: string }>; close: () => void;
+  parties: Array<{ id: string; name: string; type: string }>; close: (message?: string) => void;
 }) {
   const { language, text } = useLanguage();
   const permissions = useProjectPermissions();
   const queryClient = useQueryClient();
-  useBackToClose(true, close);
+  useBackToClose(true, () => close());
   const [result, setResult] = useState<"pass" | "partial" | "fail" | "further_action" | "">("");
   const [comment, setComment] = useState("");
   const [locationLabel, setLocationLabel] = useState(buildingName);
@@ -304,6 +357,20 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
+  // A tap beside the window, Escape or the phone's back button closes it: what was typed stays on the device.
+  const autosave = useFormAutosave({
+    id: `form:verify:${projectId}:${item.key}`,
+    value: { result, comment, locationLabel, coordinates, photos, followUp },
+    restore: (draft) => {
+      setResult(draft.result); setComment(draft.comment); setLocationLabel(draft.locationLabel);
+      setCoordinates(draft.coordinates); setPhotos(draft.photos); setFollowUp(draft.followUp);
+    },
+  });
+  const startOver = () => {
+    autosave.discard();
+    setResult(""); setComment(""); setLocationLabel(buildingName); setCoordinates(null); setPhotos([]); setError("");
+    setFollowUp({ create: false, title: "", due: "", priority: "normal", party: item.partyId ?? "" });
+  };
   const evidence = useQuery({
     queryKey: ["verify-evidence", item.key],
     queryFn: async () => {
@@ -352,24 +419,28 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
     if (!result) { setError(text("Choose the result.", "Kies het resultaat.")); return; }
     if (result === "pass" && !evidence.isSuccess) { setError(text("The evidence has not been loaded yet. Look at it before you give a pass.", "Het bewijs is nog niet geladen. Bekijk het voordat je goedkeurt.")); return; }
     if (result !== "pass" && comment.trim().length < 3) { setError(text("Describe what is not in order.", "Beschrijf wat niet in orde is.")); return; }
+    const createsAction = result !== "pass" && canFollowUp && followUp.create;
+    if (createsAction && !followUp.title.trim()) { setError(text("Describe the follow-up action, or untick it.", "Beschrijf de vervolgactie of zet het vinkje uit.")); return; }
     setBusy(true); setError("");
     try {
       const response = await client.rpc("record_verification", {
         p_project_id: projectId, p_record_type: item.recordType, p_record_id: item.recordId, p_result: result, p_comment: comment,
         p_file_ids: photos.map((photo) => photo.id), p_latitude: coordinates?.latitude ?? null, p_longitude: coordinates?.longitude ?? null,
         p_location_label: locationLabel,
-        p_follow_up: result !== "pass" && followUp.create && followUp.title.trim()
+        p_follow_up: createsAction
           ? { title: followUp.title.trim(), due_at: followUp.due ? new Date(`${followUp.due}T17:00:00-03:00`).toISOString() : null, priority: followUp.priority, owner_party_id: followUp.party || null }
           : null,
       });
       if (response.error) throw response.error;
+      // Before the lists reload: a record that leaves the list takes this window with it.
+      autosave.clear();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["verifications", projectId] }),
         queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] }),
         queryClient.invalidateQueries({ queryKey: ["project-operations", projectId] }),
         queryClient.invalidateQueries({ queryKey: ["project-day"] }),
       ]);
-      close();
+      close(savedMessage(item, result, createsAction, text));
     } catch (caught) {
       setError(userFacingError(caught, text));
     } finally {
@@ -378,14 +449,15 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
   };
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !busy && progress === null && close()}>
       <aside className="modal portal-detail" role="dialog" aria-modal="true" aria-label={`${text("Verify", "Verifiëren")} ${item.code}`}>
         <div className="portal-detail-head">
           <div><span className="record-number">{item.code}</span><h2>{item.title}</h2></div>
-          <button className="icon-button" type="button" aria-label={text("Close", "Sluiten")} onClick={close}><X size={18} /></button>
+          <button className="icon-button" type="button" aria-label={text("Close", "Sluiten")} onClick={() => close()}><X size={18} /></button>
         </div>
+        <DraftNotice status={autosave.status} savedAt={autosave.savedAt} onDiscard={startOver} />
         <dl className="portal-facts">
-          <div><dt>{text("Status", "Status")}</dt><dd>{statusText(item.status, text)}</dd></div>
+          <div><dt>{text("Status", "Status")}</dt><dd>{statusOf(item, language, text)}</dd></div>
           {buildingName ? <div><dt>{text("Location", "Locatie")}</dt><dd>{buildingName}</dd></div> : null}
         </dl>
         {evidence.data?.note ? <p className="portal-summary">{evidence.data.fromContractor ? <strong>{text("Contractor: ", "Aannemer: ")}</strong> : null}{evidence.data.note}</p> : null}
@@ -414,7 +486,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
           <label className="form-field"><span>{result && result !== "pass" ? text("What is not in order (required)", "Wat is niet in orde (verplicht)") : text("Comment", "Opmerking")}</span><textarea rows={3} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
           <div className="form-grid form-grid-2">
             <label className="form-field"><span>{text("Location on site", "Locatie op de bouwplaats")}</span><input value={locationLabel} maxLength={240} onChange={(event) => setLocationLabel(event.target.value)} /></label>
-            <div className="form-field"><span>{text("GPS", "GPS")}</span>
+            <div className="form-field"><span>{text("My position", "Mijn positie")}</span>
               <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void locate()}><MapPin size={15} /> {coordinates ? `${coordinates.latitude.toFixed(5)}, ${coordinates.longitude.toFixed(5)}` : text("Record my location", "Mijn locatie vastleggen")}</button>
             </div>
           </div>
@@ -422,7 +494,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
             <input ref={input} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple onChange={(event) => { void addPhotos(event.currentTarget.files); event.currentTarget.value = ""; }} />
             <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={progress !== null} onClick={() => input.current?.click()}><Camera size={15} /> {text("Add photo", "Foto toevoegen")}</button>
             {progress !== null ? <span role="status">{text("Uploading", "Uploaden")} {progress}%</span> : null}
-            {photos.length ? <ul className="portal-upload-list">{photos.map((photo) => <li key={photo.id}><Camera size={13} /> {photo.name}</li>)}</ul> : null}
+            {photos.length ? <ul className="portal-upload-list">{photos.map((photo) => <li key={photo.id}><Camera size={13} /> <span>{photo.name}</span><button className="icon-button" type="button" aria-label={text(`Remove ${photo.name}`, `${photo.name} verwijderen`)} onClick={() => setPhotos((current) => current.filter((item) => item.id !== photo.id))}><X size={16} aria-hidden="true" /></button></li>)}</ul> : null}
           </div>
           {result && result !== "pass" && canFollowUp ? (
             <fieldset className="portal-file-choice">
@@ -447,8 +519,8 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
         </section>
         {error ? <p className="field-warning" role="alert">{error}</p> : null}
         <div className="portal-response-actions">
-          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={close}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
-          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <History size={15} />} {text("Record verification", "Verificatie vastleggen")}</button>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => close()}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
+          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <ClipboardCheck size={15} />} {text("Record verification", "Verificatie vastleggen")}</button>
         </div>
       </aside>
     </div>

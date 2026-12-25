@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Save, X, Trash2, Users } from "lucide-react";
 import { useSpecDirectory } from "@/app/forms/spec-directory";
 import { signoffProfiles } from "@/lib/forms/signoff";
@@ -16,6 +16,7 @@ import {
   type SpecWorkflowConfig,
 } from "@/lib/forms/spec-forms";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
+import { cleanSpecLists, settingsKey } from "@/lib/forms/spec-configuration";
 import { useLanguage } from "@/lib/i18n";
 import { saveSpecConfiguration } from "@/lib/supabase/operations";
 
@@ -32,12 +33,14 @@ const listKeys = Object.keys(specListDefaults) as SpecListKey[];
  *   on (parallel review), the named approvers and the due days; delegations and the change-order
  *   approval limit. Nothing is set until the project sets it.
  */
-export function SpecConfigurationPanel({ client, projectId, configuration, busy, run }: {
+export function SpecConfigurationPanel({ client, projectId, configuration, busy, run, noteUnsaved }: {
   client: SupabaseClient;
   projectId: string;
   configuration: SpecConfiguration | null | undefined;
   busy: boolean;
   run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
+  /** Tells the screen around it whether leaving this section loses typed changes. */
+  noteUnsaved: (unsaved: boolean) => void;
 }) {
   const { language, text } = useLanguage();
   const directory = useSpecDirectory();
@@ -45,7 +48,26 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
   const [listKey, setListKey] = useState<SpecListKey>("shifts");
   const [newValue, setNewValue] = useState("");
   const [profileCode, setProfileCode] = useState("CHANGE-APPROVAL");
-  const changed = JSON.stringify(draft) !== JSON.stringify(configuration ?? {});
+  const cleaned = cleanSpecLists(draft);
+  const cleanedKey = settingsKey(cleaned);
+  const stored = cleanSpecLists(configuration ?? {});
+  const storedKey = settingsKey(stored);
+  /** The values the draft started from: only what differs from them is saved. */
+  const [saved, setSaved] = useState(stored);
+  const changed = cleanedKey !== settingsKey(saved);
+  // The newest settings can arrive after the section opened: show them, unless someone is already typing.
+  const [shownKey, setShownKey] = useState(storedKey);
+  if (storedKey !== shownKey) {
+    setShownKey(storedKey);
+    if (!changed) {
+      setSaved(stored);
+      setDraft(structuredClone(configuration ?? {}));
+    }
+  }
+  useEffect(() => {
+    noteUnsaved(changed);
+    return () => noteUnsaved(false);
+  }, [changed, noteUnsaved]);
   const list = draft.lists?.[listKey] ?? {};
   const setList = (patch: { added?: string[]; retired?: string[]; descriptions?: Record<string, string> }) =>
     setDraft((current) => ({ ...current, lists: { ...current.lists, [listKey]: { ...current.lists?.[listKey], ...patch } } }));
@@ -59,7 +81,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
   const matrix = draft.risk_matrix ?? {};
   const likelihoods = specListDefaults.risk_likelihoods.concat(draft.lists?.risk_likelihoods?.added ?? []).filter((item) => !(draft.lists?.risk_likelihoods?.retired ?? []).includes(item));
   const severities = specListDefaults.risk_severities.concat(draft.lists?.risk_severities?.added ?? []).filter((item) => !(draft.lists?.risk_severities?.retired ?? []).includes(item));
-  const ratings = riskRatings(draft);
+  const ratings = riskRatings(cleaned);
   const people = directory.people;
 
   return (
@@ -107,7 +129,7 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
         <p className="form-helper">{text("Only a matrix approved by HSE management calculates the risk rating. Without it, the rating is chosen from the controlled list below.", "Alleen een door HSE-management goedgekeurde matrix berekent de risicoklasse. Zonder matrix wordt de klasse gekozen uit de lijst hieronder.")}</p>
         <label className="form-field">
           <span>{text("Rating list (one per line)", "Klassenlijst (één per regel)")}</span>
-          <textarea rows={4} value={(matrix.ratings ?? ratings).join("\n")} onChange={(event) => setDraft((current) => ({ ...current, risk_matrix: { ...current.risk_matrix, ratings: event.target.value.split("\n").map((item) => item.trim()).filter(Boolean) } }))} />
+          <textarea rows={4} value={(matrix.ratings ?? ratings).join("\n")} onChange={(event) => setDraft((current) => ({ ...current, risk_matrix: { ...current.risk_matrix, ratings: event.target.value.split("\n") } }))} />
         </label>
         <label className="spec-choice">
           <input type="checkbox" checked={Boolean(matrix.enabled)} onChange={(event) => setDraft((current) => ({ ...current, risk_matrix: { ...current.risk_matrix, enabled: event.target.checked } }))} />
@@ -197,20 +219,11 @@ export function SpecConfigurationPanel({ client, projectId, configuration, busy,
       </div>
 
       <div className="record-form-actions">
-        <button type="button" className="ui-button ui-button--primary ui-button--md" disabled={busy || !changed} onClick={() => void run(() => saveSpecConfiguration(client, projectId, cleanConfiguration(draft)), text("Specification settings saved.", "Specificatie-instellingen opgeslagen."))}>
+        {changed ? <span className="settings-unsaved" role="status">{text("Not saved yet", "Nog niet opgeslagen")}</span> : null}
+        <button type="button" className="ui-button ui-button--primary ui-button--md" disabled={busy || !changed} onClick={() => void run(() => saveSpecConfiguration(client, projectId, cleaned, saved), text("Specification settings saved.", "Specificatie-instellingen opgeslagen.")).then((okay) => { if (okay) setSaved(cleaned); })}>
           <Save size={15} aria-hidden="true" /> {text("Save specification settings", "Specificatie-instellingen opslaan")}
         </button>
       </div>
     </section>
   );
-}
-
-/** Drops empty stage settings and half-filled delegations before the settings are stored. */
-function cleanConfiguration(configuration: SpecConfiguration): SpecConfiguration {
-  const workflows = Object.fromEntries(Object.entries(configuration.workflows ?? {}).map(([code, workflow]) => [code, {
-    ...workflow,
-    delegations: (workflow.delegations ?? []).filter((item) => item.from && item.to),
-    stages: Object.fromEntries(Object.entries(workflow.stages ?? {}).map(([stage, value]) => [stage, Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined && item !== "" && !(Array.isArray(item) && !item.length)))]).filter(([, value]) => Object.keys(value).length)),
-  }]));
-  return { ...configuration, workflows };
 }

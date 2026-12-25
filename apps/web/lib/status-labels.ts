@@ -207,6 +207,9 @@ function translated(labels: Labels, code: string | null | undefined, text: Trans
 
 /** A stored record status in the words of the interface language. */
 export const statusText = (code: string | null | undefined, text: Translate) => translated(recordStatusLabels, code, text);
+/** The colour of a status badge, the same in every list, card and window: green is finished well, red is refused. */
+export const statusTone = (code: string | null | undefined) => (["closed", "approved", "completed", "passed"].includes(code ?? "") ? "green" : ["rejected", "failed"].includes(code ?? "") ? "red" : "");
+export const statusBadgeClass = (code: string | null | undefined) => (statusTone(code) ? `ui-status-badge--${statusTone(code)}` : "");
 /** A stored record, register or location type in the words of the interface language. */
 export const typeText = (code: string | null | undefined, text: Translate) => translated(recordTypeLabels, code, text);
 export const priorityText = (code: string | null | undefined, text: Translate) => translated(priorityLabels, code, text);

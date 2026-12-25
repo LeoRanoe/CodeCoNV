@@ -1,7 +1,7 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Calculator, CheckCircle2, NotebookPen, Pencil, Save, ShieldCheck, Plus } from "lucide-react";
+import { Calculator, CheckCircle2, Eye, NotebookPen, Pencil, Save, ShieldCheck, Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useSignedSubmit } from "@/app/forms/sign-submit";
 import { AgreementSignatureFields, agreementSignatureDetails, emptyAgreementSignature } from "@/app/agreement-signature";
@@ -15,6 +15,7 @@ import { signatureFromDetails } from "@/lib/signatures/handwritten-signature.mjs
 import { TimeField } from "@/app/time-field";
 import { detailsForEdit } from "@/lib/forms/edit-details.mjs";
 import { useLanguage } from "@/lib/i18n";
+import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import type { ProjectParty } from "@/lib/supabase/data";
 import { createRegisterEntry, updateRegisterRecord, type OperationSnapshot } from "@/lib/supabase/operations";
@@ -27,7 +28,10 @@ function numeric(value: string) {
   return Number.isFinite(result) ? result : 0;
 }
 
-export function FieldTools({ data, projectId, buildingId, buildings, parties, reportId, currentUserName, client, busy, run }: {
+const notANumber = (value: string) => Boolean(value.trim()) && !Number.isFinite(Number(value.replace(",", ".")));
+
+export function FieldTools({ openRecord, data, projectId, buildingId, buildings, parties, reportId, currentUserName, client, busy, run }: {
+  openRecord: (recordId: string) => void;
   data: OperationSnapshot;
   projectId: string;
   buildingId: string;
@@ -40,6 +44,7 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
   run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
 }) {
   const { locale, text } = useLanguage();
+  const canEdit = useProjectPermissions().can("records.edit");
   const siteDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" });
   const today = siteDay.format(new Date());
   const currentTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" }).format(new Date());
@@ -89,6 +94,10 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
   const height = numeric(dimensions.height);
   const quantity = dimensions.quantity.trim() ? numeric(dimensions.quantity) : 1;
   const measurements = useMemo(() => ({ area: length * width * quantity, volume: length * width * height * quantity }), [height, length, quantity, width]);
+  const wrongNumber = Object.values(dimensions).some(notANumber);
+  const measured = (value: number) => wrongNumber ? "–" : new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value);
+  /** A stored day (YYYY-MM-DD) the way the other lists write it. */
+  const dayText = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? "")) ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(`${value}T12:00:00Z`)) : "–";
   const speechAvailable = speechToTextAvailable();
 
   /** Loads a saved note back into the form above, so it can be read and corrected. */
@@ -189,7 +198,9 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
 
   const runExpression = () => {
     setCalculatorError("");
-    try { setExpressionResult(new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(calculateExpression(expression))); }
+    // A phone keyboard offers x, × and ÷ sooner than * and /.
+    const sum = expression.replaceAll("×", "*").replaceAll("÷", "/").replace(/([\d)])\s*x\s*(?=[\d(])/gi, "$1*");
+    try { setExpressionResult(new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(calculateExpression(sum))); }
     catch (caught) { setExpressionResult(""); setCalculatorError(userFacingError(caught, text)); }
   };
 
@@ -227,16 +238,17 @@ export function FieldTools({ data, projectId, buildingId, buildings, parties, re
 
       <div className="field-tool-card calculator-card">
         <div className="field-tool-heading"><span className="module-card-icon"><Calculator size={19} /></span><div><h2>{text("Construction calculator", "Bouwcalculator")}</h2></div></div>
-        <div className="calculator-inputs"><label className="form-field"><span>{text("Length (m)", "Lengte (m)")}</span><input inputMode="decimal" value={dimensions.length} onChange={(event) => setDimensions({ ...dimensions, length: event.target.value })} /></label><label className="form-field"><span>{text("Width (m)", "Breedte (m)")}</span><input inputMode="decimal" value={dimensions.width} onChange={(event) => setDimensions({ ...dimensions, width: event.target.value })} /></label><label className="form-field"><span>{text("Height (m)", "Hoogte (m)")}</span><input inputMode="decimal" value={dimensions.height} onChange={(event) => setDimensions({ ...dimensions, height: event.target.value })} /></label><label className="form-field"><span>{text("Quantity", "Aantal")}</span><input inputMode="decimal" value={dimensions.quantity} onChange={(event) => setDimensions({ ...dimensions, quantity: event.target.value })} /></label></div>
-        <div className="calculator-results"><div><span>{text("Area", "Oppervlakte")}</span><strong>{new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(measurements.area)} m²</strong></div><div><span>{text("Volume", "Inhoud")}</span><strong>{new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(measurements.volume)} m³</strong></div></div>
-        <label className="form-field"><span>{text("Expression", "Berekening")}</span><div className="calculator-expression"><input inputMode="decimal" value={expression} onChange={(event) => setExpression(event.target.value)} placeholder="(12.5 * 3) + 8" /><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!expression.trim()} onClick={runExpression}>=</button></div></label>
-        {expressionResult ? <div className="calculator-answer"><CheckCircle2 size={17} /><strong>{expressionResult}</strong></div> : null}{calculatorError ? <span className="field-error">{calculatorError}</span> : null}
+        <div className="calculator-inputs"><label className="form-field"><span>{text("Length (m)", "Lengte (m)")}</span><input inputMode="decimal" aria-invalid={notANumber(dimensions.length) || undefined} value={dimensions.length} onChange={(event) => setDimensions({ ...dimensions, length: event.target.value })} /></label><label className="form-field"><span>{text("Width (m)", "Breedte (m)")}</span><input inputMode="decimal" aria-invalid={notANumber(dimensions.width) || undefined} value={dimensions.width} onChange={(event) => setDimensions({ ...dimensions, width: event.target.value })} /></label><label className="form-field"><span>{text("Height (m)", "Hoogte (m)")}</span><input inputMode="decimal" aria-invalid={notANumber(dimensions.height) || undefined} value={dimensions.height} onChange={(event) => setDimensions({ ...dimensions, height: event.target.value })} /></label><label className="form-field"><span>{text("Quantity", "Aantal")}</span><input inputMode="decimal" aria-invalid={notANumber(dimensions.quantity) || undefined} value={dimensions.quantity} onChange={(event) => setDimensions({ ...dimensions, quantity: event.target.value })} /></label></div>
+        {wrongNumber ? <span className="field-error" role="alert">{text("Enter a number, for example 12.5.", "Vul een getal in, bijvoorbeeld 12,5.")}</span> : null}
+        <div className="calculator-results"><div><span>{text("Area", "Oppervlakte")}</span><strong>{measured(measurements.area)} m²</strong></div><div><span>{text("Volume", "Inhoud")}</span><strong>{measured(measurements.volume)} m³</strong></div></div>
+        <label className="form-field"><span>{text("Expression", "Berekening")}</span><div className="calculator-expression"><input inputMode="text" autoCapitalize="off" autoCorrect="off" value={expression} onChange={(event) => { setExpression(event.target.value); setExpressionResult(""); setCalculatorError(""); }} onKeyDown={(event) => { if (event.key === "Enter" && expression.trim()) { event.preventDefault(); runExpression(); } }} placeholder="(12.5 * 3) + 8" /><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!expression.trim()} onClick={runExpression}>=</button></div></label>
+        {expressionResult ? <div className="calculator-answer"><CheckCircle2 size={17} /><strong>{expressionResult}</strong></div> : null}{calculatorError ? <span className="field-error" role="alert">{calculatorError}</span> : null}
         <div className="operation-alert"><ShieldCheck size={17} /><div><strong>{text("Calculation aid only", "Alleen rekenhulp")}</strong><span>{text("The supervisor remains responsible for units, tolerances and contractual quantities.", "De supervisor blijft verantwoordelijk voor eenheden, toleranties en contracthoeveelheden.")}</span></div></div>
       </div>
 
       <div className="field-tool-card saved-notes-card">
         <span className="record-number">{text("Saved notes and agreements", "Opgeslagen notities en afspraken")}</span>
-        {notes.length ? notes.map((entry) => <article className={editingNoteId === entry.id ? "record-focused" : ""} key={entry.id}><div><strong>{entry.title}</strong><span>{entry.entry_number} · {buildings.find((building) => building.id === entry.building_id)?.name ?? text("Project-wide", "Projectbreed")}{entry.location_node_id ? ` → ${locationBreadcrumb(data.locationNodes, entry.location_node_id)}` : ""} · {typeText(entry.register_type, text)}</span></div><small>{entry.register_type === "agreement" && entry.details.agreement_date ? `${text("Agreement", "Afspraak")} ${String(entry.details.agreement_date)} ${String(entry.details.agreement_time ?? "")} · ${text("Deadline", "Deadline")} ${String(entry.details.due_date ?? "—")}` : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(entry.occurred_at))}</small><p>{String(entry.details.text ?? entry.details.description ?? "")}</p><div className="record-row-actions"><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openNote(entry)}><Pencil size={14} /> {text("Open and edit", "Openen en bewerken")}</button></div></article>) : <div className="empty-list-state"><NotebookPen size={20} /><strong>{text("No field notes yet", "Nog geen veldnotities")}</strong></div>}
+        {notes.length ? notes.map((entry) => <article className={editingNoteId === entry.id ? "record-focused" : ""} key={entry.id}><div><strong>{entry.title}</strong><span>{entry.entry_number} · {buildings.find((building) => building.id === entry.building_id)?.name ?? text("Project-wide", "Projectbreed")}{entry.location_node_id ? ` → ${locationBreadcrumb(data.locationNodes, entry.location_node_id)}` : ""} · {typeText(entry.register_type, text)}</span></div><small>{entry.register_type === "agreement" && entry.details.agreement_date ? `${text("Agreement", "Afspraak")} ${dayText(entry.details.agreement_date)} ${String(entry.details.agreement_time ?? "")} · ${text("Deadline", "Deadline")} ${dayText(entry.details.due_date)}` : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(entry.occurred_at))}</small><p>{String(entry.details.text ?? entry.details.description ?? "")}</p><div className="record-row-actions">{canEdit ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openNote(entry)}><Pencil size={14} aria-hidden="true" /> {text("Edit", "Bewerken")}</button> : <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openRecord(entry.id)}><Eye size={14} aria-hidden="true" /> {text("View", "Bekijken")}</button>}</div></article>) : <div className="empty-list-state"><NotebookPen size={20} /><strong>{text("No field notes yet", "Nog geen veldnotities")}</strong></div>}
       </div>
     </section>
   );

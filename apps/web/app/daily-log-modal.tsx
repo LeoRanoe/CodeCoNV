@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, PenLine, X, ArrowLeft, Check, FileText, Replace, Trash2 } from "lucide-react";
+import { ArrowRight, Camera, CloudSun, PenLine, X, ArrowLeft, FileText, Replace, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BuildingMultiPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
@@ -332,7 +332,7 @@ export function DailyLogForm({
   if (locked) problems.push(text("This day report is approved. Start a revision under Reports → Versions & history to change the day.", "Dit dagrapport is goedgekeurd. Start een revisie onder Rapporten → Versies & historie om de dag te wijzigen."));
   // The day report stands on the weather of the day; without the project start there is none,
   // and the database refuses the closeout. Saying so here beats a failed save.
-  if (!workOnly && answers.weatherSummary.trim().length < 5) problems.push(text("Confirm the project start first: weather and working hours.", "Bevestig eerst de projectstart: weer en werktijden."));
+  if (!workOnly && answers.weatherSummary.trim().length < 5) problems.push(text("Start the workday first: weather and working hours.", "Start eerst de werkdag: weer en werktijden."));
   if (!buildingIds.length && buildings.length > 1) problems.push(text("Choose at least one building.", "Kies minimaal één gebouw."));
   if (delayOnly && answers.delayCause === "none") problems.push(text("Choose what caused the delay.", "Kies waardoor de vertraging is ontstaan."));
   if (summaryRequired && ongoingOnly && answers.daySummary.length < 3) problems.push(text("Describe what is in progress and where.", "Beschrijf wat er gaande is en waar."));
@@ -416,8 +416,8 @@ export function DailyLogForm({
             <p className="daily-log-readout"><span>{text("Weather conditions", "Weersomstandigheden")}</span><strong>{weatherLabel}</strong><span>{shiftLabel}</span></p>
           ) : (
             <div className="daily-log-missing">
-              <span>{text("Weather and hours are not confirmed yet (Project start).", "Weer en uren zijn nog niet bevestigd (Projectstart).")}</span>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openProjectStart}><Check size={15} aria-hidden="true" /> {text("Confirm project start", "Bevestig projectstart")}</button>
+              <span>{text("Weather and hours are not filled in yet.", "Weer en uren zijn nog niet ingevuld.")}</span>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={openProjectStart}><CloudSun size={15} aria-hidden="true" /> {text("Start the workday", "Werkdag starten")}</button>
             </div>
           )}
         </>

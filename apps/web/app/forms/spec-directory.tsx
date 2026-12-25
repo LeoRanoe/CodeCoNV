@@ -24,6 +24,8 @@ export type SpecDirectoryValue = {
   locations: SpecLocation[];
   documents: SpecDocument[];
   revisions: SpecRevision[];
+  /** The revisions could not be read (an error, or no connection), which is not the same as none. */
+  revisionsUnknown?: boolean;
   config: SpecConfiguration | null;
   /** Whether this user may choose the reviewer-only values of this form. */
   canDecide: (form: SpecFormKey) => boolean;

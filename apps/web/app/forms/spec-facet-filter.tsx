@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter } from "lucide-react";
+import { Eraser, Filter } from "lucide-react";
 import { useState } from "react";
 import { facetOptions, type SpecFacetFilter, type SpecFacets } from "@/lib/forms/spec-facets";
 import { specLabel } from "@/lib/forms/spec-labels-nl";
@@ -11,13 +11,17 @@ import { useLanguage } from "@/lib/i18n";
  * specification, offered with the values the records actually carry. Nothing shows when the
  * records carry none.
  */
-export function SpecFacetFilterBar({ facets, value, onChange, id, foldable = false }: {
+export function SpecFacetFilterBar({ facets, value, onChange, id, foldable = false, labels, shown: shownRecords }: {
   facets: SpecFacets[];
   value: SpecFacetFilter;
   onChange: (next: SpecFacetFilter) => void;
   id: string;
   /** Above a record list the four filters fold behind one "Filters" button (OPUS-F08): open, they filled a phone screen before the first record. */
   foldable?: boolean;
+  /** Other words for a filter, where the same screen already has one with that name. */
+  labels?: Partial<Record<keyof SpecFacetFilter, string>>;
+  /** How many records are left under the filters. */
+  shown?: number;
 }) {
   const { language, text } = useLanguage();
   const active = Object.values(value).filter(Boolean).length;
@@ -44,13 +48,19 @@ export function SpecFacetFilterBar({ facets, value, onChange, id, foldable = fal
     <div className="spec-facet-filter" id={`${id}-group`} role="group" aria-label={text("Filter by specification fields", "Filter op specificatievelden")}>
       {shown.map(([key, label]) => (
         <label className="form-field" key={key} htmlFor={`${id}-${key}`}>
-          <span>{label}</span>
+          <span>{labels?.[key] ?? label}</span>
           <select id={`${id}-${key}`} value={value[key] ?? ""} onChange={(event) => onChange({ ...value, [key]: event.target.value })}>
             <option value="">{text("All", "Alle")}</option>
             {options[key].map((option) => <option key={option} value={option}>{specLabel(option, language)}</option>)}
           </select>
         </label>
       ))}
+      {foldable ? (
+        <div className="spec-facet-summary">
+          <span aria-live="polite">{shownRecords === undefined ? "" : text(`${shownRecords} of ${facets.length}`, `${shownRecords} van ${facets.length}`)}</span>
+          <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { onChange({}); setOpen(false); }}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button>
+        </div>
+      ) : null}
     </div>
   );
 }

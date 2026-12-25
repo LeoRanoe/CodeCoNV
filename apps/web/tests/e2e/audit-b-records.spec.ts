@@ -66,6 +66,7 @@ async function reopenAndSave(page: Page, title: string) {
   await openTile(page, "hse");
   await openSavedRecords(page);
   const row = page.locator(".record-row, article").filter({ hasText: title }).last();
+  await row.getByRole("button", { name: "More actions" }).click();
   await row.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.locator("[data-sheet-form='hse'] [data-sheet-slot='title'] input")).toHaveValue(title);
   await submit(page);
@@ -109,7 +110,7 @@ test("withdrawing a record asks for the reason in the app's own window", async (
   const status = async () => (await (await api()).from("hse_events").select("status").eq("title", title).single()).data?.status;
   const ask = async () => {
     const button = row.getByRole("button", { name: "Withdraw", exact: true });
-    if (!(await button.isVisible())) await row.locator("summary, [aria-haspopup]").last().click();
+    if (!(await button.isVisible())) await row.getByRole("button", { name: "More actions" }).click();
     await button.click();
   };
   const question = page.getByRole("dialog", { name: /^Withdraw .+\?$/ });

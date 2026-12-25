@@ -133,3 +133,13 @@ test("Rapid Verify carries the exact location of the source record, searchable a
   assert.equal(queue.work[1].exactLocation, "", "no location on the record: the screen falls back to room or building");
   assert.equal(queue.ncr[0].exactLocation, "Grid C/4");
 });
+
+test("finished work says where its inspection stands, also when the form left it empty", () => {
+  const queue = buildVerificationQueue({
+    registerEntries: [
+      { id: "w1", register_type: "works_completed", entry_number: "WC-1", title: "Slab L2", status: "open", details: { spec: { inspection_status: "Completed - Awaiting Inspection" } } },
+      { id: "w2", register_type: "works_completed", entry_number: "WC-2", title: "Slab L1", status: "open", details: {} },
+    ],
+  });
+  assert.deepEqual(queue.work.map((item) => item.inspectionStatus), ["Completed - Awaiting Inspection", "Completed - Awaiting Inspection"]);
+});

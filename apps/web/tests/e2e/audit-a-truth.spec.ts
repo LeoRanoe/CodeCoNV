@@ -135,5 +135,10 @@ test("an action given to someone else shows their name, in Actions and in Manage
   await expect(row).toContainText("due tomorrow");
 
   await openModule(page, "Management");
+  // Management shows the first eight tasks by deadline; the rest is one tap away.
+  const heading = page.getByRole("heading", { name: "Assign and redistribute project tasks" });
+  await expect(heading).toBeVisible();
+  const all = page.locator(".company-task-assignment").getByRole("button", { name: /^Show all \d+$/ });
+  if (await all.isVisible()) await all.click();
   await expect(page.locator("main article, main li, main div").filter({ hasText: title }).filter({ hasText: `Current: ${other.display_name}` }).first()).toBeVisible();
 });

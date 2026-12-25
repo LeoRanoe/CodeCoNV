@@ -69,19 +69,22 @@ export function ReportPresets({ today, onPick }: { today: string; onPick: (range
 }
 
 /** Saved builder settings: save the current choice under a name, apply or remove a saved one. */
-export function ReportTemplates({ client, projectId, current, canEdit, onApply, onChanged }: {
+export function ReportTemplates({ client, projectId, current, canEdit, onApply, onChanged, reloadKey = 0 }: {
   client: SupabaseClient;
   projectId: string;
   current: ReportBuilderSettings;
   canEdit: boolean;
   onApply: (settings: ReportBuilderSettings) => void;
   onChanged?: (templates: Array<{ id: string; name: string }>) => void;
+  /** Another number loads the list again: a template was saved elsewhere on the page. */
+  reloadKey?: number;
 }) {
   const { text } = useLanguage();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   const fetchTemplates = useCallback(async () => {
     const result = await client.from("report_templates").select("id,name,settings").eq("project_id", projectId).order("name");
@@ -98,27 +101,32 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
     let alive = true;
     void fetchTemplates().then((result) => { if (alive) applyTemplates(result); });
     return () => { alive = false; };
-  }, [fetchTemplates, applyTemplates]);
+  }, [fetchTemplates, applyTemplates, reloadKey]);
 
   const save = async () => {
     const trimmed = name.trim();
     if (trimmed.length < 2) return;
+    const existing = templates.find((template) => template.name.toLowerCase() === trimmed.toLowerCase());
+    if (existing && !await askConfirm({ title: text(`Replace the template ${existing.name}?`, `Sjabloon ${existing.name} vervangen?`), action: text("Replace", "Vervangen"), danger: true })) return;
     setBusy(true);
     setError("");
-    const existing = templates.find((template) => template.name.toLowerCase() === trimmed.toLowerCase());
+    setMessage("");
     const result = existing
-      ? await client.from("report_templates").update({ settings: current }).eq("id", existing.id)
+      ? await client.from("report_templates").update({ settings: current }).eq("id", existing.id).select("id").single()
       : await client.from("report_templates").insert({ project_id: projectId, name: trimmed, settings: current });
     setBusy(false);
     if (result.error) { setError(userFacingError(result.error, text)); return; }
     setName("");
+    setMessage(text("Template saved. You can choose it under Schedules.", "Sjabloon opgeslagen. Je kunt het kiezen onder Planning."));
     await load();
   };
 
   const remove = async (id: string, templateName: string) => {
     if (!await askConfirm({ title: text(`Delete template ${templateName}?`, `Sjabloon ${templateName} verwijderen?`), action: text("Delete", "Verwijderen"), danger: true })) return;
     setBusy(true);
-    const result = await client.from("report_templates").delete().eq("id", id);
+    setError("");
+    setMessage("");
+    const result = await client.from("report_templates").delete().eq("id", id).select("id").single();
     setBusy(false);
     if (result.error) { setError(userFacingError(result.error, text)); return; }
     await load();
@@ -131,7 +139,7 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
         <ul>
           {templates.map((template) => (
             <li key={template.id}>
-              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => onApply(template.settings)}>{template.name}</button>
+              <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { onApply(template.settings); setError(""); setMessage(text(`Template applied: ${template.name}.`, `Sjabloon toegepast: ${template.name}.`)); }}>{template.name}</button>
               {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(template.id, template.name)} aria-label={text(`Delete template ${template.name}`, `Sjabloon ${template.name} verwijderen`)}><Trash2 size={14} /></button> : null}
             </li>
           ))}
@@ -145,7 +153,7 @@ export function ReportTemplates({ client, projectId, current, canEdit, onApply, 
           </button>
         </div>
       ) : null}
-      {error ? <p className="field-error" role="alert">{error}</p> : null}
+      {error ? <p className="field-error" role="alert">{error}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
     </fieldset>
   );
 }
@@ -183,6 +191,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
   const [publish, setPublish] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   // G05: the latest deliveries with their status; a failed or waiting one can be sent again.
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -226,6 +235,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     if (name.trim().length < 2 || !recipients.length) return;
     setBusy(true);
     setError("");
+    setMessage("");
     const result = await client.from("report_schedules").insert({
       project_id: projectId,
       name: name.trim(),
@@ -241,12 +251,15 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     if (result.error) { setError(userFacingError(result.error, text)); return; }
     setName("");
     setRecipients([]);
+    setMessage(text("Scheduled.", "Gepland."));
     await load();
   };
 
   const toggleActive = async (schedule: Schedule) => {
     setBusy(true);
-    const result = await client.from("report_schedules").update({ active: !schedule.active }).eq("id", schedule.id);
+    setError("");
+    setMessage("");
+    const result = await client.from("report_schedules").update({ active: !schedule.active }).eq("id", schedule.id).select("id").single();
     setBusy(false);
     if (result.error) setError(userFacingError(result.error, text));
     await load();
@@ -255,7 +268,9 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
   const remove = async (id: string, scheduleName: string) => {
     if (!await askConfirm({ title: text(`Delete schedule ${scheduleName}?`, `Planning ${scheduleName} verwijderen?`), note: text("No more reports are sent for it.", "Er worden geen rapporten meer voor verstuurd."), action: text("Delete", "Verwijderen"), danger: true })) return;
     setBusy(true);
-    const result = await client.from("report_schedules").delete().eq("id", id);
+    setError("");
+    setMessage("");
+    const result = await client.from("report_schedules").delete().eq("id", id).select("id").single();
     setBusy(false);
     if (result.error) setError(userFacingError(result.error, text));
     await load();
@@ -271,15 +286,24 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     return text(`Day ${schedule.day_of_month} of the month at ${time}`, `Dag ${schedule.day_of_month} van de maand om ${time}`);
   };
 
+  // The same periods as the scheduler (report_schedule_period in 202611280002).
+  const periodNote = {
+    workdays: text("Period: the day itself.", "Periode: de dag zelf."),
+    weekly: text("Period: the last full week, Monday to Sunday.", "Periode: de laatste volle week, maandag tot en met zondag."),
+    monthly: text("Period: the last full month.", "Periode: de laatste volle maand."),
+  }[frequency];
+  const incomplete = name.trim().length < 2 || !recipients.length;
+
   return (
-    <fieldset className="report-schedules">
-      <legend><CalendarClock size={15} aria-hidden="true" /> {text("Schedules", "Planning")}</legend>
+    <details className="report-fold report-fold-bordered">
+    <summary><CalendarClock size={15} aria-hidden="true" /> {text("Schedules", "Planning")}{schedules.length ? ` (${schedules.length})` : ""}</summary>
+    <fieldset className="report-schedules" aria-label={text("Schedules", "Planning")}>
       {schedules.length ? (
         <ul>
           {schedules.map((schedule) => (
             <li key={schedule.id}>
-              <strong>{schedule.name}</strong>
-              <span>{describe(schedule)} · {schedule.recipient_user_ids.length} {text("recipients", "ontvangers")}{schedule.publish_to_client ? ` · ${text("publish to Client Portal", "publiceren naar Client Portal")}` : ""}{templates.find((template) => template.id === schedule.template_id) ? ` · ${templates.find((template) => template.id === schedule.template_id)!.name}` : ""}</span>
+              <strong>{schedule.name}{schedule.active ? null : <> <span className="ui-status-badge portal-badge-neutral">{text("Paused", "Gepauzeerd")}</span></>}</strong>
+              <span>{describe(schedule)} · {schedule.recipient_user_ids.length} {text("recipients", "ontvangers")}{schedule.publish_to_client ? ` · ${text("publish to client portal", "publiceren naar opdrachtgeversportaal")}` : ""}{templates.find((template) => template.id === schedule.template_id) ? ` · ${templates.find((template) => template.id === schedule.template_id)!.name}` : ""}</span>
               {canEdit ? (
                 <>
                   <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void toggleActive(schedule)}>{schedule.active ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />} {schedule.active ? text("Pause", "Pauzeren") : text("Resume", "Hervatten")}</button>
@@ -301,7 +325,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
                 <li key={delivery.id} data-delivery-status={delivery.status}>
                   <strong>{schedule?.name ?? text("Schedule", "Planning")}</strong>
                   <span>{delivery.report_schedule_runs ? `${delivery.report_schedule_runs.period_start}${delivery.report_schedule_runs.period_end !== delivery.report_schedule_runs.period_start ? ` – ${delivery.report_schedule_runs.period_end}` : ""} · ` : ""}{delivery.recipient_email ?? "–"} · {deliveryStatus(delivery.status)}{delivery.status === "failed" ? ` (${delivery.attempts}×)${delivery.attempts < 3 ? ` · ${text("tried again automatically with the next run", "wordt met de volgende ronde automatisch opnieuw geprobeerd")}` : ""}` : ""}</span>
-                  {delivery.status === "sent" && schedule?.publish_to_client ? <small>{text("Check this report, then publish it to the Client Portal.", "Controleer dit rapport en publiceer het daarna in het Client Portal.")}</small> : null}
+                  {delivery.status === "sent" && schedule?.publish_to_client ? <small>{text("Check this report, then publish it to the client portal.", "Controleer dit rapport en publiceer het daarna in het opdrachtgeversportaal.")}</small> : null}
                   {delivery.failure_reason && delivery.status !== "sent" ? <small>{delivery.failure_reason}</small> : null}
                   {canEdit && (delivery.status === "failed" || delivery.status === "waiting") ? (
                     <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void sendAgain(delivery)}><RotateCcw size={14} /> {text("Send again", "Opnieuw versturen")}</button>
@@ -346,6 +370,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
               <option value="18:00">18:00</option>
             </select>
           </label>
+          <p className="form-helper report-schedule-note">{templateId ? "" : text("The standard report holds all forms. ", "Het standaardrapport bevat alle formulieren. ")}{periodNote}</p>
           <fieldset className="report-recipients">
             <legend>{text("Send to", "Verstuur naar")}</legend>
             {people.map((person) => (
@@ -356,15 +381,17 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
             ))}
           </fieldset>
           {canPublish ? (
-            <label className="check-field"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} /> {text("Publish to Client Portal after review", "Na controle publiceren naar Client Portal")}</label>
+            <label className="check-field"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} /> {text("Publish to client portal after review", "Na controle publiceren naar opdrachtgeversportaal")}</label>
           ) : null}
-          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || name.trim().length < 2 || !recipients.length} onClick={() => void create()}>
+          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || incomplete} onClick={() => void create()}>
             {busy ? <Loader2 className="spin" size={14} /> : <CalendarClock size={14} />} {text("Schedule report", "Rapport plannen")}
           </button>
+          {incomplete && !message ? <p className="form-helper report-schedule-note">{text("Fill in a name and choose who receives it.", "Vul een naam in en kies wie het krijgt.")}</p> : null}
         </div>
       ) : null}
-      {error ? <p className="field-error" role="alert">{error}</p> : null}
+      {error ? <p className="field-error" role="alert">{error}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
     </fieldset>
+    </details>
   );
 }
 

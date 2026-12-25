@@ -232,7 +232,7 @@ for (const role of roles) {
           await openForm("issues");
           const toggle = page.locator(".workspace-module-create.ui-button--secondary");
           if (await toggle.isVisible().catch(() => false)) { await toggle.click(); await page.waitForTimeout(600); }
-          await page.locator(".finding-card").first().getByRole("button", { name: /View record|Registratie bekijken/ }).click();
+          await page.locator(".finding-card").first().getByRole("button", { name: /^(View|Bekijken)$/ }).click();
           await shoot("15-dialog-view-record");
           await page.keyboard.press("Escape");
         });

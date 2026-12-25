@@ -255,6 +255,9 @@ export function VisualWalkthrough({ audience, canManage, onNavigate, onSkip }: {
           <span className="sr-only">{text("Start here: ", "Begin hier: ")}{targetLabel ? labelOf(targetLabel) : ""}. </span>
           {item.path.map((part, partIndex) => <span key={labelOf(part)} className="walk-path-part">{partIndex > 0 ? <ChevronRight size={14} aria-hidden="true" /> : null}{labelOf(part)}</span>)}
         </p>
+        {audience === "supervisor" && ["verify", "projectdocs", "records", "rapporten", "meer"].includes(item.target.area)
+          ? <p className="walk-note walk-phone-note">{text("On a phone or tablet: tap More first.", "Op een telefoon of tablet: tik eerst op Meer.")}</p>
+          : null}
         <ol className="walk-stages" aria-label={text("Steps", "Stappen")}>
           {steps.map((entry, entryIndex) => <li key={entryIndex} aria-current={entryIndex === index ? "step" : undefined} className={entryIndex < index ? "is-done" : undefined}><span>{entryIndex + 1}</span>{entry.stage}</li>)}
         </ol>

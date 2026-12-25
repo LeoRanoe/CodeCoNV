@@ -29,12 +29,12 @@ import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
 import { nonPhotoCategoryList, photoSourceIds } from "@/lib/media/photo-library.mjs";
-import { isOpenItem } from "@/lib/actions/action-center.mjs";
+import { isOpenItem, siteDeadline } from "@/lib/actions/action-center.mjs";
 import { isWorklistRegister, summarizeOpenWork, workItemFromAction, workItemFromFinding, workItemFromRegister } from "@/lib/actions/open-work.mjs";
 import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/project-cache";
 import type { ProjectRecentPhoto } from "@/lib/supabase/data";
 import { loadProjectOperations } from "@/lib/supabase/operations";
-import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { pageAll, pageAllIn } from "@/lib/supabase/page-all.mjs";
 import { useLiveProjectWeather } from "@/lib/weather-client";
 import { statusText, typeText, priorityText } from "@/lib/status-labels";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
@@ -309,25 +309,28 @@ export function ClientDashboard({
         pageAll((from, to) => client!.from("project_register_entries").select("id,entry_number,title,status,register_type,due_at,details").eq("project_id", projectId).order("id").range(from, to)),
         client!.from("inspections").select("id", { count: "exact", head: true }).eq("project_id", projectId),
         client!.from("files").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "available").like("mime_type", "image/%").not("category", "in", `(${nonPhotoCategoryList.join(",")})`),
-        client!.from("visual_captures").select("file_id,spec").eq("project_id", projectId),
+        pageAll((from, to) => client!.from("visual_captures").select("file_id,spec").eq("project_id", projectId).order("id").range(from, to)),
       ]);
       if (findings.error) throw findings.error;
       if (registers.error) throw registers.error;
       if (inspectionCount.error) throw inspectionCount.error;
       if (photoCount.error) throw photoCount.error;
+      if (captureRows.error) throw captureRows.error;
+      // An answer that lost its total is a failed answer, never a zero.
+      if (inspectionCount.count === null || photoCount.count === null) throw new Error("The project count is missing.");
       // A preserved original belongs to its photo; the Workspace tile does not list it as a second picture, so neither does this count.
       const originals = [...photoSourceIds((captureRows.data ?? []) as Array<{ file_id: string; spec?: { _original?: { file_id?: string } } }>)];
       let originalPhotos = 0;
       if (originals.length) {
-        const counted = await client!.from("files").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "available").like("mime_type", "image/%").not("category", "in", `(${nonPhotoCategoryList.join(",")})`).in("id", originals);
+        const counted = await pageAllIn(originals, (part, from, to) => client!.from("files").select("id").eq("project_id", projectId).eq("status", "available").like("mime_type", "image/%").not("category", "in", `(${nonPhotoCategoryList.join(",")})`).in("id", part).order("id").range(from, to));
         if (counted.error) throw counted.error;
-        originalPhotos = counted.count ?? 0;
+        originalPhotos = (counted.data ?? []).length;
       }
       return {
-        findings: findings.data ?? [],
+        findings: (findings.data ?? []).map((row) => ({ ...row, due_at: siteDeadline(row.due_at, row.issue_management?.expected_resolution_date) })),
         registers: (registers.data ?? []).filter(isWorklistRegister),
-        inspections: inspectionCount.count ?? 0,
-        photos: Math.max(0, (photoCount.count ?? 0) - originalPhotos),
+        inspections: inspectionCount.count,
+        photos: Math.max(0, photoCount.count - originalPhotos),
       };
     },
   });
@@ -566,7 +569,7 @@ export function ClientDashboard({
             <div className="overview-progress">
               <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady && actions.length ? `${completion}%` : "–"}</strong></div>
               <span><i style={{ width: `${completion}%` }} /></span>
-              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : text("Loading…", "Laden…")}</small>
+              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : projectCounts.isError ? "–" : text("Loading…", "Laden…")}</small>
             </div>
             <div className={`overview-priority-list${queueReady ? "" : " is-loading"}`}>
               {projectCounts.isError && !projectCounts.data ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={() => void projectCounts.refetch()} /> : null}

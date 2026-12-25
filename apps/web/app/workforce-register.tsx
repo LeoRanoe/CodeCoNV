@@ -119,7 +119,7 @@ export function WorkforceRegister({
       <div className="empty-list-state workforce-empty">
         <Users size={22} />
         <strong>{text("No companies in this project yet", "Nog geen bedrijven in dit project")}</strong>
-        <span>{text("No parties yet. An administrator adds them under Management → Structure and parties.", "Nog geen partijen. Een beheerder voegt ze toe onder Management → Structuur en partijen.")}</span>
+        <span>{text("No parties yet. An administrator adds them under Management → Project setup.", "Nog geen partijen. Een beheerder voegt ze toe onder Beheer → Projectinrichting.")}</span>
       </div>
     );
   }

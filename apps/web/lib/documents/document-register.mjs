@@ -3,6 +3,7 @@
  * statuses and the register's search, filters, sort and export. Pure functions, so the
  * register screen and the tests read the same rules.
  */
+import { siteDay } from "../reports/day-overview.ts";
 
 /** Recommended folder structure 00-13 (4.1). A project may rename or add folders. */
 export const defaultDocumentFolders = Object.freeze([
@@ -96,24 +97,31 @@ function matchesSearch(row, needle) {
   if (!needle) return true;
   const haystack = [
     row.document.document_number, row.document.title, row.document.discipline, row.document.originator_name,
-    row.current?.revision, row.current?.transmittal_ref, row.fileName,
+    row.current?.revision, row.current?.transmittal_ref, row.pending?.revision, row.pending?.transmittal_ref, row.fileName,
   ].filter(Boolean).join(" ").toLowerCase();
   return needle.split(/\s+/).every((part) => haystack.includes(part));
 }
 
+/** Whether a reviewer still has to decide on this document: its newest open revision is submitted or under review. */
+export function awaitsReview(row) {
+  return ["submitted", "under_review"].includes((row.pending ?? row.current)?.review_status);
+}
+
 /** Search by number, title, keyword or file name; filter by folder, discipline, building,
- * originator, status, revision and date range (4.4). */
+ * originator, status, revision and date range (4.4). A document is found by its current revision
+ * and by a newer one that still waits for review. */
 export function filterRegister(rows, filters = {}) {
   const needle = String(filters.search ?? "").trim().toLowerCase();
   return rows.filter((row) => {
     if (!matchesSearch(row, needle)) return false;
     if (filters.folder && row.document.folder_code !== filters.folder) return false;
     if (filters.discipline && (row.document.discipline ?? "") !== filters.discipline) return false;
-    if (filters.status && (row.current?.review_status ?? "") !== filters.status) return false;
+    if (filters.status && ![row.current?.review_status, row.pending?.review_status].includes(filters.status)) return false;
+    if (filters.toReview && !awaitsReview(row)) return false;
     if (filters.originator && (row.document.originator_party_id ?? row.document.originator_name ?? "") !== filters.originator) return false;
     if (filters.building && !(row.document.building_ids ?? []).includes(filters.building)) return false;
-    if (filters.revision && (row.current?.revision ?? "").toLowerCase() !== String(filters.revision).toLowerCase()) return false;
-    const received = String(row.current?.uploaded_at ?? row.document.created_at ?? "").slice(0, 10);
+    if (filters.revision && ![row.current?.revision, row.pending?.revision].some((mark) => (mark ?? "").toLowerCase() === String(filters.revision).toLowerCase())) return false;
+    const received = siteDay(row.current?.uploaded_at ?? row.document.created_at);
     if (filters.from && received && received < filters.from) return false;
     if (filters.to && received && received > filters.to) return false;
     return true;
@@ -142,28 +150,29 @@ function csvCell(value) {
 
 /**
  * @param {any[]} rows
- * @param {{ language?: string, folders?: ReadonlyArray<{ code: string, en: string, nl: string }>, buildingName?: (id: string) => string, partyName?: (id: string) => string }} [options]
+ * @param {{ language?: string, folders?: ReadonlyArray<{ code: string, en: string, nl: string }>, buildingName?: (id: string) => string, partyName?: (id: string) => string, disciplineName?: (value: string) => string }} [options]
  */
 export function registerTable(rows, options = {}) {
-  const { language = "en", folders = defaultDocumentFolders, buildingName = () => "", partyName = () => "" } = options;
+  const { language = "en", folders = defaultDocumentFolders, buildingName = () => "", partyName = () => "", disciplineName = (value) => value } = options;
   const header = language === "nl"
-    ? ["Documentnummer", "Titel", "Map", "Discipline", "Type", "Gebouw", "Opsteller", "Revisie", "Status", "Datum document", "Ontvangen", "Transmittal", "Revisies"]
+    ? ["Documentnummer", "Titel", "Map", "Discipline", "Type", "Gebouw", "Opsteller", "Revisie", "Status", "Datum document", "Ontvangen", "Verzendbrief", "Revisies"]
     : ["Document number", "Title", "Folder", "Discipline", "Type", "Building", "Originator", "Revision", "Status", "Issue date", "Received", "Transmittal", "Revisions"];
   const records = rows.map((row) => {
     const folder = folders.find((item) => item.code === row.document.folder_code);
     const status = statusMeta(row.current?.review_status ?? "");
+    const type = documentTypes.find((item) => item.id === row.document.document_type);
     return [
       row.document.document_number ?? "",
       row.document.title,
       folder ? `${folder.code} ${language === "nl" ? folder.nl : folder.en}` : row.document.folder_code,
-      row.document.discipline ?? "",
-      row.document.document_type ?? "",
+      row.document.discipline ? disciplineName(row.document.discipline) : "",
+      type ? (language === "nl" ? type.nl : type.en) : row.document.document_type ?? "",
       (row.document.building_ids ?? []).map(buildingName).filter(Boolean).join(" / "),
       row.document.originator_party_id ? partyName(row.document.originator_party_id) : row.document.originator_name ?? "",
       row.current?.revision ?? "",
       language === "nl" ? status.nl : status.en,
       row.current?.issue_date ?? "",
-      String(row.current?.uploaded_at ?? "").slice(0, 10),
+      siteDay(row.current?.uploaded_at),
       row.current?.transmittal_ref ?? "",
       row.history.length,
     ];
@@ -233,6 +242,24 @@ export function revisionStanding(revisionId, documents, revisions) {
     stale,
     label: `${document?.document_number || document?.title || ""} rev ${pinned.revision}`.trim(),
   };
+}
+
+/**
+ * Where each file of the register stands, by file id: its revision mark and review status, and whether it
+ * was replaced by a newer revision or is no longer valid. A file that is not in the register is not in the map.
+ *
+ * @param {Array<{ file_id?: string | null, revision: string, review_status: string, superseded_at?: string | null }>} revisions
+ * @returns {Map<string, { revision: string, status: string, outdated: "" | "replaced" | "invalid" }>}
+ */
+export function fileStandings(revisions) {
+  const standings = new Map();
+  for (const item of revisions) {
+    if (!item.file_id) continue;
+    const outdated = ["withdrawn", "rejected"].includes(item.review_status) ? "invalid"
+      : item.superseded_at || item.review_status === "superseded" ? "replaced" : "";
+    standings.set(item.file_id, { revision: item.revision, status: item.review_status, outdated });
+  }
+  return standings;
 }
 
 /** The text a record stores for a revision reference: "<number or title> rev <mark>". */

@@ -54,11 +54,25 @@ export const tapSlopPixels = 4;
 /**
  * Whether lifting a finger should place a pin. A pinch is two fingers, and the second one
  * comes up on its own: without this the last lift of a pinch-zoom looked exactly like a
- * tap and dropped a pin the supervisor never asked for.
+ * tap and dropped a pin the supervisor never asked for. A tap on a pin opens that pin.
  */
 export function pointerLiftPlacesPin({ tool, activePointerCount, gesture }) {
   if (tool !== "pin" || activePointerCount !== 1 || !gesture) return false;
-  return !gesture.moved && !gesture.multiTouch;
+  return !gesture.moved && !gesture.multiTouch && !gesture.pinId;
+}
+
+/** The pin a finger tapped, or "" when the finger moved the drawing, pinched it or did not start on a pin. */
+export function tappedPinId({ activePointerCount, gesture }) {
+  if (activePointerCount !== 1 || !gesture?.pinId || gesture.moved || gesture.multiTouch) return "";
+  return gesture.pinId;
+}
+
+/**
+ * Whether pressing a pin takes hold of it. A mouse points exactly, so it drags a pin directly. A finger that
+ * lands on a pin nearly always wants to move the drawing: it only drags the pin for which "Move pin" is on.
+ */
+export function pinFollowsPointer({ pointerType, pinId, movingPinId }) {
+  return pointerType === "mouse" || (Boolean(pinId) && pinId === movingPinId);
 }
 
 /**

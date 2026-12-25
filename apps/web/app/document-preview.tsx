@@ -1,8 +1,54 @@
 "use client";
 
-import { ExternalLink, FileText, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Download, ExternalLink, FileText, Loader2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ModalLayer } from "@/app/forms/modal-layer";
+import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
+import { useBackToClose } from "@/lib/navigation/app-history";
+import { downloadProjectFile, loadProjectFileBlob } from "@/lib/storage/gateway";
+import { userFacingError } from "@/lib/user-facing-error";
+
+/** A stored file opened over the page: its name, a download and the document itself. `children` stand beside it. */
+export function DocumentWindow({ client, fileId, title, mimeType = "", close, children }: { client: SupabaseClient; fileId: string; title: string; mimeType?: string; close: () => void; children?: ReactNode }) {
+  const { text } = useLanguage();
+  const [file, setFile] = useState<{ url: string; mimeType: string } | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [downloadError, setDownloadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useBackToClose(true, close);
+  useEffect(() => {
+    let url = "";
+    let cancelled = false;
+    loadProjectFileBlob(client, fileId).then((blob) => {
+      if (cancelled) return;
+      url = URL.createObjectURL(blob);
+      setFile({ url, mimeType: blob.type || mimeType });
+    }).catch((caught) => { if (!cancelled) setLoadError(userFacingError(caught, text)); });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [attempt, client, fileId, mimeType, text]);
+
+  return (
+    <ModalLayer>
+      <div className="document-preview-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+        <section className="document-preview-modal" role="dialog" aria-modal="true" aria-labelledby="document-preview-title">
+          <header><div><h3 id="document-preview-title">{title}</h3></div><div><button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { setDownloadError(""); void downloadProjectFile(client, fileId, title).catch((caught) => setDownloadError(userFacingError(caught, text))); }}><Download size={15} aria-hidden="true" /> {text("Download", "Downloaden")}</button><button className="modal-close" type="button" onClick={close} aria-label={text("Close document", "Sluit document")}><X size={18} /></button></div></header>
+          {downloadError ? <div className="operation-alert error" role="alert">{downloadError}</div> : null}
+          <div className="document-preview-body">
+            {file ? <DocumentPreview url={file.url} mimeType={file.mimeType} title={title} />
+              : loadError ? <div className="document-preview-state"><LoadError message={loadError} retry={() => { setLoadError(""); setAttempt((count) => count + 1); }} /></div>
+                : <p className="document-preview-state"><Loader2 className="spin" size={16} aria-hidden="true" /> {text("Loading…", "Laden…")}</p>}
+            {children}
+          </div>
+        </section>
+      </div>
+    </ModalLayer>
+  );
+}
 
 /**
  * Shows a stored document inside the app on every device. A PDF in an <iframe> stays blank on

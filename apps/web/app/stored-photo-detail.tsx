@@ -3,8 +3,9 @@
 import { PortalSharePanel } from "@/app/portal-share-panel";
 import { RecordReportExport } from "@/app/record-report-export";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, Trash2, X, Save } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronLeft, ChevronRight, CircleDot, Download, ExternalLink, HardDrive, Loader2, RefreshCw, ScanLine, Image as ImageIcon, Trash2, X, Save } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { SpecFields } from "@/app/forms/spec-fields";
 import { cleanSpecValues, specMissing, type SpecValues } from "@/lib/forms/spec-forms";
 import { useLanguage } from "@/lib/i18n";
@@ -105,7 +106,7 @@ function StoredPanorama({ client, file, markers }: { client: SupabaseClient; fil
   );
 }
 
-export function StoredPhotoDetail({ data, buildings, file, client, busy, run, close, openMarking, projectId, stackFiles = [file], showFolder = false, onDelete, onDescribe }: {
+export function StoredPhotoDetail({ data, buildings, file, client, busy, run, close, openMarking, projectId, stackFiles = [file], showFolder = false, onDelete, onDescribe, openRecord, onPrevious, onNext }: {
   data: OperationSnapshot;
   buildings: BuildingOption[];
   file: FileRecord;
@@ -125,6 +126,11 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
   showFolder?: boolean;
   onDelete?: (files: FileRecord[]) => void;
   onDescribe?: (files: FileRecord[]) => void;
+  /** Opens a linked record; without it the linked records are only named. */
+  openRecord?: (tab: string, recordId: string, kind: string) => void;
+  /** The photo beside this one in the list it was opened from; absent at the ends. */
+  onPrevious?: () => void;
+  onNext?: () => void;
 }) {
   const { language, locale, text } = useLanguage();
   const isImage = file.mime_type.startsWith("image/");
@@ -133,8 +139,34 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
   const [photoSpec, setPhotoSpec] = useState<SpecValues>(() => (capture?.spec ?? {}) as SpecValues);
   const [originalError, setOriginalError] = useState("");
   const [fileError, setFileError] = useState("");
+  // The window stays when the user goes to the next photo; what was typed for the previous one does not.
+  const [specFileId, setSpecFileId] = useState(file.id);
+  if (specFileId !== file.id) {
+    setSpecFileId(file.id);
+    setPhotoSpec((capture?.spec ?? {}) as SpecValues);
+    setOriginalError("");
+    setFileError("");
+  }
   const photoSpecMissing = specMissing("photo", photoSpec, language);
   const photoSpecChanged = JSON.stringify(cleanSpecValues("photo", photoSpec)) !== JSON.stringify(cleanSpecValues("photo", (capture?.spec ?? {}) as SpecValues));
+  const leave = async (go: () => void) => {
+    if (photoSpecChanged && !await askConfirm({ title: text("Close without saving the classification?", "Sluiten zonder de classificatie op te slaan?"), action: text("Close", "Sluiten") })) return;
+    go();
+  };
+  const dialogRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const go = event.key === "ArrowLeft" ? onPrevious : event.key === "ArrowRight" ? onNext : undefined;
+      if (!go || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      // Arrows belong to a field and to the 360° picture, and to a window that lies over this one.
+      if (event.target instanceof Element && event.target.closest("input, select, textarea, [contenteditable='true'], .panorama-viewer")) return;
+      if (dialogRef.current?.closest("[inert]")) return;
+      event.preventDefault();
+      void leave(go);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
   const savePhotoClassification = () => {
     if (!capture) return;
     const values = { ...cleanSpecValues("photo", photoSpec), ...keptPhotoSpec(capture.spec) };
@@ -150,6 +182,9 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
   const folderName = data.mediaFolders.find((item) => item.id === file.folder_id)?.name ?? text("Unfiled", "Zonder map");
   const buildingName = buildings.find((building) => building.id === file.building_id)?.name ?? "—";
   const origins = useMemo(() => createFileOriginResolver(data).origins(file.id), [data, file.id]);
+  const recordTab = (kind: string, recordId: string) => kind === "finding"
+    ? data.findings.find((finding) => finding.id === recordId)?.finding_type === "ncr" ? "ncr" : "findings"
+    : ({ inspection: "inspections", hse: "hse", register: "registers" } as Record<string, string>)[kind];
   const moment = (value: string | null | undefined) => value
     ? new Intl.DateTimeFormat(locale, { dateStyle: "full", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(value))
     : "—";
@@ -190,8 +225,8 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
 
   return (
     <ModalLayer>
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <section className={`modal media-detail-modal${isPanorama ? " media-detail-modal-panorama" : ""}`} role="dialog" aria-modal="true" aria-labelledby="stored-photo-title">
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && void leave(close)}>
+      <section ref={dialogRef} className={`modal media-detail-modal${isPanorama ? " media-detail-modal-panorama" : ""}`} role="dialog" aria-modal="true" aria-labelledby="stored-photo-title">
         <header className="modal-header">
           <div>
             <h2 id="stored-photo-title">{capture?.title?.trim() || readableFileLabel(file, {
@@ -199,18 +234,16 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
               formatDate: (value) => value ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "America/Paramaribo" }).format(new Date(value)) : "",
             })}</h2>
             <p>{stackFiles.length > 1 ? text(`${stackFiles.length} photo stack`, `Fotostapel met ${stackFiles.length} foto's`) : capture?.capture_type === "panorama" ? "360°" : isImage ? text("Photo", "Foto") : text("File", "Bestand")}</p>
-            <p>{capture?.description?.trim() || (showFolder ? text(
-              "Everything this photo carries: where it was taken, in which folder it sits and which records point at it.",
-              "Alles wat deze foto met zich meedraagt: waar hij is gemaakt, in welke map hij staat en welke registraties ernaar verwijzen.",
-            ) : text(
-              "Everything this photo carries: where it was taken, when, and which records point at it.",
-              "Alles wat deze foto met zich meedraagt: waar hij is gemaakt, wanneer, en welke registraties ernaar verwijzen.",
-            ))}</p>
+            {capture?.description?.trim() ? <p>{capture.description.trim()}</p> : null}
           </div>
-          <button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button>
+          {onPrevious || onNext ? <div className="media-detail-browse">
+            <button className="modal-close" type="button" disabled={!onPrevious} onClick={() => onPrevious && void leave(onPrevious)} aria-label={text("Previous photo", "Vorige foto")}><ChevronLeft size={18} /></button>
+            <button className="modal-close" type="button" disabled={!onNext} onClick={() => onNext && void leave(onNext)} aria-label={text("Next photo", "Volgende foto")}><ChevronRight size={18} /></button>
+          </div> : null}
+          <button className="modal-close" type="button" onClick={() => void leave(close)} aria-label={text("Close", "Sluiten")}><X size={18} /></button>
         </header>
 
-        <div className="modal-body media-detail-body">
+        <div className="modal-body media-detail-body" key={file.id}>
           {stackFiles.length > 1 ? <div className="media-stack-detail-strip">{stackFiles.map((frame) => <figure key={frame.id}><StoredImage client={client} file={frame} /><figcaption>{frame.original_name}</figcaption></figure>)}</div> : isPanorama ? <StoredPanorama client={client} file={file} markers={markers} /> : isImage ? <StoredImage client={client} file={file} /> : <span className="media-file-icon"><HardDrive size={28} /></span>}
           <dl className="media-detail-facts">
             <div><dt>{text("Building", "Gebouw")}</dt><dd>{buildingName}</dd></div>
@@ -225,10 +258,9 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
               if (!original?.sha256) return null;
               return (
                 <div data-photo-original={original.stored}><dt>{text("Original", "Origineel")}</dt>
-                  <dd>{original.file_id
+                  <dd title={`SHA-256 ${original.sha256}`}>{original.file_id
                     ? <button type="button" className="ui-button ui-button--quiet ui-button--md" onClick={() => { setOriginalError(""); void downloadProjectFile(client, original.file_id!, original.name ?? file.original_name).catch((caught) => setOriginalError(userFacingError(caught, text))); }}><Download size={15} /> {text("Download original", "Origineel downloaden")}</button>
                     : original.stored === "reduced_copy" ? text(`Reduced copy stored; original ${humanSize(Number(original.size ?? 0))}`, `Verkleinde kopie bewaard; origineel ${humanSize(Number(original.size ?? 0))}`) : text("Stored unchanged", "Ongewijzigd bewaard")}
-                    <small className="media-detail-hash" title={original.sha256}> · SHA-256 {original.sha256.slice(0, 12)}…</small>
                     {originalError ? <small className="field-error" role="alert">{originalError}</small> : null}</dd></div>
               );
             })()}
@@ -257,7 +289,12 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
           <div className="media-detail-links">
             <strong>{text("Linked records", "Gekoppelde registraties")}</strong>
             <span className="media-origin-chips">{origins.length
-              ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>)
+              ? origins.map((origin) => {
+                const tab = recordTab(origin.kind, origin.recordId);
+                return openRecord && tab
+                  ? <button className="media-origin-chip" type="button" title={origin.title} key={`${origin.kind}:${origin.recordId}`} onClick={() => void leave(() => { close(); openRecord(tab, origin.recordId, origin.kind); })}>{origin.number || origin.kind}</button>
+                  : <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>;
+              })
               : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een registratie gekoppeld")}</em>}</span>
           </div>
           {/* Release this photo to the client portal (21.1 Photos & Site Updates). */}
@@ -273,7 +310,7 @@ export function StoredPhotoDetail({ data, buildings, file, client, busy, run, cl
           {onDescribe && isImage ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => onDescribe(stackFiles)}><ScanLine size={15} /> {text(stackFiles.length > 1 ? "Describe stack" : "Describe photo", stackFiles.length > 1 ? "Stapel omschrijven" : "Foto omschrijven")}</button> : null}
           {onDelete ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => onDelete(stackFiles)}><Trash2 size={15} aria-hidden="true" /> {text(stackFiles.length > 1 ? "Remove stack" : "Remove", stackFiles.length > 1 ? "Stapel verwijderen" : "Verwijderen")}</button> : null}
           {isImage && openMarking ? (
-            <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void markProblem()}>
+            <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void leave(() => void markProblem())}>
               <ScanLine size={15} /> {markers.length ? text("Mark another problem", "Nog een probleem markeren") : text("Mark a problem on this photo", "Probleem op deze foto markeren")}
             </button>
           ) : null}

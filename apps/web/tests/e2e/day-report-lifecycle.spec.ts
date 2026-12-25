@@ -127,7 +127,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await dayLog.getByLabel("Plan for tomorrow").fill("Concrete pour of the ground floor slab.");
   await dayLog.getByRole("button", { name: "Save daily log" }).click();
   await finishSigning(page);
-  await expect(page.getByText(/Daily log saved/)).toBeVisible();
+  await expect(page.getByText(/Day log saved/)).toBeVisible();
   await expect(page.locator(".record-row").filter({ hasText: "Formwork and reinforcement" }).first()).toBeVisible();
   await openModule(page, "Overview");
 
@@ -151,7 +151,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   // 6. Formal PDF and Word straight from the immutable version.
   await openSection(page, /Versions & history/);
   const fixedVersion = page.locator(".history-version").first();
-  await expect(fixedVersion).toContainText("SHA");
+  await expect(fixedVersion).toHaveAttribute("title", /^SHA-256 [0-9a-f]{64}$/);
   await mkdir(testInfo.outputPath("documents"), { recursive: true });
   const [pdf] = await Promise.all([page.waitForEvent("download"), fixedVersion.getByRole("button", { name: /PDF/ }).click()]);
   await pdf.saveAs(testInfo.outputPath("documents", "formal-day-report.pdf"));

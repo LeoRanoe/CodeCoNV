@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- F04/F11: Submitted Forms is searched and paged on the server, scoped by row-level security.
-select plan(10);
+select plan(13);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000039a1', 'authenticated', 'authenticated', 'admin39@example.test', now(), now()),
@@ -66,6 +66,9 @@ insert into public.actions (organization_id, project_id, building_id, action_num
 select organization_id, project_id, building_id, 'ACT-39-1', 'Repair honeycombing', 'finding', (select id from public.findings where finding_number = 'NCR-39-1'), '00000000-0000-0000-0000-0000000039b1', 'act39-entry-000001'
 from ids;
 
+insert into public.day_reports (organization_id, project_id, report_number, report_date, status, idempotency_key, created_by)
+select organization_id, project_id, 'DR-39-1', date '2026-03-10', 'draft', 'archive-day-report-39', '00000000-0000-0000-0000-0000000039b1' from ids;
+
 create temporary table pages (page integer, record_id text, at timestamptz, total bigint);
 grant all on pages to authenticated;
 
@@ -93,6 +96,13 @@ select is((select array_agg(code) from public.search_project_archive((select pro
 select is((select array_agg(code) from public.search_project_archive((select project_id from ids), p_query => 'ncr392')), array['NCR-39-2'],
   'a record number typed without punctuation finds the record');
 select is((select code from public.search_project_archive((select project_id from ids), p_kind => 'register', p_limit => 1)), 'WO-39-1205', 'newest first');
+select is((select count(*) from public.search_project_archive((select project_id from ids), p_kind => 'report', p_from => date '2026-03-10', p_to => date '2026-03-10')), 1::bigint,
+  'a day report is found on its own site day');
+select is((select count(*) from public.search_project_archive((select project_id from ids), p_kind => 'report', p_to => date '2026-03-09')), 0::bigint,
+  'and not on the day before');
+select is((select (due_at at time zone 'America/Paramaribo')::text from public.create_project_finding((select project_id from ids), (select building_id from ids), null, null, null,
+  'deficiency', 'Crack in wall', 'Crack in the north wall', 'medium', null, null, 'finding-due-day-39', '{"expected_resolution_date":"2026-12-27"}'::jsonb)), '2026-12-27 23:59:59',
+  'the target date of an issue runs until the end of that day on site');
 reset role;
 
 -- Someone outside the project sees nothing.

@@ -635,23 +635,6 @@
 .rapid-panel-heading strong { font-size: var(--text-xs); }
 .rapid-panel-heading small { color: var(--ink-700); font-size: var(--text-xs); margin-top: 2px; }
 
-.rapid-upload-zone {
-  align-items: center;
-  background: var(--ink-025);
-  border: 1px dashed var(--ink-600);
-  border-radius: var(--radius-md);
-  color: var(--teal);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  justify-content: center;
-  min-height: 104px;
-  padding: var(--space-3);
-  width: 100%;
-}
-
-.rapid-upload-zone strong { font-size: var(--text-xs); }
-.rapid-upload-zone small { color: var(--ink-700); font-size: var(--text-xs); }
 .rapid-source-list { display: grid; gap: 7px; margin-top: var(--space-3); }
 .rapid-source-list > p { color: var(--ink-700); font-size: var(--text-xs); line-height: 1.5; }
 

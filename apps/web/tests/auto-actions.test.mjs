@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { autoActionCounts, autoActionForms, autoActionRows, filterAutoActions, inView, waitingOn } from "../lib/actions/auto-list.mjs";
+import { siteDeadline } from "../lib/actions/action-center.mjs";
 
 const NOW = "2026-11-25T10:00:00Z";
 const snapshot = {
@@ -114,4 +115,21 @@ test("an action due today is not overdue in the evening on site, when it is alre
   assert.equal(inView(row, "overdue", "2026-12-24T01:00:00Z"), false);
   assert.equal(inView(row, "week", "2026-12-24T01:00:00Z"), true);
   assert.equal(inView(row, "overdue", "2026-12-24T03:00:00Z"), true);
+});
+
+test("a record waits for the party that owns it: supervision, the client or the contractor", () => {
+  const types = new Map([["CODECO", "supervisor"], ["Bank N.V.", "client"], ["Bouwco", "contractor"]]);
+  const waits = (owner) => waitingOn({ form: "issue", status: "open", owner }, types);
+  assert.equal(waits("CODECO"), "supervision");
+  assert.equal(waits("Bank N.V."), "client");
+  assert.equal(waits("Client Owner Representative"), "client");
+  assert.equal(waits("Bouwco"), "contractor");
+  assert.equal(waits(""), "contractor");
+});
+
+test("a finding is due at the end of the chosen day on site, not at midnight UTC", () => {
+  assert.equal(siteDeadline("2026-12-24T00:00:00+00:00", "2026-12-24"), "2026-12-24T23:59:59-03:00");
+  assert.equal(siteDeadline("2026-12-25T02:59:59+00:00", "2026-12-24"), "2026-12-25T02:59:59+00:00");
+  assert.equal(siteDeadline("2026-12-24T00:00:00+00:00", undefined), "2026-12-24T00:00:00+00:00");
+  assert.equal(siteDeadline(null, "2026-12-24"), null);
 });

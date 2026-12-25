@@ -542,6 +542,7 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
   const saveIssue = async () => {
     if (!activeCapture || !point || issue.title.trim().length < 3 || issue.description.trim().length < 3) return;
     let savedCaptureId = activeCapture.id;
+    let signatureStored = true;
     const okay = await run(
       async () => {
         // Historical media-library images are projected into this screen without a data
@@ -591,11 +592,13 @@ export function VisualEvidenceWorkspace({ data, projectId, buildingId, buildingN
             signedBy: issueSignature?.name,
             signedAt: issueSignature?.signedAt,
             signatureImage: issueSignature?.image ?? null,
-          });
+          }).then((marker) => { signatureStored = marker.signatureStored; });
       },
-      existingFinding
+      () => existingFinding
         ? text(`Marker linked to ${existingFinding.finding_number}.`, `Marker gekoppeld aan ${existingFinding.finding_number}.`)
-        : text("Marker and finding created.", "Markering en bevinding aangemaakt."),
+        : signatureStored
+          ? text("Marker and finding created.", "Markering en bevinding aangemaakt.")
+          : text("Marker and finding created, without your signature: your role cannot add it.", "Markering en bevinding aangemaakt, zonder je handtekening: je rol mag die niet toevoegen."),
     );
     if (okay) {
       setActiveCaptureId(savedCaptureId);

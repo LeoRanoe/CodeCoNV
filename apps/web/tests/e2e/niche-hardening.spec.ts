@@ -153,14 +153,14 @@ test("Two agreement signatures survive resize, save, refresh and correction", as
   const saved = page.locator(".saved-notes-card article").filter({ hasText: title });
   await expect(saved).toBeVisible();
   await page.reload();
-  await page.locator(".saved-notes-card article").filter({ hasText: title }).getByRole("button", { name: "Open and edit" }).click();
+  await page.locator(".saved-notes-card article").filter({ hasText: title }).getByRole("button", { name: "Edit" }).click();
   await expect(page.locator(".agreement-signatures img")).toHaveCount(2);
   expect(await page.locator(".agreement-signatures img").evaluateAll((images) => images.map((image) => image.getAttribute("src")))).toEqual(before);
   await expect(page.getByRole("combobox", { name: "Record type", exact: true })).toBeDisabled();
   await page.locator(".note-tool-card textarea").fill("Synthetic correction only. Signers remain separate.");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page.reload();
-  await page.locator(".saved-notes-card article").filter({ hasText: title }).getByRole("button", { name: "Open and edit" }).click();
+  await page.locator(".saved-notes-card article").filter({ hasText: title }).getByRole("button", { name: "Edit" }).click();
   expect(await page.locator(".agreement-signatures img").evaluateAll((images) => images.map((image) => image.getAttribute("src")))).toEqual(before);
   await page.screenshot({ path: info.outputPath("agreement-signatures.png"), fullPage: true });
 });

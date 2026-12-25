@@ -8,7 +8,7 @@ import { LoadError } from "@/app/load-error";
 import { useLanguage } from "@/lib/i18n";
 import { userFacingError } from "@/lib/user-facing-error";
 import { validAccessToken } from "@/lib/supabase/access-token";
-import { roleName } from "@/lib/role-names";
+import { roleAccess, roleName } from "@/lib/role-names";
 
 type PinAccount = {
   userId: string;
@@ -24,16 +24,9 @@ type PinAccount = {
 };
 
 type Kind = "contractor" | "client";
-const roleFor: Record<Kind, Array<{ code: string; en: string; nl: string }>> = {
-  contractor: [
-    { code: "contractor_representative", en: "Responds to assigned tasks and submits evidence", nl: "Reageert op toegewezen taken en levert bewijs aan" },
-    { code: "contractor_readonly", en: "Only reads assigned tasks", nl: "Leest alleen toegewezen taken" },
-  ],
-  client: [
-    { code: "client_viewer", en: "Sees project status, reports, photos and documents", nl: "Ziet projectstatus, rapporten, foto's en documenten" },
-    { code: "client_reviewer", en: "Also comments and asks for clarification", nl: "Kan ook opmerkingen plaatsen en verduidelijking vragen" },
-    { code: "client_approver", en: "Also approves or rejects items routed to the client", nl: "Kan ook goedkeuren of afwijzen wat naar de opdrachtgever gaat" },
-  ],
+const roleFor: Record<Kind, string[]> = {
+  contractor: ["contractor_representative", "contractor_readonly"],
+  client: ["client_viewer", "client_reviewer", "client_approver"],
 };
 
 /** The route answers in Dutch. */
@@ -81,13 +74,15 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
   const [kind, setKind] = useState<Kind>("contractor");
   const [projectId, setProjectId] = useState(projects.some((project) => project.id === defaultProjectId) ? defaultProjectId : projects[0]?.id ?? "");
   const [partyId, setPartyId] = useState("");
-  const [roleCode, setRoleCode] = useState(roleFor.contractor[0].code);
+  const [roleCode, setRoleCode] = useState(roleFor.contractor[0]);
   const [loginName, setLoginName] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ name: string; pin: string } | null>(null);
   const [pinEdit, setPinEdit] = useState<{ userId: string; pin: string } | null>(null);
+  const [pinError, setPinError] = useState("");
+  const [pinSaved, setPinSaved] = useState("");
 
   const accountsQuery = useQuery({
     queryKey: ["pin-accounts", organizationId],
@@ -114,7 +109,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
 
   const chooseKind = (next: Kind) => {
     setKind(next);
-    setRoleCode(roleFor[next][0].code);
+    setRoleCode(roleFor[next][0]);
     setPartyId("");
   };
 
@@ -139,17 +134,24 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
     }
   };
 
-  const savePin = async () => {
+  const editPin = (userId: string) => {
+    setPinEdit({ userId, pin: "" });
+    setPinError("");
+    setPinSaved("");
+  };
+
+  const savePin = async (name: string) => {
     if (!pinEdit) return;
-    if (!/^[0-9]{4,8}$/.test(pinEdit.pin)) return setError(text("The PIN has 4 to 8 digits.", "De pincode heeft 4 tot 8 cijfers."));
+    if (!/^[0-9]{4,8}$/.test(pinEdit.pin)) return setPinError(text("The PIN has 4 to 8 digits.", "De pincode heeft 4 tot 8 cijfers."));
     setBusy(true);
-    setError("");
+    setPinError("");
     try {
       await call(client, "PATCH", pinEdit);
       setPinEdit(null);
+      setPinSaved(text(`The new PIN of ${name} is saved. Pass it on now; it is not shown again.`, `De nieuwe pincode van ${name} is opgeslagen. Geef hem nu door; hij wordt niet meer getoond.`));
       await accountsQuery.refetch();
     } catch (caught) {
-      setError(callError(caught, text));
+      setPinError(callError(caught, text));
     } finally {
       setBusy(false);
     }
@@ -190,11 +192,11 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
           </label>
           <label className="form-field"><span>{text("Rights *", "Rechten *")}</span>
             <select value={roleCode} onChange={(event) => setRoleCode(event.target.value)}>
-              {roleFor[kind].map((role) => <option value={role.code} key={role.code}>{text(role.en, role.nl)}</option>)}
+              {roleFor[kind].map((code) => <option value={code} key={code}>{text(...roleAccess[code])}</option>)}
             </select>
           </label>
           <label className="form-field"><span>{text("Name (used to sign in) *", "Naam (om mee aan te melden) *")}</span>
-            <input autoComplete="off" maxLength={60} value={loginName} onChange={(event) => setLoginName(event.target.value)} placeholder={text("e.g. Leonardo", "bijv. Leonardo")} />
+            <input autoComplete="off" maxLength={60} value={loginName} onChange={(event) => setLoginName(event.target.value)} placeholder={text("e.g. Jan", "bijv. Jan")} />
           </label>
           <label className="form-field"><span>{text("PIN (4 to 8 digits) *", "Pincode (4 tot 8 cijfers) *")}</span>
             <input autoComplete="off" inputMode="numeric" maxLength={8} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} />
@@ -207,6 +209,7 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
       <div className="member-list-heading"><span><h3>{text("PIN accounts", "Pincode-accounts")}</h3><p>{text(`${accounts.length} account(s)`, `${accounts.length} account(s)`)}</p></span></div>
       {accountsQuery.isLoading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading accounts", "Accounts laden")}</strong></div> : null}
       {accountsQuery.error ? <LoadError message={text("The accounts could not be loaded.", "De accounts konden niet worden geladen.")} retry={() => void accountsQuery.refetch()} /> : null}
+      {pinSaved ? <p className="access-message success" role="status">{pinSaved}</p> : null}
       <div className="member-list">
         {accounts.map((account) => (
           <div className="member-access-card" key={account.userId}>
@@ -220,13 +223,14 @@ export function PinAccountPanel({ client, defaultProjectId, organizationId, proj
               </span>
               <span className="member-access-controls">
                 {account.locked ? <span className="task-status ui-status-badge"><Lock size={12} /> {text("Locked", "Vergrendeld")}</span> : <span className={`task-status ui-status-badge ${account.status === "active" ? "ui-status-badge--green" : ""}`}>{account.status === "active" ? text("Active", "Actief") : account.status === "suspended" ? text("Suspended", "Opgeschort") : text("Revoked", "Ingetrokken")}</span>}
-                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setPinEdit({ userId: account.userId, pin: "" })}><KeyRound size={15} /> {text("New PIN", "Nieuwe pincode")}</button>
+                <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => editPin(account.userId)}><KeyRound size={15} /> {text("New PIN", "Nieuwe pincode")}</button>
               </span>
             </article>
             {pinEdit?.userId === account.userId ? (
               <div className="member-status-form">
-                <label className="form-field"><span>{text("New PIN (4 to 8 digits)", "Nieuwe pincode (4 tot 8 cijfers)")}</span><input autoComplete="off" inputMode="numeric" maxLength={8} value={pinEdit.pin} onChange={(event) => setPinEdit({ ...pinEdit, pin: event.target.value.replace(/\D/g, "") })} /></label>
-                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin()}>{busy ? <Loader2 className="spin" size={14} /> : <Save size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
+                <label className="form-field"><span>{text("New PIN (4 to 8 digits)", "Nieuwe pincode (4 tot 8 cijfers)")}</span><input autoComplete="off" inputMode="numeric" maxLength={8} value={pinEdit.pin} onChange={(event) => setPinEdit({ ...pinEdit, pin: event.target.value.replace(/\D/g, "") })} /><small className="form-helper">{text("Also unlocks the account after too many wrong tries.", "Heft ook de blokkade op na te veel foute pogingen.")}</small></label>
+                {pinError ? <p className="access-message error" role="alert">{pinError}</p> : null}
+                <div className="button-row"><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setPinEdit(null)}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button><button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy} onClick={() => void savePin(account.loginName)}>{busy ? <Loader2 className="spin" size={14} /> : <Save size={14} />} {text("Save PIN", "Pincode opslaan")}</button></div>
               </div>
             ) : null}
           </div>

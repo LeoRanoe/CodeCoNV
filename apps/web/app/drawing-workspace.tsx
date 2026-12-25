@@ -5,6 +5,7 @@ import type { PDFPageProxy } from "pdfjs-dist";
 import {
   AlertTriangle,
   Cloud,
+  Download,
   Eraser,
   ChevronLeft,
   ChevronRight,
@@ -17,8 +18,9 @@ import {
   Loader2,
   MapPin,
   MousePointer2,
+  Move,
   Plus,
-  ShieldCheck,
+  RefreshCw,
   Trash2,
   Type,
   Undo2,
@@ -28,10 +30,13 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/app/ask-dialog";
+import { ListSearch, NothingFound } from "@/app/forms/record-list";
+import { useSpecDirectory } from "@/app/forms/spec-directory";
 import { BuildingMultiPicker, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
+import { fileStandings, statusMeta } from "@/lib/documents/document-register.mjs";
 import {
   arrowHeadPoints,
   arrowLineEnd,
@@ -47,8 +52,10 @@ import {
   panDrawingViewport,
   pinDragMoved,
   pinDragPoint,
+  pinFollowsPointer,
   pointerLiftPlacesPin,
   resetDrawingViewport,
+  tappedPinId,
   tapSlopPixels,
   zoomDrawingViewport,
 } from "@/lib/drawings/viewport.mjs";
@@ -61,7 +68,9 @@ import {
   syncDrawingPinMutations,
   type DrawingPinMutation,
 } from "@/lib/offline/drawing-pin-queue";
-import { loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
+import { useProjectPermissions } from "@/lib/permissions/project-permissions";
+import { matchesWords } from "@/lib/records/record-rules";
+import { downloadProjectFile, loadProjectFilePreviewObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
 import {
   createDrawingMarkup,
   voidDrawingMarkup,
@@ -88,11 +97,13 @@ type DrawingWorkspaceProps = {
   buildings: BuildingOption[];
   client: SupabaseClient;
   busy: boolean;
-  run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
+  run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean>;
   /** Preselects "observation" plus this finding, so an issue can be pinned straight from its card. */
   initialFindingId?: string;
   /** The same for a checklist that is being filled in: "locatie pinnen" on the drawing. */
   initialInspectionId?: string;
+  /** The drawing a search result or a link asked for. */
+  initialDrawingId?: string;
   /**
    * The field record that is still open on the record screen. Tapping the drawing places
    * that record: the client does not want to choose from a list of everything in the
@@ -134,12 +145,24 @@ const linkTypeLabels: Record<DrawingPin["linked_record_type"], { en: string; nl:
   hse_event: { en: "HSE", nl: "HSE" },
 };
 
-export function DrawingWorkspace({ data, projectId, buildingId, buildings, client, busy, run, initialFindingId = "", initialInspectionId = "", pendingRecord = null, onPlaceRecordPin, onOpenLinkedRecord }: DrawingWorkspaceProps) {
+export function DrawingWorkspace({ data, projectId, buildingId, buildings, client, busy, run, initialFindingId = "", initialInspectionId = "", initialDrawingId = "", pendingRecord = null, onPlaceRecordPin, onOpenLinkedRecord }: DrawingWorkspaceProps) {
   const { language, locale, text } = useLanguage();
+  const permissions = useProjectPermissions();
+  // The rights the database asks for each of these; it checks them again on every write.
+  const mayPin = permissions.can("files.manage");
+  const mayMark = permissions.can("records.create");
+  const mayErase = permissions.canAny("records.edit", "records.create");
+  const mayWriteIssue = permissions.can("findings.create");
   const maxFileSizeBytes = (data.settings?.max_file_size_mb ?? 100) * 1024 * 1024;
-  const drawings = data.files.filter((file) => file.category === "drawing" && file.status === "available" && supportedDrawingMimeTypes.includes(file.mime_type));
+  const { revisions, revisionsUnknown } = useSpecDirectory();
+  const standings = useMemo(() => fileStandings(revisions), [revisions]);
+  const outdated = (fileId: string) => standings.get(fileId)?.outdated ?? "";
+  // A replaced or refused drawing stays readable with its pins, after the ones to work from.
+  const drawings = data.files
+    .filter((file) => file.category === "drawing" && file.status === "available" && supportedDrawingMimeTypes.includes(file.mime_type))
+    .sort((left, right) => Number(Boolean(outdated(left.id))) - Number(Boolean(outdated(right.id))));
   const dwgSources = data.files.filter((file) => file.category === "drawing" && file.status === "available" && isDwgFile(file));
-  const [activeDrawingId, setActiveDrawingId] = useState(drawings[0]?.id ?? "");
+  const [activeDrawingId, setActiveDrawingId] = useState(drawings.some((file) => file.id === initialDrawingId) ? initialDrawingId : "");
   const activeDrawing = drawings.find((file) => file.id === activeDrawingId) ?? drawings[0] ?? null;
   const [viewport, setViewport] = useState<DrawingViewport>(() => resetDrawingViewport(1));
   const pageNumber = viewport.page;
@@ -153,6 +176,12 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const [pageCount, setPageCount] = useState(1);
   const [point, setPoint] = useState<PinPoint | null>(null);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  /** The pin that "Move pin" was switched on for. On a phone no other pin follows the finger. */
+  const [movingPinId, setMovingPinId] = useState("");
+  const selectPin = useCallback((pinId: string | null) => {
+    setSelectedPinId(pinId);
+    setMovingPinId((current) => current === pinId ? current : "");
+  }, []);
   const [pinOverrides, setPinOverrides] = useState<Record<string, PinPoint>>({});
   const [hiddenPinIds, setHiddenPinIds] = useState<string[]>([]);
   const [localPins, setLocalPins] = useState<DrawingPin[]>([]);
@@ -163,11 +192,19 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [tool, setTool] = useState<DrawingTool>(pendingRecord || initialFindingId || initialInspectionId ? "pin" : "pan");
+  const [chosenTool, setTool] = useState<DrawingTool>(pendingRecord || initialFindingId || initialInspectionId ? "pin" : "pan");
+  // The rights can arrive after the choice; a tool the role may not use falls back to moving the drawing.
+  const tool: DrawingTool = (chosenTool === "pin" ? mayPin : chosenTool === "erase" ? mayErase : mayMark) ? chosenTool : "pan";
   // Markup is drawn in one colour: colour belongs to the record type of a pin, not to the user.
   const markupColor = markupInk;
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [markupText, setMarkupText] = useState("");
+  const [textMissing, setTextMissing] = useState(false);
+  const markupTextRef = useRef<HTMLInputElement>(null);
+  /** Raised by "Try again", so a drawing that failed is loaded from the start. */
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [canvasFailed, setCanvasFailed] = useState(false);
+  const [unplacedSearch, setUnplacedSearch] = useState("");
   /** Markups removed on this screen, hidden at once while the server records the removal. */
   const [hiddenMarkupIds, setHiddenMarkupIds] = useState<string[]>([]);
   const [uploadBuildingId, setUploadBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
@@ -177,7 +214,8 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
    * "link" hangs an existing record on it, "issue" writes a new one on the spot. Before
    * this, tapping the drawing on its own screen led to a panel that only said no.
    */
-  const [spotMode, setSpotMode] = useState<"link" | "issue">("issue");
+  const [chosenSpotMode, setSpotMode] = useState<"link" | "issue">("issue");
+  const spotMode = mayWriteIssue ? chosenSpotMode : "link";
   const [spotRecord, setSpotRecord] = useState("");
   const [spotIssue, setSpotIssue] = useState({ title: "", description: "", severity: "medium" });
   /** The buildings the issue written on this spot covers, and the signature under it. */
@@ -230,9 +268,11 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     incomingPinHandled.current = incomingPin.id;
     setActiveDrawingId(incomingPin.drawing_file_id);
     setViewport(resetDrawingViewport(incomingPin.page_number));
-    setSelectedPinId(incomingPin.id);
+    selectPin(incomingPin.id);
     setPoint(null);
-  }, [incomingPin]);
+  }, [incomingPin, selectPin]);
+  const mustPlacePin = Boolean(pendingRecord || (incomingFinding && !incomingPin) || (incomingInspection && !incomingFinding));
+  const cannotPlacePin = mustPlacePin && permissions.known && !mayPin;
 
   // On a narrow screen the form sits far below the drawing; bring it into view when a spot or a
   // pin is chosen, moving no further than needed so a form that is already visible stays put.
@@ -253,8 +293,8 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const changePage = useCallback((page: number) => {
     setViewport(resetDrawingViewport(page));
     setPoint(null);
-    setSelectedPinId(null);
-  }, []);
+    selectPin(null);
+  }, [selectPin]);
 
   const handlePageCount = useCallback((count: number) => {
     setPageCount(count);
@@ -323,11 +363,14 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const selectDrawing = (drawingId: string) => {
     setActiveDrawingId(drawingId);
     setViewport(resetDrawingViewport(1));
-    setPageCount(1);
-    setPageLabels([]);
-    setDocumentTitle("");
+    // The drawing that is already open is not read again, so its page count and title stay.
+    if (drawingId !== activeDrawing?.id) {
+      setPageCount(1);
+      setPageLabels([]);
+      setDocumentTitle("");
+    }
     setPoint(null);
-    setSelectedPinId(null);
+    selectPin(null);
   };
 
   /**
@@ -359,8 +402,9 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     }
     setUploadError("");
     const dwgSource = isDwgFile(uploadFile);
+    let fileId = "" as string;
     const okay = await run(
-      () => uploadProjectFile(client, { projectId, buildingId: uploadBuildingId, category: "drawing", file: uploadFile, onProgress: setUploadProgress }),
+      async () => { fileId = (await uploadProjectFile(client, { projectId, buildingId: uploadBuildingId, category: "drawing", file: uploadFile, onProgress: setUploadProgress })).fileId; },
       dwgSource
         ? text("DWG source stored. Upload its PDF export beside it to place pins.", "DWG-bron opgeslagen. Upload de PDF-export ernaast om pins te plaatsen.")
         : text("Drawing uploaded.", "Tekening geüpload."),
@@ -368,12 +412,23 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     if (okay) {
       setUploadFile(null);
       setUploadProgress(0);
+      setUploadOpen(false);
+      if (!dwgSource) selectDrawing(fileId);
     } else {
-      setUploadError(text(
-        "The drawing did not reach central storage. Check the connection and try again; the file on this device is untouched.",
-        "De tekening heeft de centrale opslag niet bereikt. Controleer de verbinding en probeer opnieuw; het bestand op dit toestel blijft ongewijzigd.",
-      ));
+      // The message at the top of the page names the cause.
+      setUploadProgress(0);
+      setUploadError(text("Not uploaded. The file on this device has not changed.", "Niet geüpload. Het bestand op dit apparaat is niet veranderd."));
     }
+  };
+
+  /** One pin change, with a message that says whether it was sent or still waits on this device. */
+  const runPinChange = async (mutation: Parameters<typeof saveDrawingPinOnlineOrQueue>[1], sent: string) => {
+    let queued = false as boolean;
+    const okay = await run(
+      async () => { queued = (await saveDrawingPinOnlineOrQueue(client, mutation)).queued; },
+      () => queued ? text("Saved on this device. Sent when you're online.", "Opgeslagen op dit apparaat. Wordt verstuurd zodra je online bent.") : sent,
+    );
+    return { okay, queued };
   };
 
   /**
@@ -390,29 +445,21 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     }
     if (!incomingFinding && !incomingInspection) return;
     const mutationId = `drawing-pin:${crypto.randomUUID()}`;
-    let saved: Awaited<ReturnType<typeof saveDrawingPinOnlineOrQueue>> | null = null;
-    const okay = await run(
-      async () => {
-        saved = await saveDrawingPinOnlineOrQueue(client, {
-          id: mutationId,
-          projectId,
-          kind: "create",
-          input: {
-            drawingFileId: activeDrawing.id,
-            pageNumber,
-            xRatio: nextPoint.xRatio,
-            yRatio: nextPoint.yRatio,
-            linkedRecordType: incomingFinding ? "observation" : "inspection",
-            linkedRecordId: incomingFinding ? incomingFinding.id : incomingInspection!.id,
-            idempotencyKey: `offline-drawing-pin:${mutationId}`,
-          },
-        });
-        return saved;
+    const { okay, queued } = await runPinChange({
+      id: mutationId,
+      projectId,
+      kind: "create",
+      input: {
+        drawingFileId: activeDrawing.id,
+        pageNumber,
+        xRatio: nextPoint.xRatio,
+        yRatio: nextPoint.yRatio,
+        linkedRecordType: incomingFinding ? "observation" : "inspection",
+        linkedRecordId: incomingFinding ? incomingFinding.id : incomingInspection!.id,
+        idempotencyKey: `offline-drawing-pin:${mutationId}`,
       },
-      text("Pin saved.", "Pin opgeslagen."),
-    );
-    const wasQueued = (saved as Awaited<ReturnType<typeof saveDrawingPinOnlineOrQueue>> | null)?.queued ?? false;
-    if (okay && wasQueued) {
+    }, text("Pin saved.", "Pin opgeslagen."));
+    if (okay && queued) {
       const linked = incomingFinding ?? incomingInspection!;
       setLocalPins((current) => [...current, {
         id: `pending:${mutationId}`,
@@ -468,25 +515,21 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   ) => {
     if (!activeDrawing) return false;
     const mutationId = `drawing-pin:${crypto.randomUUID()}`;
-    let saved: Awaited<ReturnType<typeof saveDrawingPinOnlineOrQueue>> | null = null;
-    const okay = await run(async () => {
-      saved = await saveDrawingPinOnlineOrQueue(client, {
-        id: mutationId,
-        projectId,
-        kind: "create",
-        input: {
-          drawingFileId: activeDrawing.id,
-          pageNumber,
-          xRatio: nextPoint.xRatio,
-          yRatio: nextPoint.yRatio,
-          linkedRecordType,
-          linkedRecordId,
-          idempotencyKey: `offline-drawing-pin:${mutationId}`,
-        },
-      });
-      return saved;
+    const { okay, queued } = await runPinChange({
+      id: mutationId,
+      projectId,
+      kind: "create",
+      input: {
+        drawingFileId: activeDrawing.id,
+        pageNumber,
+        xRatio: nextPoint.xRatio,
+        yRatio: nextPoint.yRatio,
+        linkedRecordType,
+        linkedRecordId,
+        idempotencyKey: `offline-drawing-pin:${mutationId}`,
+      },
     }, text("Pin saved.", "Pin opgeslagen."));
-    if (okay && ((saved as Awaited<ReturnType<typeof saveDrawingPinOnlineOrQueue>> | null)?.queued ?? false)) {
+    if (okay && queued) {
       setLocalPins((current) => [...current, {
         id: `pending:${mutationId}`,
         drawing_file_id: activeDrawing.id,
@@ -561,16 +604,14 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const movePin = async (pin: DrawingPin, nextPoint: PinPoint) => {
     if (pin.id.startsWith("pending:")) return false;
     const previous = pinOverrides[pin.id] ?? { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) };
+    setMovingPinId("");
     setPinOverrides((current) => ({ ...current, [pin.id]: nextPoint }));
-    const okay = await run(
-      () => saveDrawingPinOnlineOrQueue(client, {
-        id: `drawing-pin-move:${pin.id}:${crypto.randomUUID()}`,
-        projectId,
-        kind: "move",
-        input: { pinId: pin.id, xRatio: nextPoint.xRatio, yRatio: nextPoint.yRatio },
-      }),
-      text("Pin moved.", "Pin verplaatst."),
-    );
+    const { okay } = await runPinChange({
+      id: `drawing-pin-move:${pin.id}:${crypto.randomUUID()}`,
+      projectId,
+      kind: "move",
+      input: { pinId: pin.id, xRatio: nextPoint.xRatio, yRatio: nextPoint.yRatio },
+    }, text("Pin moved.", "Pin verplaatst."));
     if (!okay) setPinOverrides((current) => ({ ...current, [pin.id]: previous }));
     return okay;
   };
@@ -578,19 +619,16 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
   const deletePin = async (pin: DrawingPin) => {
     if (pin.id.startsWith("pending:")) return;
     setHiddenPinIds((current) => [...current, pin.id]);
-    setSelectedPinId(null);
-    const okay = await run(
-      () => saveDrawingPinOnlineOrQueue(client, {
-        id: `drawing-pin-void:${pin.id}`,
-        projectId,
-        kind: "void",
-        input: { pinId: pin.id, reason: text("Removed from drawing by supervisor", "Door toezichthouder van tekening verwijderd") },
-      }),
-      text("Pin removed.", "Pin verwijderd."),
-    );
+    selectPin(null);
+    const { okay } = await runPinChange({
+      id: `drawing-pin-void:${pin.id}`,
+      projectId,
+      kind: "void",
+      input: { pinId: pin.id, reason: text("Removed from drawing by supervisor", "Door toezichthouder van tekening verwijderd") },
+    }, text("Pin removed.", "Pin verwijderd."));
     if (!okay) {
       setHiddenPinIds((current) => current.filter((id) => id !== pin.id));
-      setSelectedPinId(pin.id);
+      selectPin(pin.id);
     }
   };
 
@@ -626,6 +664,17 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     );
   };
 
+  const pinTypesHere = new Set(allPins.filter((pin) => pin.drawing_file_id === activeDrawing?.id && pin.status === "active" && !hiddenPinIds.includes(pin.id)).map((pin) => pin.linked_record_type));
+  const shownUnplaced = unplacedRecords.length > 10 ? unplacedRecords.filter((record) => matchesWords(unplacedSearch.trim(), record.code, record.title)) : unplacedRecords;
+  const stageHelp = movingPinId
+    ? text("Drag the pin to its new place.", "Sleep de pin naar de nieuwe plek.")
+    : tool === "pin"
+      ? placing ? text(`Tap the place of ${placing.code} on the drawing.`, `Tik op de tekening de plek van ${placing.code} aan.`) : text("Click the exact location, then choose the record to link.", "Klik op de exacte locatie en kies de registratie om te koppelen.")
+      : tool === "pan" ? text("Drag to move, pinch to zoom. Tap a pin to open it.", "Sleep om te verplaatsen, knijp om te zoomen. Tik op een pin om hem te openen.")
+        : tool === "text" ? text("Type the text first, then tap the place.", "Typ eerst de tekst en tik dan op de plek.")
+          : tool === "erase" ? text("Tap a marking to remove it.", "Tik op een markering om die te verwijderen.")
+            : text("Draw over the drawing. The original is not changed.", "Teken over de tekening. Het origineel blijft ongewijzigd.");
+
   return (
     <section className="drawing-workspace-shell">
       {queueError ? <p className="operation-alert error" role="alert">{queueError}</p> : null}
@@ -641,7 +690,8 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
       </div>
 
       {/* The record that is still open says so here, and says what tapping does. */}
-      {pendingRecord ? (
+      {cannotPlacePin ? <div className="operation-alert" role="status"><MapPin size={18} aria-hidden="true" /><div><strong>{text("Your role cannot place pins.", "Je rol kan geen pins plaatsen.")}</strong></div></div> : null}
+      {pendingRecord && !cannotPlacePin ? (
         <div className="operation-alert success drawing-finding-handoff">
           <MapPin size={18} />
           <div>
@@ -653,7 +703,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
         </div>
       ) : null}
 
-      {incomingInspection && !incomingFinding ? (
+      {incomingInspection && !incomingFinding && !cannotPlacePin ? (
         <div className="operation-alert success drawing-finding-handoff">
           <MapPin size={18} />
           <div>
@@ -662,7 +712,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
         </div>
       ) : null}
 
-      {incomingFinding ? (
+      {incomingFinding && !cannotPlacePin ? (
         <div className="operation-alert success drawing-finding-handoff">
           <MapPin size={18} />
           <div>
@@ -675,7 +725,7 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
 
       {/* Once a project has drawings, adding one is the exception: the form folds away and the
           drawing gets the screen (client, 01-11-2026). */}
-      <details className="drawing-upload-block" open={!drawings.length || Boolean(uploadFile) || uploadOpen} onToggle={(event) => setUploadOpen(event.currentTarget.open)}>
+      {mayPin ? <details className="drawing-upload-block" open={!drawings.length || Boolean(uploadFile) || uploadOpen} onToggle={(event) => setUploadOpen(event.currentTarget.open)}>
       <summary><FileUp size={15} /> {text("New drawing", "Nieuwe tekening")}</summary>
       <div className="drawing-upload-strip">
         <BuildingPicker id="drawing-upload-building" buildings={buildings} value={uploadBuildingId} onChange={setUploadBuildingId} />
@@ -697,73 +747,82 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
         {uploadError ? <p className="field-error" role="alert">{uploadError}</p> : null}
         {uploadProgress > 0 ? <div className="upload-progress" aria-label={`${text("Upload", "Upload")} ${uploadProgress}%`}><span style={{ width: `${uploadProgress}%` }} /><small>{uploadProgress}%</small></div> : null}
       </div>
-      </details>
+      </details> : null}
 
-      {dwgSources.length ? <div className="operation-alert"><FileText size={18} /><div><strong>{text(`${dwgSources.length} native DWG source file(s) retained`, `${dwgSources.length} native DWG-bronbestand(en) bewaard`)}</strong><span>{text("Upload a PDF export to mark up or pin on this drawing.", "Upload een PDF-export om te markeren of pins te plaatsen.")}</span></div></div> : null}
+      {dwgSources.length ? <div className="operation-alert"><FileText size={18} /><div><strong>{text(`${dwgSources.length} DWG file(s) kept. Upload the PDF to place pins.`, `${dwgSources.length} DWG-bestand(en) bewaard. Upload de PDF om pins te plaatsen.`)}</strong></div></div> : null}
 
       {drawings.length && activeDrawing ? (
         <div className="drawing-workspace-grid">
           <section className="drawing-file-list" aria-label={text("Drawing list", "Tekeningenlijst") }>
             {drawings.map((drawing) => {
               const pinCount = data.drawingPins.filter((pin) => pin.drawing_file_id === drawing.id && pin.status === "active").length;
+              const standing = standings.get(drawing.id);
               return (
                 <button type="button" className={drawing.id === activeDrawing.id ? "active" : ""} onClick={() => selectDrawing(drawing.id)} key={drawing.id}>
                   <span className="visual-list-icon">{drawing.mime_type === "application/pdf" ? <FileText size={17} /> : <ImageIcon size={17} />}</span>
-                  <span><strong title={drawing.original_name}>{drawingLabel(drawing)}</strong><small>{pinCount} {text(pinCount === 1 ? "linked pin" : "linked pins", pinCount === 1 ? "gekoppelde pin" : "gekoppelde pins")}</small></span>
+                  <span><strong title={drawing.original_name}>{drawingLabel(drawing)}</strong><small>{standing ? `Rev ${standing.revision} · ${statusMeta(standing.status)[language]} · ` : ""}{pinCount} {pinCount === 1 ? "pin" : "pins"}</small></span>
                 </button>
               );
             })}
           </section>
 
-          <div className="drawing-stage-column">
+          {/* The drawing is fixed from the first touch: a list that is sorted again later may not put another one under the finger. */}
+          <div className="drawing-stage-column" onPointerDownCapture={() => setActiveDrawingId(activeDrawing.id)}>
+            {revisionsUnknown ? <div className="operation-alert warning" role="status"><AlertTriangle size={18} aria-hidden="true" /><div><strong>{text("Could not check whether this is the newest revision.", "Kon niet nagaan of dit de nieuwste revisie is.")}</strong></div></div> : null}
+            {outdated(activeDrawing.id) ? <div className="operation-alert warning" role="status" data-drawing-outdated><AlertTriangle size={18} aria-hidden="true" /><div><strong>{outdated(activeDrawing.id) === "replaced"
+              ? text("This drawing has been replaced. Use the newest revision.", "Deze tekening is vervangen. Gebruik de nieuwste revisie.")
+              : text("This drawing is not valid.", "Deze tekening is niet geldig.")}</strong></div></div> : null}
             <div className="drawing-stage-header">
               {/* The drawing's own title wins over the name the file happened to get. */}
               <div><span className="record-number">{activeDrawing.mime_type === "application/pdf" ? "PDF" : text("Drawing image", "Tekeningsafbeelding")}</span><h2 title={activeDrawing.original_name}>{documentTitle || drawingLabel(activeDrawing)}</h2>{documentTitle ? <small className="drawing-sheet-source">{drawingLabel(activeDrawing)}</small> : null}</div>
               <div className="tour-controls">
-                <button type="button" aria-label={text("Previous page", "Vorige pagina")} disabled={pageNumber <= 1} onClick={() => changePage(Math.max(1, pageNumber - 1))}><ChevronLeft size={17} /></button>
+                <button type="button" aria-label={text("Previous page", "Vorige pagina")} disabled={canvasFailed || pageNumber <= 1} onClick={() => changePage(Math.max(1, pageNumber - 1))}><ChevronLeft size={17} /></button>
                 {/* Jumping straight to a sheet, by the name the sheet carries itself. */}
                 {pageCount > 1 ? (
-                  <select className="drawing-page-select" value={pageNumber} onChange={(event) => changePage(Number(event.target.value))} aria-label={text("Drawing page", "Tekeningspagina")}>
+                  <select className="drawing-page-select" value={pageNumber} disabled={canvasFailed} onChange={(event) => changePage(Number(event.target.value))} aria-label={text("Drawing page", "Tekeningspagina")}>
                     {Array.from({ length: pageCount }, (_, index) => <option value={index + 1} key={index}>{text(`Sheet ${pageLabel(index + 1)}`, `Blad ${pageLabel(index + 1)}`)}</option>)}
                   </select>
                 ) : <span>{pageLabel(pageNumber)} / {pageCount}</span>}
-                <button type="button" aria-label={text("Next page", "Volgende pagina")} disabled={pageNumber >= pageCount} onClick={() => changePage(Math.min(pageCount, pageNumber + 1))}><ChevronRight size={17} /></button>
-                <button type="button" aria-label={text("Zoom out", "Uitzoomen")} disabled={viewport.scale <= 1} onClick={() => zoomBy(1 / 1.25)}><ZoomOut size={17} /></button>
+                <button type="button" aria-label={text("Next page", "Volgende pagina")} disabled={canvasFailed || pageNumber >= pageCount} onClick={() => changePage(Math.min(pageCount, pageNumber + 1))}><ChevronRight size={17} /></button>
+                <button type="button" aria-label={text("Zoom out", "Uitzoomen")} disabled={canvasFailed || viewport.scale <= 1} onClick={() => zoomBy(1 / 1.25)}><ZoomOut size={17} /></button>
                 <span>{Math.round(viewport.scale * 100)}%</span>
-                <button type="button" aria-label={text("Zoom in", "Inzoomen")} disabled={viewport.scale >= 6} onClick={() => zoomBy(1.25)}><ZoomIn size={17} /></button>
+                <button type="button" aria-label={text("Zoom in", "Inzoomen")} disabled={canvasFailed || viewport.scale >= 6} onClick={() => zoomBy(1.25)}><ZoomIn size={17} /></button>
               </div>
             </div>
-            <div className="drawing-markup-toolbar" role="toolbar" aria-label={text("Drawing and linking tools", "Teken- en koppelingstools")}>
+            {mayPin || mayErase ? <div className="drawing-markup-toolbar" role="toolbar" aria-label={text("Drawing and linking tools", "Teken- en koppelingstools")}>
               {/* Freehand is gone: placing a pin is the job here, and a hand-drawn line over
                   a contract drawing was the one tool the client crossed out. */}
               {([
-                ["pan", Hand, text("Pan", "Verschuif")],
-                ["pin", MapPin, text("Link pin", "Koppelpin")],
-                ["cloud", Cloud, text("Revision cloud", "Revisiewolk")],
-                ["arrow", ArrowUpRight, text("Arrow", "Pijl")],
-                ["text", Type, text("Text", "Tekst")],
-                ["erase", Eraser, text("Eraser", "Gum")],
-              ] as Array<[DrawingTool, typeof MapPin, string]>).map(([id, Icon, label]) => (
-                <button type="button" className={tool === id ? "active" : ""} aria-pressed={tool === id} onClick={() => { setTool(id); setPoint(null); setSelectedPinId(null); }} key={id}><Icon size={15} /> {label}</button>
+                ["pan", Hand, text("Pan", "Verschuif"), true],
+                ["pin", MapPin, text("Link pin", "Pin plaatsen"), mayPin],
+                ["cloud", Cloud, text("Revision cloud", "Wolk"), mayMark],
+                ["arrow", ArrowUpRight, text("Arrow", "Pijl"), mayMark],
+                ["text", Type, text("Text", "Tekst"), mayMark],
+                ["erase", Eraser, text("Eraser", "Gum"), mayErase],
+              ] as Array<[DrawingTool, typeof MapPin, string, boolean]>).filter(([, , , allowed]) => allowed).map(([id, Icon, label]) => (
+                <button type="button" className={tool === id ? "active" : ""} aria-pressed={tool === id} onClick={() => { setTool(id); setPoint(null); selectPin(null); setTextMissing(false); }} key={id}><Icon size={15} /> {label}</button>
               ))}
-              <button type="button" disabled={busy || !lastMarkup} onClick={() => { if (lastMarkup) void removeMarkup(lastMarkup); }} aria-label={text("Undo the last markup", "Laatste markering ongedaan maken")}><Undo2 size={15} /> {text("Undo", "Ongedaan maken")}</button>
-              <label className="drawing-stroke-control"><span>{text("Line", "Lijn")}</span><select value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}><option value={2}>2 px</option><option value={3}>3 px</option><option value={5}>5 px</option><option value={8}>8 px</option></select></label>
-              {tool === "text" ? <label className="drawing-text-control"><span>{text("Text to place", "Te plaatsen tekst")}</span><input maxLength={500} value={markupText} onChange={(event) => setMarkupText(event.target.value)} placeholder={text("Type the drawing note", "Typ de tekeningnotitie")} /></label> : null}
-            </div>
-            <div className="drawing-pin-legend" aria-label={text("Pin record types", "Pintypen registraties")}>
-              {(Object.keys(linkTypeLabels) as Array<DrawingPin["linked_record_type"]>).map((type) => (
+              {mayErase ? <button type="button" disabled={busy || !lastMarkup} onClick={() => { if (lastMarkup) void removeMarkup(lastMarkup); }} aria-label={text("Undo the last markup", "Laatste markering ongedaan maken")}><Undo2 size={15} /> {text("Undo", "Ongedaan maken")}</button> : null}
+              {mayMark ? <label className="drawing-stroke-control"><span>{text("Line", "Lijn")}</span><select value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))}><option value={2}>2 px</option><option value={3}>3 px</option><option value={5}>5 px</option><option value={8}>8 px</option></select></label> : null}
+              {tool === "text" ? <label className="drawing-text-control"><span>{text("Text to place", "Te plaatsen tekst")}</span><input ref={markupTextRef} maxLength={500} value={markupText} aria-invalid={textMissing || undefined} onChange={(event) => { setMarkupText(event.target.value); setTextMissing(false); }} placeholder={text("Type the drawing note", "Typ de tekeningnotitie")} /></label> : null}
+            </div> : null}
+            {pinTypesHere.size ? <div className="drawing-pin-legend" aria-label={text("Pin record types", "Pintypen registraties")}>
+              {(Object.keys(linkTypeLabels) as Array<DrawingPin["linked_record_type"]>).filter((type) => pinTypesHere.has(type)).map((type) => (
                 <span key={type} data-record-type={type}><i aria-hidden="true" />{linkTypeLabels[type][language]}</span>
               ))}
-            </div>
+            </div> : null}
             <DrawingCanvas
               surfaceRef={surfaceRef}
-              key={activeDrawing.id}
+              key={`${activeDrawing.id}:${loadAttempt}`}
               file={activeDrawing}
               viewport={viewport}
               pins={activePins}
               markups={activeMarkups}
               pendingPoint={point}
-              tool={tool}
+              mayMovePins={mayPin}
+              movingPinId={movingPinId}
+              // While a pin is being moved, a finger beside it moves the drawing instead of placing another one.
+              tool={movingPinId ? "pan" : tool}
               color={markupColor}
               strokeWidth={strokeWidth}
               textContent={markupText}
@@ -771,13 +830,17 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
               onPageCount={handlePageCount}
               onDocumentDetails={handleDocumentDetails}
               onViewportChange={setViewport}
-              onPoint={(nextPoint) => { setPoint(nextPoint); setSelectedPinId(null); setPanelNudge((count) => count + 1); }}
+              onRetry={() => setLoadAttempt((count) => count + 1)}
+              onFailed={setCanvasFailed}
+              onTextMissing={() => { setTextMissing(true); markupTextRef.current?.focus(); }}
+              // The keyboard places a spot without a touch, so it fixes the drawing here.
+              onPoint={(nextPoint) => { setActiveDrawingId(activeDrawing.id); setPoint(nextPoint); selectPin(null); setPanelNudge((count) => count + 1); }}
               onEraseMarkup={(markup) => void removeMarkup(markup)}
-              onSelectPin={(pinId) => { setSelectedPinId(pinId); setPoint(null); setPanelNudge((count) => count + 1); }}
+              onSelectPin={(pinId) => { selectPin(pinId); setPoint(null); setPanelNudge((count) => count + 1); }}
               onMovePin={movePin}
               onCreateMarkup={saveMarkup}
             />
-            <div className="visual-stage-help">{tool === "pin" ? <MapPin size={15} /> : <MousePointer2 size={15} />}<span>{tool === "pin" ? placing ? text(`Tap the place of ${placing.code} on the drawing.`, `Tik op de tekening de plek van ${placing.code} aan.`) : text("Click the exact location, then choose the record to link.", "Klik op de exacte locatie en kies de registratie om te koppelen.") : text("Draw over the drawing. The original is not changed.", "Teken over de tekening. Het origineel blijft ongewijzigd.")}</span></div>
+            <div className="visual-stage-help">{tool === "pin" || movingPinId ? <MapPin size={15} /> : <MousePointer2 size={15} />}<span className={tool === "text" && textMissing ? "field-error" : undefined} role={tool === "text" && textMissing ? "alert" : undefined}>{stageHelp}</span></div>
           </div>
 
           <div className="drawing-link-panel" ref={linkPanelRef}>
@@ -807,10 +870,10 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                  the dead end the client ran into. */
               <div className="drawing-link-form drawing-spot-form">
                 <div><h2>{text("What belongs here?", "Wat hoort hier?")}</h2><p>X {Math.round(point.xRatio * 100)}% · Y {Math.round(point.yRatio * 100)}% · {text("page", "pagina")} {pageNumber}</p></div>
-                <div className="drawing-spot-modes" role="group" aria-label={text("What to place", "Wat te plaatsen")}>
+                {mayWriteIssue ? <div className="drawing-spot-modes" role="group" aria-label={text("What to place", "Wat te plaatsen")}>
                   <button className={spotMode === "issue" ? "active" : ""} type="button" onClick={() => setSpotMode("issue")}><Plus size={14} /> {text("New issue here", "Nieuw issue hier")}</button>
                   <button className={spotMode === "link" ? "active" : ""} type="button" onClick={() => setSpotMode("link")}><Link2 size={14} /> {text("Existing record", "Bestaande registratie")}</button>
-                </div>
+                </div> : null}
                 {spotMode === "issue" ? (
                   <>
                     <label className="form-field"><span>{text("What is wrong here?", "Wat is hier mis?")}</span><input value={spotIssue.title} onChange={(event) => setSpotIssue({ ...spotIssue, title: event.target.value })} placeholder={text("Short subject", "Kort onderwerp")} /></label>
@@ -850,14 +913,29 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
                   </>
                 )}
               </div>
-            ) : selectedPin ? <DrawingPinDetails pin={selectedPin} onOpen={() => onOpenLinkedRecord(selectedPin.linked_record_type, selectedPin.linked_record_id)} onDelete={() => void deletePin(selectedPin)} /> : (
+            ) : selectedPin ? <DrawingPinDetails
+              key={selectedPin.id}
+              pin={selectedPin}
+              mayChange={mayPin}
+              moving={movingPinId === selectedPin.id}
+              onToggleMove={() => {
+                const next = movingPinId === selectedPin.id ? "" : selectedPin.id;
+                setMovingPinId(next);
+                // On a phone this card stands below the drawing; the pin has to be under the finger to move it.
+                if (next) surfaceRef.current?.scrollIntoView({ block: "nearest" });
+              }}
+              onOpen={() => onOpenLinkedRecord(selectedPin.linked_record_type, selectedPin.linked_record_id)}
+              onDelete={() => void deletePin(selectedPin)}
+            /> : (
               <div className="drawing-unplaced-panel">
-                <div className="visual-panel-empty"><MapPin size={24} /><strong>{placing ? placing.code : text("Place or select a drawing pin", "Plaats of selecteer een tekeningspin")}</strong><span role="status">{placing ? text("Tap its place on the drawing.", "Tik de plek aan op de tekening.") : text("Choose the pin tool and tap the drawing.", "Kies de pin en tik op de tekening.")}</span></div>
+                <div className="visual-panel-empty"><MapPin size={24} /><strong>{placing ? placing.code : mayPin ? text("Place or select a drawing pin", "Plaats of selecteer een tekeningspin") : text("Select a drawing pin", "Selecteer een tekeningspin")}</strong><span role="status">{placing ? text("Tap its place on the drawing.", "Tik de plek aan op de tekening.") : mayPin ? text("Choose the pin tool and tap the drawing.", "Kies de pin en tik op de tekening.") : text("Tap a pin on the drawing to open it.", "Tik op een pin op de tekening om hem te openen.")}</span></div>
                 {/* Everything in this building that has no spot yet, so placing the backlog
                     is a tap on a name rather than a hunt through the modules. */}
-                {unplacedRecords.length ? <section className="drawing-unplaced-list" aria-label={text("Records without a spot", "Registraties zonder plek")}>
+                {mayPin && unplacedRecords.length ? <section className="drawing-unplaced-list" aria-label={text("Records without a spot", "Registraties zonder plek")}>
                   <header><FileQuestion size={15} /> <strong>{text("Not on a drawing yet", "Nog niet op een tekening")}</strong> <b>{unplacedRecords.length}</b></header>
-                  {unplacedRecords.map((record) => (
+                  {unplacedRecords.length > 10 ? <ListSearch value={unplacedSearch} onChange={setUnplacedSearch} /> : null}
+                  {!shownUnplaced.length ? <NothingFound searched /> : null}
+                  {shownUnplaced.map((record) => (
                     <button type="button" aria-pressed={placing === record} onClick={() => { setTool("pin"); setSpotMode("link"); setSpotRecord(record.value); }} key={record.value}>
                       <span className="drawing-unplaced-dot" data-record-type={record.type}><MapPin size={12} /></span>
                       <span><strong>{record.code}</strong><small>{record.title}</small></span>
@@ -870,21 +948,22 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
           </div>
         </div>
       ) : (
-        <div className="empty-list-state visual-empty"><FileUp size={24} /><strong>{text("No previewable drawing yet", "Nog geen bekijkbare tekening")}</strong><span>{text("Choose a PDF or image of a plan above, then place pins on it.", "Kies hierboven een pdf of afbeelding van een plattegrond en plaats er pins op.")}</span></div>
+        <div className="empty-list-state visual-empty"><FileUp size={24} /><strong>{text("No previewable drawing yet", "Nog geen bekijkbare tekening")}</strong>{mayPin ? <span>{text("Choose a PDF or image of a plan above, then place pins on it.", "Kies hierboven een pdf of afbeelding van een plattegrond en plaats er pins op.")}</span> : null}</div>
       )}
-
-      {activeDrawing ? <div className="operation-alert"><ShieldCheck size={18} /><div><strong>{text("Original drawing remains unchanged", "Originele tekening blijft ongewijzigd")}</strong></div></div> : null}
     </section>
   );
 }
 
-function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint, tool, color, strokeWidth, textContent, client, onPageCount, onDocumentDetails, onViewportChange, onPoint, onSelectPin, onMovePin, onCreateMarkup, onEraseMarkup }: {
+function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint, mayMovePins, movingPinId, tool, color, strokeWidth, textContent, client, onPageCount, onDocumentDetails, onViewportChange, onRetry, onFailed, onTextMissing, onPoint, onSelectPin, onMovePin, onCreateMarkup, onEraseMarkup }: {
   surfaceRef: React.RefObject<HTMLDivElement | null>;
   file: FileRecord;
   viewport: DrawingViewport;
   pins: DrawingPin[];
   markups: DrawingMarkup[];
   pendingPoint: PinPoint | null;
+  mayMovePins: boolean;
+  /** The one pin a finger may drag, or "". A mouse drags any pin. */
+  movingPinId: string;
   tool: DrawingTool;
   color: string;
   strokeWidth: number;
@@ -894,6 +973,9 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
   /** Sheet labels and the title the drawing carries itself. */
   onDocumentDetails: (details: { labels: string[]; title: string }) => void;
   onViewportChange: React.Dispatch<React.SetStateAction<DrawingViewport>>;
+  onRetry: () => void;
+  onFailed: (failed: boolean) => void;
+  onTextMissing: () => void;
   onPoint: (point: PinPoint) => void;
   onSelectPin: (pinId: string) => void;
   onMovePin: (pin: DrawingPin, point: PinPoint) => Promise<boolean>;
@@ -919,9 +1001,14 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
   const drawingRef = useRef(false);
   const draftPointsRef = useRef<NormalizedPoint[]>([]);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
-  const singleGestureRef = useRef<{ start: { x: number; y: number }; last: { x: number; y: number }; moved: boolean; multiTouch: boolean } | null>(null);
+  const singleGestureRef = useRef<{ start: { x: number; y: number }; last: { x: number; y: number }; moved: boolean; multiTouch: boolean; pinId: string } | null>(null);
   const pinchRef = useRef<{ distance: number; center: { x: number; y: number }; viewport: DrawingViewport } | null>(null);
   const [draggedPin, setDraggedPin] = useState<{ id: string; start: { x: number; y: number }; point: PinPoint } | null>(null);
+
+  useEffect(() => {
+    onFailed(Boolean(error));
+    return () => onFailed(false);
+  }, [error, onFailed]);
 
   const updateDraftPoints = (points: NormalizedPoint[]) => {
     draftPointsRef.current = points;
@@ -1065,6 +1152,7 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
     }
     if (tool === "text") {
       if (textContent.trim()) void onCreateMarkup({ position: start });
+      else onTextMissing();
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -1093,7 +1181,8 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
   };
 
   const beginPointer = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!interactionReady || error || event.button !== 0) return;
+    // A second finger beside a pin that is being dragged neither moves the drawing nor places a pin.
+    if (!interactionReady || error || event.button !== 0 || draggedPin) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -1117,6 +1206,7 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
       last: { x: event.clientX, y: event.clientY },
       moved: false,
       multiTouch: false,
+      pinId: (event.target as Element).closest<HTMLElement>("[data-pin-id]")?.dataset.pinId ?? "",
     };
     beginMarkup(event);
   };
@@ -1148,7 +1238,11 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
 
   const finishPointer = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!interactionReady || error || !pointersRef.current.has(event.pointerId)) { cancelPointers(); return; }
-    if (pointerLiftPlacesPin({ tool, activePointerCount: pointersRef.current.size, gesture: singleGestureRef.current })) {
+    const lift = { tool, activePointerCount: pointersRef.current.size, gesture: singleGestureRef.current };
+    const tappedPin = tappedPinId(lift);
+    if (tappedPin) {
+      onSelectPin(tappedPin);
+    } else if (pointerLiftPlacesPin(lift)) {
       const point = normalizedPoint(event.clientX, event.clientY);
       onPoint({ xRatio: point.x, yRatio: point.y });
     } else {
@@ -1174,16 +1268,26 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
     singleGestureRef.current = null;
     drawingRef.current = false;
     draftPointsRef.current = [];
-    const reset = requestAnimationFrame(() => { setDraftPoints([]); setDraggedPin(null); });
+    const reset = requestAnimationFrame(() => setDraftPoints([]));
     return () => cancelAnimationFrame(reset);
   }, [pageNumber, tool, previewUrl]);
 
+  useEffect(() => {
+    const reset = requestAnimationFrame(() => setDraggedPin(null));
+    return () => cancelAnimationFrame(reset);
+  }, [pageNumber, previewUrl]);
+
   const beginPinDrag = (event: React.PointerEvent<HTMLButtonElement>, pin: DrawingPin) => {
+    const drags = mayMovePins && !pin.id.startsWith("pending:") && pinFollowsPointer({ pointerType: event.pointerType, pinId: pin.id, movingPinId });
+    // The drawing takes over: sliding or pinching from this pin moves the drawing, a tap opens the pin.
+    if (!drags && (tool === "pan" || tool === "pin")) return;
     event.stopPropagation();
     if (!interactionReady || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
+    // Selecting scrolls its card into view, which would pull the drawing from under a finger that is moving the pin.
+    if (movingPinId !== pin.id) onSelectPin(pin.id);
+    if (!drags) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    onSelectPin(pin.id);
     setDraggedPin({ id: pin.id, start: { x: event.clientX, y: event.clientY }, point: { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) } });
   };
 
@@ -1210,7 +1314,13 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
 
   return (
     <div className="drawing-canvas-frame">
-      {error ? <div className="visual-load-state error"><AlertTriangle size={21} /> {error}</div> : null}
+      {error ? <div className="visual-load-state error" role="alert">
+        <p><AlertTriangle size={21} aria-hidden="true" /> {error}</p>
+        <div className="button-row">
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={onRetry}><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void downloadProjectFile(client, file.id, file.original_name).catch((caught) => setError(userFacingError(caught, text)))}><Download size={15} aria-hidden="true" /> {text("Download", "Downloaden")}</button>
+        </div>
+      </div> : null}
       {!error ? (
         <div
           className={`drawing-canvas-surface ${tool === "pan" ? "is-panning" : tool === "pin" ? "is-placing-pin" : "is-marking"}`}
@@ -1243,7 +1353,7 @@ function DrawingCanvas({ surfaceRef, file, viewport, pins, markups, pendingPoint
             const shownPoint = draggedPin?.id === pin.id ? draggedPin.point : { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) };
             return (
             <span className="drawing-pin-anchor" style={{ left: `${shownPoint.xRatio * 100}%`, top: `${shownPoint.yRatio * 100}%`, transform: `scale(${1 / viewport.scale})`, transformOrigin: "0 0" }} key={pin.id}>
-              <button className="drawing-pin" data-record-type={pin.linked_record_type} type="button" aria-label={`${pin.linked_record_number} · ${pin.linked_record_title}`} onPointerDown={(event) => beginPinDrag(event, pin)} onPointerMove={(event) => movePinDrag(event, pin)} onPointerUp={(event) => finishPinDrag(event, pin)} onPointerCancel={(event) => { event.stopPropagation(); setDraggedPin(null); }}><span>{index + 1}</span></button>
+              <button className="drawing-pin" data-pin-id={pin.id} data-moving={movingPinId === pin.id || undefined} data-record-type={pin.linked_record_type} type="button" aria-label={`${pin.linked_record_number} · ${pin.linked_record_title}`} onPointerDown={(event) => beginPinDrag(event, pin)} onPointerMove={(event) => movePinDrag(event, pin)} onPointerUp={(event) => finishPinDrag(event, pin)} onPointerCancel={(event) => { event.stopPropagation(); setDraggedPin(null); }}><span>{index + 1}</span></button>
               <em className="drawing-pin-code">{pin.linked_record_number}</em>
             </span>
             );
@@ -1317,7 +1427,7 @@ function DraftShape({ points, tool, color, strokeWidth, size }: {
   return <polyline points={polylinePoints(points, size)} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
 }
 
-function DrawingPinDetails({ pin, onOpen, onDelete }: { pin: DrawingPin; onOpen: () => void; onDelete: () => void }) {
+function DrawingPinDetails({ pin, mayChange, moving, onToggleMove, onOpen, onDelete }: { pin: DrawingPin; mayChange: boolean; moving: boolean; onToggleMove: () => void; onOpen: () => void; onDelete: () => void }) {
   const { text } = useLanguage();
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   return (
@@ -1331,7 +1441,8 @@ function DrawingPinDetails({ pin, onOpen, onDelete }: { pin: DrawingPin; onOpen:
         <div><dt>{text("Exact position", "Exacte positie")}</dt><dd>X {Math.round(Number(pin.x_ratio) * 100)}% · Y {Math.round(Number(pin.y_ratio) * 100)}%</dd></div>
       </dl>
       <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={onOpen}><ArrowUpRight size={15} /> {text("Open linked project record", "Gekoppelde registratie openen")}</button>
-      {confirmingRemoval ? (
+      {mayChange ? <button className="ui-button ui-button--secondary ui-button--md" type="button" aria-pressed={moving} disabled={pin.id.startsWith("pending:")} onClick={onToggleMove}><Move size={15} aria-hidden="true" /> {text("Move pin", "Pin verplaatsen")}</button> : null}
+      {!mayChange ? null : confirmingRemoval ? (
         <div className="operation-alert" role="alertdialog" aria-label={text("Remove this pin?", "Deze pin verwijderen?")}>
           <Trash2 size={18} />
           <div>

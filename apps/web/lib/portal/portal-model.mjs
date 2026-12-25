@@ -117,6 +117,8 @@ function answeredByReceipt(share) {
 }
 
 export function isOverdueShare(share, now = new Date()) {
+  // A question from the client waits on CODECO, so it is not late at the client (as in the database's reminders).
+  if (share.audience === "client" && share.status === "clarification_requested") return false;
   if (!share.due_at || isClosedShare(share) || decidedStatuses.has(share.status)) return false;
   if (!waitingOnParty.has(share.status) && (share.status !== "acknowledged" || answeredByReceipt(share))) return false;
   return new Date(share.due_at).getTime() < now.getTime();
@@ -127,8 +129,37 @@ export function awaitsParty(share) {
   if (isClosedShare(share)) return false;
   if (share.record_type === "publication") return false;
   if (share.requested_action === "information") return share.status === "assigned" || share.status === "returned";
-  if (share.audience === "client") return !decidedStatuses.has(share.status) && share.status !== "acknowledged";
+  // A receipt is not a decision: an item sent for approval waits until it is approved or rejected.
+  if (share.audience === "client") return !decidedStatuses.has(share.status) && (share.status !== "acknowledged" || share.requested_action === "approve");
   return waitingOnParty.has(share.status) || (share.status === "acknowledged" && !answeredByReceipt(share));
+}
+
+/** The state of an item in the words of the organisation that reads it. CODECO's own screens use shareStatusLabels. */
+export function partyStatus(share) {
+  if (share.status === "assigned" || share.status === "published") {
+    return share.record_type === "publication" || share.requested_action === "information"
+      ? { en: "Shared with you", nl: "Met je gedeeld", tone: "neutral" }
+      : { en: "Your answer is needed", nl: "Jouw antwoord is nodig", tone: "amber" };
+  }
+  if (share.status === "responded" || share.status === "submitted_for_verification") return { en: "CODECO is checking", nl: "CODECO controleert", tone: "blue" };
+  return shareStatusLabels[share.status];
+}
+
+/**
+ * CODECO's snapshot cut down to what the database lets one organisation read ("View as"). Mirrors the row rules of
+ * portal_shares, portal_events and portal_share_files: its own items, none withdrawn, and of a document only released files.
+ */
+export function snapshotForParty(snapshot, audience, partyId) {
+  const own = new Map(snapshot.shares.filter((share) => share.audience === audience && share.party_id === partyId && share.status !== "withdrawn").map((share) => [share.id, share]));
+  const revisions = snapshot.revisions.filter((revision) => own.has(revision.share_id));
+  const released = (item) => revisions.some((revision) => revision.share_id === item.share_id && revision.file_id === item.file_id);
+  return {
+    ...snapshot,
+    shares: [...own.values()],
+    events: snapshot.events.filter((event) => own.has(event.share_id)),
+    shareFiles: snapshot.shareFiles.filter((item) => own.has(item.share_id) && (own.get(item.share_id).record_type !== "document" || item.source === "response" || released(item))),
+    revisions,
+  };
 }
 
 /** Whether CODECO is next: an answer, a decision or a question of the portal party is waiting. */
@@ -190,12 +221,17 @@ export const payloadLabels = Object.freeze({
   explanation: { en: "Explanation / dates", nl: "Toelichting / data" },
   mitigation: { en: "Mitigation or recovery", nl: "Mitigatie of herstel" },
   position: { en: "Position", nl: "Functie" },
+  revision: { en: "Revision", nl: "Revisie" },
 });
 
-/** What was filled in with a step. The keys the system adds for itself are left out. */
+/** What was filled in with a step. Only fields with a label show, so an id or code the system stores never reaches a portal. */
 export function visiblePayload(payload) {
-  const systemKeys = ["requested_action", "due_at", "priority", "publication_version", "signed", "signoff_event_id"];
-  return Object.entries(payload ?? {}).filter(([key, value]) => !systemKeys.includes(key) && value !== null && value !== "");
+  return Object.entries(payload ?? {}).filter(([key, value]) => Object.hasOwn(payloadLabels, key) && value !== null && value !== "");
+}
+
+/** Contractor steps that need something: a text, a filled field or a file (the database refuses them empty). */
+export function stepNeedsContent(step) {
+  return ["respond", "submit_evidence", "mark_complete"].includes(step);
 }
 
 /** Steps that need a written comment (the database refuses them without one). */
@@ -230,7 +266,9 @@ export function contractorSections(shares, now = new Date()) {
     pendingActions: open.filter((share) => share.record_type === "action"),
     sharedDocuments: shares.filter((share) => share.record_type === "document" && share.status !== "withdrawn"),
     history: shares.filter((share) => isClosedShare(share) || ["accepted", "verified"].includes(share.status)),
-    awaiting: open.filter((share) => awaitsParty(share)),
+    // The nearest date first; without a date last.
+    awaiting: open.filter((share) => awaitsParty(share))
+      .sort((a, b) => String(a.due_at ?? "9999").localeCompare(String(b.due_at ?? "9999"))),
     overdue: open.filter((share) => isOverdueShare(share, now)),
     returned: open.filter((share) => share.status === "returned"),
     upcoming: open

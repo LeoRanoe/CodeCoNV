@@ -84,8 +84,8 @@ test("audit 33: changing someone's access reports that, not an invitation", asyn
   const other = await role.locator("option").evaluateAll((list, value) => list.map((option) => (option as HTMLOptionElement).value).find((entry) => entry && entry !== value)!, current);
   await role.selectOption(other);
   await editor.locator("textarea").fill("Audit test of the access notice");
-  await editor.getByRole("button", { name: "Save least-privilege role" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: "Project rights were updated and audited." })).toBeVisible({ timeout: 30_000 });
+  await editor.getByRole("button", { name: "Save role" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "Rights changed." })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Invitation is on its way")).toHaveCount(0);
 });
 

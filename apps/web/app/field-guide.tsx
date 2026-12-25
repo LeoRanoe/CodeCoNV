@@ -14,6 +14,7 @@ import {
   HelpCircle,
   House,
   ListChecks,
+  Menu,
   PackageCheck,
   Settings,
   ShieldCheck,
@@ -127,7 +128,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       steps: [
         text("Check the project and building at the top of the screen.", "Controleer bovenaan het project en het gebouw."),
         text("On Overview, tap Start today. The weather loads by itself; check it and change it if it differs on site.", "Tik bij Overzicht op Werkdag starten. Het weer wordt vanzelf geladen; controleer het en pas het aan als het op de bouw anders is."),
-        text("Fill in the working hours, the number of workers expected and the plan for today. Then tap Start daily report centrally.", "Vul de werktijden, het verwachte aantal mensen en de planning voor vandaag in. Tik daarna op Dagrapport centraal starten."),
+        text("Fill in the working hours, the number of workers expected and the plan for today. Then tap Start daily report centrally.", "Vul de werktijden, het verwachte aantal mensen en de planning voor vandaag in. Tik daarna op Werkdag starten."),
       ],
       action: text("Open overview", "Open overzicht"),
       destination: "today",
@@ -193,7 +194,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
     { icon: Wrench, label: text("Workspace", "Werkruimte"), copy: text("Do work", "Werk uitvoeren") },
     { icon: Camera, label: text("Photo", "Foto"), copy: text("Direct camera", "Directe camera"), featured: true },
     { icon: ListChecks, label: text("Actions", "Acties"), copy: text("Follow up", "Opvolgen") },
-    { icon: Settings, label: text("More", "Meer"), copy: text("All other screens", "Alle andere schermen") },
+    { icon: Menu, label: text("More", "Meer"), copy: text("All other screens", "Alle andere schermen") },
   ];
   const referenceSections: GuideReferenceSection[] = [
     {
@@ -440,6 +441,10 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
           copy: text("You can still take photos and add new issues, NCRs, HSE records and actions. Inspections and changes to existing records need signal.", "Je kunt nog foto’s maken en nieuwe issues, NCR’s, HSE-registraties en acties toevoegen. Voor inspecties en wijzigingen in bestaande registraties heb je bereik nodig."),
         },
         {
+          title: text("Put the app on your phone", "Zet de app op je telefoon"),
+          copy: text("Android: open the browser menu and tap Install app or Add to Home screen. iPhone: tap Share, then Add to Home Screen.", "Android: open het menu van de browser en tik op App installeren of Toevoegen aan startscherm. iPhone: tik op Deel en dan op Zet op beginscherm."),
+        },
+        {
           title: text("When something is red", "Als iets rood is"),
           copy: text("Read the message first. For a photo that was not sent, tap Send now; if it keeps failing, leave it on your phone and tell your administrator the exact message.", "Lees eerst de melding. Is een foto niet verstuurd, tik dan op Nu verzenden; blijft het mislukken, laat hem op je telefoon staan en geef de beheerder de exacte melding."),
         },
@@ -464,7 +469,6 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
           <section className="field-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="field-guide-title">
             <header>
               <div>
-                <span>{text("Built-in field guide", "Ingebouwde veldgids")}</span>
                 <h2 id="field-guide-title">{text("What do you want to do?", "Wat wil je nu doen?")}</h2>
               </div>
               <button type="button" onClick={close} aria-label={text("Close guide", "Sluit gids")}><X size={20} /></button>

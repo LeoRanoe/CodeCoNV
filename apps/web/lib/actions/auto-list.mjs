@@ -110,16 +110,20 @@ export function complianceActionRows(checks = []) {
   return rows;
 }
 
-/** Who has to move next: the Project Manager (CO), Supervision (response received) or the contractor. */
-export function waitingOn(row) {
+/** Who has to move next: the Project Manager (CO), Supervision (response received or CODECO's own), the client or the contractor. */
+export function waitingOn(row, partyTypes = new Map()) {
   if (row.form === "change_order") return "pm";
   if (/response received|ready_for_verification|waiting for verification|submitted for verification|verification/i.test(`${row.status} ${row.stage ?? ""}`)) return "supervision";
+  const ownerType = partyTypes.get(row.owner);
+  if (ownerType === "supervisor") return "supervision";
+  if (ownerType === "client" || is(row.owner, "Client Owner Representative")) return "client";
   return "contractor";
 }
 
 /** The auto-list rows of a snapshot, most urgent first (due date, rows without one last). */
 export function autoActionRows(snapshot, { now } = {}) {
   const rows = [];
+  const partyTypes = new Map((snapshot?.parties ?? []).map((party) => [str(party.name), party.type]));
   for (const form of autoActionForms) {
     const rule = autoActionRules[form];
     const log = buildFormLog(snapshot, form, { now });
@@ -142,7 +146,7 @@ export function autoActionRows(snapshot, { now } = {}) {
         contractor: str(row.contractor),
         date: row.date,
       };
-      item.waitingOn = waitingOn({ ...item, record: row.record });
+      item.waitingOn = waitingOn({ ...item, record: row.record }, partyTypes);
       rows.push(item);
     }
   }

@@ -544,7 +544,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
   delivery: [
     { key: "delivery_at", label: w("Delivery date/time", "Datum/tijd levering"), kind: "datetime", required: true, defaultsToNow: true, hint: w("Actual arrival time", "Werkelijke aankomsttijd") },
     { key: "planned_delivery_at", label: w("Planned delivery date/time", "Geplande datum/tijd levering"), kind: "datetime", visible: when({ any: [is("delivery_status", "Scheduled"), filled("planned_delivery_at")] }), required: when(is("delivery_status", "Scheduled")) },
-    person("supplier", w("Supplier", "Leverancier"), { required: true, lockedBy: "purchase_order_ref", people: { users: false, partyTypes: ["supplier"] }, hint: w("From the project's supplier register (Management · Structure and parties)", "Uit het leveranciersregister van het project (Beheer · Structuur en partijen)") }),
+    person("supplier", w("Supplier", "Leverancier"), { required: true, lockedBy: "purchase_order_ref", people: { users: false, partyTypes: ["supplier"] }, hint: w("From the project's supplier register (Management · Project setup)", "Uit het leveranciersregister van het project (Beheer · Projectinrichting)") }),
     // Row 5 (v5.0): pick the purchase order first; one from the project register fills supplier, material group and
     // category, description, the remaining ordered quantity and the unit, which then follow the order. A PO that is
     // not in the register is typed, and those fields are entered by hand.

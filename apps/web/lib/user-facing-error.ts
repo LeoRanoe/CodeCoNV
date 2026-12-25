@@ -186,6 +186,9 @@ const ruleMessages: Record<string, string> = {
   "Delivery not found": "Deze levering bestaat niet meer.",
   "Project not found": "Dit project bestaat niet meer, of je hebt er geen toegang toe.",
   "Title is required": "Vul een titel in.",
+  "This project has no settings yet. Ask the CODECO administrator": "Dit project heeft nog geen instellingen. Vraag het de CODECO-beheerder.",
+  "Nothing was saved. Changing this needs the right to set up the project": "Er is niets opgeslagen. Wijzigen vraagt het recht om het project in te richten.",
+  "The access of this person was changed in the meantime": "De toegang van deze persoon is intussen gewijzigd. Laad de pagina opnieuw en probeer het nog eens.",
   "Action not found": "Deze actie bestaat niet meer, of je mag haar niet openen.",
   "File not found": "Dit bestand bestaat niet meer.",
   // Sign-in service: password and two-step code.
@@ -344,6 +347,8 @@ const dutchMessages: Record<string, string> = {
   "De verbinding met Vercel Blob is tijdens de upload verbroken.": "The connection was lost during the upload. Try again.",
   "De upload is afgebroken.": "The upload was cancelled.",
   "De beveiligde upload-URL ontbreekt.": "The upload could not be started. Try again.",
+  "Pushregistratie kon niet worden opgeslagen.": "Notifications could not be turned on for this device.",
+  "Synchronisatie mislukt.": "Sending failed.",
 };
 
 function codeOf(error: unknown) {

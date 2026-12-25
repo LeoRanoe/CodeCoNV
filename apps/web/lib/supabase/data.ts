@@ -13,6 +13,7 @@ import { worklistRegisterTypes } from "@/lib/actions/open-work.mjs";
 
 export type WorkspaceBuilding = {
   id: string;
+  code: string;
   name: string;
   description: string;
   progress: number | null;
@@ -307,7 +308,7 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
     ? await Promise.all([
         paged((from, to) => client
           .from("buildings")
-          .select("id,project_id,name,description,status")
+          .select("id,project_id,code,name,description,status")
           .in("project_id", projectIds)
           .eq("status", "active")
           .order("name")
@@ -428,6 +429,7 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
           const latestProgress = (progressResult.data ?? []).find((row) => row.building_id === buildingId);
           return {
             id: buildingId,
+            code: String(building.code),
             name: String(building.name),
             description: String(building.description ?? "Projectgebouw"),
             // A building without an entered progress has none; it does not borrow the project's.
@@ -518,6 +520,27 @@ export async function setUserProjectRole(
   }
   fail(result.error);
   return result.data;
+}
+
+/** Gives somebody who already has an account a role in one more project of the organisation. */
+export async function addMemberToProject(
+  client: SupabaseClient,
+  input: { organizationId: string; userId: string; displayName: string; projectId: string; roleCode: string },
+) {
+  // The function wakes a suspended or revoked account and puts a second role next to an existing one, so an old list on
+  // screen may not decide: read the access again first.
+  const member = (await loadInternalAccess(client, input.organizationId)).members.find((item) => item.userId === input.userId);
+  if (member?.membershipStatus !== "active" || member.projectRoles.some((role) => role.projectId === input.projectId)) {
+    throw new Error("The access of this person was changed in the meantime. Reload the page and try again");
+  }
+  const result = await client.rpc("provision_internal_user", {
+    p_organization_id: input.organizationId,
+    p_user_id: input.userId,
+    p_display_name: member.displayName || input.displayName,
+    p_role_code: input.roleCode,
+    p_project_id: input.projectId,
+  });
+  fail(result.error);
 }
 
 export async function inviteInternalUser(
@@ -950,7 +973,7 @@ export async function saveProjectStart(
   const existing = await client.from("day_start_checks").select("id").eq("day_report_id", reportId).eq("building_id", input.buildingId).maybeSingle();
   fail(existing.error);
   if (existing.data) {
-    const update = await client.from("day_start_checks").update(payload).eq("id", existing.data.id);
+    const update = await client.from("day_start_checks").update(payload).eq("id", existing.data.id).select("id").single();
     fail(update.error);
   } else {
     const insert = await client.from("day_start_checks").insert({
@@ -1048,9 +1071,10 @@ export async function saveDailyCloseout(
       .some((column) => column in updateValues && (updateValues[column] || null) !== (saved[column] || null))) {
       for (const column of signatureColumns) updateValues[column] = null;
     }
-    let update = await client.from("day_closeouts").update(updateValues).eq("id", existing.data.id);
+    // The row is asked back: who may read the day but not change it matches no row, and that is no error by itself.
+    let update = await client.from("day_closeouts").update(updateValues).eq("id", existing.data.id).select("id").single();
     if (schemaColumnMissing(update.error, "signed_by") || schemaColumnMissing(update.error, "signature_image")) {
-      update = await client.from("day_closeouts").update(withoutSignature(updateValues)).eq("id", existing.data.id);
+      update = await client.from("day_closeouts").update(withoutSignature(updateValues)).eq("id", existing.data.id).select("id").single();
     }
     fail(update.error);
   } else {
@@ -1161,7 +1185,7 @@ export async function saveAttendance(
     };
     const existingId = existing.get(key);
     const write = async (body: Record<string, unknown>) => existingId
-      ? client.from("attendance_entries").update(body).eq("id", existingId)
+      ? client.from("attendance_entries").update(body).eq("id", existingId).select("id").single()
       : client.from("attendance_entries").insert({
           ...body,
           idempotency_key: `attendance:${reportId}:${input.buildingId}:${row.partyId}:${row.discipline}`.slice(0, 200),
@@ -1181,7 +1205,11 @@ export async function saveAttendance(
   }
 
   const removedIds = (input.removed ?? []).flatMap((row) => existing.get(`${row.partyId}:${row.discipline}`) ?? []);
-  if (removedIds.length) fail((await client.from("attendance_entries").update({ headcount: 0 }).in("id", removedIds)).error);
+  if (removedIds.length) {
+    const removed = await client.from("attendance_entries").update({ headcount: 0 }).in("id", removedIds).select("id");
+    fail(removed.error);
+    if ((removed.data ?? []).length < removedIds.length) fail({ message: "Attendance entry not found", code: "P0002" });
+  }
 }
 
 export async function submitReportForReview(client: SupabaseClient, reportId: string) {

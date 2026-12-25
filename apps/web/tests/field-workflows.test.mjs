@@ -752,7 +752,7 @@ test("finds any record back from the unique code that stands on the document", (
       "ncr:ncr:Q-2026-0004",
       "photo:files:PHO-2026-0031",
       "register:registers:RFI-0007",
-      "report:documents:DR-2026-0100",
+      "report:reports:DR-2026-0100",
     ],
   );
 

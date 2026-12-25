@@ -4,7 +4,7 @@ import { loadSignoffHistory, signoffHistoryEntries, type SignoffEvent } from "@/
 import { SignoffPanel } from "@/app/forms/signoff-panel";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { delayCauseLabels } from "@/app/daily-work-register";
@@ -125,8 +125,10 @@ export function DayOverviewReport({
     findings: data.findings,
     hseEvents: data.hseEvents,
     registerEntries: data.registerEntries,
+    inspections: data.inspections,
     visualCaptures: data.visualCaptures,
-  }).filter((recorded) => recorded <= today).slice(0, 14), [data, today]);
+  }).filter((recorded) => recorded <= today), [data, today]);
+  const previousRecordedDay = recordedDays.find((recorded) => recorded < day);
 
   const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: SITE_TIME_ZONE }).format(new Date(`${day}T12:00:00-03:00`));
   const timeOf = (value: string | null | undefined) => value
@@ -166,7 +168,7 @@ export function DayOverviewReport({
     ),
     statusLabel: record.signed_by ? text("Signed", "Ondertekend") : text("Saved", "Opgeslagen"),
     tone: kind === "delay" ? "red" : record.signed_by ? "green" : "",
-    onOpen: () => openRecord("daily"),
+    onOpen: () => openRecord("daily", record.id),
   }));
 
   // Workforce: per organisation and trade, the way the attendance form counts them.
@@ -386,12 +388,12 @@ export function DayOverviewReport({
             <input type="date" value={day} max={today} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} />
           </label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))} aria-label={text("Next day", "Volgende dag")}><ChevronRight size={16} /></button>
-          {day !== today ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setDay(today)}>{text("Today", "Vandaag")}</button> : null}
+          {day !== today ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setDay(today)}><CalendarDays size={15} aria-hidden="true" /> {text("Today", "Vandaag")}</button> : null}
         </div>
       </header>
       {recordedDays.length ? (
         <div className="day-overview-recent" role="group" aria-label={text("Days with records", "Dagen met registraties")}>
-          {recordedDays.map((recorded) => (
+          {recordedDays.slice(0, 14).map((recorded) => (
             <button type="button" className={recorded === day ? "active" : ""} aria-pressed={recorded === day} onClick={() => setDay(recorded)} key={recorded}>
               {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: SITE_TIME_ZONE }).format(new Date(`${recorded}T12:00:00-03:00`))}
             </button>
@@ -415,7 +417,8 @@ export function DayOverviewReport({
       {filled.length ? filled.map((block) => (
         <DayBlock icon={block.icon} title={block.title} count={block.count} key={block.key}>{block.content}</DayBlock>
       )) : (
-        <div className="empty-list-state"><strong>{text("Nothing recorded on this day", "Niets geregistreerd op deze dag")}</strong><span>{text("Records made under Workspace appear here on the day they were made.", "Registraties uit Workspace verschijnen hier op de dag dat ze zijn gemaakt.")}</span></div>
+        <div className="empty-list-state"><strong>{text("Nothing recorded on this day", "Niets geregistreerd op deze dag")}</strong><span>{text("Records made under Workspace appear here on the day they were made.", "Registraties uit de Werkruimte verschijnen hier op de dag dat ze zijn gemaakt.")}</span>
+          {day !== today && previousRecordedDay ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(previousRecordedDay)}><ChevronLeft size={15} aria-hidden="true" /> {text("Previous day with records", "Vorige dag met registraties")}</button> : null}</div>
       )}
       {filled.length && empty.length ? (
         <p className="day-overview-nothing">

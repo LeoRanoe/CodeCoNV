@@ -173,6 +173,7 @@ test("a drawing and a BOQ item are sources of a check, and a new revision during
   await detail.getByRole("button", { name: "Upload new revision" }).click();
   await detail.getByLabel("Revision mark").fill("B");
   await detail.locator("input[type='file']").setInputFiles({ name: `DR-${stamp}-B.pdf`, mimeType: "application/pdf", buffer: textPdf(["Foundation beam detail", "Concrete class C35/45", "Cover 50 mm"]) });
+  await detail.getByRole("button", { name: "Upload revision B" }).click();
   await expect(detail.getByText("B · current")).toBeVisible({ timeout: 60_000 });
   await detail.getByRole("button", { name: "Review status" }).click();
   await detail.getByLabel(/New status for revision/).selectOption("approved");

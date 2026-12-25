@@ -89,6 +89,8 @@ export function useScreenHistory(screen: AppScreen, applyScreen: (screen: AppScr
       // No screen in this entry means the user is leaving the app or an overlay took
       // care of it; either way the app must not fight the browser.
       if (!restored) return;
+      // An overlay on top of this screen was closed: the screen itself is still open, so there is nothing to restore.
+      if (currentRef.current && sameScreen(currentRef.current, restored)) return;
       restoringRef.current = true;
       currentRef.current = restored;
       applyRef.current(restored);

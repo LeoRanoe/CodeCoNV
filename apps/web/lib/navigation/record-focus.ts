@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * The action centre sends a supervisor to a record, not to the list the record happens to
@@ -26,4 +26,20 @@ export function useRecordFocus(recordId: string, present: boolean) {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [present, recordId]);
+}
+
+/**
+ * Back from a record: the row it was opened from (`data-row-id`) stands in view again and has the
+ * focus, once. `listed` says whether that row is in the list yet.
+ */
+export function useReturnToRow(rowId: string, listed: boolean) {
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!rowId || !listed || shown.current) return;
+    const row = document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(rowId)}"]`);
+    if (!row) return;
+    shown.current = true;
+    row.scrollIntoView({ block: "center" });
+    (row.matches("button, [tabindex]") ? row : row.querySelector("button"))?.focus({ preventScroll: true });
+  }, [rowId, listed]);
 }

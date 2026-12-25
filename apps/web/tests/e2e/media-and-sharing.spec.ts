@@ -53,7 +53,7 @@ async function openVisualEvidence(page: Page) {
   // The photo and 360° tools open from the module they are used in.
   await page.locator('[data-workspace-destination="issues"]').click();
   await openSavedRecords(page);
-  await page.getByRole("button", { name: "Open photo", exact: true }).click();
+  await page.getByRole("button", { name: "Choose photo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visual evidence", exact: true })).toBeVisible();
 }
 

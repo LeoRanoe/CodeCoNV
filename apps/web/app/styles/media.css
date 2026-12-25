@@ -67,7 +67,4 @@
   border-radius: 0;
 }
 
-.rapid-source-list article > span,
-.rapid-upload-zone {
-  color: var(--text);
-}
+.rapid-source-list article > span { color: var(--text); }
