@@ -2758,3 +2758,27 @@ button.media-origin-chip:hover { background: var(--ink-50); }
   .management-overview .management-kpis > button > span { align-items: start; }
   .management-overview .management-kpis > button > span > svg { margin-block-start: 3px; }
 }
+
+/* ---- Buttons apart on a touch device 25-12-2026 (owner) ---------------------------------------
+   On a phone or tablet every tile and every figure you can press is its own button: an outline all round and
+   space to the next one. A figure that only says something keeps the shared sheet. */
+@media (max-width: 1023px), (pointer: coarse) {
+  :root:root:root :is(.workspace-launcher-grid.client-workspace-grid, .action-center-summary, .management-kpis, .overview-metrics, .portal-stats):has(> button) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    gap: var(--space-2);
+    overflow: visible;
+  }
+  :root:root:root:root :is(.workspace-launcher-grid.client-workspace-grid, .action-center-summary, .management-kpis, .overview-metrics, .portal-stats) > button {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+  }
+  :root:root:root:root :is(.workspace-launcher-grid.client-workspace-grid, .action-center-summary, .management-kpis, .overview-metrics, .portal-stats) > button:is(.active, :active) {
+    background: var(--signal-soft);
+    border-color: var(--signal-dark);
+  }
+}
+@media (max-width: 640px) { :root:root .workspace-launcher-grid.client-workspace-grid .workspace-launcher-tile.ui-list-row { column-gap: var(--space-1); } }

@@ -71,6 +71,22 @@ test("responsive workspace keeps readable register rows without horizontal overf
   await expectMinimumTarget(page, ".workspace-launcher-grid [data-workspace-destination]");
   await expect(rows.first().locator("strong")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  if (testInfo.project.name !== "desktop-office") {
+    // On a touch device every tile is recognisably its own button: a visible outline and space to the next one.
+    const apart = await grid.evaluate((element) => {
+      const tiles = [...element.querySelectorAll<HTMLElement>("[data-workspace-destination]")];
+      const [first, beside, below] = [tiles[0], tiles[1], tiles[2]].map((tile) => tile.getBoundingClientRect());
+      const outlined = tiles.every((tile) => {
+        const style = getComputedStyle(tile);
+        return ["Top", "Right", "Bottom", "Left"].every((side) => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) >= 1)
+          && style.borderTopColor !== style.backgroundColor && !/, 0\)$|transparent/.test(style.borderTopColor);
+      });
+      return { outlined, beside: beside.left - first.right, below: below.top - first.bottom };
+    });
+    expect(apart.outlined, "every tile has an outline").toBe(true);
+    expect(apart.beside).toBeGreaterThanOrEqual(8);
+    expect(apart.below).toBeGreaterThanOrEqual(8);
+  }
   if (testInfo.project.name === "mobile-field") {
     await page.setViewportSize({ width: 320, height: 844 });
     await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").filter(Boolean).length)).toBe(2);
