@@ -100,6 +100,7 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
     revisionsUnknown,
     refreshDocuments,
     config: snapshot.settings?.spec_configuration ?? null,
+    findingDeadlines: snapshot.settings?.finding_deadlines,
     canDecide: (form: SpecFormKey) => canReview || ((form === "hse" || form === "hse_incident") && permissions.can("hse.manage")) || (form === "inspection" && permissions.can("inspections.manage")),
     canSeeSensitive: permissions.can("hse.manage"),
     currentUser: currentUserId ? { id: currentUserId, name: currentUserName } : null,
@@ -109,6 +110,6 @@ export function WorkspaceSpecDirectory({ client, projectId, snapshot, buildings,
       if (!id) return;
       openRecord((recordKindTabs as Record<string, string>)[kind] ?? "home", id);
     },
-  }), [documentsQuery.data, revisionsUnknown, refreshDocuments, canReview, currentUserId, currentUserName, language, locations, markerReadings, openRecord, parties, people, permissions, records, snapshot.settings?.spec_configuration]);
+  }), [documentsQuery.data, revisionsUnknown, refreshDocuments, canReview, currentUserId, currentUserName, language, locations, markerReadings, openRecord, parties, people, permissions, records, snapshot.settings?.finding_deadlines, snapshot.settings?.spec_configuration]);
   return <SpecDirectoryProvider value={value}>{children}</SpecDirectoryProvider>;
 }

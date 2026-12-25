@@ -1498,9 +1498,9 @@ async function writeHseExtraFields(client: SupabaseClient, eventId: string, extr
   if (!schemaFeatureMissing(result.error, ["responsible_role", "contractor_signed_by", "contractor_signed_at", "contractor_signature_image", "contractor_signed_position", "spec"])) fail(result.error);
 }
 
-export async function createHseEvent(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; description: string; severity: string; immediateMeasure: string; confidential: boolean; category?: string; issueType?: string; issueCategory?: string; immediateActions?: string[]; immediateActionOther?: string; responsiblePerson?: string; responsibleUserId?: string; dueAt?: string | null; rootCause?: string; correctiveAction?: string; notes?: string; latitude?: number | null; longitude?: number | null; locationLabel?: string; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string; extra?: HseExtraFields }) {
+export async function createHseEvent(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; description: string; severity: string; immediateMeasure: string; confidential: boolean; category?: string; issueType?: string; issueCategory?: string; immediateActions?: string[]; immediateActionOther?: string; responsiblePerson?: string; responsibleUserId?: string; dueAt?: string | null; rootCause?: string; correctiveAction?: string; notes?: string; latitude?: number | null; longitude?: number | null; locationLabel?: string; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string; /** For a record that waited on the device. */ occurredAt?: string; extra?: HseExtraFields }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
-  const occurredAt = new Date().toISOString();
+  const occurredAt = input.occurredAt ?? new Date().toISOString();
   const idempotencyKey = input.idempotencyKey ?? `hse:${crypto.randomUUID()}`;
   // The twelve boxes of the client's own HSE screen. A database that has not been given
   // them yet still records the event, one signature down, with the boxes it does know.
@@ -1601,7 +1601,7 @@ export async function createHseEvent(client: SupabaseClient, input: { projectId:
   };
 }
 
-export async function createRegisterEntry(client: SupabaseClient, input: { projectId: string; buildingId: string | null; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; responsiblePartyId?: string; dueAt?: string | null; details: Record<string, unknown>; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string }) {
+export async function createRegisterEntry(client: SupabaseClient, input: { projectId: string; buildingId: string | null; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; responsiblePartyId?: string; dueAt?: string | null; details: Record<string, unknown>; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string; /** For a record that waited on the device. */ occurredAt?: string }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
   const result = await client.rpc("create_project_register_entry", {
     p_project_id: input.projectId,
@@ -1609,7 +1609,7 @@ export async function createRegisterEntry(client: SupabaseClient, input: { proje
     p_day_report_id: reportId,
     p_register_type: input.type,
     p_title: input.title,
-    p_occurred_at: new Date().toISOString(),
+    p_occurred_at: input.occurredAt ?? new Date().toISOString(),
     p_due_at: input.dueAt ? `${input.dueAt}T23:59:59-03:00` : null,
     p_responsible_party_id: input.responsiblePartyId || null,
     p_details: { ...input.details, location_node_id: input.locationNodeId || null },
@@ -2350,8 +2350,9 @@ export async function saveRecordDrawingPin(client: SupabaseClient, input: {
   if (same) {
     if (Math.abs(same.x_ratio - location.xRatio) < 1e-6 && Math.abs(same.y_ratio - location.yRatio) < 1e-6 && sameArea(same)) return same;
     if (area) return withArea(same);
-    const moved = await moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
-    return withArea(moved);
+    // First without its old area: the database keeps an area whole on the page, which would hold the pin back.
+    await withArea(same);
+    return moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
   }
   const created = await createDrawingPin(client, {
     drawingFileId: location.fileId,
@@ -2380,6 +2381,7 @@ export function recordPinLocation(pins: DrawingPin[], files: FileRecord[], recor
   return { fileId: pin.drawing_file_id, fileName: file?.original_name ?? pin.linked_record_number, pageNumber: pin.page_number, xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio), ...(pin.area_points?.length ? { area: pin.area_points } : {}) };
 }
 
+/** An area drawn with the pin moves along in the same database step (202612240016). */
 export async function moveDrawingPin(client: SupabaseClient, input: { pinId: string; xRatio: number; yRatio: number }) {
   const result = await client.rpc("move_drawing_pin", {
     p_pin_id: input.pinId,

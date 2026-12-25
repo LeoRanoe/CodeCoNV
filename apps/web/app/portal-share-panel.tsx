@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Ban, Check, CheckCircle2, ClipboardCheck, Download, Loader2, MessageSquare, RotateCcw, Send, Share2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, CheckCircle2, ClipboardCheck, Download, FileText, Loader2, MessageSquare, Plus, RotateCcw, Send, Share2, Undo2, X } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
@@ -9,6 +9,7 @@ import { ShareStatusBadge } from "@/app/portal-app";
 import { useLanguage } from "@/lib/i18n";
 import { statusMeta as documentStatusMeta } from "@/lib/documents/document-register.mjs";
 import { useBackToClose } from "@/lib/navigation/app-history";
+import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { downloadProjectFile, uploadProjectFile } from "@/lib/storage/gateway";
 import {
@@ -60,6 +61,20 @@ const reviewIcons: Record<string, ReactNode> = {
   withdraw: <Ban size={15} />,
 };
 
+/** The right that reads each kind of record behind a portal item. A published report has no record of its own. */
+const recordRights: Partial<Record<PortalShare["record_type"], string>> = {
+  finding: "findings.read", action: "actions.read", hse: "hse.read", inspection: "inspections.read",
+  register_entry: "records.read", document: "documents.read", file: "files.read",
+};
+
+/** Opens the action form with the title of the item and the last message of the client. */
+export type CreateShareAction = (share: PortalShare, message: string) => void;
+
+/** Sends the waiting notifications now. A failure never touches what was saved: the server sends them later. */
+function sendNotifications(client: SupabaseClient, projectId: string) {
+  void requestProjectNotificationDispatch(client, projectId).catch(() => false);
+}
+
 function partyType(party: Party) {
   return party.party_type ?? party.type ?? "";
 }
@@ -84,6 +99,8 @@ export function PortalSharePanel({
   parties: givenParties,
   defaultAudience = "contractor",
   fixedFileIds,
+  approvedChange,
+  createAction,
 }: {
   client: SupabaseClient;
   projectId: string;
@@ -95,6 +112,9 @@ export function PortalSharePanel({
   defaultAudience?: PortalAudience;
   /** Files that always go with the share (a document's current revision is added by the database). */
   fixedFileIds?: string[];
+  /** An approved change order: who asked for it and the day of the decision. */
+  approvedChange?: { originator: string; approvedOn: string } | null;
+  createAction?: CreateShareAction;
 }) {
   const { text } = useLanguage();
   const permissions = useProjectPermissions();
@@ -102,6 +122,8 @@ export function PortalSharePanel({
   const canShare = permissions.can("portal.share");
   const canSee = canShare || permissions.can("records.edit");
   const [formOpen, setFormOpen] = useState(false);
+  /** The organisation the form opens on; empty for the first of the list. */
+  const [formParty, setFormParty] = useState("");
   /** The organisation the record was just shared with. */
   const [sharedWith, setSharedWith] = useState("");
   const partiesQuery = useQuery({
@@ -128,17 +150,31 @@ export function PortalSharePanel({
     void queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] });
   };
 
+  // A contractor who asked for this change, or had it before, and has not heard the decision: no item open on or after that day.
+  const untold = approvedChange && snapshot && canShare && !formOpen ? parties.find((party) => {
+    if (["client", "supervisor"].includes(partyType(party))) return false;
+    const own = snapshot.shares.filter((share) => share.audience === "contractor" && share.party_id === party.id);
+    return (own.length > 0 || party.name === approvedChange.originator)
+      && !own.some((share) => share.status !== "withdrawn" && (share.closed_at ?? "9999") >= approvedChange.approvedOn);
+  }) : undefined;
+
   return (
     <section className="portal-share-panel" aria-label={text("Contractor and client portal", "Aannemers- en opdrachtgeversportaal")}>
       <div className="portal-share-head">
         <h3><Share2 size={15} /> {text("Portals", "Portalen")}</h3>
-        {canShare && !formOpen ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setSharedWith(""); setFormOpen(true); }}><Share2 size={15} aria-hidden="true" /> {text("Assign or share", "Toewijzen of delen")}</button> : null}
+        {canShare && !formOpen ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setSharedWith(""); setFormParty(""); setFormOpen(true); }}><Share2 size={15} aria-hidden="true" /> {text("Assign or share", "Toewijzen of delen")}</button> : null}
       </div>
+      {untold ? (
+        <div className="portal-share-waiting">
+          <p className="portal-note">{text("Now share the decision with the contractor", "Deel het besluit nu met de aannemer")}</p>
+          <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => { setSharedWith(""); setFormParty(untold.id); setFormOpen(true); }}><Share2 size={15} aria-hidden="true" /> {text(`Share with ${untold.name}`, `Delen met ${untold.name}`)}</button>
+        </div>
+      ) : null}
       {sharesQuery.isLoading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : null}
       {snapshot?.shares.length ? (
         <div className="portal-share-list">
           {snapshot.shares.map((share) => (
-            <ShareReview key={share.id} client={client} share={share} snapshot={snapshot} partyName={parties.find((party) => party.id === share.party_id)?.name ?? ""} canReview={canShare} changed={refresh} />
+            <ShareReview key={share.id} client={client} share={share} snapshot={snapshot} partyName={parties.find((party) => party.id === share.party_id)?.name ?? ""} canReview={canShare} changed={refresh} createAction={createAction} />
           ))}
         </div>
       ) : sharesQuery.isError ? <LoadError message={text("The portal items could not be loaded.", "De portaalitems konden niet worden geladen.")} retry={() => void sharesQuery.refetch()} />
@@ -155,7 +191,8 @@ export function PortalSharePanel({
           recordId={recordId}
           recordTitle={recordTitle}
           parties={parties}
-          defaultAudience={defaultAudience}
+          defaultAudience={formParty ? "contractor" : defaultAudience}
+          defaultPartyId={formParty}
           fixedFileIds={fixedFileIds}
           close={() => setFormOpen(false)}
           done={(organisation) => { setFormOpen(false); setSharedWith(organisation); refresh(); }}
@@ -166,14 +203,14 @@ export function PortalSharePanel({
   );
 }
 
-function ShareForm({ client, projectId, recordType, recordId, recordTitle, parties, defaultAudience, fixedFileIds, close, done }: {
+function ShareForm({ client, projectId, recordType, recordId, recordTitle, parties, defaultAudience, defaultPartyId = "", fixedFileIds, close, done }: {
   client: SupabaseClient; projectId: string; recordType: PortalShare["record_type"]; recordId: string; recordTitle: string;
-  parties: Party[]; defaultAudience: PortalAudience; fixedFileIds?: string[]; close: () => void; done: (organisation: string) => void;
+  parties: Party[]; defaultAudience: PortalAudience; defaultPartyId?: string; fixedFileIds?: string[]; close: () => void; done: (organisation: string) => void;
 }) {
   const { language, text } = useLanguage();
   const [audience, setAudience] = useState<PortalAudience>(recordType === "publication" ? "client" : defaultAudience);
   const eligible = useMemo(() => parties.filter((party) => audience === "client" ? partyType(party) === "client" : !["client", "supervisor"].includes(partyType(party))), [audience, parties]);
-  const [partyId, setPartyId] = useState("");
+  const [partyId, setPartyId] = useState(defaultPartyId);
   const [requested, setRequested] = useState(audience === "client" ? "information" : "acknowledge");
   const [priority, setPriority] = useState("normal");
   const [due, setDue] = useState("");
@@ -204,6 +241,7 @@ function ShareForm({ client, projectId, recordType, recordId, recordTitle, parti
         requestedAction: requested, priority, dueAt: due ? new Date(`${due}T17:00:00-03:00`).toISOString() : null,
         fileIds: [...selected, ...(fixedFileIds ?? [])],
       });
+      sendNotifications(client, projectId);
       done(eligible.find((item) => item.id === party)?.name ?? "");
     } catch (caught) {
       setError(portalError(caught, text));
@@ -376,14 +414,21 @@ function DocumentReleases({ client, share, snapshot, canRelease, changed }: {
   );
 }
 
-function ShareReview({ client, share, snapshot, partyName, canReview, changed, defaultOpen = false }: {
+function ShareReview({ client, share, snapshot, partyName, canReview, changed, openRecord, createAction, defaultOpen = false }: {
   client: SupabaseClient; share: PortalShare; snapshot: PortalSnapshot; partyName: string; canReview: boolean; changed: () => void; defaultOpen?: boolean;
+  /** Only where the record is not already on screen. */
+  openRecord?: (recordType: PortalShare["record_type"], recordId: string) => void;
+  createAction?: CreateShareAction;
 }) {
   const { language, locale, text } = useLanguage();
+  const permissions = useProjectPermissions();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(defaultOpen);
   const [step, setStep] = useState("");
   /** The review step that was just saved. */
   const [saved, setSaved] = useState("");
+  /** The record behind the item still waits, because this role may not verify it. */
+  const [recordWaits, setRecordWaits] = useState(false);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -393,6 +438,11 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed, d
   const waitingRevision = useReleasableRevisions(client, share, snapshot, canReview && share.record_type === "document" && !isClosedShare(share)).candidates[0];
   const steps = (canReview ? reviewStepsFor(share) : []).filter((id: string) => id !== "add_files") as string[];
   const needsComment = ["return", "withdraw", "reopen", "comment"].includes(step);
+  const recordRight = recordRights[share.record_type];
+  const mayOpenRecord = Boolean(openRecord && recordRight && permissions.can(recordRight));
+  // The action form saves with this right.
+  const mayCreateAction = Boolean(createAction && share.audience === "client" && share.status !== "withdrawn" && permissions.can("actions.manage"));
+  const lastMessage = () => rounds.flatMap((round) => round.events).filter((event) => event.actor_side === "client" && event.comment).at(-1)?.comment ?? "";
   const stepLabel = (id: string) => ({
     accept: text("Accept", "Accepteren"), return: text("Return for correction", "Terug voor correctie"), verify: text("Verify", "Verifiëren"),
     close: text("Close item", "Item afsluiten"), withdraw: text("Withdraw", "Intrekken"), reopen: text("Reopen", "Heropenen"), comment: text("Comment", "Opmerking"),
@@ -403,8 +453,40 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed, d
     setBusy(true);
     setError("");
     try {
-      await reviewPortalShare(client, { shareId: share.id, action: step, comment });
-      setSaved(step); setStep(""); setComment("");
+      const table = share.audience === "contractor" && (step === "verify" || step === "return")
+        ? share.record_type === "finding" ? "findings" : share.record_type === "action" ? "actions" : null
+        : null;
+      let waits = false;
+      if (table) {
+        const record = await client.from(table).select("status").eq("id", share.record_id).maybeSingle();
+        if (record.error) throw record.error;
+        waits = record.data?.status === "ready_for_verification";
+      }
+      const mayVerify = permissions.can(table === "findings" ? "findings.verify" : "actions.manage");
+      // The record itself is decided, as in Rapid Verify; the database then moves this item. A returned finding already
+      // reopens through its portal item, and only submitted work of an action is returned with the action.
+      const onRecord = waits && mayVerify && (step === "verify" || (table === "actions" && ["responded", "submitted_for_verification"].includes(share.status)));
+      let commentLost = false;
+      if (onRecord) {
+        const result = await client.rpc("record_verification", {
+          p_project_id: share.project_id, p_record_type: share.record_type, p_record_id: share.record_id, p_result: step === "verify" ? "pass" : "fail",
+          p_comment: comment.trim() || null, p_file_ids: [], p_latitude: null, p_longitude: null, p_location_label: null, p_follow_up: null,
+        });
+        if (result.error) throw result.error;
+        // Work sent back carries this comment as its reason (202612240013). An accepted item gets a fixed sentence, so the comment follows it.
+        if (step === "verify" && comment.trim()) await reviewPortalShare(client, { shareId: share.id, action: "comment", comment }).catch(() => { commentLost = true; });
+        void queryClient.invalidateQueries({ queryKey: ["verifications", share.project_id] });
+        void queryClient.invalidateQueries({ queryKey: ["project-operations", share.project_id] });
+        void queryClient.invalidateQueries({ queryKey: ["project-day"] });
+      } else {
+        await reviewPortalShare(client, { shareId: share.id, action: step, comment });
+      }
+      sendNotifications(client, share.project_id);
+      setSaved(step); setRecordWaits(waits && !mayVerify);
+      if (commentLost) {
+        setStep("comment");
+        setError(text("The result is saved, but your comment was not sent. Send it again.", "Het resultaat is opgeslagen, maar je opmerking is niet verstuurd. Verstuur die opnieuw."));
+      } else { setStep(""); setComment(""); }
       changed();
     } catch (caught) {
       setError(portalError(caught, text));
@@ -473,6 +555,12 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed, d
               </ol>
             </div>
           ))}
+          {mayOpenRecord || mayCreateAction ? (
+            <div className="portal-steps">
+              {mayOpenRecord ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => openRecord?.(share.record_type, share.record_id)}><FileText size={15} aria-hidden="true" /> {text("Open record", "Registratie openen")}</button> : null}
+              {mayCreateAction ? <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={() => createAction?.(share, lastMessage())}><Plus size={15} aria-hidden="true" /> {text("Create action", "Actie maken")}</button> : null}
+            </div>
+          ) : null}
           {steps.length ? (
             <div className="portal-steps" role="group" aria-label={text("Review", "Beoordelen")}>
               {steps.map((id) => <button key={id} type="button" className={`ui-button ui-button--sm ${step === id ? "ui-button--primary" : "ui-button--secondary"}`} aria-pressed={step === id} onClick={() => { setStep(id); setError(""); setSaved(""); }}>{reviewIcons[id]} {stepLabel(id)}</button>)}
@@ -492,6 +580,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed, d
           {saved ? <p className="portal-note" role="status">{saved === "withdraw"
             ? text(`Withdrawn. ${partyName || "The organisation"} no longer sees it.`, `Ingetrokken. ${partyName || "De organisatie"} ziet het niet meer.`)
             : text(`Saved. ${partyName || "The organisation"} sees it in the portal.`, `Opgeslagen. ${partyName || "De organisatie"} ziet het in het portaal.`)}</p> : null}
+          {saved && recordWaits ? <p className="portal-note" role="status">{text("The record itself still waits for verification. Your role may not verify it.", "De registratie zelf wacht nog op verificatie. Je rol mag die niet verifiëren.")}</p> : null}
           {error ? <p className="field-warning" role="alert">{error}</p> : null}
         </div>
       ) : null}
@@ -500,7 +589,7 @@ function ShareReview({ client, share, snapshot, partyName, canReview, changed, d
 }
 
 /** Every portal item of the project, for CODECO: what waits on whom, overdue, by organisation. */
-export function PortalRegister({ client, projectId, parties, initialShareId }: { initialShareId?: string; client: SupabaseClient; projectId: string; parties: Party[] }) {
+export function PortalRegister({ client, projectId, parties, initialShareId, openRecord, createAction }: { initialShareId?: string; openRecord?: (recordType: PortalShare["record_type"], recordId: string) => void; createAction?: CreateShareAction; client: SupabaseClient; projectId: string; parties: Party[] }) {
   const { language, locale, text } = useLanguage();
   const queryClient = useQueryClient();
   const [audience, setAudience] = useState("");
@@ -566,7 +655,7 @@ export function PortalRegister({ client, projectId, parties, initialShareId }: {
               <div><span className="record-number">{openShare.record_code ?? ""}</span><h2>{openShare.title}</h2></div>
               <button className="icon-button" type="button" aria-label={text("Close", "Sluiten")} onClick={() => setOpenId(null)}><X size={18} /></button>
             </div>
-            <ShareReview client={client} share={openShare} snapshot={query.data} partyName={partyName(openShare.party_id)} canReview defaultOpen changed={() => void queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] })} />
+            <ShareReview client={client} share={openShare} snapshot={query.data} partyName={partyName(openShare.party_id)} canReview defaultOpen openRecord={openRecord} createAction={createAction} changed={() => void queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] })} />
           </aside>
         </div>
       ) : null}
@@ -715,6 +804,7 @@ export function PublishToClient({
         projectId, audience: "client", partyId: party, recordType: "publication", recordId: uploaded.fileId, title,
         summary: note, requestedAction: "information", publicationType: type, periodStart, periodEnd,
       });
+      sendNotifications(client, projectId);
       setMessage(text("Published to the client portal.", "Gepubliceerd in het opdrachtgeversportaal."));
       setOpen(false); setNote("");
       void queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] });

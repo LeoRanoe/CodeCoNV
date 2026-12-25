@@ -318,7 +318,7 @@ export function BackupCenter({
           <span><strong>{heldCopies.weekly}</strong><small>{text("of 4 weekly", "van 4 wekelijks")}</small></span>
           <span><strong>{heldCopies.monthly}</strong><small>{text("of 3 monthly", "van 3 maandelijks")}</small></span>
         </div>
-        <small>{text("A backup holds the records and the list of photo and document files, not the files themselves.", "Een back-up bevat de registraties en de lijst van foto- en documentbestanden, niet de bestanden zelf.")}</small>
+        <small>{text("A backup holds the records and the list of files. Photos, documents and issued reports (PDF and Word) are not in it.", "Een back-up bevat de registraties en de lijst van bestanden. Foto's, documenten en uitgegeven rapporten (PDF en Word) zitten er niet in.")}</small>
         <small>{text("Keep a downloaded copy outside this application too.", "Bewaar ook een gedownloade kopie buiten deze applicatie.")}</small>
       </article>
 

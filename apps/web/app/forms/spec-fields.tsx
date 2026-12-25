@@ -140,10 +140,10 @@ export function SpecFields({
   }, [nowKeys, rawValues]);
   const layout = slots ? sheetLayouts[form] : undefined;
   if (!fields.length && !layout) return null;
-  const set = (key: string, value: SpecValue) => onChange(setSpecValue(form, values, key, value));
+  const set = (key: string, value: SpecValue) => onChange(setSpecValue(form, values, key, value, directory.findingDeadlines));
   const setMany = (patch: Record<string, SpecValue>) => {
     let next = values;
-    for (const [key, value] of Object.entries(patch)) next = setSpecValue(form, next, key, value);
+    for (const [key, value] of Object.entries(patch)) next = setSpecValue(form, next, key, value, directory.findingDeadlines);
     onChange(next);
   };
   const wide = (field: SpecField) => ["textarea", "multi", "completion", "rows", "people", "record"].includes(field.kind);

@@ -121,7 +121,7 @@ test("17.1 an NCR is assigned, corrected in the contractor portal, verified and 
   await item.getByRole("button", { name: "Report complete", exact: true }).click();
   await item.getByLabel("Comment", { exact: true }).fill("Recast with vibration; cubes taken.");
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("CODECO is checking").first()).toBeVisible();
+  await expect(item.getByText("Waiting for CODECO").first()).toBeVisible();
 
   // F01: the NCR itself now waits for verification (one state across portal and record).
   expect((await lead.from("findings").select("status").eq("id", ncr.id).single()).data?.status).toBe("ready_for_verification");
@@ -295,7 +295,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await item.getByRole("button", { name: "Respond", exact: true }).click();
   await item.getByLabel("Comment", { exact: true }).fill("Stirrups added at 150 mm; method attached to site file.");
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("CODECO is checking").first()).toBeVisible();
+  await expect(item.getByText("Waiting for CODECO").first()).toBeVisible();
   await portal.context().close();
 
   // The contractor's own item (the instruction may also be assigned to the company it was issued to on submission).

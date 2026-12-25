@@ -87,8 +87,8 @@ export const publicationTypes = Object.freeze([
 
 const closedStatuses = new Set(["closed", "withdrawn", "superseded"]);
 const decidedStatuses = new Set(["approved", "rejected"]);
-/** States in which the portal party is the one who has to act. */
-const waitingOnParty = new Set(["assigned", "returned", "clarification_requested", "published"]);
+/** States in which the portal party is the one who has to act. A question it asked waits on CODECO. */
+const waitingOnParty = new Set(["assigned", "returned", "published"]);
 
 /**
  * Review statuses an authorised reviewer sets that may be released to a portal (F15). For information
@@ -111,38 +111,63 @@ export function isClosedShare(share) {
   return closedStatuses.has(share.status);
 }
 
+/** Nothing is left to do for the portal party: closed, decided, or accepted by CODECO. */
+export function isFinishedShare(share) {
+  return isClosedShare(share) || decidedStatuses.has(share.status) || ["accepted", "verified"].includes(share.status);
+}
+
 /** Acknowledging or signing is the whole answer; every other request still needs one after the receipt. */
 function answeredByReceipt(share) {
   return ["acknowledge", "sign", "information"].includes(share.requested_action);
 }
 
+/** Late only while the portal party has to act: what waits on CODECO is not late at the party. */
 export function isOverdueShare(share, now = new Date()) {
-  // A question from the client waits on CODECO, so it is not late at the client (as in the database's reminders).
-  if (share.audience === "client" && share.status === "clarification_requested") return false;
-  if (!share.due_at || isClosedShare(share) || decidedStatuses.has(share.status)) return false;
-  if (!waitingOnParty.has(share.status) && (share.status !== "acknowledged" || answeredByReceipt(share))) return false;
-  return new Date(share.due_at).getTime() < now.getTime();
+  return Boolean(share.due_at) && awaitsParty(share) && new Date(share.due_at).getTime() < now.getTime();
+}
+
+/** Published, or shared with the client for information: nobody waits for an answer. */
+function onlyToRead(share) {
+  return share.record_type === "publication" || (share.audience === "client" && share.requested_action === "information");
 }
 
 /** Whether the portal party still has to act on the item. */
 export function awaitsParty(share) {
-  if (isClosedShare(share)) return false;
-  if (share.record_type === "publication") return false;
-  if (share.requested_action === "information") return share.status === "assigned" || share.status === "returned";
-  // A receipt is not a decision: an item sent for approval waits until it is approved or rejected.
-  if (share.audience === "client") return !decidedStatuses.has(share.status) && (share.status !== "acknowledged" || share.requested_action === "approve");
+  if (isFinishedShare(share) || onlyToRead(share)) return false;
+  // A receipt is not an answer: an item sent for approval, review or comment still waits after it.
   return waitingOnParty.has(share.status) || (share.status === "acknowledged" && !answeredByReceipt(share));
 }
 
-/** The state of an item in the words of the organisation that reads it. CODECO's own screens use shareStatusLabels. */
+/**
+ * Whose turn an item is, in the words of the organisation that reads it: the one line on every item in both portals.
+ * `detail` is the state behind it, when it says more. CODECO's own screens use shareStatusLabels.
+ */
 export function partyStatus(share) {
-  if (share.status === "assigned" || share.status === "published") {
-    return share.record_type === "publication" || share.requested_action === "information"
-      ? { en: "Shared with you", nl: "Met je gedeeld", tone: "neutral" }
-      : { en: "Your answer is needed", nl: "Jouw antwoord is nodig", tone: "amber" };
-  }
-  if (share.status === "responded" || share.status === "submitted_for_verification") return { en: "CODECO is checking", nl: "CODECO controleert", tone: "blue" };
-  return shareStatusLabels[share.status];
+  const fresh = share.status === "assigned" || share.status === "published";
+  const detail = fresh
+    ? onlyToRead(share) || share.requested_action === "information" ? { en: "Shared with you", nl: "Met jou gedeeld" } : null
+    : share.status === "closed" ? null : shareStatusLabels[share.status] ?? null;
+  if (awaitsParty(share)) return { turn: "party", en: "Waiting for you", nl: "Wacht op jou", tone: "amber", detail };
+  // A decision of the party is finished for the party, also while CODECO still processes it.
+  if (!isFinishedShare(share) && (!onlyToRead(share) || ["responded", "clarification_requested"].includes(share.status))) return { turn: "codeco", en: "Waiting for CODECO", nl: "Wacht op CODECO", tone: "blue", detail };
+  return { turn: "finished", en: "Finished", nl: "Klaar", tone: ["closed", "accepted", "verified", "approved"].includes(share.status) ? "green" : "neutral", detail };
+}
+
+/** The item a notification or link opens: the share itself, or the newest open share of the record it names. */
+export function shareForLink(shares, id) {
+  if (!id) return null;
+  const ofRecord = shares.filter((share) => share.record_id === id)
+    .sort((a, b) => String(b.assigned_at).localeCompare(String(a.assigned_at)));
+  return shares.find((share) => share.id === id) ?? ofRecord.find((share) => !isClosedShare(share)) ?? ofRecord[0] ?? null;
+}
+
+/** CODECO's words that put the item back with the party: why it was returned or reopened, or the answer to a question. */
+export function turnReason(share, events) {
+  if (!["assigned", "returned"].includes(share.status)) return null;
+  const last = events
+    .filter((event) => event.share_id === share.id && event.resulting_status === share.status && event.previous_status !== event.resulting_status)
+    .sort((a, b) => Number(a.sequence) - Number(b.sequence)).at(-1);
+  return last?.actor_side === "codeco" && last.comment && last.action !== "assign" ? last : null;
 }
 
 /**
@@ -206,7 +231,8 @@ const stepForRequest = Object.freeze({
 
 /** The step CODECO asked for, when the portal user may take it now. */
 export function expectedStepFor(share, steps) {
-  const step = stepForRequest[share.requested_action];
+  // The client reviews in writing: its portal has no separate response form.
+  const step = share.audience === "client" && share.requested_action === "review" ? "comment" : stepForRequest[share.requested_action];
   return steps.includes(step) ? step : "";
 }
 
@@ -260,12 +286,13 @@ export function reviewStepsFor(share) {
 
 /** Contractor portal sections (6.1). */
 export function contractorSections(shares, now = new Date()) {
-  const open = shares.filter((share) => !isClosedShare(share));
+  // Accepted and verified items are done: they stand under History, not between the open work.
+  const open = shares.filter((share) => !isFinishedShare(share));
   return {
     assigned: open.filter((share) => share.record_type !== "action" && share.record_type !== "document"),
     pendingActions: open.filter((share) => share.record_type === "action"),
     sharedDocuments: shares.filter((share) => share.record_type === "document" && share.status !== "withdrawn"),
-    history: shares.filter((share) => isClosedShare(share) || ["accepted", "verified"].includes(share.status)),
+    history: shares.filter(isFinishedShare),
     // The nearest date first; without a date last.
     awaiting: open.filter((share) => awaitsParty(share))
       .sort((a, b) => String(a.due_at ?? "9999").localeCompare(String(b.due_at ?? "9999"))),
@@ -284,7 +311,8 @@ export function clientSections(shares, now = new Date()) {
   const live = shares.filter((share) => share.status !== "withdrawn");
   const publications = live.filter((share) => share.record_type === "publication")
     .sort((a, b) => String(b.assigned_at).localeCompare(String(a.assigned_at)));
-  const forReview = (share) => ["approve", "review", "sign"].includes(share.requested_action);
+  // Everything the client is asked to answer; what is only to be read keeps its own list.
+  const forReview = (share) => !onlyToRead(share);
   const isSchedule = (share) => share.publication_type === "schedule" || share.publication_type === "progress";
   return {
     publications,

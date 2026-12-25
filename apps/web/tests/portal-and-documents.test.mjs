@@ -26,8 +26,10 @@ import {
   portalModeFor,
   portalStepsFor,
   reviewStepsFor,
+  shareForLink,
   snapshotForParty,
   stepNeedsContent,
+  turnReason,
   visiblePayload,
 } from "../lib/portal/portal-model.mjs";
 
@@ -196,15 +198,61 @@ test("a question from the client waits on CODECO and is not late at the client",
   const asked = share({ audience: "client", record_type: "document", requested_action: "approve", status: "clarification_requested", due_at: "2026-11-19T00:00:00Z" });
   assert.equal(isOverdueShare(asked, now), false);
   assert.equal(isOverdueShare({ ...asked, status: "assigned" }, now), true);
+  for (const status of ["clarification_requested", "responded"]) {
+    assert.equal(awaitsParty({ ...asked, status }), false, status);
+    assert.equal(awaitsCodeco({ ...asked, status }), true, status);
+  }
 });
 
-test("the organisation reads what it has to do, not CODECO's own state", () => {
-  assert.equal(partyStatus(share({})).en, "Your answer is needed");
-  assert.equal(partyStatus(share({ requested_action: "information" })).en, "Shared with you");
-  assert.equal(partyStatus(share({ audience: "client", record_type: "publication", status: "published" })).en, "Shared with you");
-  assert.equal(partyStatus(share({ status: "responded" })).en, "CODECO is checking");
-  assert.equal(partyStatus(share({ status: "submitted_for_verification" })).nl, "CODECO controleert");
-  assert.equal(partyStatus(share({ status: "approved" })).en, "Approved");
+test("a contractor's item is with one side at a time", () => {
+  for (const status of ["assigned", "acknowledged", "returned"]) assert.equal(awaitsParty(share({ status })), true, status);
+  for (const status of ["responded", "submitted_for_verification", "clarification_requested", "accepted", "verified", "closed", "withdrawn", "superseded"]) {
+    assert.equal(awaitsParty(share({ status })), false, status);
+  }
+});
+
+test("a notification or link opens the share, or the newest open share of the record it names", () => {
+  const shares = [
+    share({ id: "old", record_id: "act", assigned_at: "2026-11-01T10:00:00Z" }),
+    share({ id: "open", record_id: "act", assigned_at: "2026-11-10T10:00:00Z" }),
+    share({ id: "closed", record_id: "act", status: "closed", assigned_at: "2026-11-19T10:00:00Z" }),
+    share({ id: "done", record_id: "act2", status: "closed" }),
+  ];
+  assert.equal(shareForLink(shares, "old").id, "old");
+  assert.equal(shareForLink(shares, "act").id, "open");
+  assert.equal(shareForLink(shares, "act2").id, "done", "a closed item still opens");
+  assert.equal(shareForLink(shares, "unknown"), null);
+  assert.equal(shareForLink([share({})], null), null);
+});
+
+test("an item that came back shows CODECO's reason until it is answered", () => {
+  const events = [
+    { sequence: 1, share_id: "s1", action: "assign", actor_side: "codeco", comment: "Please propose", previous_status: null, resulting_status: "assigned" },
+    { sequence: 2, share_id: "s1", action: "respond", actor_side: "contractor", comment: "Done", previous_status: "assigned", resulting_status: "responded" },
+    { sequence: 3, share_id: "s1", action: "return", actor_side: "codeco", comment: "Photo is missing", previous_status: "responded", resulting_status: "returned" },
+    { sequence: 4, share_id: "s1", action: "comment", actor_side: "contractor", comment: "Which one?", previous_status: "returned", resulting_status: "returned" },
+  ];
+  assert.equal(turnReason(share({ status: "returned" }), events).comment, "Photo is missing");
+  assert.equal(turnReason(share({ status: "responded" }), events), null);
+  assert.equal(turnReason(share({}), events.slice(0, 1)), null, "the first request is not a reason");
+});
+
+test("every item says whose turn it is, in one line", () => {
+  const line = (overrides) => { const state = partyStatus(share(overrides)); return [state.en, state.nl, state.detail?.en ?? ""]; };
+  assert.deepEqual(line({}), ["Waiting for you", "Wacht op jou", ""]);
+  assert.deepEqual(line({ status: "returned" }), ["Waiting for you", "Wacht op jou", "Returned for correction"]);
+  assert.deepEqual(line({ status: "responded" }), ["Waiting for CODECO", "Wacht op CODECO", "Response submitted"]);
+  assert.deepEqual(line({ status: "submitted_for_verification" }), ["Waiting for CODECO", "Wacht op CODECO", "Submitted for verification"]);
+  assert.deepEqual(line({ requested_action: "sign", status: "acknowledged" }), ["Waiting for CODECO", "Wacht op CODECO", "Acknowledged"]);
+  assert.deepEqual(line({ status: "verified" }), ["Finished", "Klaar", "Verified"]);
+  assert.deepEqual(line({ status: "closed" }), ["Finished", "Klaar", ""]);
+  assert.deepEqual(line({ audience: "client", requested_action: "comment" }), ["Waiting for you", "Wacht op jou", ""]);
+  assert.deepEqual(line({ audience: "client", requested_action: "review", status: "responded" }), ["Waiting for CODECO", "Wacht op CODECO", "Response submitted"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "approve", status: "clarification_requested" }), ["Waiting for CODECO", "Wacht op CODECO", "Clarification requested"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "approve", status: "approved" }), ["Finished", "Klaar", "Approved"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "information" }), ["Finished", "Klaar", "Shared with you"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "information", status: "clarification_requested" }), ["Waiting for CODECO", "Wacht op CODECO", "Clarification requested"], "a question about an item for information waits for CODECO");
+  assert.deepEqual(line({ audience: "client", record_type: "publication", requested_action: "information", status: "published" }), ["Finished", "Klaar", "Shared with you"]);
 });
 
 test("View as shows only what the database lets that organisation read", () => {
@@ -247,6 +295,8 @@ test("the step CODECO asked for is marked only while it can be taken", () => {
   const proposal = share({ requested_action: "propose" });
   assert.equal(expectedStepFor(proposal, portalStepsFor(proposal, { respond: true })), "respond");
   assert.equal(expectedStepFor(share({ requested_action: "implement" }), ["comment"]), "");
+  const review = share({ audience: "client", requested_action: "review" });
+  assert.equal(expectedStepFor(review, portalStepsFor(review, { review: true })), "comment", "the client reviews in writing");
 });
 
 test("the portal history shows what was filled in, not the system's own keys", () => {
@@ -261,11 +311,13 @@ test("the contractor dashboard and the client sections read the same shares", ()
     share({ id: "a", status: "returned", due_at: "2026-11-19T00:00:00Z" }),
     share({ id: "b", record_type: "action", requested_action: "implement" }),
     share({ id: "c", status: "closed" }),
+    share({ id: "d", status: "accepted" }),
+    share({ id: "e", record_type: "action", requested_action: "implement", status: "verified" }),
   ];
   const sections = contractorSections(shares, now);
   assert.deepEqual(sections.assigned.map((item) => item.id), ["a"]);
   assert.deepEqual(sections.pendingActions.map((item) => item.id), ["b"]);
-  assert.deepEqual(sections.history.map((item) => item.id), ["c"]);
+  assert.deepEqual(sections.history.map((item) => item.id), ["c", "d", "e"], "finished work leaves the open lists and stays findable");
   assert.deepEqual(sections.returned.map((item) => item.id), ["a"]);
   assert.deepEqual(sections.overdue.map((item) => item.id), ["a"]);
 
@@ -278,11 +330,16 @@ test("the contractor dashboard and the client sections read the same shares", ()
     share({ id: "p1", audience: "client", record_type: "publication", status: "superseded", publication_type: "weekly", assigned_at: "2026-11-10T00:00:00Z" }),
     share({ id: "p2", audience: "client", record_type: "publication", status: "published", publication_type: "weekly", assigned_at: "2026-11-17T00:00:00Z" }),
     share({ id: "r", audience: "client", record_type: "document", requested_action: "approve", status: "assigned" }),
+    share({ id: "c", audience: "client", record_type: "document", requested_action: "comment", status: "assigned" }),
+    share({ id: "k", audience: "client", record_type: "file", requested_action: "acknowledge", status: "assigned" }),
+    share({ id: "i", audience: "client", record_type: "file", requested_action: "information", status: "assigned" }),
+    share({ id: "v", audience: "client", record_type: "document", requested_action: "review", status: "responded" }),
     share({ id: "w", audience: "client", record_type: "finding", status: "withdrawn" }),
   ], now);
   assert.deepEqual(client.publications.map((item) => item.id), ["p2", "p1"]);
   assert.deepEqual(client.currentPublications.map((item) => item.id), ["p2"]);
-  assert.deepEqual(client.openReview.map((item) => item.id), ["r"]);
+  assert.deepEqual(client.openReview.map((item) => item.id), ["r", "c", "k"]);
+  assert.deepEqual(client.review.map((item) => item.id), ["r", "c", "k", "v"], "what is only to be read keeps its own list");
   assert.equal(client.issues.length, 0, "a withdrawn item is gone from the client portal");
 });
 

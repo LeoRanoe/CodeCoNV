@@ -199,7 +199,7 @@ test("a contractor reports an action complete with a photo and Rapid Verify clos
   await item.locator("input[type='file']").setInputFiles(photo!);
   await expect(item.locator(".portal-upload-list li")).toHaveCount(1, { timeout: 60_000 });
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("CODECO is checking").first()).toBeVisible();
+  await expect(item.getByText("Waiting for CODECO").first()).toBeVisible();
   await contractorPage.context().close();
 
   const page = await (await browser.newContext()).newPage();

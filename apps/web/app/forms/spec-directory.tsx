@@ -27,6 +27,8 @@ export type SpecDirectoryValue = {
   /** The revisions could not be read (an error, or no connection), which is not the same as none. */
   revisionsUnknown?: boolean;
   config: SpecConfiguration | null;
+  /** The project's own deadline in days per severity of an issue. */
+  findingDeadlines?: Record<string, number>;
   /** Whether this user may choose the reviewer-only values of this form. */
   canDecide: (form: SpecFormKey) => boolean;
   /** HSE managers see the restricted incident fields. */

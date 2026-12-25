@@ -1,6 +1,7 @@
 "use client";
 
 import type { OfflineRecord } from "@/lib/offline/record-queue";
+import { recordMoment } from "@/lib/offline/record-rules.mjs";
 import type { ProjectAction } from "@/lib/supabase/data";
 import type { Finding, HseEvent, OperationSnapshot, RegisterEntry } from "@/lib/supabase/operations";
 
@@ -74,7 +75,7 @@ function pendingHseEvent(record: OfflineRecord): HseEvent {
     status: pendingStatus,
     confidential: Boolean(input.confidential),
     immediate_measure: (input.immediateMeasure as string) || null,
-    occurred_at: record.createdAt,
+    occurred_at: recordMoment(record.input, record.createdAt),
     // The boxes of the client's HSE screen read back the same on the device as they will
     // from the database, so a queued event is not a thinner record than a sent one.
     issue_type: (input.issueType as string) || null,
@@ -105,7 +106,7 @@ function pendingRegisterEntry(record: OfflineRecord): RegisterEntry {
     entry_number: "",
     title: record.preview.title,
     status: pendingStatus,
-    occurred_at: record.createdAt,
+    occurred_at: recordMoment(record.input, record.createdAt),
     due_at: record.preview.dueAt,
     details: (input.details as Record<string, unknown>) ?? {},
   };

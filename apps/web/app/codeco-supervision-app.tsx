@@ -56,11 +56,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { autoActionRows } from "@/lib/actions/auto-list.mjs";
 import { dayEntries } from "@/lib/records/today-entries.mjs";
 import { projectStartTargets } from "@/lib/forms/project-start-targets.mjs";
-import { loadProjectOperations, loadProjectPeople } from "@/lib/supabase/operations";
+import { createRecordFollowUpAction, loadProjectOperations, loadProjectPeople } from "@/lib/supabase/operations";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import NextImage from "next/image";
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type BaseSyntheticEvent } from "react";
 import { type DefaultValues, type FieldErrors, Controller, useForm, useWatch } from "react-hook-form";
+import { NotificationHistory, useNotificationCounts } from "@/app/older-notifications";
+import { SecondStepReset } from "@/app/second-step-reset";
 import { TimeField } from "@/app/time-field";
 import { ALL_BUILDINGS, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { actionStatusLabels as canonicalActionStatusLabels, labelMap, priorityText, statusText, typeText } from "@/lib/status-labels";
@@ -164,6 +166,7 @@ import {
   loadProjectRecentPhotos,
   loadProjectLocations,
   loadProjectNotifications,
+  notificationColumns,
   loadActionUpdates,
   loadProjectDay,
   loadProjectEmployees,
@@ -485,6 +488,8 @@ export function CodecoSupervisionApp() {
    */
   const [dayHydrated, setDayHydrated] = useState(false);
   const [selectedAction, setSelectedAction] = useState<ProjectAction | null>(null);
+  /** The portal item a new action follows from; null for an action of its own. The key keeps a repeated save one action. */
+  const [actionSource, setActionSource] = useState<{ key: string; shareId: string; title: string; description: string; recordType: string; recordId: string } | null>(null);
   const [toast, setToastState] = useState<ToastMessage | null>(null);
   const setToast = useCallback((message: string, tone: ToastMessage["tone"] = "success") => setToastState({ message, tone }), []);
   /** Set while the user is deciding what happens to work that has not been sent yet. */
@@ -728,7 +733,8 @@ export function CodecoSupervisionApp() {
     enabled: Boolean(supabase && session && selectedProject),
     staleTime: 60_000,
   });
-  const unreadNotificationCount = (notificationQuery.data ?? []).filter((notification) => !notification.read_at).length;
+  const notificationCounts = useNotificationCounts(supabase, selectedProject?.id, "project-notifications", Boolean(session));
+  const unreadNotificationCount = notificationCounts?.unread ?? (notificationQuery.data ?? []).filter((notification) => !notification.read_at).length;
 
   const currentUserName = workspaceQuery.data?.profileName
     ?? String(session?.user.user_metadata?.display_name ?? session?.user.email?.split("@")[0] ?? text("CODECO user", "CODECO-gebruiker"));
@@ -1200,6 +1206,12 @@ export function CodecoSupervisionApp() {
     window.scrollTo({ top: 0 });
   };
   useEffect(() => { navigateRef.current = navigate; });
+  /** The main menu: asks first when Management holds typed settings that are not saved. */
+  const [settingsUnsaved, noteSettingsUnsaved] = useState(false);
+  const openFromMenu = async (next: NavKey) => {
+    if (settingsUnsaved && next !== "meer" && !(await askConfirm({ title: text("Leave without saving?", "Weggaan zonder opslaan?"), action: text("Leave", "Weggaan"), danger: true }))) return;
+    navigate(next);
+  };
 
   /**
    * Every route into a workspace module runs through here. Setting the tab and the
@@ -1801,6 +1813,7 @@ export function CodecoSupervisionApp() {
     openModule: openModuleRecords,
     openNav: (nav: "acties" | "verify" | "meer" | "rapporten") => navigate(nav),
     openOverdue: () => { navigate("acties"); setActionCenterView("deadlines"); },
+    openShare: (shareId: string) => { if (selectedProject) applyScreen(notificationRecordScreen(selectedProject.id, "portal_share", shareId)); },
   };
   const buildingCount = selectedProject?.buildings.length ?? 0;
   const buildingContextLabel = buildingCount > 1
@@ -2133,7 +2146,7 @@ export function CodecoSupervisionApp() {
                 <button
                   className={`nav-button ${activeNav === item.id ? "active" : ""}`}
                   type="button"
-                  onClick={() => navigate(item.id)}
+                  onClick={() => void openFromMenu(item.id)}
                   aria-describedby={item.badge ? `nav-badge-${item.id}` : undefined}
                 >
                   <Icon size={18} strokeWidth={1.8} />
@@ -2336,7 +2349,12 @@ export function CodecoSupervisionApp() {
               dailyForms={dailyForms}
               projectActions={dayActions}
               openProjectAction={openProjectAction}
-              createProjectAction={() => setModal("action_create")}
+              createProjectAction={() => { setActionSource(null); setModal("action_create"); }}
+              openShareRecord={(recordType, recordId) => applyScreen(notificationRecordScreen(selectedProject!.id, recordType === "document" ? "project_document" : recordType, recordId))}
+              createShareAction={(share, message) => {
+                setActionSource({ shareId: share.id, key: `share-action:${share.id}:${crypto.randomUUID()}`, title: share.title, description: message, recordType: share.record_type, recordId: share.record_id });
+                setModal("action_create");
+              }}
               workspaceSearch={workspaceSearch}
               keepWorkspaceSearch={setWorkspaceSearch}
               recordsView={recordsView}
@@ -2377,6 +2395,7 @@ export function CodecoSupervisionApp() {
               keepActionsPlace={setActionsPlace}
               verifyPlace={verifyPlace}
               keepVerifyPlace={setVerifyPlace}
+              noteUnsavedSettings={noteSettingsUnsaved}
               openManagement={() => navigate("meer")}
               openReportCheck={() => setModal("report")}
             />
@@ -2388,7 +2407,7 @@ export function CodecoSupervisionApp() {
         {localizedNavigation.filter((item) => item.id === "vandaag" || item.id === "project").map((item) => {
           const Icon = item.icon;
           return (
-            <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => navigate(item.id)} key={item.id}>
+            <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => void openFromMenu(item.id)} key={item.id}>
               <Icon size={20} />
               {item.label}
             </button>
@@ -2405,7 +2424,7 @@ export function CodecoSupervisionApp() {
           // The follow-up count of the sidebar, also on a phone or tablet.
           return (
             <Fragment key={item.id}>
-              <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => navigate(item.id)} aria-describedby={item.badge ? `mobile-nav-badge-${item.id}` : undefined}>
+              <button className={`mobile-nav-button ${activeNav === item.id ? "active" : ""}`} type="button" onClick={() => void openFromMenu(item.id)} aria-describedby={item.badge ? `mobile-nav-badge-${item.id}` : undefined}>
                 <Icon size={20} />
                 {item.label}
                 {item.badge ? <span className="nav-badge" aria-hidden="true">{item.badge}</span> : null}
@@ -2473,7 +2492,7 @@ export function CodecoSupervisionApp() {
               {localizedNavigation.filter((item) => ["projectdocs", "records", "punchlist", "verify", "rapporten", "contractorportal", "clientportal", "meer"].includes(item.id)).map((item) => {
                 const Icon = item.icon;
                 return (
-                  <button className={activeNav === item.id ? "active" : ""} type="button" onClick={() => navigate(item.id)} key={item.id}>
+                  <button className={activeNav === item.id ? "active" : ""} type="button" onClick={() => void openFromMenu(item.id)} key={item.id}>
                     <span><Icon size={19} /></span>
                     <span><strong>{item.label}</strong></span>
                     <ChevronRight size={17} />
@@ -2513,6 +2532,8 @@ export function CodecoSupervisionApp() {
 
       {modal === "action_create" && selectedProject && selectedBuilding ? (
         <ActionCreateModal
+          key={actionSource?.key ?? "new"}
+          source={actionSource}
           projectId={selectedProject.id}
           parties={dayQuery.data?.parties ?? []}
           employees={companyEmployees}
@@ -2527,7 +2548,31 @@ export function CodecoSupervisionApp() {
             const targetBuildingIds = actionBuildingId === ALL_BUILDINGS
               ? selectedProject.buildings.map((building) => building.id)
               : [actionBuildingId];
-            const saved = await runSynced(
+            // The link to the source needs the server, so this action does not wait on the device.
+            let linked = true;
+            const saveFollowUp = async (buildingId: string) => {
+              const idempotencyKey = `${actionSource!.key}:${buildingId}`;
+              const location = actionBuildingId === ALL_BUILDINGS ? undefined : locationNodeId;
+              const action = await createProjectAction(supabase, { projectId: selectedProject.id, buildingId, locationNodeId: location, ...answers, idempotencyKey });
+              const sourceType = ({ finding: "finding", hse: "hse", register_entry: "registration" } as const)[actionSource!.recordType as "finding" | "hse" | "register_entry"];
+              if (!sourceType) return action;
+              try {
+                // Finds the action just made by its key and links it. It takes no priority or location: the first call
+                // gives the contractor's portal the right priority, and the location this one clears is put back.
+                await createRecordFollowUpAction(supabase, { projectId: selectedProject.id, sourceType, sourceId: actionSource!.recordId, buildingId, ownerPartyId: answers.ownerPartyId, title: answers.title, description: answers.description, dueDate: "", idempotencyKey });
+                if (location) {
+                  const placed = await supabase.from("actions").update({ location_node_id: location }).eq("id", action.id);
+                  if (placed.error) throw placed.error;
+                }
+              } catch {
+                linked = false;
+              }
+              return action;
+            };
+            const saved = actionSource ? await runSynced(
+              () => Promise.all(targetBuildingIds.map(saveFollowUp)),
+              text("Action created.", "Actie aangemaakt."),
+            ) : await runSynced(
               () => Promise.all(targetBuildingIds.map((buildingId) => {
                 const input = {
                   projectId: selectedProject.id,
@@ -2556,6 +2601,7 @@ export function CodecoSupervisionApp() {
               { offlineCapable: true },
             );
             if (!saved) return false;
+            if (!linked) setToast(text("Action created, but the link to its source or its location was not saved. Check the action.", "Actie aangemaakt, maar de koppeling met de bron of de locatie is niet opgeslagen. Controleer de actie."), "error");
             setModal(null);
             navigate("acties");
             // The form drops its draft on this answer; the new list may arrive after it.
@@ -2738,6 +2784,8 @@ export function CodecoSupervisionApp() {
       {modal === "notifications" ? (
         <NotificationsModal
           client={supabase}
+          projectId={selectedProject?.id ?? ""}
+          unread={unreadNotificationCount}
           notifications={notificationQuery.data ?? []}
           loading={notificationQuery.isLoading}
           failed={notificationQuery.isError && !notificationQuery.data}
@@ -3600,7 +3648,7 @@ function ProjectStartForm({
   );
 }
 
-function NotificationsModal({ client, notifications, loading, failed, retry, close, markRead, markAllRead, openSource }: { client: SupabaseClient; notifications: ProjectNotification[]; loading: boolean; failed: boolean; retry: () => void; close: () => void; markRead: (notificationId: string) => Promise<void>; markAllRead: () => Promise<void>; openSource: (notification: ProjectNotification) => void }) {
+function NotificationsModal({ client, projectId, unread, notifications, loading, failed, retry, close, markRead, markAllRead, openSource }: { client: SupabaseClient; projectId: string; unread: number; notifications: ProjectNotification[]; loading: boolean; failed: boolean; retry: () => void; close: () => void; markRead: (notificationId: string) => Promise<void>; markAllRead: () => Promise<void>; openSource: (notification: ProjectNotification) => void }) {
   const { locale, text } = useLanguage();
   const [pushState, setPushState] = useState<PushState>("inactive");
   const [pushBusy, setPushBusy] = useState(false);
@@ -3640,7 +3688,7 @@ function NotificationsModal({ client, notifications, loading, failed, retry, clo
       <section className="modal notifications-modal" role="dialog" aria-modal="true" aria-labelledby="notifications-title">
         <header className="modal-header"><div><h2 id="notifications-title">{text("Notifications", "Meldingen")}</h2></div><button className="modal-close" type="button" onClick={close} aria-label={text("Close", "Sluiten")}><X size={18} /></button></header>
         <div className="modal-body notification-list">
-          {notifications.some((notification) => !notification.read_at) ? <button className="ui-button ui-button--quiet ui-button--md notifications-read-all" type="button" disabled={markingAll} onClick={() => void readAll()}>{markingAll ? <Loader2 className="spin" size={15} /> : <CheckCheck size={15} aria-hidden="true" />} {text("Mark all as read", "Alles als gelezen markeren")}</button> : null}
+          {unread ? <button className="ui-button ui-button--quiet ui-button--md notifications-read-all" type="button" disabled={markingAll} onClick={() => void readAll()}>{markingAll ? <Loader2 className="spin" size={15} /> : <CheckCheck size={15} aria-hidden="true" />} {text("Mark all as read", "Alles als gelezen markeren")}</button> : null}
           {markError ? <div className="operation-alert error" role="alert">{markError}</div> : null}
           <div className={`push-activation ${pushState}`}>
             {pushState === "ios-add-to-home-screen" ? <Share size={19} /> : <Bell size={19} />}
@@ -3669,7 +3717,7 @@ function NotificationsModal({ client, notifications, loading, failed, retry, clo
           {failed ? <LoadError message={text("The notifications could not be loaded.", "De meldingen konden niet worden geladen.")} retry={retry} /> : null}
           {loading ? <div className="empty-list-state"><Loader2 className="spin" size={22} /><strong>{text("Loading notifications", "Meldingen laden")}</strong></div> : null}
           {!loading && !failed && notifications.length === 0 ? <div className="empty-list-state"><CheckCircle2 size={22} /><strong>{text("No notifications", "Geen meldingen")}</strong></div> : null}
-          {notifications.map((notification) => (
+          <NotificationHistory client={client} projectId={projectId} listKey="project-notifications" columns={notificationColumns} shown={notifications}>{(rows) => rows.map((notification) => (
             <button className={`notification-row ${notification.read_at ? "read" : ""}`} type="button" key={notification.id} onClick={() => {
               // A notification is the way to the record it is about: it is marked read and opened.
               if (!notification.read_at) void markRead(notification.id);
@@ -3679,7 +3727,7 @@ function NotificationsModal({ client, notifications, loading, failed, retry, clo
               <span><strong>{notificationTitle(notification.title, text)}</strong><span>{notificationBody(notification.body ?? "", text)}</span><small>{notification.due_at ? `${text("Deadline", "Deadline")} ` : ""}{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Paramaribo" }).format(new Date(notification.due_at ?? notification.created_at))}</small></span>
               {!notification.read_at ? <i aria-label={text("Unread", "Ongelezen")} /> : null}
             </button>
-          ))}
+          ))}</NotificationHistory>
         </div>
       </section>
     </div>
@@ -3930,6 +3978,7 @@ function UserAdminModal({
                     {invitedOnly ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void sendLinkAgain(member)}><Mail size={15} aria-hidden="true" /> {text("Send link again", "Link opnieuw sturen")}</button> : null}
                     {openProjects.length ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => setProjectAdd({ userId: member.userId, projectId: openProjects.length === 1 ? openProjects[0].id : "", roleCode: "" })}><Plus size={15} aria-hidden="true" /> {text("Add to a project", "Aan een project toevoegen")}</button> : null}
                   </div> : null}
+                  <SecondStepReset client={client} organizationId={organizationId} currentUserId={currentUserId} member={member} onDone={setMemberNotice} onError={setMemberError} />
                   {projectAdd?.userId === member.userId ? <div className="member-status-form">
                     <label className="form-field"><span>Project *</span><select value={projectAdd.projectId} onChange={(event) => setProjectAdd({ ...projectAdd, projectId: event.target.value })}><option value="">{text("Choose a project", "Kies een project")}</option>{openProjects.map((project) => <option value={project.id} key={project.id}>{project.code} · {project.name}</option>)}</select></label>
                     <label className="form-field"><span>{text("Role *", "Rol *")}</span><select value={projectAdd.roleCode} onChange={(event) => setProjectAdd({ ...projectAdd, roleCode: event.target.value })}><option value="">{text("Choose a role", "Kies een rol")}</option>{rolesFor(member).map((role) => <option value={role.code} key={role.id}>{role.name}</option>)}</select>{roleAccess[projectAdd.roleCode] ? <small className="form-helper">{text(...roleAccess[projectAdd.roleCode])}</small> : null}</label>
@@ -3959,6 +4008,7 @@ async function notificationSourceType(client: SupabaseClient | null, sourceType:
 }
 
 function ActionCreateModal({
+  source,
   projectId,
   parties,
   employees,
@@ -3971,6 +4021,8 @@ function ActionCreateModal({
   close,
   save,
 }: {
+  /** What the action follows from; its text can be changed before saving. */
+  source: { shareId: string; title: string; description: string } | null;
   projectId: string;
   parties: ProjectParty[];
   employees: InternalMember[];
@@ -3993,8 +4045,8 @@ function ActionCreateModal({
   const { register, handleSubmit, setValue, getValues, reset, control, formState: { errors } } = useForm<ProjectActionAnswers>({
     resolver: zodResolver(localizedActionSchema),
     defaultValues: {
-      title: "",
-      description: "",
+      title: source?.title ?? "",
+      description: source?.description ?? "",
       ownerPartyId: defaultParty,
       ownerUserId: defaultEmployee,
       dueAt: defaultActionDeadline(),
@@ -4015,7 +4067,8 @@ function ActionCreateModal({
   const selectedActionTitle = useWatch({ control, name: "title" });
   const watchedAnswers = useWatch({ control });
   const autosave = useFormAutosave({
-    id: `form:action:${projectId}`,
+    // Its own draft per portal item: an older half-filled action must not replace the text of the source.
+    id: source ? `form:action:${projectId}:${source.shareId}` : `form:action:${projectId}`,
     value: { answers: watchedAnswers, buildingId, locationNodeId },
     restore: (draft) => {
       reset({ ...getValues(), ...draft.answers } as ProjectActionAnswers);
@@ -4056,7 +4109,7 @@ function ActionCreateModal({
           <div className="form-grid two-columns">
             <div className="quick-issue-presets full" aria-label={text("Choose a standard action", "Kies een standaardactie")}>{actionTemplates.map((template) => <button className={selectedActionTitle === template.title ? "active" : ""} type="button" aria-pressed={selectedActionTitle === template.title} onClick={() => applyTemplate(template)} key={template.title}>{template.title}</button>)}</div>
             
-            <details className="optional-text-entry full" ref={ownActionRef}>
+            <details className="optional-text-entry full" ref={ownActionRef} open={source ? true : undefined}>
               <summary>{text("Different action", "Andere actie")}</summary>
               <div className="form-grid">
                 <label className="form-field"><span>{text("Action *", "Actie *")}</span><input placeholder={text("What must demonstrably be completed?", "Wat moet aantoonbaar worden uitgevoerd?")} {...register("title")} />{errors.title ? <small className="field-error">{errors.title.message}</small> : null}</label>

@@ -42,6 +42,7 @@ import {
   arrowLineEnd,
   cloudPath,
   markupAtPoint,
+  pinPointWithArea,
   polylinePoints,
   textBoxSize,
   toPagePoint,
@@ -601,8 +602,10 @@ export function DrawingWorkspace({ data, projectId, buildingId, buildings, clien
     }
   };
 
-  const movePin = async (pin: DrawingPin, nextPoint: PinPoint) => {
+  const movePin = async (pin: DrawingPin, droppedAt: PinPoint) => {
     if (pin.id.startsWith("pending:")) return false;
+    // The stored pin, not the shown one: after an earlier move only the stored place still belongs to the stored area.
+    const nextPoint: PinPoint = pinPointWithArea(data.drawingPins.find((item) => item.id === pin.id) ?? pin, droppedAt);
     const previous = pinOverrides[pin.id] ?? { xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio) };
     setMovingPinId("");
     setPinOverrides((current) => ({ ...current, [pin.id]: nextPoint }));

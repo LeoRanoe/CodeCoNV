@@ -433,7 +433,7 @@ export const specForms: Record<SpecFormKey, SpecField[]> = {
     // Responsible party (row 13, "Contractor / user dropdown") is the screen's own picker of
     // the project's people and companies; it is stored on the record, not here.
     { key: "corrective_action", label: w("Corrective action required", "Vereiste corrigerende maatregel"), kind: "textarea", required: true },
-    { key: "target_date", label: w("Target completion date", "Streefdatum gereed"), kind: "date", required: true, defaultTag: true, hint: w("From Priority (Low +14 · Medium +7 · High +3 · Critical +1 days)", "Uit de prioriteit (Laag +14 · Middel +7 · Hoog +3 · Kritiek +1 dag)") },
+    { key: "target_date", label: w("Target completion date", "Streefdatum gereed"), kind: "date", required: true, defaultTag: true, hint: w("From Priority, with the project's days per severity", "Uit de prioriteit, met de dagen per ernst van het project") },
     relatedRecord(),
     recordStatus,
   ],
@@ -1400,7 +1400,7 @@ export function upgradeSpecValues(form: SpecFormKey, values: SpecValues): SpecVa
  * Changing a parent clears every dependent value that no longer belongs to it: a category of
  * another type, an activity of another discipline, completion items and activity prompts.
  */
-export function setSpecValue(form: SpecFormKey, rawValues: SpecValues, key: string, value: SpecValue): SpecValues {
+export function setSpecValue(form: SpecFormKey, rawValues: SpecValues, key: string, value: SpecValue, findingDeadlines?: Record<string, number>): SpecValues {
   const values = withInitial(form, rawValues);
   const next: SpecValues = { ...values, [key]: value };
   const fields = specForms[form];
@@ -1428,7 +1428,7 @@ export function setSpecValue(form: SpecFormKey, rawValues: SpecValues, key: stri
       if (field.rowsFrom === promptSource) delete next[field.key];
     }
   }
-  applyDerivedDefaults(form, values, next, key);
+  applyDerivedDefaults(form, values, next, key, findingDeadlines);
   // "Not applicable" is never combined with another selection.
   for (const field of fields) {
     if (field.kind !== "multi") continue;
@@ -1442,7 +1442,7 @@ export function setSpecValue(form: SpecFormKey, rawValues: SpecValues, key: stri
 /**
  * v5.0 auto-fill: what the system knows is never typed. Issue category fixes the discipline when the
  * workbook gives it one (Issue field 9); priority sets the target date (field 15: Low +14 days,
- * Medium +7, High +3, Critical +1) and an HSE risk rating sets the due date (Risk & Severity Scales).
+ * Medium +7, High +3, Critical +1, unless the project set its own days) and an HSE risk rating sets the due date (Risk & Severity Scales).
  * A date the user changed is kept: it is only replaced while it is empty or still the earlier default.
  */
 export const issueCategoryDisciplines: Record<string, string> = {
@@ -1459,7 +1459,7 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 
-function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecValues, changedKey: string) {
+function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecValues, changedKey: string, findingDeadlines?: Record<string, number>) {
   if (form === "delivery" && (changedKey === "ordered_quantity" || changedKey === "delivered_quantity")) {
     // Materials Delivery row 13: the status follows ordered vs delivered quantity while nobody chose another one.
     const suggest = (values: SpecValues) => {
@@ -1485,9 +1485,9 @@ function applyDerivedDefaults(form: SpecFormKey, before: SpecValues, next: SpecV
     }
     if (changedKey === "priority") {
       const from = one(next, "identified_at").slice(0, 10) || today();
-      const previous = targetDateFromPriority(one(before, "priority"), from);
+      const previous = targetDateFromPriority(one(before, "priority"), from, findingDeadlines);
       const current = one(next, "target_date");
-      if (!current || current === previous) next.target_date = targetDateFromPriority(one(next, "priority"), from);
+      if (!current || current === previous) next.target_date = targetDateFromPriority(one(next, "priority"), from, findingDeadlines);
     }
   }
   if (form === "hse_incident" && (changedKey === "injury_classification" || changedKey === "property_damage" || changedKey === "environmental_impact")) {

@@ -156,3 +156,26 @@ test("a backup on request is downloaded and ends as verified", async ({ page }) 
   expect(run.status).toBe("verified");
   expect(run.sha256).toMatch(/^[a-f0-9]{64}$/);
 });
+
+test("the main menu asks before typed settings are lost", async ({ page }) => {
+  const project = await ownProject();
+  await signIn(page, project.name);
+  await page.goto(`/supervisie?project=${project.id}&nav=meer`);
+  await openSection(page, /^Team & rules/);
+  const hours = page.getByLabel("Reminder before deadline (hours)");
+  await hours.fill("48");
+  const overview = page.locator(".nav-button, .mobile-nav-button").filter({ visible: true }).first();
+  const question = page.getByRole("alertdialog", { name: "Leave without saving?" });
+  await overview.click();
+  await question.getByRole("button", { name: "Close" }).click();
+  await expect(hours).toHaveValue("48");
+  await page.getByRole("button", { name: "Save all project parameters" }).click();
+  await expect(page.getByText("Project rules saved.")).toBeVisible();
+  const saved = ok(await project.client.from("project_settings").select("notification_lead_hours").eq("project_id", project.id).single()) as { notification_lead_hours: number };
+  expect(saved.notification_lead_hours).toBe(48);
+
+  await hours.fill("12");
+  await overview.click();
+  await question.getByRole("button", { name: "Leave" }).click();
+  await expect(hours).toHaveCount(0);
+});

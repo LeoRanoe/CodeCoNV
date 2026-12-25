@@ -19,7 +19,9 @@ import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { locateCoordinates } from "@/lib/browser/geolocation";
 import { libraryDayKey } from "@/lib/media/photo-library.mjs";
 import { downloadProjectFile, loadProjectFileObjectUrl, uploadProjectFile } from "@/lib/storage/gateway";
+import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
 import { loadPortalSnapshot, loadRecordFiles } from "@/lib/portal/portal-data";
+import { loadVerifications } from "@/lib/verification/load-verifications";
 import { buildVerificationQueue, verificationResultLabels } from "@/lib/verification/verification-model.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 import { statusText } from "@/lib/status-labels";
@@ -42,12 +44,6 @@ type QueueItem = {
   inspectionStatus?: string;
   sourceRecordType?: string;
   sourceRecordId?: string;
-};
-
-type Verification = {
-  id: string; record_type: string; record_id: string; record_code: string | null; result: string; comment: string | null;
-  file_ids: string[]; location_label: string | null; latitude: number | null; longitude: number | null; previous_status: string | null;
-  resulting_status: string | null; follow_up_action_id: string | null; verified_by: string; verified_at: string;
 };
 
 /** The list as it stood when a record was opened, to return to; `openedId` is a queue key, or a stored check in "compliance". */
@@ -80,18 +76,6 @@ function when(value: string | null | undefined, locale: string) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Paramaribo" });
-}
-
-async function loadVerifications(client: SupabaseClient, projectId: string) {
-  const [verifications, people] = await Promise.all([
-    client.from("verifications").select("*").eq("project_id", projectId).order("verified_at", { ascending: false }).limit(1000),
-    client.rpc("list_project_people", { p_project_id: projectId }),
-  ]);
-  if (verifications.error) throw verifications.error;
-  return {
-    verifications: (verifications.data ?? []) as Verification[],
-    names: new Map(((people.data ?? []) as Array<{ user_id: string; display_name: string }>).map((person) => [person.user_id, person.display_name])),
-  };
 }
 
 /** The result of earlier verifications of one record, for its own screen (section 10: "keep the result in the record's history"). */
@@ -392,7 +376,10 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
       const recordFiles = isShare ? [] : await loadRecordFiles(client, projectId, item.recordType, item.recordId) as EvidenceFile[];
       const files = [...new Map([...recordFiles, ...portalFiles].map((file) => [file.id, file])).values()];
       const summary = isShare ? snapshot.shares.find((share) => share.id === item.recordId)?.visible_summary ?? "" : "";
-      return { files, note: last?.comment ?? summary, fromContractor: Boolean(last) };
+      // The database sends work that is not accepted back to the contractor, with the comment as the reason (202612240013).
+      const goesBack = (item.recordType === "action" || item.recordType === "finding")
+        && snapshot.shares.some((share) => share.audience === "contractor" && ["responded", "submitted_for_verification"].includes(share.status));
+      return { files, note: last?.comment ?? summary, fromContractor: Boolean(last), goesBack };
     },
   });
   const canFollowUp = permissions.can("actions.manage");
@@ -439,6 +426,8 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
       if (response.error) throw response.error;
       // Before the lists reload: a record that leaves the list takes this window with it.
       autosave.clear();
+      // The contractor hears the result now; when this fails the server sends it later.
+      void requestProjectNotificationDispatch(client, projectId).catch(() => false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["verifications", projectId] }),
         queryClient.invalidateQueries({ queryKey: ["portal-register", projectId] }),
@@ -489,6 +478,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
             ))}
           </div>
           <label className="form-field"><span>{result && result !== "pass" ? text("What is not in order (required)", "Wat is niet in orde (verplicht)") : text("Comment", "Opmerking")}</span><textarea rows={3} value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+          {result && result !== "pass" && evidence.data?.goesBack ? <p className="form-helper">{text("The contractor sees this text.", "De aannemer ziet deze tekst.")}</p> : null}
           <div className="form-grid form-grid-2">
             <label className="form-field"><span>{text("Location on site", "Locatie op de bouwplaats")}</span><input value={locationLabel} maxLength={240} onChange={(event) => setLocationLabel(event.target.value)} /></label>
             <div className="form-field"><span>{text("My position", "Mijn positie")}</span>

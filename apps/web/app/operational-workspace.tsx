@@ -85,7 +85,7 @@ import { plainWord, type PlainWordKey } from "@/lib/plain-words";
 import { ListSearch, NothingFound, RecordList, SavedRecordsFold, searchableFrom } from "@/app/forms/record-list";
 import { findingStages, isHseIncident, matchesWords, mayEditRecord, mayWithdrawRecord, registerState, type ManagedRecordKind } from "@/lib/records/record-rules";
 import { ContractorSignatureField, RecordSignatures, clientSignatureDetails, clientSignatureFrom, contractorSignatureDetails, contractorSignatureFrom, emptyContractorSignature, type ContractorSignatureValue } from "@/app/forms/contractor-signature";
-import { shareToPortal } from "@/lib/portal/portal-data";
+import { loadPortalSnapshot, shareToPortal, type PortalShare } from "@/lib/portal/portal-data";
 import { SpecFields, SpecLinkChips } from "@/app/forms/spec-fields";
 import { SheetCard } from "@/app/forms/sheet-card";
 import { AutoBarDate, FormAutoBar, autoBarItems } from "@/app/forms/form-auto-bar";
@@ -133,7 +133,7 @@ import { PromptLibrary } from "@/app/prompt-library";
 import { MediaLibraryWorkspace } from "@/app/media-library-workspace";
 import { ProjectWorkspaceHome, type WorkspaceSearch } from "@/app/project-workspace-home";
 import { ProjectDocumentsHome } from "@/app/project-documents-home";
-import { PortalMembers, PortalRegister, PortalSharePanel, PublishToClient } from "@/app/portal-share-panel";
+import { PortalMembers, PortalRegister, PortalSharePanel, PublishToClient, type CreateShareAction } from "@/app/portal-share-panel";
 import { RecordVerifications, VerificationWorkspace, type VerifyPlace } from "@/app/verification-queue";
 import { RegisterReports } from "@/app/register-reports";
 import { RecordsArchive, type RecordsView } from "@/app/records-archive";
@@ -697,9 +697,9 @@ function showBanner(banner: HTMLElement | null) {
 }
 
 /** The deadline the severity implies, in the format the date and time field reads. */
-function recordDueDateTimeDefault(severity: string) {
+function recordDueDateTimeDefault(severity: string, projectDays?: Record<string, number>) {
   const due = new Date();
-  due.setDate(due.getDate() + (recordSeverityDueDays[severity] ?? 7));
+  due.setDate(due.getDate() + (projectDays?.[severity] ?? recordSeverityDueDays[severity] ?? 7));
   return projectNowLocal(due);
 }
 
@@ -709,8 +709,8 @@ function siteLocal(value: string | null | undefined) {
 }
 
 /** The same deadline for a register that keeps the day, not the minute. */
-function recordDueDateDefault(severity: string) {
-  return recordDueDateTimeDefault(severity).slice(0, 10);
+function recordDueDateDefault(severity: string, projectDays?: Record<string, number>) {
+  return recordDueDateTimeDefault(severity, projectDays).slice(0, 10);
 }
 
 /**
@@ -958,6 +958,8 @@ export function OperationalWorkspace({
   projectActions = [],
   openProjectAction,
   createProjectAction,
+  openShareRecord,
+  createShareAction,
   focusRecordId = "",
   openAsList = false,
   clearFocusedRecord,
@@ -970,6 +972,7 @@ export function OperationalWorkspace({
   keepActionsPlace,
   verifyPlace = null,
   keepVerifyPlace,
+  noteUnsavedSettings,
 }: {
   mode: WorkspaceMode;
   client: SupabaseClient;
@@ -1022,6 +1025,9 @@ export function OperationalWorkspace({
   projectActions?: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>;
   openProjectAction?: (actionId: string) => void;
   createProjectAction?: () => void;
+  /** The record a portal item is about. */
+  openShareRecord?: (recordType: PortalShare["record_type"], recordId: string) => void;
+  createShareAction?: CreateShareAction;
   /** The record the action centre sent the user to; it opens expanded and scrolled to. */
   focusRecordId?: string;
   /** Opened from a figure on the Overview: the records are what was asked for. */
@@ -1040,9 +1046,18 @@ export function OperationalWorkspace({
   keepActionsPlace?: (place: ActionsPlace) => void;
   verifyPlace?: VerifyPlace | null;
   keepVerifyPlace?: (place: VerifyPlace) => void;
+  /** Management holds typed settings that are not saved; the main menu asks before it leaves. */
+  noteUnsavedSettings?: (unsaved: boolean) => void;
 }) {
   const { text, locale } = useLanguage();
   const queryClient = useQueryClient();
+  const workspacePermissions = useProjectPermissions();
+  // Actions names who a change order waits for from its portal item; without the items it says project manager.
+  const portalQuery = useQuery({
+    queryKey: ["portal-register", projectId],
+    queryFn: () => loadPortalSnapshot(client, projectId),
+    enabled: mode === "actions" && workspacePermissions.canAny("portal.share", "records.edit"),
+  });
   const query = useQuery({
     queryKey: ["project-operations", projectId, reportId],
     // The day report arrives after the first render and changes the key. The records of the same
@@ -1169,6 +1184,7 @@ export function OperationalWorkspace({
   // Everything below reads one snapshot, so the registrations waiting on the device are
   // merged in once, here, instead of in every list that shows them.
   const snapshot = withPendingRecords(query.data, pendingRecords);
+  const actionSnapshot = { ...snapshot, portalShares: portalQuery.data?.shares };
 
   return (
     <WorkspaceSpecDirectory
@@ -1223,6 +1239,7 @@ export function OperationalWorkspace({
           openActionCenter={openActionCenter}
           openRapidVerify={() => openRapidVerify()}
           openManagement={openManagement}
+          createShareAction={createShareAction}
           openAsList={openAsList}
           focusRecordId={focusRecordId}
           clearFocusedRecord={clearFocusedRecord}
@@ -1233,7 +1250,7 @@ export function OperationalWorkspace({
       ) : null}
       {mode === "actions" ? (
         <ProjectActionCenter
-          data={snapshot}
+          data={actionSnapshot}
           buildings={buildings}
           actions={projectActions}
           initialView={actionCenterView}
@@ -1327,12 +1344,25 @@ export function OperationalWorkspace({
           openProjectArea={openProjectArea}
           openActionCenter={openActionCenter}
           createProjectAction={() => createProjectAction?.()}
+          openShareRecord={openShareRecord}
+          createShareAction={createShareAction}
+          noteUnsavedSettings={noteUnsavedSettings}
           busy={busy}
           run={run}
         />
       ) : null}
     </WorkspaceSpecDirectory>
   );
+}
+
+/** What the portal panel needs of an approved change order to say that a contractor has not heard the decision. */
+function approvedChangeOf(data: OperationSnapshot, record: { kind: string; id: string }) {
+  const entry = record.kind === "register_entry" ? data.registerEntries.find((item) => item.id === record.id && item.register_type === "change_order") : undefined;
+  if (!entry) return null;
+  const spec = ((entry.details as { spec?: Record<string, unknown> } | null)?.spec ?? {});
+  return String(spec.approval_status || entry.status).toLowerCase() === "approved"
+    ? { originator: String(spec.originator ?? ""), approvedOn: String(spec.approved_on ?? "").slice(0, 10) }
+    : null;
 }
 
 /**
@@ -1403,6 +1433,7 @@ function ProjectOperations({
   openActionCenter,
   openRapidVerify,
   openManagement,
+  createShareAction,
   externalSubmissionIntent = false,
   focusRecordId = "",
   openAsList = false,
@@ -1451,6 +1482,7 @@ function ProjectOperations({
   openActionCenter: (view?: ActionCenterView) => void;
   openRapidVerify: () => void;
   openManagement: () => void;
+  createShareAction?: CreateShareAction;
   externalSubmissionIntent?: boolean;
   /** A record the action centre asked for; it opens expanded instead of only its module. */
   focusRecordId?: string;
@@ -2423,7 +2455,7 @@ function ProjectOperations({
       issue_category: findingForm.issueCategory,
       priority: findingForm.severity ? findingForm.severity[0].toUpperCase() + findingForm.severity.slice(1) : "",
       corrective_action: findingForm.actionSteps,
-      target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity),
+      target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity, data.settings?.finding_deadlines),
       immediate_action: findingSpec.immediate_action ?? findingForm.immediateActionOther,
       // Row 13 (v5.0) is the company of the register; an older record only knew the party it was given or its role.
       responsible_party: findingSpec.responsible_party
@@ -2436,7 +2468,7 @@ function ProjectOperations({
     : {
       ...findingSpec,
       corrective_action: findingForm.recommendedActionDetail,
-      target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity),
+      target_date: findingForm.expectedResolutionDate || recordDueDateDefault(findingForm.severity, data.settings?.finding_deadlines),
     };
   const findingSpecSkip: string[] = [];
   // Issue rows 13 / 13.1: the chosen company routes the issue (its kind and id); the person is matched to an account
@@ -2475,11 +2507,14 @@ function ProjectOperations({
     }
     // NCR severity Minor / Major / Critical is the record's priority and deadline.
     const severity = one("severity");
+    const priority = severity === "Critical" ? "critical" : severity === "Major" ? "high" : severity === "Minor" ? "medium" : findingForm.severity;
+    // A new NCR whose date is still the suggested one follows the severity; a date somebody chose stays.
+    const followsSeverity = !editingFindingId && one("target_date") === recordDueDateDefault(findingForm.severity, data.settings?.finding_deadlines);
     setFindingForm((current) => ({
       ...current,
       recommendedActionDetail: one("corrective_action"),
-      expectedResolutionDate: one("target_date"),
-      severity: severity === "Critical" ? "critical" : severity === "Major" ? "high" : severity === "Minor" ? "medium" : current.severity,
+      expectedResolutionDate: followsSeverity ? recordDueDateDefault(priority, data.settings?.finding_deadlines) : one("target_date"),
+      severity: priority,
       escalationRequired: severity === "Critical",
       dateIdentified: one("raised_at").slice(0, 10) || current.dateIdentified,
       // The workbook disposition decides the record's own correction state.
@@ -4679,6 +4714,8 @@ function ProjectOperations({
               recordId={viewedRecord.id}
               recordTitle={viewedRecord.title}
               parties={parties}
+              approvedChange={approvedChangeOf(data, viewedRecord)}
+              createAction={createShareAction}
             />
           ) : null}
           {viewedRecord.kind !== "daily_work" ? <RecordVerifications client={client} projectId={projectId} recordType={viewedRecord.kind} recordId={viewedRecord.id} /> : null}
@@ -7861,7 +7898,7 @@ const managementIcons = {
   documents: <FolderOpen size={16} />, structure: <Wrench size={16} />, templates: <ClipboardCheck size={16} />, backup: <DatabaseBackup size={16} />,
 };
 
-function AdminOperations({ focusRecordId, data, client, organizationId, projectId, projectName, reportStatus, buildingId, buildingName, buildings, companyEmployees, resolveUserName, projectActions, parties, canManageOrganization, openUserAdmin, openBuildings, openProjectArea, openActionCenter, createProjectAction, busy, run }: { focusRecordId: string; data: OperationSnapshot; client: SupabaseClient; organizationId: string; projectId: string; projectName: string; reportStatus: string; buildingId: string; buildingName: string; buildings: BuildingOption[]; companyEmployees: InternalMember[]; resolveUserName: (userId: string | null) => string; projectActions: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>; parties: ProjectParty[]; canManageOrganization: boolean; openUserAdmin: () => void; openBuildings: () => void; openProjectArea: (tab: "inspections" | "findings" | "registers" | "visual" | "submissions") => void; openActionCenter: () => void; createProjectAction: () => void; busy: boolean; run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean> }) {
+function AdminOperations({ focusRecordId, data, client, organizationId, projectId, projectName, reportStatus, buildingId, buildingName, buildings, companyEmployees, resolveUserName, projectActions, parties, canManageOrganization, openUserAdmin, openBuildings, openProjectArea, openActionCenter, createProjectAction, noteUnsavedSettings, openShareRecord, createShareAction, busy, run }: { openShareRecord?: (recordType: PortalShare["record_type"], recordId: string) => void; createShareAction?: CreateShareAction; focusRecordId: string; noteUnsavedSettings?: (unsaved: boolean) => void; data: OperationSnapshot; client: SupabaseClient; organizationId: string; projectId: string; projectName: string; reportStatus: string; buildingId: string; buildingName: string; buildings: BuildingOption[]; companyEmployees: InternalMember[]; resolveUserName: (userId: string | null) => string; projectActions: Array<{ id: string; title: string; action_number: string; status: string; priority: string; due_at: string | null; owner_user_id?: string | null }>; parties: ProjectParty[]; canManageOrganization: boolean; openUserAdmin: () => void; openBuildings: () => void; openProjectArea: (tab: "inspections" | "findings" | "registers" | "visual" | "submissions") => void; openActionCenter: () => void; createProjectAction: () => void; busy: boolean; run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean> }) {
   const { language, text, locale } = useLanguage();
   const permissions = useProjectPermissions();
   // A role that may not read a module sees a dash, not a zero that reads like a fact.
@@ -7881,6 +7918,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
     if (unsaved && !(await askConfirm({ title: text("Leave without saving?", "Weggaan zonder opslaan?"), action: text("Leave", "Weggaan"), danger: true }))) return;
     setSection(next);
   };
+  const queryClient = useQueryClient();
   const [structureBuildingId, setStructureBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
   const [template, setTemplate] = useState({ module: "inspection", code: "", name: "", prompts: "" });
   const [upload, setUpload] = useState<{ module: string; code: string; name: string; fileName: string; items: Record<string, unknown>[]; errors: string[] }>({ module: "inspection", code: "", name: "", fileName: "", items: [], errors: [] });
@@ -7926,6 +7964,12 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
   /** The row as this screen last saved it, until the reloaded one arrives. */
   const lastSaved = useRef<{ from: OperationSnapshot["settings"]; row: NonNullable<OperationSnapshot["settings"]> } | null>(null);
   const rulesUnsaved = canConfigure && typedKey !== savedKey && typedKey !== sentKey;
+  // The main menu asks the same question before it leaves Management.
+  const settingsUnsaved = unsaved || rulesUnsaved;
+  useEffect(() => {
+    noteUnsavedSettings?.(settingsUnsaved);
+    return () => noteUnsavedSettings?.(false);
+  }, [settingsUnsaved, noteUnsavedSettings]);
   const [checkNumbers, setCheckNumbers] = useState(false);
   const numberLimits = { maxFileSizeMb: [1, 100], leadHours: [1, 720], retentionDays: [30, 36_500], lowDays: [0, 365], mediumDays: [0, 365], highDays: [0, 365], criticalDays: [0, 365] };
   const numberProblem = (key: keyof typeof numberLimits) => {
@@ -7986,7 +8030,13 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
       report_footer: settings.reportFooter.trim() || null,
       modules: settings.modules,
       configuration_status: "active",
-    }) }; }, text("Project rules saved.", "Projectregels opgeslagen.")).then((okay) => { if (okay) { setSentKey(typedKey); setCheckNumbers(false); } });
+    }) }; }, text("Project rules saved.", "Projectregels opgeslagen.")).then((okay) => {
+      if (!okay) return;
+      setSentKey(typedKey);
+      setCheckNumbers(false);
+      // The shift times, disciplines and location detail of the day forms come from this copy.
+      void queryClient.invalidateQueries({ queryKey: ["project-configuration", projectId] });
+    });
   };
   return (
     <>
@@ -7998,7 +8048,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
       {section === "documents" ? <DocumentSettings client={client} projectId={projectId} configuration={data.settings?.spec_configuration} noteUnsaved={noteUnsaved} /> : null}
       {section === "portals" ? (
         <div className="portal-section">
-          {permissions.can("portal.share") ? <PortalRegister initialShareId={focusRecordId} client={client} projectId={projectId} parties={parties} /> : null}
+          {permissions.can("portal.share") ? <PortalRegister initialShareId={focusRecordId} client={client} projectId={projectId} parties={parties} openRecord={openShareRecord} createAction={createShareAction} /> : null}
           {canManageOrganization ? <PortalMembers client={client} projectId={projectId} parties={parties} /> : null}
         </div>
       ) : null}
@@ -8082,7 +8132,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
                 {numberField("leadHours", text("Reminder before deadline (hours)", "Herinnering vóór deadline (uur)"))}
                 {numberField("retentionDays", text("Retention period (days)", "Bewaartermijn (dagen)"))}
               </div>
-              <p className="form-helper">{text("The reminder time applies to portal items; for actions and issues the reminder always comes 24 hours ahead. The retention period is written down for your own archive: nothing is deleted automatically. Everyone picks the language of the app on their own device; the language of the reports is set under Report settings.", "De herinneringstijd geldt voor portaalitems; bij acties en issues komt de herinnering altijd 24 uur vooraf. De bewaartermijn leg je vast voor je eigen archief: er wordt niets automatisch verwijderd. De taal van de app kiest iedereen op het eigen apparaat; de taal van de rapporten staat bij Rapportinstellingen.")}</p>
+              <p className="form-helper">{text("The retention period is written down for your own archive: nothing is deleted automatically. Everyone picks the language of the app on their own device; the language of the reports is set under Report settings.", "De bewaartermijn leg je vast voor je eigen archief: er wordt niets automatisch verwijderd. De taal van de app kiest iedereen op het eigen apparaat; de taal van de rapporten staat bij Rapportinstellingen.")}</p>
               <label className="form-field"><span>{text("Workforce disciplines · one per line", "Workforce-disciplines · één per regel")}</span><textarea rows={7} value={settings.disciplines} onChange={(event) => setSettings({ ...settings, disciplines: event.target.value })} /><DictateButton onText={(transcript) => setSettings((current) => ({ ...current, disciplines: appendDictation(current.disciplines, transcript) }))} /></label>
               <div className="form-grid-2">
                 {([

@@ -1374,12 +1374,14 @@ export async function transitionProjectAction(
   return result.data as ProjectAction;
 }
 
+export const notificationColumns = "id,notification_type,title,body,source_type,source_id,due_at,read_at,email_status,email_sent_at,push_status,push_sent_at,created_at";
+
 export async function loadProjectNotifications(client: SupabaseClient, projectId: string) {
   const refresh = await client.rpc("refresh_project_notifications", { p_project_id: projectId });
   fail(refresh.error);
   const result = await client
     .from("notifications")
-    .select("id,notification_type,title,body,source_type,source_id,due_at,read_at,email_status,email_sent_at,push_status,push_sent_at,created_at")
+    .select(notificationColumns)
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .limit(100);

@@ -7,7 +7,8 @@
 
 import { siteDay } from "./day-overview.ts";
 
-const closedStates = new Set(["closed", "cancelled", "withdrawn", "approved", "accepted", "passed", "failed", "completed", "verified", "rejected", "submitted"]);
+// A failed inspection is not closed: it still waits for its re-inspection.
+const closedStates = new Set(["closed", "cancelled", "withdrawn", "approved", "accepted", "passed", "completed", "verified", "rejected", "submitted"]);
 const formSections = ["findings", "hse_events", "register_entries", "inspections", "visual_captures"];
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");

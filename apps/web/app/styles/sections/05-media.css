@@ -350,6 +350,9 @@
   animation: toast-in 180ms ease-out;
 }
 
+/* Without a button of its own it lets a press through to what lies under it. */
+.toast:not(.error) { pointer-events: none; }
+
 .toast.error {
   border-color: var(--ink-600);
   background: var(--red-soft);

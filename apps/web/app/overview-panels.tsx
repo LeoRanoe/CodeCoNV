@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, ArrowRight, CheckCircle2, ClipboardX, CalendarX, FileSearch, Loader2, ShieldCheck } from "lucide-react";
+import { AlarmClock, ArrowRight, CheckCircle2, ClipboardX, CalendarX, FileSearch, Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/pr
 import { loadProjectOperations } from "@/lib/supabase/operations";
 import { loadPortalSnapshot } from "@/lib/portal/portal-data";
 import { isOpenItem, isOverdueItem } from "@/lib/actions/action-center.mjs";
+import { clientAnswers } from "@/lib/actions/auto-list.mjs";
 import { isWorklistRegister, workItemFromAction, workItemFromFinding, workItemFromRegister } from "@/lib/actions/open-work.mjs";
 import { summarizeProject } from "@/lib/reports/project-summary.mjs";
 import { buildVerificationQueue } from "@/lib/verification/verification-model.mjs";
@@ -37,6 +38,7 @@ export function OverviewPanels({
   openModule,
   openNav,
   openOverdue,
+  openShare,
 }: {
   /** First what needs attention, then the charts, then the status per subject. All read the same loaded project. */
   part: "attention" | "charts" | "status";
@@ -50,6 +52,8 @@ export function OverviewPanels({
   openNav: (nav: "acties" | "verify" | "meer" | "rapporten") => void;
   /** The deadlines view of the action centre, which opens on what is overdue. */
   openOverdue: () => void;
+  /** One portal item, where its notification opens it. */
+  openShare: (shareId: string) => void;
 }) {
   const { text } = useLanguage();
   const permissions = useProjectPermissions();
@@ -122,10 +126,13 @@ export function OverviewPanels({
     const failed = summary?.inspections.followUp ?? 0;
     const missed = summary?.inspections.overdue ?? 0;
     const review = permissions.can("documents.read") ? summary?.documents.awaitingReview ?? 0 : 0;
+    // The register that opens needs this right.
+    const answers = permissions.can("portal.share") ? clientAnswers(portalQuery.data?.shares ?? []) : [];
     const rows = [
       { id: "late", count: late, red: true, icon: <AlarmClock size={18} />, open: openOverdue, label: late === 1 ? text("follow-up item is overdue", "opvolgpunt is te laat") : text("follow-up items are overdue", "opvolgpunten zijn te laat") },
       { id: "missed", count: missed, red: true, icon: <CalendarX size={18} />, open: () => openModule("inspections"), label: missed === 1 ? text("planned inspection is overdue", "geplande inspectie is te laat") : text("planned inspections are overdue", "geplande inspecties zijn te laat") },
       { id: "failed", count: failed, red: false, icon: <ClipboardX size={18} />, open: () => openModule("inspections"), label: failed === 1 ? text("inspection failed or waits for re-inspection", "inspectie is afgekeurd of wacht op herkeuring") : text("inspections failed or wait for re-inspection", "inspecties zijn afgekeurd of wachten op herkeuring") },
+      { id: "client", count: answers.length, red: false, icon: <MessageSquare size={18} />, open: () => openShare(answers[0].id), label: answers.length === 1 ? text("answer from the client waits for CODECO", "antwoord van de opdrachtgever wacht op CODECO") : text("answers from the client wait for CODECO", "antwoorden van de opdrachtgever wachten op CODECO") },
       { id: "verify", count: toVerify, red: false, icon: <ShieldCheck size={18} />, open: () => openNav("verify"), label: toVerify === 1 ? text("record waits for verification", "registratie wacht op verificatie") : text("records wait for verification", "registraties wachten op verificatie") },
       { id: "review", count: review, red: false, icon: <FileSearch size={18} />, open: () => openModule("documents"), label: review === 1 ? text("document waits for review", "document wacht op beoordeling") : text("documents wait for review", "documenten wachten op beoordeling") },
     ].filter((row) => row.count);

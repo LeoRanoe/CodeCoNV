@@ -31,6 +31,7 @@ export function notificationTitle(stored, text) {
     ["Extern probleem teruggemeld", text("Problem reported from outside", "Extern probleem teruggemeld")],
     ["Portal acknowledge: ", text("Portal, acknowledged: ", "Portaal, bevestigd: ")],
     ["Portal comment: ", text("Portal, comment: ", "Portaal, opmerking: ")],
+    ["Portal sign: ", text("Portal, signed: ", "Portaal, ondertekend: ")],
     ["Portal mark complete: ", text("Portal, reported complete: ", "Portaal, gereedgemeld: ")],
     ["Portal respond: ", text("Portal, answered: ", "Portaal, beantwoord: ")],
     ["Portal resubmit: ", text("Portal, answered again: ", "Portaal, opnieuw beantwoord: ")],
@@ -42,6 +43,9 @@ export function notificationTitle(stored, text) {
     ["Contractor portal: signature requested", text("Contractor portal: signature requested", "Portaal aannemer: handtekening gevraagd")],
     ["Document review overdue: ", text("Document review overdue: ", "Documentbeoordeling te laat: ")],
     ["Document review: ", text("Document review: ", "Document beoordelen: ")],
+    ["Portal item closed", text("Portal item finished", "Portaalitem afgerond")],
+    ["Portal item cancelled", text("Portal item cancelled", "Portaalitem geannuleerd")],
+    ["Portal item withdrawn", text("Portal item withdrawn", "Portaalitem ingetrokken")],
     ["Portal item overdue", text("Portal item overdue", "Portaalitem te laat")],
     ["Portal item due soon", text("Portal item due soon", "Portaalitem moet bijna klaar zijn")],
     ["Portal answer waiting for review", text("Portal answer waiting for review", "Portaalantwoord wacht op beoordeling")],
@@ -59,6 +63,7 @@ export function notificationBody(stored, text) {
     "Sign in to the portal to open it.": text("Sign in to the portal to open it.", "Log in op het portaal om het te openen."),
     "Sign in to the portal to see the update.": text("Sign in to the portal to see the update.", "Log in op het portaal om de wijziging te zien."),
     "Sign in to the portal to see the verification.": text("Sign in to the portal to see the verification.", "Log in op het portaal om de verificatie te zien."),
+    "This item is no longer available in the portal.": text("This item is no longer available in the portal.", "Dit item staat niet meer in het portaal."),
     "A new revision is available in the portal.": text("A new revision is available in the portal.", "Er staat een nieuwe revisie in het portaal."),
   };
   if (exact[stored]) return exact[stored];

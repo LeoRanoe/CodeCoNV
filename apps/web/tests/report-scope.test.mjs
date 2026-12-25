@@ -32,6 +32,13 @@ test("V5-11: building, level (with the rooms under it), company and open / close
   assert.deepEqual(scoped.day_reports, snapshot.day_reports, "sections that are not form records stay");
 });
 
+test("a failed inspection and one that waits for re-inspection are open", () => {
+  const inspections = ["planned", "failed", "ready_for_reinspection", "passed", "cancelled"].map((status) => ({ id: status, status }));
+  const ids = (state) => scopeReportSnapshot({ ...snapshot, inspections }, { state }).inspections.map((row) => row.id);
+  assert.deepEqual(ids("open"), ["planned", "failed", "ready_for_reinspection"]);
+  assert.deepEqual(ids("closed"), ["passed", "cancelled"]);
+});
+
 test("V5-11: the preview counts per form come from the scoped snapshot", () => {
   const counts = reportPreviewCounts(scopeReportSnapshot(snapshot, { building: "A" }));
   assert.equal(counts.issues, 2);

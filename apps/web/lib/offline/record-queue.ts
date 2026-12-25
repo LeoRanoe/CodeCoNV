@@ -6,6 +6,7 @@ import {
   isConnectionFailure as connectionFailure,
   isPendingRecordId as pendingRecordId,
   newPendingRecordId as newLocalId,
+  recordMoment,
 } from "@/lib/offline/record-rules.mjs";
 import { createProjectAction } from "@/lib/supabase/data";
 import { createFinding, createHseEvent, createRegisterEntry, saveRecordDrawingPin } from "@/lib/supabase/operations";
@@ -113,11 +114,11 @@ async function sendOfflineRecord(client: SupabaseClient, record: OfflineRecord) 
     return created.id;
   }
   if (record.kind === "hse") {
-    const created = await createHseEvent(client, { ...(record.input as Parameters<typeof createHseEvent>[1]), idempotencyKey });
+    const created = await createHseEvent(client, { ...(record.input as Parameters<typeof createHseEvent>[1]), occurredAt: recordMoment(record.input, record.createdAt), idempotencyKey });
     return created.id;
   }
   if (record.kind === "register") {
-    const created = await createRegisterEntry(client, { ...(record.input as Parameters<typeof createRegisterEntry>[1]), idempotencyKey });
+    const created = await createRegisterEntry(client, { ...(record.input as Parameters<typeof createRegisterEntry>[1]), occurredAt: recordMoment(record.input, record.createdAt), idempotencyKey });
     return created.id;
   }
   const created = await createProjectAction(client, { ...(record.input as Parameters<typeof createProjectAction>[1]), idempotencyKey });

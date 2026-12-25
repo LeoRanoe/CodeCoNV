@@ -34,12 +34,14 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { DocumentPreview } from "@/app/document-preview";
 import { DraftNotice } from "@/app/forms/draft-notice";
 import { LoadError } from "@/app/load-error";
+import { NotificationHistory, useNotificationCounts } from "@/app/older-notifications";
 import { SectionNav } from "@/app/section-nav";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { PortalGuide } from "@/app/visual-walkthrough";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 import { useBackToClose } from "@/lib/navigation/app-history";
 import { notificationTitle } from "@/lib/notification-text.mjs";
+import { requestProjectNotificationDispatch } from "@/lib/notifications/client";
 import { plainWord } from "@/lib/plain-words";
 import { formDraftKey } from "@/lib/offline/form-drafts";
 import { useFormAutosave } from "@/lib/offline/use-form-autosave";
@@ -54,7 +56,7 @@ import {
   eventLabels,
   eventsByRound,
   expectedStepFor,
-  isClosedShare,
+  isFinishedShare,
   isOverdueShare,
   label,
   partyStatus,
@@ -63,10 +65,12 @@ import {
   publicationTypes,
   recordTypeLabels,
   requestedActionLabels,
+  shareForLink,
   shareStatusLabels,
   snapshotForParty,
   stepNeedsComment,
   stepNeedsContent,
+  turnReason,
   visiblePayload,
 } from "@/lib/portal/portal-model.mjs";
 import {
@@ -98,10 +102,15 @@ export function ShareStatusBadge({ status, language }: { status: string; languag
   return <span className={toneClass[meta?.tone ?? "neutral"]}>{meta ? (language === "nl" ? meta.nl : meta.en) : status}</span>;
 }
 
-/** The same state for the organisation itself: what it has to do, not how CODECO files it. */
+/** The same state for the organisation itself: whose turn it is, and the state behind it when that says more. */
 function PartyStatusBadge({ share, language }: { share: PortalShare; language: "en" | "nl" }) {
-  const state = partyStatus(share) as { en: string; nl: string; tone: string };
-  return <span className={toneClass[state.tone]}>{state[language]}</span>;
+  const state = partyStatus(share) as { en: string; nl: string; tone: string; detail: { en: string; nl: string } | null };
+  return <><span className={toneClass[state.tone]}>{state[language]}</span>{state.detail ? <small className="portal-cell-meta">{state.detail[language]}</small> : null}</>;
+}
+
+/** Who wrote an entry of the history: the reader's own organisation or CODECO, with the name. */
+function eventWho(event: PortalEvent, text: (en: string, nl: string) => string) {
+  return [event.actor_side === "codeco" ? "CODECO" : text("You", "Jij"), event.actor_name].filter(Boolean).join(" · ");
 }
 
 const stepIcons: Record<string, ReactNode> = {
@@ -190,6 +199,7 @@ export function PortalApp({
   });
   // Loaded with the snapshot, so the client dashboard appears in one piece instead of shifting down.
   const statusQuery = useQuery({ ...projectStatusQuery(client, projectId), enabled: mode === "client" });
+  const notificationCounts = useNotificationCounts(client, projectId, "portal-notifications", !readOnly);
   const notificationsQuery = useQuery({
     queryKey: ["portal-notifications", projectId],
     enabled: !readOnly,
@@ -224,14 +234,14 @@ export function PortalApp({
     void queryClient.refetchQueries({ queryKey: ["portal-snapshot", projectId] }).then(() => { if (active) setCheckedShareId(focusShareId); });
     return () => { active = false; };
   }, [focusShareId, projectId, queryClient, readOnly]);
-  const linkGone = Boolean(focusShareId && checkedShareId === focusShareId && !staleQuery && snapshot && !shares.some((share) => share.id === focusShareId));
+  const linkGone = Boolean(focusShareId && checkedShareId === focusShareId && !staleQuery && snapshot && !shareForLink(shares, focusShareId));
 
   const contractor = useMemo(() => contractorSections(shares) as Record<"assigned" | "pendingActions" | "sharedDocuments" | "history" | "awaiting" | "overdue" | "returned" | "upcoming", PortalShare[]>, [shares]);
   const clientView = useMemo(() => clientSections(shares) as Record<"publications" | "currentPublications" | "progress" | "photos" | "documents" | "review" | "openReview" | "overdueReview" | "issues" | "correspondence", PortalShare[]>, [shares]);
-  // Decided items (approved, accepted, verified) are no longer open, whatever their share state.
-  const openIssues = clientView.issues.filter((share) => !isClosedShare(share) && !["approved", "rejected", "accepted", "verified"].includes(share.status));
-  const openShare = shares.find((share) => share.id === (openShareId ?? focusShareId)) ?? null;
-  const unread = readOnly ? 0 : (notificationsQuery.data ?? []).filter((item) => !item.read_at).length;
+  const openIssues = clientView.issues.filter((share) => !isFinishedShare(share));
+  // A notification or link names the share, or the record behind it (an action's own id).
+  const openShare = shareForLink(shares, openShareId ?? focusShareId) as PortalShare | null;
+  const unread = readOnly ? 0 : notificationCounts?.unread ?? (notificationsQuery.data ?? []).filter((item) => !item.read_at).length;
   /** Inside the supervisor workspace the page already has its own main landmark. */
   const Main = (preview ? "div" : "main") as "main";
 
@@ -267,7 +277,7 @@ export function PortalApp({
     : <p className="record-list-empty">{empty}</p>;
 
   // The bell of both portals leads here. A preview has no notifications: they belong to a person, not to the organisation.
-  const history = snapshot ? <PortalHistory title={mode === "contractor" ? text("Events", "Gebeurtenissen") : text("History", "Historie")} client={client} snapshot={snapshot} notifications={readOnly ? null : notificationsQuery.data ?? []} failed={notificationsQuery.isError} open={setOpenShareId} refresh={refresh} /> : null;
+  const history = snapshot ? <PortalHistory title={mode === "contractor" ? text("Events", "Gebeurtenissen") : text("History", "Historie")} client={client} projectId={projectId} snapshot={snapshot} notifications={readOnly ? null : notificationsQuery.data ?? []} failed={notificationsQuery.isError} open={setOpenShareId} refresh={refresh} /> : null;
 
   let body: ReactNode = null;
   if (snapshotQuery.isLoading || statusQuery.isLoading) {
@@ -314,8 +324,8 @@ export function PortalApp({
         <>
           {/* The one thing only the client can do comes first. */}
           {clientView.openReview.length
-            ? <PortalPanel title={text("Waiting for your decision", "Wacht op jouw besluit")}>{list(clientView.openReview, "")}</PortalPanel>
-            : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for your decision.", "Er wacht niets op jouw besluit.")}</p>}
+            ? <PortalPanel title={text("Waiting for you", "Wacht op jou")}>{list(clientView.openReview, "")}</PortalPanel>
+            : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for you.", "Er wacht niets op jou.")}</p>}
           <ProjectStatus client={client} projectId={projectId} compact openAll={() => setSection("status")} />
           {latest ? <PortalPanel title={text("Latest published report", "Laatst gepubliceerd rapport")}>{list([latest], "")}</PortalPanel> : null}
           {openIssues.length ? <PortalPanel title={text("Open issues & risks", "Open issues & risico's")}>{list(openIssues.slice(0, 5), "")}</PortalPanel> : null}
@@ -420,7 +430,7 @@ export function PortalApp({
                   ? text(`${contractor.awaiting.length} ${contractor.awaiting.length === 1 ? "task is" : "tasks are"} waiting for you on ${projectName}.`, `${contractor.awaiting.length} ${contractor.awaiting.length === 1 ? "taak wacht" : "taken wachten"} op jou in ${projectName}.`)
                   : text(`Nothing is waiting for you on ${projectName}.`, `Er wacht niets op jou in ${projectName}.`)
                 : clientView.openReview.length
-                  ? text(`${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item waits" : "items wait"} for your decision on ${projectName}.`, `${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item wacht" : "items wachten"} op jouw besluit in ${projectName}.`)
+                  ? text(`${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item is" : "items are"} waiting for you on ${projectName}.`, `${clientView.openReview.length} ${clientView.openReview.length === 1 ? "item wacht" : "items wachten"} op u in ${projectName}.`)
                   : text(`Here is the status of ${projectName}.`, `Hier zie je de status van ${projectName}.`)}
               {mode === "contractor" && contractor.overdue.length ? <strong className="portal-welcome-late"> {text(`${contractor.overdue.length} overdue.`, `${contractor.overdue.length} over tijd.`)}</strong> : null}
             </p>
@@ -514,7 +524,7 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
           <ul className="portal-list portal-task-list">
             {tasks.map((task) => {
               // The same rule as the contractor's own portal: late only while the contractor has to act.
-              const late = isOverdueShare({ status: task.status, due_at: task.dueAt });
+              const late = isOverdueShare({ status: task.status, due_at: task.dueAt, requested_action: task.requestedAction });
               return (
                 <li className="ui-list-row portal-task" key={task.id}>
                   <span className="portal-row-main">
@@ -649,7 +659,7 @@ function SharedDocuments({ snapshot, shares, open }: { snapshot: PortalSnapshot;
               return (
                 <tr key={share.id}>
                   <td>{document?.document_number ?? "–"}</td>
-                  <td><button className="portal-link" type="button" onClick={() => open(share.id)}>{document?.title ?? share.title}</button></td>
+                  <td><button className="portal-link" type="button" onClick={() => open(share.id)}>{document?.title ?? share.title}</button><small className="portal-cell-meta">{partyStatus(share)[language]}</small></td>
                   <td>{current?.revision ?? "–"}</td>
                   <td><span className={toneClass[status.tone] ?? toneClass.neutral}>{language === "nl" ? status.nl : status.en}</span></td>
                   <td>{formatDate(share.assigned_at, locale)}</td>
@@ -679,7 +689,7 @@ function PhotoThumb({ client, fileId, alt }: { client: SupabaseClient; fileId: s
 }
 
 function PhotoGrid({ client, shares, snapshot, open }: { client: SupabaseClient; shares: PortalShare[]; snapshot: PortalSnapshot; open: (id: string) => void }) {
-  const { locale } = useLanguage();
+  const { language, locale } = useLanguage();
   return (
     <div className="portal-photo-grid">
       {shares.map((share) => {
@@ -688,7 +698,7 @@ function PhotoGrid({ client, shares, snapshot, open }: { client: SupabaseClient;
         return (
           <button key={share.id} type="button" className="portal-photo" onClick={() => open(share.id)}>
             <span className="portal-photo-frame">{isImage ? <PhotoThumb client={client} fileId={share.record_id} alt={share.title} /> : <FileText size={22} aria-hidden="true" />}</span>
-            <span className="portal-photo-caption"><strong>{share.title}</strong><small>{formatDate(share.assigned_at, locale)}</small></span>
+            <span className="portal-photo-caption"><strong>{share.title}</strong><small>{partyStatus(share)[language]} · {formatDate(share.assigned_at, locale)}</small></span>
           </button>
         );
       })}
@@ -793,10 +803,10 @@ function DecisionLog({ snapshot, correspondence, open }: { snapshot: PortalSnaps
   );
 }
 
-function PortalHistory({ title, client, snapshot, notifications, failed, open, refresh }: {
+function PortalHistory({ title, client, projectId, snapshot, notifications, failed, open, refresh }: {
   /** The contractor has its completed items under "History". */ title: string;
   failed: boolean;
-  client: SupabaseClient; snapshot: PortalSnapshot; /** Null in a preview. */ notifications: Array<{ id: string; title: string; body: string; source_id: string | null; created_at: string; read_at: string | null }> | null;
+  client: SupabaseClient; projectId: string; snapshot: PortalSnapshot; /** Null in a preview. */ notifications: Array<{ id: string; title: string; body: string; source_id: string | null; created_at: string; read_at: string | null }> | null;
   open: (id: string) => void; refresh: () => void;
 }) {
   const { language, locale, text } = useLanguage();
@@ -808,15 +818,16 @@ function PortalHistory({ title, client, snapshot, notifications, failed, open, r
     <>
       {notifications ? <PortalPanel title={text("Notifications", "Meldingen")}>
         {notifications.length ? (
-          <div className="portal-list">
-            {notifications.map((item) => {
-              const gone = Boolean(item.source_id) && !shareById.has(item.source_id!);
+          <NotificationHistory client={client} projectId={projectId} listKey="portal-notifications" columns="id,title,body,source_id,created_at,read_at" shown={notifications}>{(rows) => <div className="portal-list">
+            {rows.map((item) => {
+              const target = shareForLink(snapshot.shares, item.source_id) as PortalShare | null;
+              const gone = Boolean(item.source_id) && !target;
               return (
                 <Fragment key={item.id}>
                   <button type="button" className={`ui-list-row portal-row${item.read_at ? "" : " portal-row--unread"}`} onClick={() => {
                     if (!item.read_at) void client.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", item.id).then(({ error }) => { if (!error) refresh(); });
                     setGoneId(gone ? item.id : "");
-                    if (item.source_id && !gone) open(item.source_id);
+                    if (target) open(target.id);
                   }}>
                     <span className="portal-row-main"><span className="ui-list-row__title">{notificationTitle(item.title, text)}</span><span className="ui-list-row__meta">{formatDate(item.created_at, locale, true)}</span></span>
                     {item.read_at ? null : <span className="ui-status-badge ui-status-badge--blue">{text("New", "Nieuw")}</span>}
@@ -825,7 +836,7 @@ function PortalHistory({ title, client, snapshot, notifications, failed, open, r
                 </Fragment>
               );
             })}
-          </div>
+          </div>}</NotificationHistory>
         ) : failed ? <LoadError message={text("Notifications could not be loaded.", "De meldingen konden niet worden geladen.")} retry={refresh} />
           : <p className="record-list-empty">{text("No notifications.", "Geen meldingen.")}</p>}
       </PortalPanel> : null}
@@ -838,7 +849,7 @@ function PortalHistory({ title, client, snapshot, notifications, failed, open, r
                 <li key={event.id}>
                   {/* One line: what happened · which record (a bare " · " was a grid row of its own). */}
                   <span><strong>{label(eventLabels, event.action, language)}</strong>{share ? <> · <button className="portal-link" type="button" onClick={() => open(share.id)}>{share.record_code ?? share.title}</button></> : null}</span>
-                  <small>{event.actor_name ?? ""} · {formatDate(event.created_at, locale, true)}</small>
+                  <small>{eventWho(event, text)} · {formatDate(event.created_at, locale, true)}</small>
                 </li>
               );
             })}
@@ -902,6 +913,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
   const photos = shared.filter((file) => canPreview(file) && file.mime_type.startsWith("image/"));
   const photo = photos.find((file) => file.id === share.record_id) ?? photos[0];
   const rounds = eventsByRound(snapshot.events.filter((event) => event.share_id === share.id)) as Array<{ round: number; events: PortalEvent[] }>;
+  const reason = turnReason(share, snapshot.events) as PortalEvent | null;
   const fields = step === "respond" ? responseFields(share, language) : [];
   const document = share.record_type === "document" ? snapshot.documents.get(share.record_id) : undefined;
   const revisions = document ? snapshot.revisions.filter((revision) => revision.share_id === share.id).sort((a, b) => String(b.uploaded_at).localeCompare(String(a.uploaded_at))) : [];
@@ -922,7 +934,11 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
     },
   });
   const emptyForm = () => { setStep(""); setComment(""); setPayload({}); setSignature(null); setPosition(""); setUploads([]); };
-  const finish = () => { emptyForm(); autosave.clear(); setSent(true); changed(); };
+  const finish = () => {
+    emptyForm(); autosave.clear(); setSent(true); changed();
+    // The answer is saved; CODECO's push goes out beside it and a failure there never reaches the sender.
+    void requestProjectNotificationDispatch(client, share.project_id).catch(() => false);
+  };
 
   const download = async (fileId: string) => {
     const file = snapshot.files.get(fileId);
@@ -1017,6 +1033,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
           </div>
           <button className="icon-button" type="button" aria-label={text("Close", "Sluiten")} onClick={close}><X size={18} /></button>
         </div>
+        {reason ? <p className="portal-summary"><strong>{label(eventLabels, reason.action, language)} · CODECO:</strong> {reason.comment}</p> : null}
         <dl className="portal-facts">
           <div><dt>{text("Status", "Status")}</dt><dd><PartyStatusBadge share={share} language={language} /></dd></div>
           <div><dt>{text("Requested", "Gevraagd")}</dt><dd>{label(requestedActionLabels, share.requested_action, language)}</dd></div>
@@ -1154,7 +1171,7 @@ function ShareDetail({ client, share, snapshot, rights, buildingName, defaultBui
                 {events.map((event) => (
                   <li key={event.id}>
                     <strong>{label(eventLabels, event.action, language)}</strong>
-                    <small>{event.actor_name ?? ""}{event.actor_side === "codeco" ? " · CODECO" : ""} · {formatDate(event.created_at, locale, true)}</small>
+                    <small>{eventWho(event, text)} · {formatDate(event.created_at, locale, true)}</small>
                     {event.comment ? <p>{event.comment}</p> : null}
                     {visiblePayload(event.payload).length ? (
                       <dl className="portal-payload">
