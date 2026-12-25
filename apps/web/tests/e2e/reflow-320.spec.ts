@@ -74,7 +74,7 @@ test("the main screens fit a 320 px wide window", async ({ page }, testInfo) => 
   const reports = page.getByRole("region", { name: "Register reports" });
   await reports.locator("summary").click();
   for (const kind of ["contractor", "actions", "documents"]) {
-    await reports.getByLabel("Report", { exact: true }).selectOption(kind);
+    await reports.getByLabel("Report").selectOption(kind);
     await expect(reports.locator("table, .record-list-empty").first()).toBeVisible();
     const measured = await overflow(page);
     if (measured.scrollWidth > measured.limit) failures.push(`register report ${kind}: ${measured.scrollWidth}px ${JSON.stringify(measured.wide)}`);
