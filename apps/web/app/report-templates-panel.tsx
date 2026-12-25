@@ -163,6 +163,9 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
       setLanguage(saved.v12.language);
       setAnonymize(saved.v12.anonymize);
       if (saved.photoMode) setPhotoMode(saved.photoMode);
+    } else if (!applied && (shownTemplate?.settings.v12 || typeId !== menuType)) {
+      // The menu let go of the template: the type, period and sections it brought go with it.
+      chooseType(menuType);
     }
   }
   const typeRecords = useMemo(() => records.filter((record) => type.record && (type.form === "any" || record.form === type.form)), [records, type]);
@@ -230,7 +233,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, filter
         setRetryBody(null);
         return { status: "done" };
       }
-      if (job?.status === "failed") { const reason = job.failure_reason ?? text("The report failed.", "Het rapport is mislukt."); setError(reason); setRetryBody(body); setMessage(""); return { status: "failed", error: reason }; }
+      if (job?.status === "failed") { const reason = job.failure_reason ? userFacingError(new Error(job.failure_reason), text) : text("The report failed.", "Het rapport is mislukt."); setError(reason); setRetryBody(body); setMessage(""); return { status: "failed", error: reason }; }
       // Trying again asks for the same job, so a report that is ready by then is handed over and never made twice.
       misses = job ? 0 : misses + 1;
       if (misses >= 5) {

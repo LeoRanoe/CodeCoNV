@@ -238,6 +238,7 @@ export function ClientDashboard({
   organizationId,
   projectId,
   reportId,
+  modules,
   openActions,
   openAction,
   openWorkspace,
@@ -277,6 +278,8 @@ export function ClientDashboard({
   projectId: string;
   /** The day report this overview stands on, so the search shares the workspace's cache. */
   reportId: string | null;
+  /** The project's modules; one that is switched off has no tile here, as in the Workspace. */
+  modules: Record<string, boolean>;
   openActions: () => void;
   /** Opens one action's own detail. */
   openAction: (actionId: string) => void;
@@ -488,16 +491,16 @@ export function ClientDashboard({
 
   /** The things a supervisor comes here for, in the order of the day. The day tile keeps its place while the day is loading. */
   const may = (...codes: string[]) => projectPermissions.canAny(...codes) || !projectPermissions.known;
-  const tasks: Array<{ id: string; label: string; icon: React.ReactNode; open: () => void; className?: string }> = [
+  const tasks: Array<{ id: string; label: string; icon: React.ReactNode; open: () => void; className?: string; module?: string }> = [
     ...(!keepDayPlace || !openProjectStart ? [] : dayStarted
       ? [{ id: "close-day", label: text("Close the day", "Werkdag afsluiten"), icon: <ModuleIcon name="works_completed" />, open: openDailyQuestions }]
       : [{ id: "start-day", label: text("Start today", "Werkdag starten"), icon: <ModuleIcon name="works_ongoing" />, open: openProjectStart, className: dayStarted === null || !canWriteDay ? "is-unknown" : "overview-start-button" }]),
-    ...(may("records.create", "files.manage") ? [{ id: "photo", label: text("Take photo", "Foto maken"), icon: <ModuleIcon name="photos" />, open: takePhoto }] : []),
-    ...(may("findings.create") ? [{ id: "problem", label: text("Report a problem", "Probleem melden"), icon: <ModuleIcon name="issue" />, open: reportProblem }] : []),
+    ...(may("records.create", "files.manage") ? [{ id: "photo", label: text("Take photo", "Foto maken"), icon: <ModuleIcon name="photos" />, open: takePhoto, module: "visual_evidence" }] : []),
+    ...(may("findings.create") ? [{ id: "problem", label: text("Report a problem", "Probleem melden"), icon: <ModuleIcon name="issue" />, open: reportProblem, module: "quality" }] : []),
     ...(may("attendance.manage") ? [{ id: "workforce", label: text("Who is here today?", "Wie is er vandaag?"), icon: <ModuleIcon name="workforce" />, open: openWorkforce }] : []),
     ...(openTasks ? [{ id: "tasks", label: text("My tasks", "Mijn taken"), icon: <ModuleIcon name="inspection" />, open: openTasks }] : []),
     ...(openReports && keepDayPlace ? [{ id: "report", label: text("Make a report", "Rapport maken"), icon: <ModuleIcon name="report" />, open: openReports }] : []),
-  ];
+  ].filter((task: { module?: string }) => !task.module || modules[task.module] !== false);
 
   const activityEntries = entries.slice(0, 8);
   const evidencePhotos = recentPhotos.slice(0, 4);
@@ -576,7 +579,7 @@ export function ClientDashboard({
         {attention}
 
         <div className="overview-metrics">
-          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("high priority", "hoge prioriteit")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
+          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("critical or high", "kritiek of hoog")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
           <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
           <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("inspections", "")} />
           <MetricCard icon={<Camera size={22} />} label={text("Pictures", "Foto's")} value={projectCounts.data ? photoTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("files", "")} />

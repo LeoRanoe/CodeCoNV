@@ -546,7 +546,7 @@ function PortalStat({ value, label: name, tone, done, checking = 0 }: { value: n
       <span className="ui-stat__label">{name}</span>
       {done !== undefined && total ? <>
         <span className="portal-stat__bar" aria-hidden="true"><i style={{ width: `${(done / total) * 100}%` }} /></span>
-        <small>{text(`${done} of ${total} done`, `${done} van ${total} gereed`)}</small>
+        <small>{text(`${done} of ${total} done${checking ? ` · ${checking} being checked` : ""}`, `${done} van ${total} gereed${checking ? ` · ${checking} in controle` : ""}`)}</small>
       </> : null}
     </div>
   );

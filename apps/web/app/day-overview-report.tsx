@@ -14,6 +14,7 @@ import { ReportDownloadButtons } from "@/app/report-download-buttons";
 import { useLanguage } from "@/lib/i18n";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
 import { buildDayOverview, daysWithRecords, SITE_TIME_ZONE, todayOnSite } from "@/lib/reports/day-overview";
+import { registerState } from "@/lib/records/record-rules";
 import { severityText, statusText } from "@/lib/status-labels";
 import { buildDayExport } from "@/lib/reports/day-overview-export";
 import type { FileRecord, OperationSnapshot } from "@/lib/supabase/operations";
@@ -198,8 +199,8 @@ export function DayOverviewReport({
     icon: registerIcon(type),
     title: record.title,
     meta: meta(record.entry_number, timeOf(record.occurred_at), buildingNames(record.building_id, record.building_ids), otherRegisterTypes.includes(type) ? registerNames[type] ?? type : ""),
-    statusLabel: statusText(record.status, text),
-    tone: record.status === "closed" || record.status === "approved" ? "green" : "",
+    statusLabel: statusText(registerState(record), text),
+    tone: ["closed", "approved", "completed"].includes(registerState(record)) ? "green" : "",
     onOpen: () => openRecord("registers", record.id),
   }));
 

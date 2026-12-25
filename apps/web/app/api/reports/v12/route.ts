@@ -5,10 +5,11 @@ import { z } from "zod";
 import { authenticateStorageRequest, storageErrorResponse, storageJson } from "@/lib/storage/server";
 import { storedFileReader } from "@/lib/reports/v12/files.mjs";
 import { buildServerReport, renderServerDataPackage, renderServerReport, renderServerWord, reportKey } from "@/lib/reports/v12/server.mjs";
-import { ConverterUnavailableError } from "@/lib/reports/v12/convert.mjs";
+import { ConverterUnavailableError, converterUrl } from "@/lib/reports/v12/convert.mjs";
 import { reportDataJson, workbook } from "@/lib/reports/v12/data-package.mjs";
 import { reportTypeById } from "@/lib/reports/v12/report-types.mjs";
 import { logEvent, requestIdFrom } from "@/lib/observability/log";
+import { isNotificationEmailConfigured } from "@/lib/notifications/email";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -133,7 +134,12 @@ async function produce(userClient: SupabaseClient, body: Body, origin: string, u
   return { kind: "file", bytes, name, mime: asWord ? wordMime : "application/pdf", inline: body.output === "preview", warning, ms: rendered.ms };
 }
 
-const failureText = (error: unknown) => (error instanceof ConverterUnavailableError ? "The PDF service is not available right now; try again in a moment." : error instanceof Error ? error.message : String((error as { message?: unknown } | null)?.message ?? error));
+/** Without a configured converter trying again never helps, so the sentence names what does work. */
+const converterText = () => (converterUrl()
+  ? "The PDF service is not available right now; the report was not made. Try again in a moment."
+  : "The PDF service is not connected yet, so a preview, a PDF and publishing do not work here. Download Word does work.");
+
+const failureText = (error: unknown) => (error instanceof ConverterUnavailableError ? converterText() : error instanceof Error ? error.message : String((error as { message?: unknown } | null)?.message ?? error));
 
 function answer(produced: Produced) {
   if (produced.kind === "json") return storageJson(produced.data);
@@ -141,6 +147,11 @@ function answer(produced: Produced) {
   if (produced.ms) response.headers.set("x-report-generation-ms", String(produced.ms));
   if (produced.warning) response.headers.set("x-report-warning", produced.warning);
   return response;
+}
+
+/** Whether a scheduled report can really go out here: it needs the PDF service and e-mail. */
+export async function GET() {
+  return storageJson({ schedules: Boolean(converterUrl()) && isNotificationEmailConfigured() });
 }
 
 export async function POST(request: Request) {
@@ -188,7 +199,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof ConverterUnavailableError) {
       logEvent("error", "api", "report_converter_unavailable", { requestId, error });
-      return storageJson({ error: "The PDF service is not available right now; the report was not made. Try again in a moment.", retry: true }, 503);
+      return storageJson({ error: converterText(), retry: Boolean(converterUrl()) }, 503);
     }
     const message = error instanceof Error ? error.message : "";
     if (message === "REPORT_RECORD_NOT_AVAILABLE") return storageJson({ error: "The record is not available to you for a report." }, 404);

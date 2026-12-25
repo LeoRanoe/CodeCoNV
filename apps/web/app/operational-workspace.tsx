@@ -2909,10 +2909,10 @@ function ProjectOperations({
     const resolvedTitle = inspectionTitle.trim() || `${template?.name ?? text("Inspection", "Inspectie")} · ${inspectionBuildingName}`;
     if (!templateId) return false;
     return run(() => planInspection(client, { projectId, buildingId: inspectionBuildingId, buildingIds: inspectionBuildingIds, locationNodeId: inspectionLocationNodeId, templateId, title: resolvedTitle, plannedAt, executedBy: executorId }),
-      text("Inspection planned. The colleague has been notified.", "Inspectie gepland. De collega is op de hoogte gebracht."));
+      executorId === currentUserId ? text("Inspection planned.", "Inspectie gepland.") : text("Inspection planned. The colleague has been notified.", "Inspectie gepland. De collega is op de hoogte gebracht."));
   };
   const moveInspection = (inspectionId: string, plannedAt: string, executorId: string) => run(() => rescheduleInspection(client, { inspectionId, plannedAt, executedBy: executorId }),
-    text("Inspection rescheduled. The colleague has been notified.", "Inspectie verplaatst. De collega is op de hoogte gebracht."));
+    executorId === currentUserId ? text("Inspection rescheduled.", "Inspectie verplaatst.") : text("Inspection rescheduled. The colleague has been notified.", "Inspectie verplaatst. De collega is op de hoogte gebracht."));
 
   const inspectionStart = useRef({ attempt: "", key: "" });
   const beginInspection = async () => {
@@ -7485,7 +7485,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
   const applyTemplate = (settings: ReportBuilderSettings) => {
     setAppliedTemplate({ settings });
     // The quick period that was saved. Other templates only say day, week or month: today, the last full week or month.
-    const preset = reportPresets.includes(settings.preset) ? settings.preset
+    const preset = [...reportPresets, "rolling_week"].includes(settings.preset) ? settings.preset
       : ({ day: "today", week: "last_week", month: "last_month" } as Record<string, string>)[settings.preset];
     if (preset) pickPreset(reportPresetRange(preset, today), settings.label || periodLabel, preset);
     if (settings.reportChoice) setReportChoice(settings.reportChoice);
@@ -7615,7 +7615,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
         items={[
           { id: "overview", label: text("Day overview", "Dagoverzicht"), icon: <ClipboardList size={16} aria-hidden="true" />, selected: reportView === "overview", onSelect: () => setReportView("overview") },
           { id: "day", label: text("Daily report", "Dagrapport"), icon: <CalendarDays size={16} aria-hidden="true" />, selected: reportView === "create" && periodPreset === "day", onSelect: () => { setReportView("create"); setMenuReportType("daily"); setAppliedTemplate(null); chooseReportType("daily"); } },
-          { id: "week", label: text("Weekly report", "Weekrapport"), icon: <CalendarRange size={16} aria-hidden="true" />, selected: reportView === "create" && periodPreset === "week", onSelect: () => { setReportView("create"); setMenuReportType("weekly"); setAppliedTemplate(null); chooseReportType("weekly"); pickPreset({ start: addReportDays(today, -6), end: today }, text("Weekly supervision report", "Wekelijks supervisierapport"), "this_week"); } },
+          { id: "week", label: text("Weekly report", "Weekrapport"), icon: <CalendarRange size={16} aria-hidden="true" />, selected: reportView === "create" && periodPreset === "week", onSelect: () => { setReportView("create"); setMenuReportType("weekly"); setAppliedTemplate(null); chooseReportType("weekly"); pickPreset(reportPresetRange("rolling_week", today), text("Weekly supervision report", "Wekelijks supervisierapport"), "rolling_week"); } },
           { id: "month", label: text("Monthly report", "Maandrapport"), icon: <CalendarRange size={16} aria-hidden="true" />, selected: reportView === "create" && periodPreset === "month", onSelect: () => { setReportView("create"); setMenuReportType("monthly"); setAppliedTemplate(null); chooseReportType("monthly"); pickPreset(reportPresetRange("this_month", today), text("Monthly supervision report", "Maandelijks supervisierapport"), "this_month"); } },
           ...reportViews.map((view) => ({ id: view.id, label: view.title, icon: <view.icon size={16} aria-hidden="true" />, selected: reportView === view.id && (view.id !== "create" || periodPreset === "custom"), onSelect: () => { setReportView(view.id); if (view.id === "create") setPeriodPreset("custom"); } })),
         ]}
@@ -7644,6 +7644,7 @@ function ReportOperations({ focusRecordId, data: operations, reportId: todayRepo
             openMonthlyReport: () => {
               setReportView("create");
               setMenuReportType("monthly");
+              setAppliedTemplate(null);
               chooseReportType("monthly");
             },
             openReportBuilder: () => setReportView("create"),
@@ -7942,9 +7943,9 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
   const [showAllTasks, setShowAllTasks] = useState(false);
   const latestScheduledBackup = data.backupRuns.find((item) => item.run_type === "scheduled" && item.status === "verified");
   const backupIsStale = (hoursSince(latestScheduledBackup?.verified_at) ?? Infinity) > backupStaleAfterHours;
-  const openFindings = data.findings.filter((item) => !["closed", "cancelled"].includes(item.status));
+  const openFindings = data.findings.filter((item) => !["closed", "cancelled", "rejected"].includes(item.status));
   const criticalFindings = openFindings.filter((item) => item.severity === "critical" || item.severity === "high");
-  const activeInspections = data.inspections.filter((item) => item.status === "planned" || item.status === "in_progress" || item.status === "failed");
+  const activeInspections = data.inspections.filter((item) => item.status === "planned" || item.status === "in_progress" || item.status === "failed" || item.status === "ready_for_reinspection");
   const externalSubmissions = data.registerEntries.filter((entry) => ["rfi", "rfa", "inspection_request", "wcr"].includes(entry.register_type));
   const assignableActions = projectActions.filter((action) => !["verified", "cancelled"].includes(action.status));
   const employeeName = (userId: string | null | undefined) => {
@@ -8004,12 +8005,12 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
       {section === "overview" ? <section className="management-overview">
         <div className="management-kpis">
           <button className={data.settings ? "healthy" : "attention"} type="button" onClick={() => setSection("settings")}><span><Settings size={16} aria-hidden="true" /> {text("Project configuration", "Projectconfiguratie")}</span><strong>{data.settings ? text("Active", "Actief") : text("Missing", "Ontbreekt")}</strong>{data.settings ? null : <small>{text("Fill in the project rules first", "Vul eerst de projectregels in")}</small>}</button>
-          <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span><AlertTriangle size={16} aria-hidden="true" /> {text("Critical and high issues", "Kritieke en hoge issues")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("issues still open", "issues nog open")}</small></button>
+          <button className={criticalFindings.length ? "attention" : ""} type="button" onClick={() => openProjectArea("findings")}><span><AlertTriangle size={16} aria-hidden="true" /> {text("Critical and high issues / NCRs", "Kritieke en hoge issues / NCR's")}</span><strong>{readsFindings ? criticalFindings.length : "–"}</strong><small>{readsFindings ? openFindings.length : "–"} {text("issues / NCRs still open", "issues / NCR's nog open")}</small></button>
           <button type="button" onClick={() => openProjectArea("inspections")}><span><ClipboardCheck size={16} aria-hidden="true" /> {text("Open inspections", "Open inspecties")}</span><strong>{readsInspections ? activeInspections.length : "–"}</strong><small>{readsInspections ? data.inspections.length : "–"} {text("inspections recorded", "inspecties geregistreerd")}</small></button>
           {canBackup ? <button className={backupIsStale ? "attention" : "healthy"} type="button" onClick={() => setSection("backup")}><span><DatabaseBackup size={16} aria-hidden="true" /> {text("Latest backup", "Laatste back-up")}</span><strong>{!latestScheduledBackup ? text("Missing", "Ontbreekt") : backupIsStale ? text("Too old", "Te oud") : text("Checked", "Gecontroleerd")}</strong><small>{latestScheduledBackup ? formatDate(latestScheduledBackup.verified_at, locale) : text("No checked backup yet", "Nog geen gecontroleerde back-up")}</small></button> : null}
         </div>
         <div className="management-columns">
-          <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Needs attention", "Vraagt aandacht")}</h2></header><div className="management-attention-list">{criticalFindings.length ? criticalFindings.slice(0, 4).map((item) => <button className="ui-list-row" type="button" key={item.id} onClick={() => openProjectArea("findings")}><span><strong>{item.title}</strong><small>{item.finding_number} · {statusText(item.status, text)}</small></span></button>) : <div className="management-clear"><CheckCircle2 size={18} /><span><strong>{text("No critical or high issues", "Geen kritieke of hoge issues")}</strong></span></div>}</div></article>
+          <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Needs attention", "Vraagt aandacht")}</h2></header><div className="management-attention-list">{criticalFindings.length ? criticalFindings.slice(0, 4).map((item) => <button className="ui-list-row" type="button" key={item.id} onClick={() => openProjectArea("findings")}><span><strong>{item.title}</strong><small>{item.finding_number} · {statusText(item.status, text)}</small></span></button>) : <div className="management-clear"><CheckCircle2 size={18} /><span><strong>{text("No critical or high issues / NCRs", "Geen kritieke of hoge issues / NCR's")}</strong></span></div>}</div></article>
           <article className="management-card ui-panel"><header className="ui-panel__heading"><h2>{text("Settings", "Instellingen")}</h2></header><div className="management-control-list">{canManageOrganization ? <button type="button" onClick={openUserAdmin}><Users size={16} /><span><strong>{text("Team and access", "Team en toegang")}</strong></span></button> : null}{permissions.can("project.configure") ? <button type="button" onClick={() => setSection("settings")}><Settings size={16} /><span><strong>{text("Project rules", "Projectregels")}</strong></span></button> : null}{permissions.can("project.configure") ? <button type="button" onClick={() => setSection("structure")}><Wrench size={16} /><span><strong>{text("Structure and parties", "Structuur en partijen")}</strong></span></button> : null}{permissions.can("backup.manage") ? <button type="button" onClick={() => setSection("backup")}><DatabaseBackup size={16} /><span><strong>{text("Backups", "Back-ups")}</strong></span></button> : null}</div></article>
         </div>
         <section className="external-submission-center">
@@ -8081,7 +8082,7 @@ function AdminOperations({ focusRecordId, data, client, organizationId, projectI
                 {numberField("leadHours", text("Reminder before deadline (hours)", "Herinnering vóór deadline (uur)"))}
                 {numberField("retentionDays", text("Retention period (days)", "Bewaartermijn (dagen)"))}
               </div>
-              <p className="form-helper">{text("The retention period is written down for your own archive: nothing is deleted automatically. Everyone picks the language of the app on their own device; the language of the reports is set under Report settings.", "De bewaartermijn leg je vast voor je eigen archief: er wordt niets automatisch verwijderd. De taal van de app kiest iedereen op het eigen apparaat; de taal van de rapporten staat bij Rapportinstellingen.")}</p>
+              <p className="form-helper">{text("The reminder time applies to portal items; for actions and issues the reminder always comes 24 hours ahead. The retention period is written down for your own archive: nothing is deleted automatically. Everyone picks the language of the app on their own device; the language of the reports is set under Report settings.", "De herinneringstijd geldt voor portaalitems; bij acties en issues komt de herinnering altijd 24 uur vooraf. De bewaartermijn leg je vast voor je eigen archief: er wordt niets automatisch verwijderd. De taal van de app kiest iedereen op het eigen apparaat; de taal van de rapporten staat bij Rapportinstellingen.")}</p>
               <label className="form-field"><span>{text("Workforce disciplines · one per line", "Workforce-disciplines · één per regel")}</span><textarea rows={7} value={settings.disciplines} onChange={(event) => setSettings({ ...settings, disciplines: event.target.value })} /><DictateButton onText={(transcript) => setSettings((current) => ({ ...current, disciplines: appendDictation(current.disciplines, transcript) }))} /></label>
               <div className="form-grid-2">
                 {([

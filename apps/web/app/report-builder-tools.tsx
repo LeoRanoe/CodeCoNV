@@ -195,6 +195,13 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  const [notSent, setNotSent] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/reports/v12").then((response) => (response.ok ? response.json() : null)).then((answer) => { if (alive && answer) setNotSent(answer.schedules === false); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
   // G05: the latest deliveries with their status; a failed or waiting one can be sent again.
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const fetchDeliveries = useCallback(async () => client.from("report_schedule_deliveries")
@@ -300,6 +307,7 @@ export function ReportSchedules({ client, projectId, templates, people, canEdit,
     <details className="report-fold report-fold-bordered">
     <summary><CalendarClock size={15} aria-hidden="true" /> {text("Schedules", "Planning")}{schedules.length ? ` (${schedules.length})` : ""}</summary>
     <fieldset className="report-schedules" aria-label={text("Schedules", "Planning")}>
+      {notSent ? <p className="form-helper" role="note">{text("Scheduled reports are not sent yet: the PDF or e-mail service is not connected. Download the report yourself until then.", "Geplande rapporten worden nog niet verstuurd: de PDF- of e-maildienst is niet aangesloten. Download het rapport tot die tijd zelf.")}</p> : null}
       {schedules.length ? (
         <ul>
           {schedules.map((schedule) => (

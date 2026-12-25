@@ -248,7 +248,7 @@ export function ProjectDocumentsHome({
         {canCreateRecords ? <button className={`ui-button ${uploadsFirst ? "ui-button--secondary" : "ui-button--primary"} ui-button--md`} type="button" onClick={createDocument}><Plus size={15} /> {text("New formal document", "Nieuw formeel document")}</button> : null}
       </div> : null}
 
-      {canManageFiles && intakeOpen ? <section className="project-document-intake" id="project-document-upload" aria-label={text("Create a folder and upload", "Map maken en uploaden")}>
+      {canManageFiles && intakeOpen && view !== "register" ? <section className="project-document-intake" id="project-document-upload" aria-label={text("Create a folder and upload", "Map maken en uploaden")}>
         <div className="project-document-folder-create">
           <span className="record-number">{text("1. Folder and project link", "1. Map en projectkoppeling")}</span>
           <h2>{text("Create the destination here", "Maak de bestemming hier")}</h2>

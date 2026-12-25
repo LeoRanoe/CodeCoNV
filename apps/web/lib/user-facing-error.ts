@@ -9,6 +9,8 @@
 type Translate = (english: string, dutch: string) => string;
 
 const ruleMessages: Record<string, string> = {
+  "The PDF service is not available right now": "De PDF-dienst is nu niet bereikbaar; het rapport is niet gemaakt. Probeer het zo opnieuw.",
+  "The PDF service is not connected yet": "De PDF-dienst is nog niet aangesloten. Een voorbeeld, een PDF en publiceren werken hier daarom nog niet. Word downloaden werkt wel.",
   "A final corrective measure is required before verification": "Vul eerst de definitieve correctieve maatregel in; daarna kan worden geverifieerd.",
   "A report version must be frozen before approval": "Zet eerst een rapportversie vast; daarna kan het rapport worden goedgekeurd.",
   "Access already has the requested status": "Deze toegang heeft die status al.",

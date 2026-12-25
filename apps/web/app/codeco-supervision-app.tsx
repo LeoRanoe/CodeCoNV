@@ -2141,7 +2141,7 @@ export function CodecoSupervisionApp() {
                   {item.badge ? <span className="nav-badge" aria-hidden="true">{item.badge}</span> : null}
                 </button>
                 {/* Outside the button so the button keeps its name; it is the button's description. */}
-                {item.badge ? <span className="sr-only" id={`nav-badge-${item.id}`}>{text(`${item.badge} open follow-ups`, `${item.badge} openstaande acties`)}</span> : null}
+                {item.badge ? <span className="sr-only" id={`nav-badge-${item.id}`}>{text(`${item.badge} open follow-ups`, `${item.badge} open in Opvolging per formulier`)}</span> : null}
               </Fragment>
             );
           })}
@@ -2275,6 +2275,8 @@ export function CodecoSupervisionApp() {
               organizationId={activeOrganizationId!}
               projectId={selectedProject!.id}
               reportId={dayQuery.data?.report?.id ? String(dayQuery.data.report.id) : null}
+              // The Workspace's own list; until those records are in, the project configuration has the same one.
+              modules={projectRecords?.settings?.modules ?? projectConfigurationQuery.data?.modules ?? {}}
               openActions={() => { navigate("acties"); setActionCenterView("all"); }}
               openAction={openProjectAction}
               openWorkspace={() => navigate("project")}
@@ -2408,7 +2410,7 @@ export function CodecoSupervisionApp() {
                 {item.label}
                 {item.badge ? <span className="nav-badge" aria-hidden="true">{item.badge}</span> : null}
               </button>
-              {item.badge ? <span className="sr-only" id={`mobile-nav-badge-${item.id}`}>{text(`${item.badge} open follow-ups`, `${item.badge} openstaande acties`)}</span> : null}
+              {item.badge ? <span className="sr-only" id={`mobile-nav-badge-${item.id}`}>{text(`${item.badge} open follow-ups`, `${item.badge} open in Opvolging per formulier`)}</span> : null}
             </Fragment>
           );
         })}
@@ -3322,7 +3324,7 @@ function ContextSelection({
                 <small><MapPin size={12} /> {project.location}</small>
               </span>
               {/* A portal account may not read these numbers: nothing is said instead of 0. */}
-              <span className="selection-meta">{project.openIssues || project.issueCount ? <><span>{project.openIssues} {project.openIssues === 1 ? text("open action", "open actie") : text("open actions", "open acties")}</span><span>{project.issueCount} {text("issues total", "issues totaal")}</span></> : null}</span>
+              <span className="selection-meta">{project.openIssues || project.issueCount ? <><span>{project.openIssues} {project.openIssues === 1 ? text("open follow-up", "open opvolgpunt") : text("open follow-ups", "open opvolgpunten")}</span><span>{project.issueCount} {text("issues total", "issues totaal")}</span></> : null}</span>
               <span className="selection-action">{text("Open dashboard", "Dashboard openen")} <ArrowRight size={14} /></span>
               {unsent ? <span className="selection-waiting"><AlertTriangle size={14} aria-hidden="true" /> {text(`${unsent} waiting on this device. Open the project to send ${unsent === 1 ? "it" : "them"}.`, `${unsent} ${unsent === 1 ? "wacht" : "wachten"} op dit apparaat. Open het project om ${unsent === 1 ? "het" : "ze"} te versturen.`)}</span> : null}
             </button>
@@ -4329,7 +4331,7 @@ function ProjectSwitcherModal({
                     <strong>{project.name}</strong>
                     <small><MapPin size={12} /> {project.location}</small>
                     <small className="project-switcher-meta">
-                      {project.code} · {project.buildings.length} {project.buildings.length === 1 ? text("building", "gebouw") : text("buildings", "gebouwen")}{project.openIssues ? ` · ${project.openIssues} ${project.openIssues === 1 ? text("open action", "open actie") : text("open actions", "open acties")}` : ""}
+                      {project.code} · {project.buildings.length} {project.buildings.length === 1 ? text("building", "gebouw") : text("buildings", "gebouwen")}{project.openIssues ? ` · ${project.openIssues} ${project.openIssues === 1 ? text("open follow-up", "open opvolgpunt") : text("open follow-ups", "open opvolgpunten")}` : ""}
                     </small>
                   </span>
                   <span className="project-switcher-state">

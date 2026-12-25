@@ -56,6 +56,14 @@ test("the reason behind a refusal reaches the user in both languages", () => {
   assert.match(userFacingError(dbError("new row for relation \"files\" violates check constraint \"files_kind\"", "23514"), nl), /voldoet niet aan de eisen/);
 });
 
+test("a missing PDF service is named in both languages, without advice that cannot help", () => {
+  const missing = new Error("The PDF service is not connected yet, so a preview, a PDF and publishing do not work here. Download Word does work.");
+  assert.match(userFacingError(missing, nl), /nog niet aangesloten.*Word downloaden werkt wel/);
+  assert.match(userFacingError(missing, en), /not connected yet.*Download Word does work/);
+  assert.doesNotMatch(userFacingError(missing, nl), /probeer/i);
+  assert.match(userFacingError(new Error("The PDF service is not available right now; the report was not made. Try again in a moment."), nl), /Probeer het zo opnieuw/);
+});
+
 test("messages of the browser code follow the interface language", () => {
   assert.equal(userFacingError(new Error("Offline opslag kon niet worden geopend."), en), "Offline storage could not be opened.");
   assert.equal(userFacingError(new Error("Only PDF or plain text sources are supported."), nl), "Alleen pdf- en tekstbestanden worden ondersteund.");

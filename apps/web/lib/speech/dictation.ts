@@ -23,7 +23,7 @@ type SpeechRecognitionLike = {
 };
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
-export type DictationError = "blocked" | "failed";
+export type DictationError = "blocked" | "failed" | "unsupported";
 export type DictationSession = { stop: () => void; abort: () => void; mode: "bilingual" | "browser" };
 
 function speechConstructor() {
@@ -116,7 +116,7 @@ export async function startDictation(options: {
   }
 
   const Constructor = speechConstructor();
-  if (!Constructor) { options.onError("failed"); options.onEnd(); return null; }
+  if (!Constructor) { options.onError("unsupported"); options.onEnd(); return null; }
   const recognition = new Constructor();
   let live = true;
   // Android Chrome repeats earlier words in continuous mode; one phrase per tap there.

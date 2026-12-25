@@ -188,7 +188,7 @@ export function OverviewPanels({
           summary.progress.actual === null ? undefined : text(`${summary.progress.actual}% done on average, no planning in the app to compare with`, `gemiddeld ${summary.progress.actual}% gereed, geen planning in de app om mee te vergelijken`))}
         {subject(text("Quality", "Kwaliteit"), () => openModule("ncr"), [
           [summary.quality.openNcr, text("open NCR(s)", "open NCR('s)"), "amber"],
-          [summary.quality.severe, text("critical or high", "kritiek of hoog"), "red"],
+          [summary.quality.severe, text("critical or high NCR(s)", "kritieke of hoge NCR('s)"), "red"],
           [summary.quality.openIssues, text("open issue(s)", "open issue(s)")],
         ], nothingOpen, summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => `${row.name}: ${row.count} NCR`).join(", ") || undefined)}
         {subject("HSE", () => openModule("hse"), [

@@ -30,6 +30,8 @@ export function reportPresetRange(preset, today) {
   if (preset === "today") return { start: today, end: today };
   if (preset === "yesterday") { const day = addReportDays(today, -1); return { start: day, end: day }; }
   if (preset === "this_week") { const start = weekStart(today); return { start, end: addReportDays(start, 6) < today ? addReportDays(start, 6) : today }; }
+  // The Weekly report tab: the last 7 days. Not a quick button, so it is not in `reportPresets`.
+  if (preset === "rolling_week") return { start: addReportDays(today, -6), end: today };
   if (preset === "last_week") { const start = addReportDays(weekStart(today), -7); return { start, end: addReportDays(start, 6) }; }
   if (preset === "this_month") return { start: `${today.slice(0, 8)}01`, end: today };
   if (preset === "last_month") {

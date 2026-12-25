@@ -14,7 +14,7 @@ const plainWords = {
   photos: ["All photos of the site", "Alle foto's van de bouw"],
   "works-ongoing": ["Which work is going on now", "Welk werk nu bezig is"],
   "works-completed": ["Which work is finished", "Welk werk klaar is"],
-  workforce: ["Who is working on site", "Wie er op de bouw werkt"],
+  workforce: ["Headcount per day and building", "Bezetting per dag en gebouw"],
   "delay-report": ["Work that will be finished later", "Werk dat later klaar is"],
   issues: ["Report a problem on site", "Meld een probleem op de bouw"],
   hse: ["Is the work done safely?", "Wordt er veilig gewerkt?"],

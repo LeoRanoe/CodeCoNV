@@ -91,6 +91,7 @@ export function DictateButton({
   const startLabel = label ?? text("Dictate (Dutch or English)", "Dicteren (Nederlands of Engels)");
   const errorText = error === "blocked"
     ? text("Microphone blocked. Allow it for this site in the browser settings.", "Microfoon geblokkeerd. Sta hem toe voor deze site in de browserinstellingen.")
+    : error === "unsupported" ? text("This browser cannot dictate. Type the text instead.", "Deze browser kan niet dicteren. Typ de tekst.")
     : text("Dictation unavailable. Your typed text is kept; try again.", "Dicteren niet beschikbaar. Je tekst blijft bewaard; probeer opnieuw.");
 
   return (
