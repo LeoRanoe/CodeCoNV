@@ -89,7 +89,7 @@ test("Reports opens with the forms saved under Client report sections, and Setti
     await openSection(page, /^Team & rules$/);
     await expect(choice("Delays")).toBeVisible();
     if ((await choice("Delays").getAttribute("aria-pressed")) !== String(delays)) await choice("Delays").click();
-    await page.getByRole("button", { name: "Save project rules" }).click();
+    await page.getByRole("button", { name: "Save all project parameters" }).click();
     await expect(page.getByText("Project rules saved.").first()).toBeVisible();
     // Leave the screen and come back: what was saved has to be what it shows.
     await openModule(page, "Reports");

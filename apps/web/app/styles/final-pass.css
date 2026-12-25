@@ -1593,12 +1593,10 @@ td, time, .nav-badge, .section-nav__count { font-variant-numeric: tabular-nums; 
 :is(.form-field, .spec-person, .spec-record-search, .spec-people-add, .workforce-cell) :is(select, textarea) { border-color: var(--ink-500); }
 :is(.form-field, .spec-person, .spec-record-search, .spec-people-add, .workforce-cell) :is(select, textarea):hover { border-color: var(--ink-700); }
 :is(.form-field, .spec-person, .spec-record-search, .spec-people-add, .workforce-cell) :is(select, textarea):focus { border-color: var(--ink-900); }
-/* A module on a phone: "New" is the + alone (its name stays for screen readers, like Open log), and the module name
-   wraps to a second line between words instead of ending in "Work…", so Works ongoing and Works completed differ. */
+/* A module on a phone: the module name wraps to a second line between words instead of ending in "Work…", so Works ongoing and Works completed differ. */
 @media (max-width: 640px) {
-  .workspace-module-create-label { clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
   .workspace-section-controls .workspace-module-create { min-width: var(--control-h-lg); padding-inline: var(--space-3); justify-content: center; }
-  .workspace-section-controls .workspace-current-module h1 { -webkit-box-orient: vertical; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-md); line-height: 1.15; overflow-wrap: normal; white-space: normal; }
+  .workspace-section-controls .workspace-current-module h1 { -webkit-box-orient: vertical; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-md); line-height: 1.15; overflow-wrap: break-word; white-space: normal; }
 }
 /* A section title keeps one line beside its number; a hint too long to share the row (the sign-off workflow code) drops
    under it instead of squeezing "Sign-off / review workflow" into three lines. */
@@ -2441,8 +2439,45 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 @media (max-width: 640px) {
   /* On a phone the line takes the whole width of its tile, and of the page. */
   :root .workspace-launcher-grid .workspace-launcher-tile > small { grid-column: 1 / -1; }
+  /* First row: back, the module name and "New" with its word. Second row: the plain line, with the log at its end. */
   .workspace-section-controls { flex-wrap: wrap; }
-  .workspace-section-controls .workspace-current-module { flex: 1 1 0; }
+  .workspace-section-controls .workspace-current-module { flex: 1 1 calc(100% - 12rem); }
+  .workspace-section-controls > .workspace-module-line { flex: 1 1 calc(100% - 10rem); }
+  .workspace-section-controls > :is(.workspace-day-log, .workspace-open-log) { margin: 0; order: 10; }
+  .workspace-section-controls:not(:has(> .workspace-day-log)) > .workspace-open-log .workspace-open-log-label { clip: auto; height: auto; margin: 0; position: static; width: auto; }
+  .workspace-section-controls > .more-actions, .workspace-section-controls > .more-actions > .more-actions-trigger { width: auto; }
+  .workspace-section-controls > .more-actions:has(.more-actions-menu:not([hidden])) { flex-basis: 100%; }
+}
+/* From a tablet up the name and its line are one block beside the buttons, on the same middle line. */
+@media (min-width: 640px) {
+  .workspace-section-controls:has(> .workspace-back-button) { row-gap: 0; }
+  .workspace-section-controls:has(> .workspace-back-button) > :is(.workspace-back-button, .workspace-day-log, .workspace-open-log, .workspace-module-create, .more-actions) { grid-row: 1 / span 2; }
+  .workspace-section-controls:has(> .workspace-back-button) > .workspace-back-button { grid-column: 1; }
+  .workspace-section-controls:has(> .workspace-back-button) > .workspace-current-module { grid-column: 2; grid-row: 1; }
+  .workspace-section-controls:has(> .workspace-back-button) > .workspace-module-line { grid-column: 2; }
+}
+
+/* The cards of Issues and NCR: a gap between them, and with room the buttons stand on the row of the state. */
+.record-stack > .finding-card + .finding-card { margin-block-start: var(--space-3); }
+.record-list-tools:empty { display: none; }
+.ncr-form-details { padding: 0 var(--space-4) var(--space-3); }
+/* The priority stands behind the number, so a narrow card is one column: the text with the state under it. */
+@container (max-width: 620px) {
+  .finding-card > .finding-card-main { grid-template-columns: minmax(0, 1fr); }
+  .finding-card > .finding-card-main > .task-status { grid-column: 1; }
+}
+@container (min-width: 900px) {
+  .finding-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .finding-card > * { grid-column: 1 / -1; }
+  .finding-card > .finding-card-main { grid-column: 1; }
+  .finding-card > .finding-actions { align-self: center; flex-wrap: nowrap; grid-column: 2; padding: var(--space-3) var(--space-4) var(--space-3) 0; }
+}
+@media (max-width: 640px) {
+  .finding-card > .finding-actions { display: flex; flex-wrap: wrap; }
+  .finding-card > .finding-actions > :is(button, .more-actions) { flex: 1 1 auto; width: auto; }
+  .finding-card > .finding-actions > .more-actions:has(.more-actions-menu:not([hidden])) { flex-basis: 100%; }
+  /* The dot of the state stands under the first letter of the title. */
+  :is(.finding-card-main, .record-row) > .task-status:not(.ui-status-badge--red, .ui-status-badge--green, .waiting) { margin-inline-start: calc(-1 * var(--space-2) - 1px); }
 }
 
 /* Contractor and client portals (outside parties), CODECO's share panel and the public link. */
@@ -2465,6 +2500,7 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .project-overview .overview-hero-actions.overview-hero-actions { align-items: center; display: flex; flex-wrap: nowrap; gap: var(--space-2); }
 .project-overview .overview-hero-actions > .overview-search { flex: 1 1 0; min-inline-size: 0; }
 .overview-day-menu { flex: none; }
+.overview-panel-heading > button > svg { flex: none; }
 .action-center-hero.action-center-hero > .action-center-hero-actions { align-items: center; display: flex; flex: none; flex-wrap: wrap; gap: var(--space-2); }
 :is(.overview-day-menu, .action-center-hero-actions) .more-actions { display: inline-block; inline-size: auto; }
 :is(.overview-day-menu, .action-center-hero-actions) .more-actions > .more-actions-trigger { inline-size: auto; }
@@ -2483,7 +2519,24 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 }
 
 /* Pages Actions and Rapid Verify, 24-12-2026. */
-.action-center-worklist > .form-log-toolbar { padding: var(--space-4); }
+.action-center-worklist > .form-log-toolbar { padding: var(--space-4) var(--space-4) var(--space-2); }
+/* A row reads from top to bottom: what it is, what to do next, and quietly who, when and which record. */
+.unified-action-list.unified-action-list > button { gap: var(--space-4); grid-template-columns: 40px minmax(0, 1fr) auto auto auto; }
+.unified-action-list .unified-action-icon.unified-action-icon { background: transparent; block-size: 40px; color: var(--ink-800); inline-size: 40px; }
+.unified-action-list .unified-action-icon .module-icon { block-size: 40px; display: block; inline-size: 40px; object-fit: contain; }
+.unified-action-list .unified-action-copy { display: grid; gap: var(--space-1); }
+.unified-action-list .unified-action-copy strong { margin: 0; }
+.unified-action-list .unified-action-copy > .unified-action-next { align-items: flex-start; color: var(--ink-900); flex-wrap: nowrap; font-size: var(--text-sm); font-weight: var(--weight-normal); gap: var(--space-2); margin: 0; }
+.unified-action-next > svg { flex: none; margin-block-start: .25em; }
+.unified-action-list .unified-action-facts { column-gap: var(--space-3); row-gap: 0; }
+.unified-action-list .unified-action-facts > :is(b, em, small) { color: var(--ink-600); font-size: var(--text-sm); font-weight: var(--weight-normal); letter-spacing: 0; }
+.unified-action-list .unified-action-facts > small.overdue { color: var(--red); font-weight: var(--weight-semibold); }
+@media (max-width: 640px) {
+  .unified-action-list.unified-action-list > button { align-items: start; gap: var(--space-3); grid-template-columns: 36px minmax(0, 1fr) auto; }
+  .unified-action-list.unified-action-list > button > svg { align-self: center; }
+  .unified-action-list .unified-action-icon.unified-action-icon,
+  .unified-action-list .unified-action-icon .module-icon { block-size: 36px; inline-size: 36px; }
+}
 .action-center-worklist > .form-log-filters { padding: 0 var(--space-4) var(--space-4); }
 .action-center .form-log-toolbar > .document-register-search { flex-basis: 8rem; }
 [data-auto-actions] tbody tr { cursor: pointer; }
@@ -2564,6 +2617,23 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .period-report-own > summary > h2 { font-size: var(--text-lg); }
 .period-report-own > .period-report-card { border: 0; margin: 0; padding: var(--space-3) 0; }
 .day-overview-signoff { border-block-start: 1px solid var(--line); margin-block-start: var(--space-3); }
+.day-overview-signoff > summary { padding-block: var(--space-2); }
+/* The files stand beside the day they are made of; the day itself is chosen at the end of the row. */
+.day-overview .day-overview-header { justify-content: flex-start; }
+.day-overview-download { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.day-overview-download > span { color: var(--ink-700); font-size: var(--text-sm); }
+.day-overview-day-picker { margin-inline-start: auto; }
+@media (max-width: 640px) {
+  .day-overview-day-picker { margin-inline-start: 0; }
+}
+.day-overview-glance { background: var(--paper); border-radius: var(--radius-card); display: grid; gap: var(--space-4) var(--space-3); grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); list-style: none; margin: 0; padding: var(--space-4); }
+.day-overview-glance > li { align-content: start; display: grid; gap: var(--space-1); min-inline-size: 0; }
+.day-overview-glance svg { color: var(--ink-600); }
+.day-overview-glance b { font-size: var(--text-xl); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.day-overview-glance span { color: var(--ink-700); font-size: var(--text-sm); hyphens: auto; line-height: 1.3; overflow-wrap: anywhere; }
+/* Eight report tabs: every name on one line with its icon, in a second row when the first is full. */
+.section-nav--wrap { flex-wrap: wrap; }
+.section-nav--wrap > button { flex: none; padding-inline: var(--space-3); white-space: nowrap; }
 
 /* Project Documents, Drawings & pins, Calculator & notes (page round, report 06). */
 .document-preview-modal { grid-template-rows: auto auto minmax(0, 1fr); }
@@ -2576,7 +2646,12 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 @media (max-width: 640px) {
   .section-nav--segmented > button svg { display: block; }
 }
-.document-folders .document-folders-all { gap: var(--space-2); justify-content: flex-start; min-block-size: 44px; }
+/* The count stands level with the module name, and the plain line close under both. */
+.workspace-current-module > b { grid-row: 1; }
+.workspace-section-controls:not(:has(.workspace-back-button)) { row-gap: var(--space-1); }
+/* Seven kinds of documents with their icons on one row of a laptop. */
+.project-documents > .section-nav--wrap > button { padding-inline: var(--space-2); }
+.document-register .project-document-empty { align-content: center; min-block-size: 320px; }
 .document-register-state { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .document-register-toolbar > .document-register-actions { margin-inline-start: auto; }
 .document-register-actions .more-actions-menu,
@@ -2586,8 +2661,14 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .form-log-type > .module-icon { block-size: 20px; inline-size: 20px; }
 .more-actions-menu .download-group > .field-error { grid-column: 1 / -1; }
 .project-documents > .project-documents-actions { flex-wrap: wrap; justify-content: flex-end; }
-.project-documents > .project-documents-all-kinds,
-.verification-all-sections { justify-self: start; }
+/* The rest of the sections, close under the tabs they belong to. */
+.verification-workspace > .verification-all-sections { background: transparent; justify-self: start; margin-block: calc(var(--space-3) * -1); }
+/* Two buttons under the folders, side by side at their own width. */
+@media (min-width: 640px) {
+  .records-folders { grid-template-columns: max-content minmax(0, 1fr); }
+  .records-folders > .ui-button { justify-self: start; }
+  .records-folders > .workspace-launcher-grid { grid-column: 1 / -1; }
+}
 @media (max-width: 640px) {
   .document-register-actions { inline-size: 100%; }
   .document-register-actions .more-actions { flex: 1 1 auto; width: auto; }
@@ -2635,6 +2716,12 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 /* A photo that is sent at once waits for a moment too: the strip comes only when it stays. */
 .connection-strip.is-online { animation: connection-strip-wait 0s 2s backwards; }
 @keyframes connection-strip-wait { from { block-size: 0; min-block-size: 0; overflow: hidden; padding-block: 0; visibility: hidden; } }
+/* My projects: every name starts on the same line, whatever the length of its code. */
+@media not all and (max-width: 640px) {
+  .project-selection-grid.project-selection-grid .project-selection-card { grid-template-columns: 9rem minmax(0, 1fr) auto auto; }
+}
+.project-selection-card .project-code { overflow-wrap: anywhere; }
+.context-topbar { padding-block: var(--space-2); }
 .project-selection-card .selection-waiting { align-items: center; color: var(--yellow); display: flex; font-size: var(--text-sm); font-weight: var(--weight-semibold); gap: var(--space-2); grid-column: 1 / -1; text-align: start; }
 .data-mode-notice.offline > svg { color: var(--yellow); }
 .notifications-read-all { justify-self: end; }
@@ -2657,4 +2744,17 @@ button.media-origin-chip:hover { background: var(--ink-50); }
   .portal-main .portal-list > .portal-row { grid-template-columns: minmax(0, 1fr) auto; }
   .portal-main .portal-list > .portal-row > * { grid-column: 1; }
   .portal-main .portal-list > .portal-row::after { grid-column: 2; grid-row: 1; }
+}
+
+/* Management overview: equal space between the panels, and every text starts under its heading. */
+.external-submission-center.external-submission-center,
+.external-submission-center .external-access-summary { margin-block-end: 0; }
+.external-submission-center .external-access-summary > * { align-content: start; }
+.external-submission-center .external-access-summary > *:first-child,
+.company-task-assignment .employee-workload-strip > *:first-child { padding-inline-start: 0; }
+.management-overview .management-kpis > button > span > svg { flex: none; }
+@media (max-width: 640px) {
+  .external-submission-center .external-access-summary > * { padding-inline-start: 0; }
+  .management-overview .management-kpis > button > span { align-items: start; }
+  .management-overview .management-kpis > button > span > svg { margin-block-start: 3px; }
 }

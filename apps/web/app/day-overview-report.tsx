@@ -384,6 +384,22 @@ export function DayOverviewReport({
           <h2>{dayLabel}</h2>
           <p>{text(`${projectName} · ${overview.total} ${overview.total === 1 ? "record" : "records"} on this day`, `${projectName} · ${overview.total} ${overview.total === 1 ? "registratie" : "registraties"} op deze dag`)}</p>
         </div>
+        <div className="day-overview-download">
+          <span>{text("Download", "Downloaden")}</span>
+          <ReportDownloadButtons
+            disabled={busy}
+            onDownloadPdf={() => run(async () => {
+              const document = await exportDocument();
+              const { downloadDayExportPdf } = await import("@/lib/reports/day-overview-pdf");
+              await downloadDayExportPdf(document, nothingRecorded, (page, total) => text(`Page ${page} of ${total}`, `Pagina ${page} van ${total}`));
+            }, text(`Day report of ${day} downloaded.`, `Dagrapport van ${day} gedownload.`))}
+            onDownloadWord={() => run(async () => {
+              const document = await exportDocument();
+              const { downloadDayExportDocx } = await import("@/lib/reports/day-overview-docx");
+              await downloadDayExportDocx(document, nothingRecorded);
+            }, text(`Day report of ${day} downloaded as Word.`, `Dagrapport van ${day} als Word gedownload.`))}
+          />
+        </div>
         <div className="day-overview-day-picker">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(shiftDay(day, -1))} aria-label={text("Previous day", "Vorige dag")}><ChevronLeft size={16} /></button>
           <label className="form-field">
@@ -406,20 +422,11 @@ export function DayOverviewReport({
           </div>
         </details>
       ) : null}
-      <ReportDownloadButtons
-        disabled={busy}
-        className="day-overview-download"
-        onDownloadPdf={() => run(async () => {
-          const document = await exportDocument();
-          const { downloadDayExportPdf } = await import("@/lib/reports/day-overview-pdf");
-          await downloadDayExportPdf(document, nothingRecorded, (page, total) => text(`Page ${page} of ${total}`, `Pagina ${page} van ${total}`));
-        }, text(`Day report of ${day} downloaded.`, `Dagrapport van ${day} gedownload.`))}
-        onDownloadWord={() => run(async () => {
-          const document = await exportDocument();
-          const { downloadDayExportDocx } = await import("@/lib/reports/day-overview-docx");
-          await downloadDayExportDocx(document, nothingRecorded);
-        }, text(`Day report of ${day} downloaded as Word.`, `Dagrapport van ${day} als Word gedownload.`))}
-      />
+      {filled.length ? (
+        <ul className="day-overview-glance" aria-label={text("This day in figures", "Deze dag in cijfers")}>
+          {filled.map(({ key, icon: Icon, title, count }) => <li key={key}><Icon size={20} aria-hidden="true" /><b>{count}</b><span>{title}</span></li>)}
+        </ul>
+      ) : null}
       {filled.length ? filled.map((block) => (
         <DayBlock icon={block.icon} title={block.title} count={block.count} key={block.key}>{block.content}</DayBlock>
       )) : (

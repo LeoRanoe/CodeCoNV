@@ -98,7 +98,6 @@ export function ProjectDocumentsHome({
   // The folder and upload steps open from "Upload file"; closed, the documents come first.
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [shownCount, setShownCount] = useState(12);
-  const [allKinds, setAllKinds] = useState(false);
   const [preview, setPreview] = useState<{ fileId: string; title: string } | null>(null);
   const availableFiles = data.files.filter((file) => file.status === "available");
   // Site photos have their own library; the document list would drown in them.
@@ -139,7 +138,7 @@ export function ProjectDocumentsHome({
       });
   })();
 
-  const allTabs: Array<{ id: DocumentView; label: string; count?: number; icon: React.ReactNode }> = [
+  const tabs: Array<{ id: DocumentView; label: string; count?: number; icon: React.ReactNode }> = [
     ...(canReadRegister ? [{ id: "register" as const, label: text("Document register", "Documentregister"), icon: <ShieldCheck size={17} /> }] : []),
     { id: "all", label: text("All documents", "Alle documenten"), count: documentFiles.length + controlled.length, icon: <Archive size={17} /> },
     { id: "drawings", label: text("Drawings", "Tekeningen"), count: drawings.length, icon: <MapPin size={17} /> },
@@ -148,7 +147,6 @@ export function ProjectDocumentsHome({
     { id: "specifications", label: text("Technical specs", "Technische specs"), count: specifications.length, icon: <FileText size={17} /> },
     { id: "contracts", label: text("Contracts", "Contracten"), count: contracts.length, icon: <ShieldCheck size={17} /> },
   ];
-  const tabs = allKinds ? allTabs : allTabs.filter((tab) => tab.count || tab.id === "register" || tab.id === "all" || tab.id === view);
 
   const createFolderHere = async () => {
     if (newFolderName.trim().length < 2 || !folderBuildingId) return;
@@ -284,9 +282,9 @@ export function ProjectDocumentsHome({
 
       <SectionNav
         label={text("Document category", "Documentcategorie")}
+        wrap
         items={tabs.map((tab) => ({ id: tab.id, label: tab.label, count: tab.count, icon: tab.icon, selected: view === tab.id, onSelect: () => setView(tab.id) }))}
       />
-      {view !== "register" && tabs.length < allTabs.length ? <button className="ui-button ui-button--quiet ui-button--md project-documents-all-kinds" type="button" onClick={() => setAllKinds(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all kinds (${allTabs.length})`, `Toon alle soorten (${allTabs.length})`)}</button> : null}
 
       {view === "register" ? (
         <DocumentRegister initialDocumentId={focusRecordId} client={client} projectId={projectId} projectName={projectName} buildings={buildings} parties={parties} data={data} defaultBuildingId={buildingId} otherAdditions={<>

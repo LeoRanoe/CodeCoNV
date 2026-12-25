@@ -3216,6 +3216,7 @@ function ProjectSetupScreen({
           <details className="optional-text-entry wide">
             <summary>{text("Daily work parameters", "Dagelijkse werkparameters")}<small>{text("Optional, can be changed later under Team & rules.", "Mag later, bij Team & regels.")}</small></summary>
             <div className="form-grid two-columns">
+              <label className="form-field"><span>{text("Default language", "Standaardtaal")}</span><select {...register("defaultLanguage")}><option value="en">English</option><option value="nl">Nederlands</option></select></label>
               <label className="form-field"><span>{text("Report prefix", "Rapportprefix")}</span><input {...register("reportPrefix")} /></label>
               <label className="form-field"><span>{text("Shift start", "Start werktijd")}</span><Controller control={control} name="shiftStart" render={({ field }) => <TimeField label={text("Shift start", "Start werktijd")} value={field.value ?? ""} onChange={field.onChange} />} /></label>
               <label className="form-field"><span>{text("Shift end", "Einde werktijd")}</span><Controller control={control} name="shiftEnd" render={({ field }) => <TimeField label={text("Shift end", "Einde werktijd")} value={field.value ?? ""} onChange={field.onChange} />} /></label>
@@ -3236,7 +3237,7 @@ function ProjectSetupScreen({
           </details>
           <fieldset className="wide configuration-modules">
             <legend>{text("Active modules for this project", "Actieve modules voor dit project")}</legend>
-            {[["enableInspections", text("Inspections", "Inspecties")], ["enableQuality", text("Issues & NCR", "Issues & NCR")], ["enableHse", "HSE"], ["enableDocuments", text("Documents and formal registers", "Documenten en formele registers")], ["enableVisualEvidence", text("Photos, 360° and pointers", "Foto's, 360° en pointers")]].map(([field, label]) => <label className="confirmation-check" key={field}><input type="checkbox" {...register(field as "enableInspections" | "enableQuality" | "enableHse" | "enableDocuments" | "enableVisualEvidence")} /><span><strong>{label}</strong></span></label>)}
+            {[["enableWorkforce", text("Workforce", "Workforce")], ["enableInspections", text("Inspections", "Inspecties")], ["enableQuality", text("Issues & NCR", "Issues & NCR")], ["enableHse", "HSE"], ["enableDocuments", text("Documents and formal registers", "Documenten en formele registers")], ["enableVisualEvidence", text("Photos, 360° and pointers", "Foto's, 360° en pointers")]].map(([field, label]) => <label className="confirmation-check" key={field}><input type="checkbox" {...register(field as "enableInspections" | "enableQuality" | "enableHse" | "enableDocuments" | "enableVisualEvidence")} /><span><strong>{label}</strong></span></label>)}
           </fieldset>
           {error ? <p className="access-message error wide" role="alert">{error}</p> : null}
           <FormErrors className="wide" errors={errors} />
@@ -4504,7 +4505,7 @@ function ReportModal({
       open: openDayLog,
     },
     {
-      title: text("Start and day log for every building", "Start en daglog voor elk gebouw"),
+      title: text("Start check and closeout for every building", "Projectstart en dagafsluiting per gebouw"),
       detail: buildingsMissing.length === 0 ? text("All buildings", "Alle gebouwen") : text(`Still missing for: ${buildingsMissing.map((building) => building.name).join(", ")}`, `Nog niet compleet voor: ${buildingsMissing.map((building) => building.name).join(", ")}`),
       complete: buildingsMissing.length === 0,
       open: (startMissing ? openProjectStart : openDayLog) as (() => void) | undefined,

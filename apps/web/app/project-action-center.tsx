@@ -1,11 +1,12 @@
 "use client";
 
 import { AutoActionList, type FollowUpPlace } from "@/app/auto-action-list";
+import type { FormIconKey } from "@/app/forms/form-icons";
+import { ModuleIcon } from "@/app/forms/module-icon";
 import { MoreActions } from "@/app/forms/more-actions";
 import { SectionNav } from "@/app/section-nav";
 import { autoActionRows } from "@/lib/actions/auto-list.mjs";
 import {
-  AlertTriangle,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
@@ -91,7 +92,7 @@ type UnifiedItem = {
   ownerLabel: string;
   /** Marked for escalation on the client's own issue form. */
   escalationRequired: boolean;
-  /** For a finding: the finding type, so an NCR opens in the NCR module. */
+  /** The finding or register type: an NCR opens in the NCR module, and the row shows the picture of its module. */
   recordKind?: string;
   /** The responsible organisation, when the record names one. */
   partyId?: string | null;
@@ -100,13 +101,19 @@ type UnifiedItem = {
   action?: ProjectActionItem;
 };
 
-function typeIcon(type: UnifiedItem["type"]) {
-  if (type === "rfi") return <MessageCircle size={16} />;
-  if (type === "rfa") return <PackageCheck size={16} />;
-  if (type === "wir") return <ClipboardCheck size={16} />;
-  if (type === "issue") return <AlertTriangle size={16} />;
-  if (type === "punchlist") return <CheckCircle2 size={16} />;
-  return <FileCheck2 size={16} />;
+/** The kinds that have a module of their own; the others keep their plain icon. */
+const modulePictures: Record<string, FormIconKey> = {
+  ncr: "ncr", wcr: "works_completed", inspection_request: "inspection", delivery: "delivery", technical_instruction: "technical_instruction",
+  change_order: "change_order", lessons_learned: "lessons_learned", agreement: "agreement", delay_report: "delay_report",
+};
+
+function rowIcon({ type, recordKind = "" }: UnifiedItem) {
+  const picture = type === "action" ? "inspection" : modulePictures[recordKind] ?? (type === "issue" ? "issue" : null);
+  if (picture) return <ModuleIcon name={picture} />;
+  if (type === "rfi") return <MessageCircle size={28} />;
+  if (type === "rfa") return <PackageCheck size={28} />;
+  if (type === "punchlist") return <CheckCircle2 size={28} />;
+  return <FileCheck2 size={28} />;
 }
 
 export function ProjectActionCenter({
@@ -215,6 +222,7 @@ export function ProjectActionCenter({
         priority: String(entry.details.priority ?? "normal"),
         dueAt: entry.due_at,
         meta: typeText(entry.register_type, text),
+        recordKind: entry.register_type,
         // A controlled document is addressed to a party, never to a single colleague.
         ownerUserId: null,
         ownerLabel: String(entry.details.requested_to ?? entry.details.contractor ?? "") || partyName((entry as { responsible_party_id?: string | null }).responsible_party_id),
@@ -428,14 +436,13 @@ export function ProjectActionCenter({
           <div className="unified-action-list">
             {visibleItems.length ? visibleItems.map((item) => (
               <button className={overdue(item) ? "overdue" : ""} type="button" data-row-id={item.id} onClick={() => openItem(item)} key={`${item.source}:${item.id}`}>
-                <span className={`unified-action-icon ${item.type}`}>{typeIcon(item.type)}</span>
+                <span className={`unified-action-icon ${item.type}`}>{rowIcon(item)}</span>
                 <span className="unified-action-copy">
-                  <span><b>{["issue", "document"].includes(item.type) ? item.meta : typeTabs.find((tab) => tab.id === item.type)?.label ?? item.type}</b><em>{item.reference}</em>{isEscalated(item) && (item.escalationRequired || !overdue(item)) ? <i className="unified-action-flag"><ShieldAlert size={10} /> {item.escalationRequired ? text("Escalation", "Escalatie") : text("Urgent", "Urgent")}</i> : null}</span>
-                  <strong>{item.title}</strong>
+                  <span><strong>{item.title}</strong>{isEscalated(item) && (item.escalationRequired || !overdue(item)) ? <i className="unified-action-flag"><ShieldAlert size={12} /> {item.escalationRequired ? text("Escalation", "Escalatie") : text("Urgent", "Urgent")}</i> : null}</span>
                   {/* What has to happen next, in words, so the row can be acted on without
                       opening it first. */}
-                  <span className={`unified-action-next step-${nextStepFor(item)}`}><ArrowRight size={11} /> {nextStepLabel(item)}</span>
-                  <small className={overdue(item) ? "overdue" : ""}>{ownerLabel(item)} · {deadlineLabel(item)}</small>
+                  <span className={`unified-action-next step-${nextStepFor(item)}`}><ArrowRight size={14} /> {nextStepLabel(item)}</span>
+                  <span className="unified-action-facts"><small className={overdue(item) ? "overdue" : ""}>{ownerLabel(item)} · {deadlineLabel(item)}</small><b>{item.type === "action" ? text("Action", "Actie") : ["issue", "document"].includes(item.type) ? item.meta : typeTabs.find((tab) => tab.id === item.type)?.label ?? item.type}</b><em>{item.reference}</em></span>
                 </span>
                 <span className={`unified-action-priority ${item.priority}`}>{priorityText(item.priority, text)}</span>
                 <span className={`document-status ${isSettledStatus(item.status) ? "approved" : ""}`}>{statusText(item.status, text)}</span>

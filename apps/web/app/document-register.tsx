@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, Download, Eraser, Eye, FileUp, Filter, Paperclip, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
+import { AlertTriangle, Download, Eraser, Eye, FileUp, Filter, Paperclip, Link2, Loader2, Plus, Search, X, ClipboardCheck, Grid3x3, Pencil, Save, Trash2, Unlink } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -151,7 +151,6 @@ export function DocumentRegister({
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [openId, setOpenId] = useState<string | null>(initialDocumentId || null);
   const [creating, setCreating] = useState(false);
-  const [allFolders, setAllFolders] = useState(false);
   const [saved, setSaved] = useState("");
   const queryKey = ["document-register", projectId];
   const query = useQuery({ queryKey, queryFn: () => loadRegister(client, projectId) });
@@ -215,7 +214,9 @@ export function DocumentRegister({
 
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(row.document.folder_code, (counts.get(row.document.folder_code) ?? 0) + 1);
-  const shownFolders = allFolders ? folders : folders.filter((item) => counts.get(item.code) || item.code === folder);
+  const empty = query.isSuccess && !rows.length;
+  // An empty register shows this button under its picture instead of in the toolbar.
+  const registerButton = canManage ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => { setSaved(""); setCreating(true); }}><Plus size={15} /> {text("Register document", "Document registreren")}</button> : null;
 
   return (
     <section className="document-register" aria-label={text("Document register", "Documentregister")}>
@@ -224,7 +225,7 @@ export function DocumentRegister({
           <button type="button" className={folder === "" ? "active" : ""} aria-current={folder === "" ? "true" : undefined} onClick={() => setFolder("")}>
             <span>{text("All folders", "Alle mappen")}</span><b>{rows.length}</b>
           </button>
-          {shownFolders.map((item) => (
+          {folders.map((item) => (
             <button key={item.code} type="button" className={folder === item.code ? "active" : ""} aria-current={folder === item.code ? "true" : undefined} onClick={() => setFolder(item.code)}>
               <span><small>{item.code}</small> {language === "nl" ? item.nl : item.en}</span><b>{counts.get(item.code) ?? 0}</b>
             </button>
@@ -234,7 +235,6 @@ export function DocumentRegister({
               <span>{folderName(otherFolders)}</span><b>{strayRows.length}</b>
             </button>
           ) : null}
-          {shownFolders.length < folders.length ? <button type="button" className="document-folders-all" onClick={() => setAllFolders(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all folders (${folders.length})`, `Toon alle mappen (${folders.length})`)}</button> : null}
         </nav>
         <div className="document-register-main">
           <div className="document-register-toolbar">
@@ -253,7 +253,7 @@ export function DocumentRegister({
                   <RegisterExportButtons getReport={exportReport} filename={`${projectName.replace(/[^a-z0-9]+/gi, "-")}-document-register`} disabled={query.isError || query.isLoading || !filtered.length} />
                 </div>
               </MoreActions>
-              {canManage ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => { setSaved(""); setCreating(true); }}><Plus size={15} /> {text("Register document", "Document registreren")}</button> : null}
+              {empty ? null : registerButton}
             </div>
           </div>
           {(canReview && (waiting || toReview)) || (narrowed && filtered.length) ? (
@@ -311,7 +311,7 @@ export function DocumentRegister({
                 </tbody>
               </table>
             </div>
-          ) : rows.length ? <div className="record-list-empty">{text("No document matches these filters.", "Geen document voldoet aan deze filters.")} {clearButton}</div> : <div className="record-list-empty">{text("No documents yet. The official drawings, contracts and other documents come here.", "Nog geen documenten. Hier komen de officiële tekeningen, contracten en andere documenten.")}</div>}
+          ) : rows.length ? <div className="record-list-empty">{text("No document matches these filters.", "Geen document voldoet aan deze filters.")} {clearButton}</div> : <div className="project-document-empty"><strong>{text("The official drawings, contracts and other documents come here.", "Hier komen de officiële tekeningen, contracten en andere documenten.")}</strong>{registerButton}</div>}
         </div>
       </div>
       {creating ? (

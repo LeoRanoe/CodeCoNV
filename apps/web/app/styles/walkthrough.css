@@ -1,5 +1,6 @@
 /* Guided tours inside the Help dialog. Orange (--signal) marks the current step and the one primary action. */
-.walk { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+/* The dialog has the side padding: everything starts under its title. */
+.walk { display: grid; gap: var(--space-4); padding-block-start: var(--space-4); }
 .walk-step { display: grid; gap: var(--space-3); }
 .walk h3 { font-size: var(--text-lg); margin: 0; }
 .walk h3:focus { outline: none; }
@@ -14,6 +15,7 @@
 .walk-row > strong { font-size: var(--text-md); }
 .walk-row > svg { color: var(--ink-700); }
 .walk-facts { gap: var(--space-4); }
+.field-guide-dialog:has(.walk-facts) { max-width: 640px; }
 .walk-facts > li { align-items: start; color: var(--ink-900); display: grid; font-size: var(--text-md); gap: var(--space-3); grid-template-columns: auto minmax(0, 1fr); line-height: 1.5; }
 .walk-facts > li > svg { color: var(--ink-700); }
 
@@ -33,7 +35,6 @@
 .walk-form-button:hover, .walk-form-button:focus-visible { border-color: var(--signal); }
 
 @media (max-width: 640px) {
-  .walk { padding: var(--space-3); }
   .walk-controls .ui-button { flex: 1 1 auto; justify-content: center; }
 }
 

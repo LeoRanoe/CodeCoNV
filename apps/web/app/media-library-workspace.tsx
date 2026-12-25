@@ -242,8 +242,8 @@ export function MediaLibraryWorkspace({
     { id: "finding", label: text("Issue / NCR", "Issue / NCR") },
     { id: "inspection", label: text("Inspections", "Inspecties") },
     { id: "hse", label: "HSE" },
-    { id: "register", label: text("Forms", "Formulieren") },
-    { id: "visual", label: text("Marked photos and 360°", "Gemarkeerde foto's en 360°") },
+    { id: "register", label: text("Registers", "Registers") },
+    { id: "visual", label: text("Visual evidence", "Visueel bewijs") },
     { id: "unlinked", label: text("Not linked yet", "Nog niet gekoppeld") },
   ];
   const originCount = (id: "all" | FileOriginKind) => folderFiles.filter((file) => {

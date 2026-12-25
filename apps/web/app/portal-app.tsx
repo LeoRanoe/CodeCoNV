@@ -267,7 +267,7 @@ export function PortalApp({
     : <p className="record-list-empty">{empty}</p>;
 
   // The bell of both portals leads here. A preview has no notifications: they belong to a person, not to the organisation.
-  const history = snapshot ? <PortalHistory client={client} snapshot={snapshot} notifications={readOnly ? null : notificationsQuery.data ?? []} failed={notificationsQuery.isError} open={setOpenShareId} refresh={refresh} /> : null;
+  const history = snapshot ? <PortalHistory title={mode === "contractor" ? text("Events", "Gebeurtenissen") : text("History", "Historie")} client={client} snapshot={snapshot} notifications={readOnly ? null : notificationsQuery.data ?? []} failed={notificationsQuery.isError} open={setOpenShareId} refresh={refresh} /> : null;
 
   let body: ReactNode = null;
   if (snapshotQuery.isLoading || statusQuery.isLoading) {
@@ -301,7 +301,7 @@ export function PortalApp({
       body = (
         <>
           {history}
-          <PortalPanel title={text("Completed items", "Afgeronde items")}>{list(contractor.history, text("No completed items yet.", "Nog geen afgeronde items."))}</PortalPanel>
+          <PortalPanel title={text("History", "Historie")}>{list(contractor.history, text("No completed items yet.", "Nog geen afgeronde items."))}</PortalPanel>
         </>
       );
     } else {
@@ -762,7 +762,7 @@ function DecisionLog({ snapshot, correspondence, open }: { snapshot: PortalSnaps
         {decisions.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>{text("Date", "Datum")}</th><th>{text("Item", "Item")}</th><th>{text("Type", "Soort")}</th><th>{text("By", "Door")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
+              <thead><tr><th>{text("Date", "Datum")}</th><th>{text("Item", "Item")}</th><th>{text("Decision", "Besluit")}</th><th>{text("By", "Door")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
               <tbody>
                 {decisions.map((event) => {
                   const share = shareById.get(event.share_id);
@@ -793,7 +793,8 @@ function DecisionLog({ snapshot, correspondence, open }: { snapshot: PortalSnaps
   );
 }
 
-function PortalHistory({ client, snapshot, notifications, failed, open, refresh }: {
+function PortalHistory({ title, client, snapshot, notifications, failed, open, refresh }: {
+  /** The contractor has its completed items under "History". */ title: string;
   failed: boolean;
   client: SupabaseClient; snapshot: PortalSnapshot; /** Null in a preview. */ notifications: Array<{ id: string; title: string; body: string; source_id: string | null; created_at: string; read_at: string | null }> | null;
   open: (id: string) => void; refresh: () => void;
@@ -828,7 +829,7 @@ function PortalHistory({ client, snapshot, notifications, failed, open, refresh 
         ) : failed ? <LoadError message={text("Notifications could not be loaded.", "De meldingen konden niet worden geladen.")} retry={refresh} />
           : <p className="record-list-empty">{text("No notifications.", "Geen meldingen.")}</p>}
       </PortalPanel> : null}
-      <PortalPanel title={text("History", "Historie")}>
+      <PortalPanel title={title}>
         {events.length ? (
           <ol className="portal-timeline">
             {events.map((event) => {

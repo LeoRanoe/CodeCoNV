@@ -38,14 +38,18 @@ export function SectionNav({
   label,
   items,
   className = "",
+  wrap = false,
 }: {
   /** Names the group for assistive technology and the menu. */
   label: string;
   items: SectionNavItem[];
   className?: string;
+  /** On a wide screen: a second row of tabs when they do not fit on one, instead of the menu. */
+  wrap?: boolean;
 }) {
   const wide = useWideScreen();
   if (items.length <= 3) return <SegmentedNav label={label} items={items} className={className} />;
+  if (wide && wrap) return <UnderlineNav label={label} items={items} className={`section-nav--wrap ${className}`.trim()} icons />;
   if (wide) return <FittingNav label={label} items={items} className={className} />;
   return <MenuNav label={label} items={items} className={className} />;
 }
@@ -106,7 +110,7 @@ function SegmentedNav({ label, items, className }: { label: string; items: Secti
 
 type NavRef = (node: HTMLElement | null) => void;
 
-function UnderlineNav({ label, items, className, navRef, icons }: { label: string; items: SectionNavItem[]; className: string; navRef: NavRef; icons: boolean }) {
+function UnderlineNav({ label, items, className, navRef, icons }: { label: string; items: SectionNavItem[]; className: string; navRef?: NavRef; icons: boolean }) {
   return (
     <div ref={navRef} className={`section-nav section-nav--bar ${className}`.trim()} role="tablist" aria-label={label}>
       {items.map((item) => (

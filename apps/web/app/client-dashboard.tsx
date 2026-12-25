@@ -496,7 +496,7 @@ export function ClientDashboard({
     ...(may("findings.create") ? [{ id: "problem", label: text("Report a problem", "Probleem melden"), icon: <ModuleIcon name="issue" />, open: reportProblem }] : []),
     ...(may("attendance.manage") ? [{ id: "workforce", label: text("Who is here today?", "Wie is er vandaag?"), icon: <ModuleIcon name="workforce" />, open: openWorkforce }] : []),
     ...(openTasks ? [{ id: "tasks", label: text("My tasks", "Mijn taken"), icon: <ModuleIcon name="inspection" />, open: openTasks }] : []),
-    ...(openReports && keepDayPlace ? [{ id: "report", label: text("Make a report", "Rapport maken"), icon: <FileText size={36} strokeWidth={1.75} aria-hidden="true" />, open: openReports }] : []),
+    ...(openReports && keepDayPlace ? [{ id: "report", label: text("Make a report", "Rapport maken"), icon: <ModuleIcon name="report" />, open: openReports }] : []),
   ];
 
   const activityEntries = entries.slice(0, 8);
@@ -532,21 +532,35 @@ export function ClientDashboard({
             ) : null}
           </p>
         </div>
-        <div className="overview-hero-actions">
-          <label className="overview-search">
-            <Search size={16} />
-            <span className="sr-only">{text("Search project", "Zoek in project")}</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search project", "Zoek in project")} />
-          </label>
-          <div className="overview-day-menu">
-            <MoreActions>
-              {canWriteDay ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openDailyQuestions}><CalendarDays size={17} aria-hidden="true" /> <span>{text("Day log", "Daglog")}</span></button> : null}
-              {canWriteDay && openReportCheck ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openReportCheck}><FileCheck2 size={17} aria-hidden="true" /> <span>{text("Check report", "Rapport controleren")}</span></button> : null}
-              <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openWorkspace}><LayoutDashboard size={17} aria-hidden="true" /> <span>{text("Open workspace", "Open werkruimte")}</span></button>
-            </MoreActions>
-          </div>
-        </div>
       </header>
+
+      {tasks.length > 1 ? (
+        <section className={`overview-tasks${projectPermissions.known ? "" : " is-unknown"}`} aria-labelledby="overview-tasks-title">
+          <h2 id="overview-tasks-title">{text("What do you want to do?", "Wat wil je doen?")}</h2>
+          <div className="overview-tasks-grid">
+            {tasks.map((task) => (
+              <button className={`overview-task${task.className ? ` ${task.className}` : ""}`} type="button" onClick={task.open} key={task.id} data-overview-task={task.id}>
+                {task.icon}<span>{task.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <div className="overview-hero-actions">
+        <label className="overview-search">
+          <Search size={16} />
+          <span className="sr-only">{text("Search project", "Zoek in project")}</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search project", "Zoek in project")} />
+        </label>
+        <div className="overview-day-menu">
+          <MoreActions>
+            {canWriteDay ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openDailyQuestions}><CalendarDays size={17} aria-hidden="true" /> <span>{text("Day log", "Daglog")}</span></button> : null}
+            {canWriteDay && openReportCheck ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openReportCheck}><FileCheck2 size={17} aria-hidden="true" /> <span>{text("Check report", "Rapport controleren")}</span></button> : null}
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openWorkspace}><LayoutDashboard size={17} aria-hidden="true" /> <span>{text("Open workspace", "Open werkruimte")}</span></button>
+          </MoreActions>
+        </div>
+      </div>
 
       {searching ? (
         <SearchResults
@@ -559,19 +573,6 @@ export function ClientDashboard({
         />
       ) : (
         <>
-        {tasks.length > 1 ? (
-          <section className={`overview-tasks${projectPermissions.known ? "" : " is-unknown"}`} aria-labelledby="overview-tasks-title">
-            <h2 id="overview-tasks-title">{text("What do you want to do?", "Wat wil je doen?")}</h2>
-            <div className="overview-tasks-grid">
-              {tasks.map((task) => (
-                <button className={`overview-task${task.className ? ` ${task.className}` : ""}`} type="button" onClick={task.open} key={task.id} data-overview-task={task.id}>
-                  {task.icon}<span>{task.label}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
         {attention}
 
         <div className="overview-metrics">
@@ -594,7 +595,7 @@ export function ClientDashboard({
                 {activityEntries.length ? activityEntries.map((entry) => (
                   <button type="button" onClick={() => openRecord(entry.tab, entry.recordId)} key={entry.id}>
                     <i className={entry.badgeTone === "red" ? "alert" : entry.kind}><EntryIcon kind={entry.kind} alert={entry.badgeTone === "red"} /></i>
-                    <span><strong>{entry.title}</strong><small>{[entry.kind === "activity" ? entry.detail : entry.person, entry.location || buildingName].filter(Boolean).join(" · ")}</small></span>
+                    <span><strong>{entry.title}</strong><small>{Array.from(new Set([entry.kind === "activity" ? entry.detail : entry.person, entry.location || buildingName].filter(Boolean).join(" · ").split(" · "))).join(" · ")}</small></span>
                     <time>{entry.time}</time>
                   </button>
                 )) : entriesState === "ready" ? <p className="overview-inline-empty">{text("Nothing recorded today yet.", "Vandaag is nog niets vastgelegd.")}</p>
