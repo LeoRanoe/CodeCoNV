@@ -222,7 +222,9 @@ test("INC-VIS09: injury data is seen by HSE management only, also when reopened,
   const readerRow = log.locator(".form-log-table tr", { hasText: stored.data.event_number });
   await expect(readerRow).toBeVisible({ timeout: 30_000 });
   await expect(log.locator(".form-log-table")).not.toContainText("Lost Time");
-  const [csv] = await Promise.all([page.waitForEvent("download"), log.getByRole("button", { name: /CSV|Export/ }).first().click()]);
+  // The downloads of a log stand under "More actions" since release 9.
+  await log.getByRole("button", { name: "More actions" }).click();
+  const [csv] = await Promise.all([page.waitForEvent("download"), log.getByRole("button", { name: "CSV", exact: true }).click()]);
   const exported = await readFile((await csv.path())!, "utf8");
   expect(exported).toContain(stored.data.event_number);
   expect(exported).not.toContain("Lost Time");

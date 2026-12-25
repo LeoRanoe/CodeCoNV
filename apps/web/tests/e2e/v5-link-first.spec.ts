@@ -33,7 +33,9 @@ test.beforeAll(async ({ }, testInfo) => {
   const admin = await api();
   const project = await admin.from("projects").select("id").eq("name", projectName).single();
   if (project.error) throw project.error;
-  const found = await admin.from("inspections").select("id,inspection_number,spec").eq("project_id", project.data.id).order("inspection_number").limit(1).single();
+  const found = await admin.from("inspections").select("id,inspection_number,spec").eq("project_id", project.data.id)
+    // A completed inspection keeps what it was signed with (202612240005), so the discipline is put on an open one.
+    .not("status", "in", "(passed,failed)").order("inspection_number").limit(1).single();
   if (found.error) throw found.error;
   inspection = found.data;
   const updated = await admin.from("inspections").update({ spec: { discipline, exact_location: location } }).eq("id", found.data.id);

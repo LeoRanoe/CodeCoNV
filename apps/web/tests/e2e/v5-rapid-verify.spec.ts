@@ -67,8 +67,9 @@ async function api() {
 
 async function openCompliance(page: Page) {
   await openModule(page, "Rapid Verify");
-  await page.locator(".rapid-entries").getByRole("button", { name: /Start spec compliance check/ }).click();
   const check = page.locator(".spec-compliance");
+  // The large button stands on the first screen; after a check the section is still open, so a next one starts there.
+  if (!(await check.isVisible())) await page.locator(".rapid-entries").getByRole("button", { name: /Start spec compliance check/ }).click();
   await expect(check).toBeVisible();
   return check;
 }

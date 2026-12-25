@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openModule } from "./section-nav";
+import { openModule, openSection } from "./section-nav";
 
 /**
  * V5-05 · Excel Materials Delivery rows 4-12 (v5.0), mockup 08: the purchase order is picked first. An order from the
@@ -63,9 +63,7 @@ test("a delivery takes supplier, material and the remaining quantity from a regi
 
   // Management → Project information → Purchase orders.
   await openModule(page, "Management");
-  const informationTab = page.getByRole("tab", { name: "Project information" }).first();
-  if (!(await informationTab.isVisible().catch(() => false))) await page.locator(".section-nav__trigger").first().click();
-  await informationTab.click();
+  await openSection(page, /^Project information$/);
   const register = page.locator(".purchase-order-register");
   await expect(register).toBeVisible();
   await register.getByLabel("PO number").fill(poNumber);

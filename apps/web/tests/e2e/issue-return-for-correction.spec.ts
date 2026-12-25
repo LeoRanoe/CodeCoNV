@@ -82,6 +82,9 @@ test("supervision sends a finished repair back with a reason, and the issue is o
   await send.click();
   await expect(dialog).toHaveCount(0);
 
-  await expect(card).toContainText("Reopened");
+  // Since release 8 (202612240005) the return is written to the sign-off log, which passes the issue through "Reopened"
+  // to "In progress": it is open again and the repair can be reported ready again.
+  await expect(card).toContainText("In progress");
+  await expect(card.getByRole("button", { name: "Mark repair ready" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Return for correction", includeHidden: true })).toHaveCount(0);
 });

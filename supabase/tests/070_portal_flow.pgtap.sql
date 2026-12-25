@@ -7,7 +7,7 @@ set local client_min_messages = notice;
 
 -- The flow between CODECO, the contractor portal and the client portal (migration 202612240013): every message is told
 -- once, the turn moves to whoever acts next, and a decision or closing in CODECO reaches the portal items.
-select plan(70);
+select plan(74);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at)
 select ('00000000-0000-0000-0000-0000000070' || code)::uuid, 'authenticated', 'authenticated', code || '-70@example.test', now(), now()
@@ -325,6 +325,28 @@ reset role;
 select pg_temp.act('b2');
 set local role authenticated;
 select is((select count(*) from public.portal_shares), (select total from share_total), 'an internal user still sees every item');
+reset role;
+
+-- A report that was issued to the client and is withdrawn afterwards.
+select set_config('request.jwt.claims', '{}', true);
+insert into public.files (id, organization_id, project_id, original_name, mime_type, size_bytes, status, category, storage_object_key, sha256, created_by)
+select '00000000-0000-0000-0000-000000007099', organization_id, project_id, 'weekly-70.pdf', 'application/pdf', 10, 'available', 'document', 'test/weekly-70.pdf', repeat('a', 64), pg_temp.person('b1') from ids;
+select pg_temp.act('b1');
+insert into shares select 'report', public.share_to_portal((select project_id from ids), 'client',
+  (select party.id from public.parties party where party.project_id = (select project_id from ids) and party.code = 'CL'),
+  'publication', '00000000-0000-0000-0000-000000007099', 'Weekly report 70', null, 'information', 'normal', null, '{}'::uuid[], null, 'weekly', current_date, current_date);
+insert into public.report_issues (id, organization_id, project_id, report_type, report_key, period_start, period_end, version, title, issued_by, docx_file_id, pdf_file_id, docx_sha256, pdf_sha256, portal_share_id)
+select '00000000-0000-0000-0000-000000007098', organization_id, project_id, 'weekly', 'flow70', current_date, current_date, 1, 'Weekly report 70', pg_temp.person('b1'),
+  '00000000-0000-0000-0000-000000007099', '00000000-0000-0000-0000-000000007099', repeat('a', 64), repeat('a', 64), pg_temp.sid('report') from ids;
+select pg_temp.act('d1');
+select is(pg_temp.answer('report', 'acknowledge', null), 'published', 'a report stays published after the client acknowledged it');
+select pg_temp.act('b1');
+select public.withdraw_report_issue('00000000-0000-0000-0000-000000007098', 'Wrong week');
+select is((select status from public.report_issues where id = '00000000-0000-0000-0000-000000007098') || ' ' || pg_temp.state('report'), 'withdrawn withdrawn', 'a withdrawn report leaves the client portal');
+select is(pg_temp.told('report', 'd1', 'Portal item withdrawn'), 1, 'and the client is told once');
+select pg_temp.act('d1');
+set local role authenticated;
+select is((select count(*) from public.portal_shares where id = pg_temp.sid('report')), 0::bigint, 'the client can no longer open it');
 reset role;
 
 -- An administrator of the company who is no member of the project is still told personally.
