@@ -7,7 +7,7 @@ set local client_min_messages = notice;
 
 -- The flow between CODECO, the contractor portal and the client portal (migration 202612240013): every message is told
 -- once, the turn moves to whoever acts next, and a decision or closing in CODECO reaches the portal items.
-select plan(68);
+select plan(70);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at)
 select ('00000000-0000-0000-0000-0000000070' || code)::uuid, 'authenticated', 'authenticated', code || '-70@example.test', now(), now()
@@ -136,6 +136,8 @@ select pg_temp.act('b1');
 select is(pg_temp.review('ask', 'comment', 'The second floor'), 'assigned', 'the answer of CODECO gives the turn back to the client');
 select is(pg_temp.last_event('ask'), 'comment clarification_requested>assigned: The second floor', 'the history carries the answer and both states');
 select is(pg_temp.told('ask', 'd1', 'Portal update'), 1, 'and the client is told once');
+select is(pg_temp.review('look', 'comment', 'Thank you, noted'), 'assigned', 'an answer to a comment that was asked for gives the turn back too');
+select is(pg_temp.review('look', 'comment', 'One more thing'), 'assigned', 'and a second message leaves it there');
 
 -- 3. A signature is told to whoever asked for it.
 select pg_temp.share('sign', 'contractor', 'register_entry', pg_temp.entry('AGR-70-1'), 'sign');

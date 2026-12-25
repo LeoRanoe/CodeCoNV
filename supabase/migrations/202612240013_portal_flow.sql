@@ -353,10 +353,11 @@ begin
         $b$update public.portal_shares set status = v_next, round = v_round, updated_at = now() where id = v_share.id returning * into v_share;
   perform app_private.notify_user(v_share, v_share.assigned_by, 'Portal sign: ' || left(v_share.title, 200),
     (select name from public.parties where id = v_share.party_id) || ' answered in the ' || v_share.audience || ' portal.');$b$),
-      -- CODECO's answer to a question gives the turn back.
+      -- CODECO's answer to a question or a comment that was asked for gives the turn back.
       (4, 'public.review_portal_share(uuid, text, text, uuid[])', 1,
         $a$else v_share.status$a$,
-        $b$when 'comment' then case when v_share.status = 'clarification_requested' and v_comment is not null then 'assigned' else v_share.status end
+        $b$when 'comment' then case when v_comment is not null and (v_share.status = 'clarification_requested'
+      or (v_share.status = 'responded' and v_share.requested_action in ('comment', 'review'))) then 'assigned' else v_share.status end
     else v_share.status$b$),
       (5, 'public.review_portal_share(uuid, text, text, uuid[])', 1,
         $a$if p_action <> 'withdraw' then$a$,
