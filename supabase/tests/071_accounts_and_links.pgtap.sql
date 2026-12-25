@@ -101,9 +101,10 @@ select lives_ok($$select public.submit_external_share_response((select payload -
   'the contractor can still answer');
 reset role;
 select results_eq(
-  $$select recipient_user_id from public.notifications where source_type = 'external_share_response' and body like '%Second answer.%'$$,
-  $$values ('00000000-0000-0000-0000-0000000071c2'::uuid)$$,
-  'the answer goes to the project manager, not to the person who left');
+  $$select recipient_user_id from public.notifications where source_type = 'external_share_response' and body like '%Second answer.%' order by 1$$,
+  -- Whoever makes a project is a project manager of it, so the administrator is told as well.
+  $$values ('00000000-0000-0000-0000-0000000071a1'::uuid), ('00000000-0000-0000-0000-0000000071c2'::uuid)$$,
+  'the answer goes to the project managers, not to the person who left');
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000071c2","role":"authenticated"}';
 set local role authenticated;

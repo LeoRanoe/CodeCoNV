@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Loader2, ShieldOff } from "lucide-react";
+import { Eraser, Loader2 } from "lucide-react";
 import { askConfirm } from "@/app/ask-dialog";
 import { isPinAccountEmail } from "@/lib/forms/pin-accounts";
 import { useLanguage } from "@/lib/i18n";
@@ -56,7 +56,7 @@ export function SecondStepReset({ client, organizationId, currentUserId, member,
   return (
     <div className="member-extra-actions">
       <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void reset()}>
-        {busy ? <Loader2 className="spin" size={15} aria-hidden="true" /> : <ShieldOff size={15} aria-hidden="true" />} {text("Reset two-step verification", "Tweestapsverificatie resetten")}
+        {busy ? <Loader2 className="spin" size={15} aria-hidden="true" /> : <Eraser size={15} aria-hidden="true" />} {text("Reset two-step verification", "Tweestapsverificatie resetten")}
       </button>
     </div>
   );
