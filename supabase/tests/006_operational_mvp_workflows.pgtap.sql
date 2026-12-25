@@ -7,7 +7,7 @@ set local client_min_messages = warning;
 truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
-select plan(82);
+select plan(83);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at)
 values (
@@ -120,6 +120,7 @@ select lives_ok(
 );
 select is((select status::text from public.inspections), 'failed', 'inspection fails when one answer is nonconforming');
 select is((select count(*) from public.findings), 1::bigint, 'failed answer creates exactly one finding');
+select matches((select title from public.findings), '^Fail: .', 'its title starts with the word on the checklist, the same in both languages');
 select matches((select finding_number from public.findings), '^OPS-001-ISS-[0-9]{4}-[0-9]{4}$', 'automatic finding receives a traceable number');
 select ok((select due_at > now() from public.findings), 'severity rule assigns a future deadline');
 select is((select count(*) from public.finding_updates where update_type = 'created'), 1::bigint, 'finding creation is retained in immutable history');

@@ -407,7 +407,8 @@ export function WorkforceForm({
       ? current
       : [...current, { ...row, count: 0, spec: undefined }], rows);
     setRows(merged);
-    setCopyNote(text(`Disciplines and contractors of ${previousDay.reportDate} taken over; enter today's numbers.`, `Disciplines en aannemers van ${previousDay.reportDate} overgenomen; vul de aantallen van vandaag in.`));
+    const previousDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${previousDay.reportDate}T12:00:00Z`));
+    setCopyNote(text(`Disciplines and contractors of ${previousDate} taken over; enter today's numbers.`, `Disciplines en aannemers van ${previousDate} overgenomen; vul de aantallen van vandaag in.`));
   };
 
   const confirm = async () => {
@@ -429,6 +430,8 @@ export function WorkforceForm({
     }
     setSaving(false);
   };
+
+  const unsavedCount = JSON.stringify(Object.entries(rowsByBuilding).map(([id, rows]) => [id, mergeWorkforceRows(rows)])) !== JSON.stringify(Object.entries(rowsByBuilding).map(([id]) => [id, mergeWorkforceRows(storedByBuilding[id] ?? [])]));
 
   const signing = useSignedSubmit({
     value: signature,
@@ -481,7 +484,7 @@ export function WorkforceForm({
             dateValue: today,
             byLabel: text("Submitted by", "Ingediend door"),
             byValue: currentUserName || "—",
-            statusValue: text("Draft", "Concept"),
+            statusValue: recordNumber && draftState !== "restored" && !unsavedCount ? text("Submitted", "Ingediend") : text("Draft", "Concept"),
             text,
           })} />
           <fieldset className="workforce-fieldset" disabled={readOnly}>

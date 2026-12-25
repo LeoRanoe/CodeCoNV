@@ -1617,6 +1617,12 @@ const formatRow = (field: SpecField, row: SpecRow) => [row.step, ...(field.colum
   return column.kind === "datetime" && value ? value.replace("T", " ") : value;
 })].filter(Boolean).join(" — ");
 
+/** A form's own date-time box has no zone: it is site time already, so it is only written out. */
+function localDateTime(value: string, language: "en" | "nl") {
+  const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? new Date(`${value}:00Z`) : null;
+  return date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat(language === "nl" ? "nl-NL" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date) : value;
+}
+
 /** Label/value pairs of the filled spec fields, for lists, the day overview and exports. */
 export function specFacts(
   form: SpecFormKey,
@@ -1642,7 +1648,7 @@ export function specFacts(
     }
     const entered = val(values, field.key).filter((item) => String(item).trim() !== "");
     if (!entered.length) continue;
-    let text = entered.map(show).join(", ");
+    let text = entered.map((value) => (field.kind === "datetime" ? localDateTime(String(value), language) : show(value))).join(", ");
     const other = one(values, otherKey(field)).trim();
     if (other) text += ` (${other})`;
     if (field.kind === "number" && values[`${field.key}_unit`]) text += ` ${show(one(values, `${field.key}_unit`))}`;

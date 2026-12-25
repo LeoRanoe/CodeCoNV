@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Loader2 } from "lucide-react";
+import { AlarmClock, ArrowRight, CheckCircle2, ClipboardX, CalendarX, FileSearch, Loader2, ShieldCheck } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
@@ -12,7 +12,7 @@ import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/project-cache";
 import { loadProjectOperations } from "@/lib/supabase/operations";
 import { loadPortalSnapshot } from "@/lib/portal/portal-data";
-import { isOpenItem } from "@/lib/actions/action-center.mjs";
+import { isOpenItem, isOverdueItem } from "@/lib/actions/action-center.mjs";
 import { isWorklistRegister, workItemFromAction, workItemFromFinding, workItemFromRegister } from "@/lib/actions/open-work.mjs";
 import { summarizeProject } from "@/lib/reports/project-summary.mjs";
 import { buildVerificationQueue } from "@/lib/verification/verification-model.mjs";
@@ -35,9 +35,10 @@ export function OverviewPanels({
   actions,
   openModule,
   openNav,
+  openOverdue,
 }: {
-  /** The charts stand under the figures at the top, the panels under the lists. Both read the same loaded project. */
-  part: "charts" | "panels";
+  /** First what needs attention, then the charts, then the status per subject. All read the same loaded project. */
+  part: "attention" | "charts" | "status";
   client: SupabaseClient;
   projectId: string;
   organizationId: string;
@@ -46,8 +47,10 @@ export function OverviewPanels({
   actions: Array<{ id: string; status: string; due_at: string | null; priority?: string | null; owner_party_id?: string | null; action_category?: string | null; title: string; action_number: string }>;
   openModule: (tab: "ncr" | "findings" | "hse" | "inspections" | "registers" | "documents" | "workforce") => void;
   openNav: (nav: "acties" | "verify" | "meer" | "rapporten") => void;
+  /** The deadlines view of the action centre, which opens on what is overdue. */
+  openOverdue: () => void;
 }) {
-  const { locale, text } = useLanguage();
+  const { text } = useLanguage();
   const permissions = useProjectPermissions();
   const snapshotQuery = useQuery({
     // Its own key: sharing the search box's key re-rendered the overview above when it resolved.
@@ -101,92 +104,111 @@ export function OverviewPanels({
   ].filter((item) => isOpenItem(item)), [actions, data]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(new Date());
 
-  if (part === "charts" && snapshotQuery.isError && !data) return null; // The panels below say so and offer a retry.
+  // Failed: the status below says so and offers a retry. Offline without a saved copy: nothing is coming, so no endless "Loading…".
+  if (part !== "status" && !data && !snapshotQuery.isFetching) return null;
   if (snapshotQuery.isError && !data) return <LoadError message={text("The project overview could not be loaded.", "Het projectoverzicht kon niet worden geladen.")} retry={() => void snapshotQuery.refetch()} />;
-  const number = (value: number | null) => value === null ? "–" : String(value);
+  const waiting = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p>;
   const panel = (title: string, open: () => void, children: ReactNode, wide = false) => (
     <section className={`ui-panel overview-extra-panel${wide ? " overview-panel-wide" : ""}`}>
       <div className="ui-panel__heading"><h2>{title}</h2><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={open} aria-label={`${text("Open", "Openen")}: ${title}`}><ArrowRight size={14} /></button></div>
       {children}
     </section>
   );
-  const fact = (label: string, value: ReactNode, tone?: "red" | "amber", key?: string) => (
-    <div key={key} className={`overview-fact${tone ? ` overview-fact--${tone}` : ""}`}><dt>{label}</dt><dd>{value}</dd></div>
-  );
 
-  const waiting = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading…", "Laden…")}</p>;
+  if (part === "attention") {
+    const late = openWork.filter((item) => isOverdueItem(item)).length;
+    const toVerify = queue?.all.length ?? 0;
+    const failed = summary?.inspections.followUp ?? 0;
+    const missed = summary?.inspections.overdue ?? 0;
+    const review = permissions.can("documents.read") ? summary?.documents.awaitingReview ?? 0 : 0;
+    const rows = [
+      { id: "late", count: late, red: true, icon: <AlarmClock size={18} />, open: openOverdue, label: late === 1 ? text("follow-up item is overdue", "opvolgpunt is te laat") : text("follow-up items are overdue", "opvolgpunten zijn te laat") },
+      { id: "missed", count: missed, red: true, icon: <CalendarX size={18} />, open: () => openModule("inspections"), label: missed === 1 ? text("planned inspection is overdue", "geplande inspectie is te laat") : text("planned inspections are overdue", "geplande inspecties zijn te laat") },
+      { id: "failed", count: failed, red: false, icon: <ClipboardX size={18} />, open: () => openModule("inspections"), label: failed === 1 ? text("inspection failed or waits for re-inspection", "inspectie is afgekeurd of wacht op herkeuring") : text("inspections failed or wait for re-inspection", "inspecties zijn afgekeurd of wachten op herkeuring") },
+      { id: "verify", count: toVerify, red: false, icon: <ShieldCheck size={18} />, open: () => openNav("verify"), label: toVerify === 1 ? text("record waits for verification", "registratie wacht op verificatie") : text("records wait for verification", "registraties wachten op verificatie") },
+      { id: "review", count: review, red: false, icon: <FileSearch size={18} />, open: () => openModule("documents"), label: review === 1 ? text("document waits for review", "document wacht op beoordeling") : text("documents wait for review", "documenten wachten op beoordeling") },
+    ].filter((row) => row.count);
+    // One moment for the whole list: a row that arrives later would push the others down.
+    const pending = (query: { isLoading: boolean; failureCount: number }) => query.isLoading && !query.failureCount;
+    const ready = Boolean(data) && !pending(portalQuery) && !pending(documentsQuery);
+    // The blocks below appear together with this list, because its number of rows sets where they stand. A failing request never keeps them hidden.
+    const holdBack = !ready && !snapshotQuery.failureCount;
+    return (
+      <div className={`overview-panels overview-charts${holdBack ? " is-waiting" : ""}`}>
+        <section className="ui-panel overview-panel-wide overview-attention">
+          <div className="ui-panel__heading"><h2>{text("Needs attention", "Vraagt aandacht")}</h2></div>
+          {!ready ? waiting : rows.length ? rows.map((row) => (
+            <button className={`overview-attention-row${row.red ? " is-late" : ""}`} type="button" onClick={row.open} key={row.id}>
+              {row.icon}<span><b>{row.count}</b> {row.label}</span><ArrowRight size={16} />
+            </button>
+          )) : <p className="overview-all-clear"><CheckCircle2 size={18} /> {text("Nothing is overdue and nothing waits for a check.", "Niets is te laat en niets wacht op controle.")}</p>}
+        </section>
+        {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
+      </div>
+    );
+  }
   if (part === "charts") return (
     <div className="overview-panels overview-charts" aria-label={text("Charts of this project", "Grafieken van dit project")}>
       {panel(text("People on site, last 14 days", "Personen op de bouw, afgelopen 14 dagen"), () => openModule("workforce"), (
         data ? <WorkersChart attendance={data.attendance ?? []} dayReports={data.dayReports ?? []} today={today} /> : waiting
       ), true)}
-      {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
-    </div>
-  );
-  if (!summary || !queue) return null;
-
-  return (
-    <div className="overview-panels" aria-label={text("Project overview", "Projectoverzicht")}>
-      {panel(text("Progress", "Voortgang"), () => openModule("registers"), (
-        <dl className="overview-facts">
-          {fact(text("Actual (BOQ, latest per item)", "Werkelijk (BOQ, laatste per post)"), summary.progress.actual === null ? text("No progress recorded", "Geen voortgang vastgelegd") : `${summary.progress.actual}%`)}
-          {fact(text("Planned", "Gepland"), text("No baseline schedule in the app", "Geen basisplanning in de app"))}
-          {fact(text("BOQ items with progress", "BOQ-posten met voortgang"), `${summary.progress.items}`)}
-        </dl>
-      ))}
-      {panel(text("Quality", "Kwaliteit"), () => openModule("ncr"), (
-        <dl className="overview-facts">
-          {fact(text("Open NCRs", "Open NCR's"), number(summary.quality.openNcr), summary.quality.openNcr ? "amber" : undefined)}
-          {fact(text("Critical / high", "Kritiek / hoog"), number(summary.quality.severe), summary.quality.severe ? "red" : undefined)}
-          {fact(text("Open issues", "Open issues"), number(summary.quality.openIssues))}
-          {summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => fact(row.name, `${row.count} ${text("open", "open")}`, undefined, row.name))}
-        </dl>
-      ))}
-      {panel("HSE", () => openModule("hse"), (
-        <dl className="overview-facts">
-          {fact(text("Open observations", "Open observaties"), number(summary.hse.openObservations))}
-          {fact(text("Incidents (30 days)", "Incidenten (30 dagen)"), number(summary.hse.incidents30), summary.hse.incidents30 ? "red" : undefined)}
-          {fact(text("Open HSE follow-up", "Open HSE-opvolging"), number(summary.hse.openFollowUp))}
-        </dl>
-      ))}
-      {panel(text("Pending actions, change orders and instructions", "Openstaande acties, wijzigingen en instructies"), () => openNav("acties"), (
-        <dl className="overview-facts">
-          {fact(text("Open actions", "Open acties"), number(summary.actions.open))}
-          {fact(text("Overdue", "Te laat"), number(summary.actions.overdue), summary.actions.overdue ? "red" : undefined)}
-          {fact(text("Pending change orders", "Openstaande wijzigingsopdrachten"), number(summary.registers.changeOrders))}
-          {fact(text("Open technical instructions", "Open technische instructies"), number(summary.registers.instructions))}
-        </dl>
-      ))}
-      {panel(text("Inspections", "Inspecties"), () => openModule("inspections"), (
-        <dl className="overview-facts">
-          {fact(text("Upcoming (7 days)", "Komend (7 dagen)"), number(summary.inspections.upcoming))}
-          {fact(text("Overdue", "Te laat"), number(summary.inspections.overdue), summary.inspections.overdue ? "red" : undefined)}
-          {fact(text("Failed / re-inspection", "Afgekeurd / herkeuring"), number(summary.inspections.followUp), summary.inspections.followUp ? "amber" : undefined)}
-        </dl>
-      ))}
-      {panel(text("Verification", "Verificatie"), () => openNav("verify"), (
-        <dl className="overview-facts">
-          {fact(text("Waiting for verification", "Wacht op verificatie"), String(queue.all.length), queue.all.length ? "amber" : undefined)}
-          {fact(text("NCRs", "NCR's"), String(queue.ncr.length))}
-          {fact(text("Contractor evidence", "Bewijs aannemer"), String(queue.evidence.length))}
-        </dl>
-      ))}
-      {panel(text("Contractors", "Aannemers"), () => openNav("meer"), summary.contractors.length ? (
+      {panel(text("Open work by contractor", "Open werk per aannemer"), () => openNav("meer"), !summary ? waiting : summary.contractors.length ? (
         <ContractorChart contractors={summary.contractors} />
       ) : <p className="record-list-empty">{text("No contractor has open items.", "Geen aannemer heeft open items.")}</p>)}
-      {permissions.can("documents.read") ? panel(text("Documents", "Documenten"), () => openModule("documents"), (
-        <>
-          <dl className="overview-facts">
-            {fact(text("Awaiting review", "Wacht op beoordeling"), String(summary.documents.awaitingReview), summary.documents.awaitingReview ? "amber" : undefined)}
-            {fact(text("Revisions (7 days)", "Revisies (7 dagen)"), String(summary.documents.recentRevisions.length))}
-          </dl>
-          {summary.documents.recentRevisions.length ? (
-            <ul className="overview-list">{summary.documents.recentRevisions.slice(0, 5).map((row: { id: string; label: string; uploaded_at: string }) => (
-              <li key={row.id}><span>{row.label}</span><small>{new Date(row.uploaded_at).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "America/Paramaribo" })}</small></li>
-            ))}</ul>
-          ) : null}
-        </>
-      )) : null}
     </div>
+  );
+  if (!summary) return null;
+
+  type Fact = [count: number, label: string, tone?: "red" | "amber"];
+  /** One subject on one line. Zeros are left out; a subject without anything open says so. */
+  const subject = (title: string, open: () => void, facts: Fact[], none: string, note?: string) => {
+    const present = facts.filter(([count]) => count);
+    return (
+      <button className="overview-subject" type="button" onClick={open} key={title}>
+        <strong>{title}</strong>
+        <span>
+          {present.length ? present.map(([count, label, tone]) => <span className={tone ? `is-${tone}` : undefined} key={label}><b>{count}</b> {label}</span>) : <span>{none}</span>}
+          {note ? <span>{note}</span> : null}
+        </span>
+        <ArrowRight size={16} />
+      </button>
+    );
+  };
+  const nothingOpen = text("Nothing open", "Niets open");
+
+  return (
+    <section className="ui-panel overview-status" aria-labelledby="overview-status-title">
+      <div className="ui-panel__heading"><h2 id="overview-status-title">{text("Status per subject", "Stand per onderwerp")}</h2></div>
+      <div className="overview-subjects">
+        {subject(text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ items with progress", "BOQ-posten met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
+          // The app holds no planned percentage, so it says so instead of comparing with one.
+          summary.progress.actual === null ? undefined : text(`${summary.progress.actual}% done on average, no planning in the app to compare with`, `gemiddeld ${summary.progress.actual}% gereed, geen planning in de app om mee te vergelijken`))}
+        {subject(text("Quality", "Kwaliteit"), () => openModule("ncr"), [
+          [summary.quality.openNcr, text("open NCRs", "open NCR's"), "amber"],
+          [summary.quality.severe, text("critical or high", "kritiek of hoog"), "red"],
+          [summary.quality.openIssues, text("open issues", "open issues")],
+        ], nothingOpen, summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => `${row.name}: ${row.count} NCR`).join(", ") || undefined)}
+        {subject("HSE", () => openModule("hse"), [
+          [summary.hse.incidents30, text("incidents in 30 days", "incidenten in 30 dagen"), "red"],
+          [summary.hse.openObservations, text("open observations", "open observaties")],
+          [summary.hse.openFollowUp, text("open follow-up", "open opvolging")],
+        ], nothingOpen)}
+        {subject(text("Actions and instructions", "Acties en instructies"), () => openNav("acties"), [
+          [summary.actions.overdue, text("overdue", "te laat"), "red"],
+          [summary.actions.open, text("open actions", "open acties")],
+          [summary.registers.changeOrders, text("change orders", "wijzigingsopdrachten")],
+          [summary.registers.instructions, text("technical instructions", "technische instructies")],
+        ], nothingOpen)}
+        {subject(text("Inspections", "Inspecties"), () => openModule("inspections"), [
+          [summary.inspections.overdue, text("overdue", "te laat"), "red"],
+          [summary.inspections.followUp, text("failed or re-inspection", "afgekeurd of herkeuring"), "amber"],
+          [summary.inspections.upcoming, text("in the next 7 days", "in de komende 7 dagen")],
+        ], text("None planned this week", "Geen gepland deze week"))}
+        {permissions.can("documents.read") ? subject(text("Documents", "Documenten"), () => openModule("documents"), [
+          [summary.documents.awaitingReview, text("wait for review", "wachten op beoordeling"), "amber"],
+          [summary.documents.recentRevisions.length, text("new revisions in 7 days", "nieuwe revisies in 7 dagen")],
+        ], text("Nothing new this week", "Niets nieuws deze week")) : null}
+      </div>
+    </section>
   );
 }

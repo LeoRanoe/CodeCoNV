@@ -254,6 +254,7 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   expect(stored.data!.discipline).toBe(ownDiscipline);
 
   // Filter: the project's discipline is offered and returns the document.
+  await register.getByRole("button", { name: /^Filters/ }).click();
   const filter = register.locator(".document-register-filters label", { hasText: "Discipline" }).locator("select");
   await filter.selectOption(ownDiscipline);
   await expect(register.getByRole("row").filter({ hasText: documentNumber })).toHaveCount(1);
@@ -296,6 +297,7 @@ test("Project Documents uses the project's list on create and edit, keeps older 
   expect(older.error).toBeNull();
   await reopen(page);
   await openModule(page, "Project Documents");
+  await page.locator(".document-register").getByRole("button", { name: /^Filters/ }).click();
   const filterAgain = page.locator(".document-register .document-register-filters label", { hasText: "Discipline" }).locator("select");
   expect(await filterAgain.locator("option").allTextContents()).toContain(olderDiscipline);
   await page.locator(".document-register").getByRole("button", { name: documentTitle }).click();

@@ -13,7 +13,7 @@ import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { SketchPad } from "@/app/sketch-pad";
 import { useLanguage } from "@/lib/i18n";
 import type { DailyCloseoutAnswers, ProjectStartAnswers } from "@/lib/forms/daily-report";
-import { photoAccept, normalizeImageFile } from "@/lib/images/normalize-image";
+import { photoAccept, photoRefusalMessage, prepareCameraPhotos } from "@/lib/images/normalize-image";
 import { closeoutFromToday, type DayLogToday } from "@/lib/forms/closeout-from-today";
 import { buildingsReplaced, dayCovers, delayCovers } from "@/lib/forms/day-log-rules";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/offline/form-drafts";
@@ -221,9 +221,10 @@ export function DailyLogForm({
 
   // Judged by the bytes: a camera that labels a JPEG "image/jpg" or not at all still counts,
   // and the photo is stored with the type it really has.
+  const [photoError, setPhotoError] = useState("");
   const addPhotos = async (files: FileList | null) => {
-    const captured = (await Promise.all(Array.from(files ?? []).map((file) => normalizeImageFile(file).catch(() => null))))
-      .filter((file): file is File => Boolean(file));
+    const { photos: captured, refused } = await prepareCameraPhotos(files);
+    setPhotoError(refused.length ? photoRefusalMessage(refused, text) : "");
     if (captured.length) setPhotos((current) => [...current, ...captured.map((file) => toPhotoEvidence(file))]);
   };
 
@@ -600,6 +601,7 @@ export function DailyLogForm({
             <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => cameraInputRef.current?.click()}><Camera size={15} /> {text("Add photo", "Foto toevoegen")}</button>
             <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setSketching(true)}><PenLine size={15} /> {text("Make a sketch", "Schets maken")}</button>
           </div>
+          {photoError ? <p className="field-error" role="alert">{photoError}</p> : null}
           {sketching ? <SketchPad close={() => setSketching(false)} save={(file) => { setPhotos((current) => [...current, toPhotoEvidence(file, { category: "overview" })]); setSketching(false); }} /> : null}
           {/* One photo block, the same as everywhere else: the picture, the way into
               marking, and the words that belong to it. */}

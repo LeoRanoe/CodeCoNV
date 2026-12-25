@@ -26,6 +26,11 @@ export async function listDrawingPinMutations(projectId?: string) {
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
+/** A change the server keeps refusing would hold back every later one. */
+export function discardDrawingPinMutation(id: string) {
+  return idbDelete("drawingPins", id);
+}
+
 async function queueMutation(mutation: Omit<DrawingPinMutation, "createdAt" | "lastError">, ownerUserId: string) {
   if (activeOfflineUser() !== ownerUserId) throw new Error("The signed-in account changed before saving this pin.");
   const queued = { ...mutation, createdAt: new Date().toISOString(), lastError: null } as DrawingPinMutation;
@@ -83,11 +88,12 @@ async function syncUnlocked(client: SupabaseClient, projectId: string): Promise<
     } catch (error) {
       if (activeOfflineUser() !== owner) return { synced, failed, paused: true };
       failed += 1;
+      // Only a change the server refused is marked; without a connection it simply waits.
+      if (isConnectionFailure(error)) return { synced, failed, paused: true };
       await idbPut("drawingPins", {
         ...mutation,
         lastError: error instanceof Error ? error.message : "Drawing pin synchronization failed.",
       });
-      if (isConnectionFailure(error)) return { synced, failed, paused: true };
       // Keep dependent moves/voids behind the failed create instead of reordering them.
       break;
     }

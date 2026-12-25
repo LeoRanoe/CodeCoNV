@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { pageAll, pageAllIn } from "@/lib/supabase/page-all.mjs";
 
 /**
  * Reads and writes of the Contractor Portal, the Client Portal and CODECO's share panel.
@@ -111,10 +111,12 @@ export async function loadPortalContext(client: SupabaseClient, projectId: strin
 
 /** Everything a portal (or CODECO's share register) shows, in four reads. */
 export async function loadPortalSnapshot(client: SupabaseClient, projectId: string, filter?: { recordType?: string; recordId?: string }): Promise<PortalSnapshot> {
-  let shareQuery = client.from("portal_shares").select(shareColumns).eq("project_id", projectId).order("assigned_at", { ascending: false }).limit(1000);
-  if (filter?.recordType) shareQuery = shareQuery.eq("record_type", filter.recordType);
-  if (filter?.recordId) shareQuery = shareQuery.eq("record_id", filter.recordId);
-  const shareResult = await shareQuery;
+  const shareResult = await pageAll((from: number, to: number) => {
+    let shareQuery = client.from("portal_shares").select(shareColumns).eq("project_id", projectId);
+    if (filter?.recordType) shareQuery = shareQuery.eq("record_type", filter.recordType);
+    if (filter?.recordId) shareQuery = shareQuery.eq("record_id", filter.recordId);
+    return shareQuery.order("assigned_at", { ascending: false }).order("id").range(from, to);
+  });
   if (shareResult.error) fail(shareResult.error, "Portal items could not be loaded.");
   const shares = (shareResult.data ?? []) as PortalShare[];
   const shareIds = shares.map((share) => share.id);
@@ -122,8 +124,8 @@ export async function loadPortalSnapshot(client: SupabaseClient, projectId: stri
 
   const [eventResult, fileLinkResult] = await Promise.all([
     // F11: every round of every share, paged past the API row cap.
-    pageAll((from: number, to: number) => client.from("portal_events").select(eventColumns).in("share_id", shareIds).order("sequence", { ascending: true }).range(from, to), 100000),
-    pageAll((from: number, to: number) => client.from("portal_share_files").select("share_id,file_id,source,added_at").in("share_id", shareIds).order("share_id").order("file_id").range(from, to), 100000),
+    pageAllIn(shareIds, (ids, from, to) => client.from("portal_events").select(eventColumns).in("share_id", ids).order("sequence", { ascending: true }).range(from, to)),
+    pageAllIn(shareIds, (ids, from, to) => client.from("portal_share_files").select("share_id,file_id,source,added_at").in("share_id", ids).order("share_id").order("file_id").range(from, to)),
   ]);
   if (eventResult.error) fail(eventResult.error, "The portal history could not be loaded.");
   if (fileLinkResult.error) fail(fileLinkResult.error, "Portal files could not be loaded.");
@@ -132,12 +134,8 @@ export async function loadPortalSnapshot(client: SupabaseClient, projectId: stri
   const documentIds = [...new Set(shares.filter((share) => share.record_type === "document").map((share) => share.record_id))];
 
   const [fileResult, documentResult, revisionResult] = await Promise.all([
-    fileIds.length
-      ? client.from("files").select("id,original_name,mime_type,category,size_bytes,created_at,document_code").in("id", fileIds)
-      : Promise.resolve({ data: [], error: null }),
-    documentIds.length
-      ? client.from("project_documents").select("id,document_number,title,folder_code,current_revision_id").in("id", documentIds)
-      : Promise.resolve({ data: [], error: null }),
+    pageAllIn(fileIds, (ids, from, to) => client.from("files").select("id,original_name,mime_type,category,size_bytes,created_at,document_code").in("id", ids).order("id").range(from, to)),
+    pageAllIn(documentIds, (ids, from, to) => client.from("project_documents").select("id,document_number,title,folder_code,current_revision_id").in("id", ids).order("id").range(from, to)),
     documentIds.length
       ? client.rpc("portal_document_revisions", { p_project_id: projectId })
       : Promise.resolve({ data: [], error: null }),
@@ -148,7 +146,7 @@ export async function loadPortalSnapshot(client: SupabaseClient, projectId: stri
 
   return {
     shares,
-    events: (eventResult.data ?? []) as PortalEvent[],
+    events: ((eventResult.data ?? []) as PortalEvent[]).sort((left, right) => left.sequence - right.sequence),
     shareFiles,
     files: new Map(((fileResult.data ?? []) as PortalFile[]).map((file) => [file.id, file])),
     documents: new Map(((documentResult.data ?? []) as PortalDocument[]).map((document) => [document.id, document])),

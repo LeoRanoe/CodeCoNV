@@ -47,7 +47,7 @@ import { syncOfflineRecords } from "@/lib/offline/record-queue";
 import { downloadProjectFile, loadProjectFileObjectUrl, openProjectFile } from "@/lib/storage/gateway";
 import { createFileOriginResolver, type FileOriginKind } from "@/lib/supabase/file-origins";
 import { StoredPhotoDetail } from "@/app/stored-photo-detail";
-import { createMediaFolder, createVisualCapture, ensureMediaFolder, linkFileToRecord, updateMediaFolder, updateProjectFile, updateVisualCaptureDetails, updateVisualCaptureStack, type FileRecord, type MediaFolder, type OperationSnapshot } from "@/lib/supabase/operations";
+import { createMediaFolder, createVisualCapture, ensureMediaFolder, linkFileToRecord, removeLibraryFiles, updateMediaFolder, updateProjectFile, updateVisualCaptureDetails, updateVisualCaptureStack, type FileRecord, type MediaFolder, type OperationSnapshot } from "@/lib/supabase/operations";
 import { statusText } from "@/lib/status-labels";
 import { loadProjectThumbnailUrl, useNearViewport } from "@/lib/images/thumbnail";
 import { userFacingError } from "@/lib/user-facing-error";
@@ -612,7 +612,7 @@ export function MediaLibraryWorkspace({
       const leftExact = normalizedQuery && normalizeRecordCode(left.code) === normalizedQuery ? 0 : 1;
       const rightExact = normalizedQuery && normalizeRecordCode(right.code) === normalizedQuery ? 0 : 1;
       return leftExact - rightExact || right.date.localeCompare(left.date);
-    }).slice(0, 250);
+    });
   }, [assetDateFrom, assetDateTo, assetKind, assetQuery, assetStatus, data.dayReports, data.findings, data.hseEvents, data.inspections, data.registerEntries, libraryBuildingId, locale]);
 
   const transfer = (operation: Promise<unknown>) => {
@@ -628,7 +628,7 @@ export function MediaLibraryWorkspace({
 
   const softDeleteFiles = async (targets: FileRecord[]) => {
     if (!targets.length || !await askConfirm({ title: text(`Remove ${targets.length} file(s) from the library?`, `${targets.length} bestand(en) uit de bibliotheek verwijderen?`), action: text("Remove", "Verwijderen"), danger: true })) return;
-    const okay = await run(() => Promise.all(targets.map((file) => updateProjectFile(client, file.id, { status: "deleted" }))), text("Removed from the library.", "Uit de bibliotheek verwijderd."));
+    const okay = await run(() => removeLibraryFiles(client, targets.map((file) => file.id)), text("Removed from the library.", "Uit de bibliotheek verwijderd."));
     if (okay) setSelectedIds([]);
   };
 
@@ -673,7 +673,7 @@ export function MediaLibraryWorkspace({
     const capturedAt = firstCapture?.captured_at ?? first.created_at;
     const okay = await run(() => Promise.all(targets.map(async (file) => {
       const capture = data.visualCaptures.find((item) => item.file_id === file.id);
-      await updateProjectFile(client, file.id, { buildingId: libraryBuildingId, folderId: first.folder_id });
+      await updateProjectFile(client, file.id, { folderId: first.folder_id });
       if (capture && !capture.derived_from_file) {
         await updateVisualCaptureStack(client, capture.id, { stackId, buildingId: libraryBuildingId, title, description, capturedAt });
         return;
@@ -695,7 +695,7 @@ export function MediaLibraryWorkspace({
 
   const moveSelected = async () => {
     if (!selectedFiles.length) return;
-    const okay = await run(() => Promise.all(selectedFiles.map((file) => updateProjectFile(client, file.id, { folderId: bulkFolderId || null, buildingId: libraryBuildingId }))), text("Assets moved together.", "Middelen samen verplaatst."));
+    const okay = await run(() => Promise.all(selectedFiles.map((file) => updateProjectFile(client, file.id, { folderId: bulkFolderId || null }))), text("Assets moved together.", "Middelen samen verplaatst."));
     if (okay) setSelectedIds([]);
   };
 
@@ -997,8 +997,8 @@ export function MediaLibraryWorkspace({
 
 
       {assetsMode && assetRecords.length ? <section className="asset-record-library" aria-label={text("Project reports and forms", "Projectrapporten en formulieren")}>
-        <header><div><strong>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")}</strong></div><b>{assetRecords.length}</b></header>
-        <div className="asset-record-grid">{assetRecords.map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.title}</strong><small>{statusText(record.status, text)} · {recordDay(record.date)}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
+        <header><div><strong>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")}</strong></div><b>{assetRecords.length > 250 ? text(`250 of ${assetRecords.length}, search for older ones`, `250 van ${assetRecords.length}, zoek voor oudere`) : assetRecords.length}</b></header>
+        <div className="asset-record-grid">{assetRecords.slice(0, 250).map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.kind === "report" ? text("Day report", "Dagrapport") : record.title}</strong><small>{statusText(record.status, text)} · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${recordDay(record.date)}T12:00:00Z`))}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
       </section> : null}
 
       {/* The pictures stand under the day they were taken, newest day first: that is the

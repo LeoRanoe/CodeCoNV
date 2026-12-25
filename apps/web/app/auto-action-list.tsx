@@ -73,6 +73,9 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
   const dayText = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)) : value;
   const waitingText = (value: string) => value === "pm" ? text("Project Manager", "Projectmanager") : value === "supervision" ? text("Supervision", "Supervisie") : text("Contractor", "Aannemer");
 
+  /** Long text wraps; codes, dates and short states stay on one line. */
+  const wrap = (value: string) => value.length > 24 ? "is-long" : undefined;
+
   return (
     <div className="auto-actions" data-auto-actions>
       <div className="form-log-types" role="tablist" aria-label={text("Actions by form", "Acties per formulier")}>
@@ -126,11 +129,11 @@ export function AutoActionList({ data, buildings, parties, openRecord }: {
               {shown.map((row) => (
                 <tr key={row.key}>
                   <td><button className="text-link" type="button" onClick={() => (row.tab === "verify" ? window.dispatchEvent(new CustomEvent("codeco:open-nav", { detail: "verify" })) : openRecord(row.tab, row.id))}>{row.code || "—"} <ArrowRight size={12} /></button></td>
-                  <td>{autoActionFormLabel(row.form, lang)}</td>
-                  <td>{row.title || "—"}</td>
-                  <td>{(fixedTexts[row.owner] ? valueText(row.owner) : row.owner) || "—"}</td>
+                  <td className={wrap(autoActionFormLabel(row.form, lang))}>{autoActionFormLabel(row.form, lang)}</td>
+                  <td className={wrap(row.title)}>{row.title || "—"}</td>
+                  <td className={wrap(row.owner)}>{(fixedTexts[row.owner] ? valueText(row.owner) : row.owner) || "—"}</td>
                   <td>{dayText(row.due) || "—"}</td>
-                  <td>{valueText(row.status) || "—"}</td>
+                  <td className={wrap(valueText(row.status))}>{valueText(row.status) || "—"}</td>
                   <td>{waitingText(row.waitingOn)}</td>
                 </tr>
               ))}

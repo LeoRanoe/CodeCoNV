@@ -166,8 +166,8 @@ export function VerificationWorkspace({
     { id: "compliance", label: text("Start spec compliance check", "Bestekcontrole starten") },
   ];
 
-  const list = (items: QueueItem[], empty: string) => {
-    const shown = filter(items);
+  const list = (items: QueueItem[], empty: string, limit?: number) => {
+    const shown = filter(items).slice(0, limit);
     return shown.length ? (
       <div className="portal-list">
         {shown.map((item) => (
@@ -227,23 +227,24 @@ export function VerificationWorkspace({
         <div className="rapid-entries">
           <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("pending")}>
             <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Te verifiëren werk")}<ArrowRight size={16} aria-hidden="true" /></strong>
-            <span>{text("Completed work, NCR corrections and contractor evidence waiting for you. Open an item, record the result and add a photo or comment.", "Afgerond werk, NCR-correcties en bewijs van de aannemer die op jou wachten. Open een item, leg het resultaat vast en voeg een foto of opmerking toe.")}</span>
-            <small>{queue.all.length} {text("waiting", "wachten")}</small>
+            <span>{text("Finished work, NCR corrections and contractor evidence.", "Afgerond werk, NCR-correcties en bewijs van de aannemer.")}</span>
           </button>
           <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("compliance")}>
             <strong><ClipboardCheck size={20} aria-hidden="true" /> {text("Start spec compliance check", "Bestekcontrole starten")}<ArrowRight size={16} aria-hidden="true" /></strong>
-            <span>{text("Formally compare a submittal, delivery or inspection with the specification, then sign the result.", "Vergelijk een inzending, levering of inspectie formeel met het bestek en onderteken het resultaat.")}</span>
-            <small>{text("3 steps: source, compare, sign", "3 stappen: bron, vergelijken, ondertekenen")}</small>
+            <span>{text("Compare a submittal or delivery with the specification.", "Vergelijk een inzending of levering met het bestek.")}</span>
+          </button>
+          <button className="ui-panel rapid-entry" type="button" onClick={() => setSection("specs")}>
+            <strong><Search size={20} aria-hidden="true" /> {text("Search project documents", "Zoeken in projectdocumenten")}<ArrowRight size={16} aria-hidden="true" /></strong>
+            <span>{text("Find a requirement in the specification or a drawing.", "Zoek een eis op in het bestek of op een tekening.")}</span>
           </button>
         </div>
-        <p className="portal-note"><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setSection("specs")}><Search size={14} /> {text("Search project documents", "Zoeken in projectdocumenten")}</button></p>
         <div className="portal-stats" role="list">
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.all.length}</span><span className="ui-stat__label">{text("Waiting for verification", "Wacht op verificatie")}</span></div>
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></div>
           <div className="ui-stat portal-stat" role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></div>
           <div className={`ui-stat portal-stat${done.filter((row) => row.result !== "pass").length ? " portal-stat--amber" : ""}`} role="listitem"><span className="ui-stat__value">{historyQuery.isError ? "–" : done.filter((row) => row.result !== "pass").length}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></div>
         </div>
-        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>{list(queue.all.slice(0, 10), text("Nothing is waiting for verification.", "Er wacht niets op verificatie."))}</section>
+        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>{list(queue.all, text("Nothing is waiting for verification.", "Er wacht niets op verificatie."), 10)}</section>
       </>
     );
   } else {

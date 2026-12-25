@@ -71,6 +71,7 @@ test("the company register keeps a contact per company and refuses an invalid e-
   const again = page.locator(".company-register li li").filter({ hasText: contact });
   await expect(again).toBeVisible();
   await again.getByRole("button", { name: `Remove ${contact}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.locator(".company-register").getByText(contact)).toHaveCount(0);
 });
 
@@ -103,9 +104,11 @@ test("a report template and a schedule can be saved, used and removed, and the n
   await row.getByRole("button", { name: "Pause" }).click();
   await expect(row.getByRole("button", { name: "Resume" })).toBeVisible();
   await row.getByRole("button", { name: `Delete schedule ${scheduleName}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(schedules.getByText(scheduleName)).toHaveCount(0);
 
   await templates.getByRole("button", { name: `Delete template ${templateName}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(templates.getByRole("button", { name: templateName, exact: true })).toHaveCount(0);
 });
 

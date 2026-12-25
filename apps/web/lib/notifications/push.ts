@@ -47,8 +47,8 @@ export async function sendPushVerification(subscription: { endpoint: string; p25
       endpoint: subscription.endpoint,
       keys: { p256dh: subscription.p256dh, auth: subscription.auth },
     }, JSON.stringify({
-      title: "Pushmeldingen zijn actief",
-      body: "Dit apparaat ontvangt voortaan CODECO-projectmeldingen.",
+      title: "CODECO: notifications are on · meldingen staan aan",
+      body: "This device gets the notifications of your projects. · Dit apparaat krijgt de meldingen van je projecten.",
       tag: "codeco-push-verification",
       url: "/supervisie",
     }), { TTL: 60 * 5, urgency: "high" });

@@ -25,7 +25,8 @@ export function InspectionPlanForm({ executors, busy, ready, onPlan }: {
   busy: boolean;
   /** The checklist and location above are complete. */
   ready: boolean;
-  onPlan: (executorId: string, plannedAt: string) => void | Promise<unknown>;
+  /** Resolves to whether the inspection was planned. */
+  onPlan: (executorId: string, plannedAt: string) => Promise<boolean>;
 }) {
   const { text } = useLanguage();
   const [executor, setExecutor] = useState("");
@@ -44,7 +45,7 @@ export function InspectionPlanForm({ executors, busy, ready, onPlan }: {
         <label className="form-field"><span>{text("Planned for", "Gepland op")}</span><input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} /></label>
       </div>
       <p className="form-helper">{text("The colleague gets a notification. The inspection stays planned until they open its checklist.", "De collega krijgt een melding. De inspectie blijft gepland tot hij of zij de checklist opent.")}</p>
-      <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !ready || !executor || !when} onClick={() => void onPlan(executor, fromProjectInput(when))}>
+      <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !ready || !executor || !when} onClick={() => void onPlan(executor, fromProjectInput(when)).then((planned) => { if (planned) { setExecutor(""); setWhen(""); } })}>
         {busy ? <Loader2 className="spin" size={15} /> : <CalendarClock size={15} />} {text("Plan inspection", "Inspectie plannen")}
       </button>
     </details>

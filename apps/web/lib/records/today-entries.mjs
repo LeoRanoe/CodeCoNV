@@ -1,6 +1,6 @@
 /**
- * The records of one site day as the lines of the Overview (Latest recorded work, Recent
- * activity) and the counts of the report check, newest first. The Overview used to read
+ * The records of one site day as the lines of the Overview (Recorded today, search
+ * results) and the counts of the report check, newest first. The Overview used to read
  * site_registrations, which no form writes any more, so both panels stayed empty.
  */
 import { recordSpec } from "../forms/spec-facets.ts";

@@ -1,3 +1,5 @@
+import { durationText } from "./duration-text.mjs";
+
 /**
  * The client's own Change Order form (CO), which is more than a controlled document with a
  * title and a body. A change order is a contract change: it says what changes, why, what
@@ -223,6 +225,10 @@ export function changeOrderSummary(details: Record<string, unknown>, text: Trans
     ? (details.scope_areas as unknown[]).map((area) => labelOf(changeOrderScopeAreas, area, text)).filter(Boolean).join(", ")
     : "";
   const scheduled = details.affects_schedule === true;
+  // The form stores the entered amounts in its own fields; the older choice (none, possible …) only counts without them.
+  const spec = (details.spec && typeof details.spec === "object" ? details.spec : {}) as Record<string, unknown>;
+  const amount = String(spec.cost_impact ?? "").trim();
+  const extension = durationText(spec.time_impact, spec.time_impact_unit, text) || durationText(details.extension_days, "Days", text);
   const costImpact = read("cost_impact");
   const contractorSigned = Boolean(read("contractor_signed_at") || read("contractor_signature_image") || read("contractor_signed_by"));
   const rows: Array<{ label: string; value: string }> = [
@@ -234,12 +240,12 @@ export function changeOrderSummary(details: Record<string, unknown>, text: Trans
     {
       label: text("Schedule impact", "Planningimpact"),
       value: scheduled
-        ? [text("Yes", "Ja"), read("new_expected_finish_date") ? `${text("new finish", "nieuwe einddatum")} ${read("new_expected_finish_date")}` : "", Number(details.extension_days) ? `+${Number(details.extension_days)} ${text("days", "dagen")}` : ""].filter(Boolean).join(" · ")
+        ? [text("Yes", "Ja"), read("new_expected_finish_date") ? `${text("new finish", "nieuwe einddatum")} ${read("new_expected_finish_date")}` : "", extension ? `+${extension}` : ""].filter(Boolean).join(" · ")
         : text("No", "Nee"),
     },
     {
       label: text("Cost impact", "Kostenimpact"),
-      value: [labelOf(changeOrderCostImpacts, costImpact || "none", text), read("cost_impact_explanation")].filter(Boolean).join(" · "),
+      value: [amount ? [amount, String(spec.cost_currency ?? "").trim()].filter(Boolean).join(" ") : labelOf(changeOrderCostImpacts, costImpact || "none", text), read("cost_impact_explanation")].filter(Boolean).join(" · "),
     },
     {
       label: text("Contractor representative", "Vertegenwoordiger aannemer"),

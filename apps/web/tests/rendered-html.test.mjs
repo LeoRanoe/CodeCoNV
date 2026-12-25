@@ -1330,7 +1330,7 @@ test("keeps the action centre and makes its deadlines and choices true on site",
   // The action centre keeps the name the client asked for and gains the deadline view
   // instead of being renamed into one.
   assert.match(actionCenter, /<h1>\{text\("Actions", "Acties"\)\}<\/h1>/);
-  assert.match(actionCenter, /export type ActionCenterView = "mine" \| "work" \| "deadlines"/);
+  assert.match(actionCenter, /export type ActionCenterView = "mine" \| "work" \| "all" \| "deadlines" \| "followup"/);
   assert.match(actionCenter, /action-center-views/);
   assert.match(styles, /\.action-center-views/);
   assert.match(actionCenter, /type WorkFilter = "open" \| "escalated" \| "verification" \| "closed" \| "all"/);
@@ -1494,7 +1494,7 @@ test("gives the phone back button a screen to go back to", async () => {
 
   // The open module belongs to the shell, so back can bring a module back.
   assert.match(workspace, /onTabChange: \(tab: ProjectTab\) => void;/);
-  assert.match(app, /onProjectTabChange=\{setInitialProjectTab\}/);
+  assert.match(app, /onProjectTabChange=\{\(tab\) => \{ setOpenAsList\(false\); setInitialProjectTab\(tab\); \}\}/);
   assert.doesNotMatch(workspace, /key=\{`\$\{projectId\}:\$\{initialProjectTab\}/);
 
   // A full-screen overlay closes on back instead of leaving the screen behind it.
@@ -3213,7 +3213,7 @@ test("gives every record form the width of the desktop it is opened on", async (
   // V5-06: the classification is sent with the start, which the server checks and stores in one transaction.
   assert.match(workspace, /await startInspection\(client, \{[^}]*title: resolvedTitle, spec \}\)/);
   assert.match(workspace, /checklistFailCount \? "Re-inspection Required" : answeredChecklistItems === activeTemplate\.items\.length \? "Accepted" : ""/);
-  assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*(?:\/\/[^\n]*\n\s*)?if \(inspectionOpen\(activeInspection\)\) \{\s*await finishInspection\(/);
+  assert.match(workspace, /await updateInspectionSpec\(client, activeInspection\.id, cleanSpecValues\("inspection", inspectionSpecValues\)\);\s*(?:\/\/[^\n]*\n\s*)?if \(inspectionOpen\(activeInspection\)\) \{\s*const finished = await finishInspection\(/);
 
   // And the width is used rather than only granted: two columns of sections once the form
   // itself is wide enough, measured on the form and not on the window.
@@ -3514,7 +3514,7 @@ test("the overview searches the whole project, not only the day on the screen", 
 
   // A result opens the module it lives in, on that record — the route the action centre
   // already uses — instead of dropping the user at the top of a list.
-  assert.match(app, /openRecord=\{\(tab, recordId\) => \{\s*openWorkspaceModule\(tab\);\s*setFocusRecordId\(recordId\);/s);
+  assert.match(app, /openRecord=\{\(tab, recordId\) => \{\s*openModuleRecords\(tab\);\s*setFocusRecordId\(recordId\);/s);
   assert.match(dashboard, /openRecord\("files", file\.id\)/);
   assert.match(dashboard, /openRecord\(finding\.finding_type === "ncr" \? "ncr" : "findings", finding\.id\)/);
 

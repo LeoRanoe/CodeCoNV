@@ -167,3 +167,4 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 ## Decided by the owner
 
 - 23 December: the layout of the forms stays exactly the same. This also answers question 1 of the audit: the two report builders stay two.
+- 24 December, evening: the app is not sent to the client yet. First every function is checked and improved where possible, with the approved layout unchanged. Every gap in the code is closed and everything is tested. A video for the client is made after that, not before.

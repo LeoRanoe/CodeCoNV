@@ -8,7 +8,7 @@ import {
   newPendingRecordId as newLocalId,
 } from "@/lib/offline/record-rules.mjs";
 import { createProjectAction } from "@/lib/supabase/data";
-import { createFinding, createHseEvent, createRegisterEntry } from "@/lib/supabase/operations";
+import { createFinding, createHseEvent, createRegisterEntry, saveRecordDrawingPin } from "@/lib/supabase/operations";
 
 /**
  * A field registration written without a connection.
@@ -24,6 +24,8 @@ import { createFinding, createHseEvent, createRegisterEntry } from "@/lib/supaba
  * record, and replaying the change blind would overwrite whatever somebody else did.
  */
 export type OfflineRecordKind = "finding" | "hse" | "register" | "action";
+
+export type OfflineRecordPin = Omit<Parameters<typeof saveRecordDrawingPin>[1], "recordId" | "pins">;
 
 export type OfflineRecord = {
   /** Also the id the record carries in the lists until it is central. */
@@ -43,6 +45,8 @@ export type OfflineRecord = {
     dueAt: string | null;
     recordType: string;
   };
+  /** The spot on a drawing, placed once the record has its own id. */
+  pin?: OfflineRecordPin | null;
   createdAt: string;
   lastError: string | null;
 };
@@ -120,7 +124,7 @@ async function sendOfflineRecord(client: SupabaseClient, record: OfflineRecord) 
   return created.id;
 }
 
-export type OfflineRecordSyncResult = { synced: number; failed: number; paused: boolean };
+export type OfflineRecordSyncResult = { synced: number; failed: number; paused: boolean; /** Records sent whose pin on the drawing the server refused. */ unpinned?: number };
 
 const projectLocks = new Map<string, Promise<OfflineRecordSyncResult>>();
 
@@ -129,9 +133,18 @@ async function syncUnlocked(client: SupabaseClient, projectId: string): Promise<
   const records = await listOfflineRecords(projectId);
   let synced = 0;
   let failed = 0;
+  let unpinned = 0;
   for (const record of records) {
     try {
       const realId = await sendOfflineRecord(client, record);
+      if (record.pin?.location) {
+        await saveRecordDrawingPin(client, { ...record.pin, recordId: realId, pins: [] }).catch((error) => {
+          // Both writes carry a key, so a lost connection sends the two again without a second record.
+          if (isConnectionFailure(error)) throw error;
+          // Refused, for instance because the drawing was replaced: the record is kept and the user is told.
+          unpinned += 1;
+        });
+      }
       // The photos that were attached to this record still carry its local id.
       await rememberRecordId(record.id, realId);
       await removeOfflineRecord(record.id);
@@ -147,7 +160,7 @@ async function syncUnlocked(client: SupabaseClient, projectId: string): Promise<
       if (isConnectionFailure(error)) break;
     }
   }
-  return { synced, failed, paused: false };
+  return { synced, failed, paused: false, unpinned };
 }
 
 /** One run per project at a time, so a reconnect and a manual retry cannot both send. */
@@ -171,13 +184,14 @@ export async function saveRecordOnlineOrQueue<T extends { id: string }>(
     projectId: string;
     input: Record<string, unknown>;
     preview: OfflineRecord["preview"];
+    pin?: OfflineRecordPin | null;
     /** The create call. It must pass the key on: a connection that drops after the server saved would otherwise replay a second record. */
     send: (idempotencyKey: string) => Promise<T>;
   },
 ): Promise<{ id: string; queued: boolean; record: T | null }> {
   const localId = newPendingRecordId();
   const queue = async () => {
-    await queueOfflineRecord({ id: localId, projectId: options.projectId, kind: options.kind, input: options.input, preview: options.preview });
+    await queueOfflineRecord({ id: localId, projectId: options.projectId, kind: options.kind, input: options.input, preview: options.preview, pin: options.pin });
     return { id: localId, queued: true, record: null };
   };
   if (typeof navigator !== "undefined" && !navigator.onLine) return queue();

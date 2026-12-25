@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- Portal accounts that sign in with a name and a PIN (no email), created by an organisation admin.
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000063a1', 'authenticated', 'authenticated', 'admin63@example.test', now(), now()),
@@ -39,6 +39,21 @@ select lives_ok(
   $$select public.create_pin_account((select organization_id from ids), (select project_id from ids),
     '00000000-0000-0000-0000-0000000063b1', 'Leonardo', '1234', 'contractor_representative', (select party_a from ids))$$,
   'an admin creates a contractor account with a name and a PIN'
+);
+select throws_ok(
+  $$select public.set_user_project_role((select organization_id from ids), '00000000-0000-0000-0000-0000000063b1',
+    (select project_id from ids), 'project_manager', 'More rights')$$,
+  '22023', 'A PIN account is a contractor or client portal account', 'a PIN account cannot be given a staff role afterwards'
+);
+select throws_ok(
+  $$select public.set_user_project_role((select organization_id from ids), '00000000-0000-0000-0000-0000000063b1',
+    (select project_id from ids), 'client_viewer', 'Other side')$$,
+  '22023', null, 'nor a role of the client while it belongs to a contractor'
+);
+select lives_ok(
+  $$select public.set_user_project_role((select organization_id from ids), '00000000-0000-0000-0000-0000000063b1',
+    (select project_id from ids), 'contractor_representative', 'Same side')$$,
+  'another role of its own portal is fine'
 );
 select throws_ok(
   $$select public.create_pin_account((select organization_id from ids), (select project_id from ids),

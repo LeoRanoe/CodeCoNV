@@ -95,6 +95,8 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  /** The button row the error belongs to, so it is shown there. */
+  const [errorAt, setErrorAt] = useState<"main" | "own" | "data" | "issue" | "issued">("main");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [online, setOnline] = useState(true);
@@ -177,6 +179,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   }, [client, text]);
   const downloadIssued = (fileId: string, name: string) => {
     setError("");
+    setErrorAt("issued");
     void downloadStored(fileId, name).catch((failure) => setError(userFacingError(failure, text)));
   };
 
@@ -219,6 +222,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
     // Heavy work (a monthly report file, any issue or publication) runs as a background job with a visible status.
     const background = output === "issue" || (type.id === "monthly" && ["pdf", "docx", "xlsx", "zip"].includes(output));
     const body = request(output, background ? { idempotencyKey: crypto.randomUUID(), ...extra, background: true } : extra);
+    setErrorAt(label === "summary" ? "own" : label === "zip" ? "data" : label === "issue" ? "issue" : "main");
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       // G06: a file or an issue waits on this device, for this account and project, as a background job with its key.
       if (!queuedOutputs.includes(output) || !userId) { setError(text("A preview needs a connection.", "Een voorbeeld heeft verbinding nodig.")); return; }
@@ -255,6 +259,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
   const attachEdited = async (issue: Issue, file: File | undefined) => {
     if (!file) return;
+    setErrorAt("issued");
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = "";
     for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
@@ -264,6 +269,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   const withdraw = async (issue: Issue) => {
     const [reason] = await askText({ title: text("Withdraw this report issue?", "Deze rapportuitgave intrekken?"), action: text("Withdraw", "Intrekken"), danger: true, fields: [{ label: text("Reason for withdrawing this issue", "Reden om deze uitgave in te trekken"), minimum: 3 }] }) ?? [];
     if (!reason) return;
+    setErrorAt("issued");
     const result = await client.rpc("withdraw_report_issue", { p_issue_id: issue.id, p_reason: reason });
     if (result.error) setError(userFacingError(result.error, text)); else await loadIssues();
   };
@@ -271,6 +277,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   /** G06: works through this account's queue for this project; an item leaves it only once its file was handed over. */
   const flushQueue = useCallback(async () => {
     if (!userId || !navigator.onLine) return;
+    setErrorAt("main");
     const result = await flushReportQueue({
       storage: localStorage, userId, projectId,
       submit: async (body) => {
@@ -305,12 +312,14 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   };
   const upload = (setter: (value: string) => void) => async (file: File | undefined) => {
     if (!file) return;
+    setErrorAt("own");
     try { setter((await fileToOwnText(file)).slice(0, 10_000)); } catch (failure) { setError(userFacingError(failure, text)); }
   };
 
   const saveTemplate = async () => {
     const [name] = await askText({ title: text("Save as template", "Opslaan als sjabloon"), action: text("Save", "Opslaan"), fields: [{ label: text("Template name", "Naam van het sjabloon"), value: reportTypeName(type, text("en", "nl")), minimum: 2 }] }) ?? [];
     if (!name) return;
+    setErrorAt("main");
     // G05/G07: the template keeps everything the scheduled report needs to be the same report as this one.
     const settings = { reportChoice: type.id, forms: forms ?? [], preset: type.period ?? "custom", label: type.label, filter: filters, photoMode, v12: { sections, maxPhotosPerRecord, language, anonymize, ...(forms ? { forms } : {}) } };
     const result = await client.from("report_templates").insert({ project_id: projectId, name, settings });
@@ -321,6 +330,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
   const issueTone: Record<string, string> = { issued: "ui-status-badge ui-status-badge--green", superseded: "ui-status-badge portal-badge-neutral", withdrawn: "ui-status-badge ui-status-badge--red" };
   const ready = type.record ? Boolean(recordId) : Boolean(period.start && period.end && period.end >= period.start);
   const disabled = Boolean(busy) || !ready;
+  const errorFor = (at: typeof errorAt) => error && errorAt === at ? <p className="operation-alert error" role="alert">{error}</p> : null;
   return (
     <section className="ui-panel report-templates-v12" data-report-templates-v12 aria-label={text("Report templates", "Rapportsjablonen")}>
       <div className="period-report-copy"><h2>{text("Word and PDF report", "Rapport in Word en PDF")}</h2></div>
@@ -403,6 +413,7 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           </label>
           <label className="ui-button ui-button--quiet ui-button--md"><Upload size={15} />{text("Upload .docx or .txt", ".docx of .txt uploaden")}<input type="file" accept=".docx,.txt" className="sr-only" onChange={(event) => void upload(setOwnNarrative)(event.target.files?.[0])} /></label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("summary", "summary")}><ClipboardCheck size={15} aria-hidden="true" /> {text("Check figures and default text", "Cijfers en standaardtekst nalopen")}</button>
+          {errorFor("own")}
           {summary ? (
             <div className="report-own-text-check" data-report-check>
               <table><tbody>{summary.keyFigures.map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody></table>
@@ -422,11 +433,13 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("xlsx", "xlsx")} data-report-excel><Download size={15} />{text("Download Excel", "Excel downloaden")}</button>
         {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void saveTemplate()}><Save size={15} aria-hidden="true" /> {text("Save as template", "Opslaan als sjabloon")}</button> : null}
       </div>
+      {errorFor("main")}
       <div className="report-templates-actions report-data-package">
         <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("zip", "zip")} data-report-zip><FileArchive size={15} />{text("Export data for summary", "Gegevens exporteren voor samenvatting")}</button>
         <label><input type="checkbox" checked={withoutPhotos} onChange={(event) => setWithoutPhotos(event.target.checked)} /> {text("Data package without photos", "Datapakket zonder foto's")}</label>
         <label><input type="checkbox" checked={anonymize} onChange={(event) => setAnonymize(event.target.checked)} /> {text("Anonymise names (role + number)", "Namen anonimiseren (rol + nummer)")}</label>
       </div>
+      {errorFor("data")}
       {canEdit ? (
         <div className="report-templates-actions" data-report-issue>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={disabled} onClick={() => void perform("issue", "issue")}><FileCheck2 size={15} aria-hidden="true" /> {text("Issue version (Word + PDF)", "Versie uitgeven (Word + PDF)")}</button>
@@ -441,12 +454,13 @@ export function ReportTemplatesPanel({ client, projectId, today, filters, forms,
           ) : null}
         </div>
       ) : null}
+      {errorFor("issue")}
       {busy ? <p className="form-helper" role="status"><Loader2 size={14} className="spin" /> {message}</p> : message ? <p className="form-helper" role="status">{message}</p> : null}
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
       {retryBody ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void retry()} data-report-retry><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button> : null}
       {issues.length ? (
         <details className="report-issues" data-report-issues open>
           <summary>{text("Issued versions", "Uitgegeven versies")}</summary>
+          {errorFor("issued")}
           <table>
             <thead><tr><th>{text("Report", "Rapport")}</th><th>{text("Version", "Versie")}</th><th>{text("Status", "Status")}</th><th>{text("Issued", "Uitgegeven")}</th><th>{text("Files", "Bestanden")}</th></tr></thead>
             <tbody>{issues.map((issue) => (

@@ -95,7 +95,7 @@ test("audit 36: Start, Day log and Report show their words", async ({ page }) =>
   await shows("Day log", "Day log");
   await shows("Check report", "Report");
   // "Start" stands there only until the day is started, which another test may have done.
-  if (!(await page.getByText("Day started", { exact: true }).isVisible())) await shows("Start today", "Start");
+  if (!(await page.getByText("Day started", { exact: true }).isVisible())) await shows("Start today", "Start today");
 });
 
 test("audit 42: a lead supervisor is not offered to add a building, which the server refuses", async ({ page }) => {

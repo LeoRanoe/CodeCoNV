@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Search, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, ChevronDown, Eraser, Filter } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
@@ -119,6 +119,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
   const [responsible, setResponsible] = useState("");
   const [linkedAction, setLinkedAction] = useState("");
   const [shown, setShown] = useState(pageSize);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [historyDepth, setHistoryDepth] = useState(300);
   const partiesQuery = useQuery({
     queryKey: ["archive-parties", projectId],
@@ -198,6 +199,16 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
     : value === "hse:incident" ? text("HSE incident", "HSE-incident") : value === "hse:observation" ? text("HSE observation", "HSE-observatie") : ({ workforce: text("Workforce", "Workforce"), ncr: "NCR", finding: text("Issue", "Issue"), inspection: text("Inspection", "Inspectie"), hse: "HSE", register: text("Register form", "Registerformulier"), report: text("Day report", "Dagrapport"), daily_work: text("Works / day log", "Werk / daglog"), delay: text("Delay", "Vertraging") } as Record<string, string>)[value] ?? value;
   const sourceLabel = (value: string) => ({ signoff: text("Sign-off", "Ondertekening"), portal: text("Portal", "Portaal"), document: text("Document", "Document"), verification: text("Verification", "Verificatie") } as Record<string, string>)[value] ?? value;
 
+  // Inside a folder the form type is the folder itself, not a filter somebody set.
+  const folderOpen = Boolean(folder) && folder !== "*";
+  const filtersActive = [folderOpen ? "" : kind, status, building, discipline, party, responsible.trim(), linkedAction, from, to].filter(Boolean).length;
+  const clearFilters = () => {
+    if (!folderOpen) setKind("");
+    setStatus(""); setBuilding(""); setDiscipline(""); setParty(""); setResponsible(""); setLinkedAction(""); setFrom(""); setTo(""); setShown(pageSize);
+  };
+  const clearButton = filtersActive ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={clearFilters}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null;
+  const listOpen = section === "forms" && Boolean(folder || query.trim());
+
   let body: ReactNode;
   if (section === "photos") body = photoLibrary;
   else if (section === "attachments") body = attachments;
@@ -238,7 +249,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
             const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
             return (
               <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" data-records-folder={item.id} key={item.id}
-                onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); } else setSection("photos"); }}>
+                onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); setFiltersOpen([status, building, discipline, party, responsible.trim(), linkedAction, from, to].some(Boolean)); } else setSection("photos"); }}>
                 <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
                 <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span>
                 <strong>{tileName(text(item.en, item.nl))}</strong>
@@ -247,7 +258,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
             );
           })}
         </div>
-        <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => setFolder("*")}>{text("All records", "Alle registraties")} ({directory.length}) <ArrowRight size={15} aria-hidden="true" /></button>
+        <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => { setFolder("*"); setFiltersOpen(filtersActive > 0); }}>{text("All records", "Alle registraties")} ({directory.length}) <ArrowRight size={15} aria-hidden="true" /></button>
       </section>
     );  } else {
     body = (
@@ -256,7 +267,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
           <button className="ui-button ui-button--quiet ui-button--sm" type="button" data-records-folder="back" onClick={() => { setFolder(""); setKind(""); setQuery(""); setShown(pageSize); }}><ArrowLeft size={14} /> {text("Folders", "Mappen")}</button>
           {folder && folder !== "*" ? <h2>{(() => { const open = workspaceFolders.find((item) => item.id === folder); return open ? text(open.en, open.nl) : ""; })()}</h2> : <h2>{text("All records", "Alle registraties")}</h2>}
         </div>
-        <div className="portal-filters">
+        <div className="portal-filters" id="records-filters" hidden={!filtersOpen}>
           <label className="form-field"><span>{text("Form type", "Formuliertype")}</span>
             <select value={kind} onChange={(event) => { setKind(event.target.value); if (folder && folder !== "*") setFolder("*"); setShown(pageSize); }}><option value="">{text("All", "Alle")}</option>{formTypes.map((value) => <option key={value} value={value}>{kindLabel(value)}</option>)}</select>
           </label>
@@ -280,6 +291,12 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
           <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </div>
         <p className="portal-note" data-archive-source={fromServer ? "server" : "device"}>{total} {text("records", "registraties")}{fromServer ? "" : online ? "" : text(" · saved on this device", " · op dit apparaat")}</p>
+        {(listed.length && filtersActive) || query.trim() ? (
+          <div className="records-count-actions">
+            {listed.length ? clearButton : null}
+            {query.trim() ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setSection("photos")}><Search size={15} aria-hidden="true" /> {text("Search photos in the photo library", "Zoek foto's in de fotobibliotheek")}</button> : null}
+          </div>
+        ) : null}
         {listed.length ? (
           <div className="portal-list">
             {listed.map((entry) => (
@@ -293,7 +310,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
               </button>
             ))}
           </div>
-        ) : <p className="record-list-empty">{text("No record matches this selection.", "Geen registratie voldoet aan deze selectie.")}</p>}
+        ) : <div className="records-empty"><p className="record-list-empty">{text("No record matches this selection.", "Geen registratie voldoet aan deze selectie.")}</p>{clearButton}</div>}
         {fromServer && archiveQuery.hasNextPage ? (
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={archiveQuery.isFetchingNextPage} onClick={() => void archiveQuery.fetchNextPage()}><ChevronDown size={15} aria-hidden="true" /> {text(`Show ${Math.min(pageSize, total - listed.length)} more`, `Toon ${Math.min(pageSize, total - listed.length)} meer`)}</button>
         ) : null}
@@ -307,7 +324,17 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
   return (
     <section className="verification-workspace records-archive">
       <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{projectName}</p></div>
-        {section === "forms" || section === "history" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Number, title, person or words", "Nummer, titel, persoon of woorden")} /></label> : null}
+        {section === "forms" || section === "history" ? (
+          <div className="records-search">
+            <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Number, title, person or words", "Nummer, titel, persoon of woorden")} /></label>
+            {listOpen ? (
+              <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${filtersOpen ? " active" : ""}`} type="button" aria-expanded={filtersOpen} aria-controls="records-filters" onClick={() => setFiltersOpen((open) => !open)}>
+                <Filter size={15} /> {text("Filters", "Filters")}
+                {filtersActive ? <b>{filtersActive}</b> : null}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </header>
       <SectionNav label={text("Records & Photos sections", "Onderdelen registraties & foto's")} items={[
         { id: "forms", label: text("Submitted forms", "Ingediende formulieren"), count: directory.length },

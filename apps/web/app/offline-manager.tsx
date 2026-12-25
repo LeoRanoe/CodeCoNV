@@ -106,6 +106,7 @@ export function OfflineManagerModal({
           `${waiting} niet verstuurd. Wat wacht blijft veilig op dit apparaat.`,
         )}`);
       } else setNotice(sent);
+      if (records.unpinned && !waiting) setError(text(`${records.unpinned} pin(s) could not be placed on the drawing. Open the record and place the pin again.`, `${records.unpinned} pin(s) konden niet op de tekening worden geplaatst. Open de registratie en plaats de pin opnieuw.`));
     } catch {
       setError(text(
         "Not everything could be sent. What is waiting stays safely on this device.",

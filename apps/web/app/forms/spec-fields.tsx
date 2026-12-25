@@ -75,6 +75,7 @@ export function SpecFields({
   only,
   skip,
   disabled,
+  locked,
   slots,
   signoff,
   dateInAutoBar = false,
@@ -90,6 +91,8 @@ export function SpecFields({
   only?: readonly string[];
   skip?: readonly string[];
   disabled?: boolean;
+  /** These keys are shown but cannot be changed. */
+  locked?: readonly string[];
   /**
    * The whole form in the order of its workbook sheet: every field of the sheet, with the
    * screen's own controls (title, description, location, photos …) in their rows.
@@ -150,11 +153,11 @@ export function SpecFields({
     const warning = field.warn?.(values) ?? null;
     return warning ? (
       <div className="spec-field-with-warning" key={field.key}>
-        <SpecInput id={`${idBase}-${field.key}`} form={form} field={field} values={values} set={set} setMany={setMany} text={text} language={language} disabled={disabled} directory={directory} />
+        <SpecInput id={`${idBase}-${field.key}`} form={form} field={field} values={values} set={set} setMany={setMany} text={text} language={language} disabled={disabled || locked?.includes(field.key)} directory={directory} />
         <p className="field-warning" role="status">{warning[language]}</p>
       </div>
     ) : (
-      <SpecInput key={field.key} id={`${idBase}-${field.key}`} form={form} field={field} values={values} set={set} setMany={setMany} text={text} language={language} disabled={disabled} directory={directory} />
+      <SpecInput key={field.key} id={`${idBase}-${field.key}`} form={form} field={field} values={values} set={set} setMany={setMany} text={text} language={language} disabled={disabled || locked?.includes(field.key)} directory={directory} />
     );
   };
   if (grid) {

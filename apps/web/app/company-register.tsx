@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { askConfirm } from "@/app/ask-dialog";
 import { useLanguage } from "@/lib/i18n";
 import { userFacingError } from "@/lib/user-facing-error";
 
@@ -65,7 +66,8 @@ export function CompanyRegister({ client, projectId, canEdit }: { client: Supaba
     await refresh();
   };
 
-  const remove = async (id: string) => {
+  const remove = async (id: string, name: string) => {
+    if (!await askConfirm({ title: text(`Remove ${name}?`, `${name} verwijderen?`), action: text("Remove", "Verwijderen"), danger: true })) return;
     setBusy(true);
     const result = await client.from("party_contacts").update({ active: false }).eq("id", id);
     setBusy(false);
@@ -94,7 +96,7 @@ export function CompanyRegister({ client, projectId, canEdit }: { client: Supaba
                     <li key={contact.id}>
                       <span><strong>{contact.name}</strong>{contact.is_primary ? ` · ${text("primary", "hoofdcontact")}` : ""}{contact.job_title ? ` · ${contact.job_title}` : ""}</span>
                       <small>{[contact.email, contact.phone].filter(Boolean).join(" · ")}</small>
-                      {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(contact.id)} aria-label={text(`Remove ${contact.name}`, `${contact.name} verwijderen`)}><Trash2 size={14} /></button> : null}
+                      {canEdit ? <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={busy} onClick={() => void remove(contact.id, contact.name)} aria-label={text(`Remove ${contact.name}`, `${contact.name} verwijderen`)}><Trash2 size={14} /></button> : null}
                     </li>
                   ))}
                 </ul>

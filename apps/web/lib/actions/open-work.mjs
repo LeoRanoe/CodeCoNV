@@ -12,6 +12,8 @@ export const worklistRegisterTypes = ["wcr", "rfi", "rfa", "inspection_request",
 
 /** Whether a register entry belongs on the worklist (same rule as the action centre). */
 export function isWorklistRegister(entry) {
+  // An agreement whose follow-up became an action of its own is already on the list, with its owner.
+  if (entry.details?.spec?.follow_up_action_id) return false;
   return Boolean(entry.due_at) || worklistRegisterTypes.includes(String(entry.register_type));
 }
 

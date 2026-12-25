@@ -334,7 +334,6 @@ input[type="radio"] { accent-color: var(--green); }
 .overview-clear-state { color: var(--green); }
 
 /* Panels that fill after the data arrives keep room for a typical day, so nothing below them jumps. */
-.project-overview .overview-activity-panel { min-height: 12.5rem; }
 .project-overview .overview-priority-panel { min-height: 27rem; }
 @media (max-width: 1024px) {
   .project-overview .overview-priority-panel { min-height: 0; }
