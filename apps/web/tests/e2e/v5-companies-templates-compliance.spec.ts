@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openSection, openModule } from "./section-nav";
+import { openSection, openModule, openReportChoices } from "./section-nav";
 
 /**
  * Developer package v5, the screens that were added late, end to end on the local fixture stack:
@@ -80,6 +80,7 @@ test("a report template and a schedule can be saved, used and removed, and the n
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
 
   // The three report types of Word 11.2 that read across several forms.
   for (const type of ["Contractor Performance Summary", "Action Register / Overdue Actions", "Document Register / Outstanding Submittals"]) {
@@ -92,6 +93,7 @@ test("a report template and a schedule can be saved, used and removed, and the n
   await templates.getByRole("button", { name: "Save as template" }).click();
   await expect(templates.getByRole("button", { name: templateName, exact: true })).toBeVisible();
 
+  await page.locator(".report-fold > summary").filter({ hasText: "Schedules" }).click();
   const schedules = page.locator(".report-schedules");
   const scheduleName = `Daily ${suffix}`;
   await schedules.getByLabel("Name", { exact: true }).fill(scheduleName);
@@ -135,7 +137,7 @@ test("Actions shows its follow-up count and lists an unresolved compliance check
   await actions.click();
   await openSection(page, /Follow-up per form/);
   const list = page.locator("[data-auto-actions]");
-  await expect(list.getByRole("tab", { name: /Spec compliance check/ })).toBeVisible();
+  await expect(list.locator("[data-action-form] option", { hasText: "Spec compliance check" })).toHaveCount(1);
   const row = list.locator("tbody tr").filter({ hasText: subject });
   await expect(row).toContainText("Spec compliance check");
   await expect(row).toContainText("Submitting contractor");

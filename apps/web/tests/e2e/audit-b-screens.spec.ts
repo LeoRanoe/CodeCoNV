@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
-import { openModule, openSection } from "./section-nav";
+import { openModule, openSection, openReportChoices } from "./section-nav";
 
 /** Audit 2026-12-23, items 32, 33, 36, 42, 44 and the hidden HSE buttons. Local fixture stack only. */
 const url = process.env.CODECO_E2E_SUPABASE_URL;
@@ -58,6 +58,7 @@ test("audit 32: a report type card sets what the report contains", async ({ page
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const card = page.locator(".period-report-card");
   const include = (name: string) => card.getByRole("checkbox", { name, exact: true });
   await card.getByRole("radio", { name: /Management report/ }).click();
@@ -84,16 +85,18 @@ test("audit 33: changing someone's access reports that, not an invitation", asyn
   const other = await role.locator("option").evaluateAll((list, value) => list.map((option) => (option as HTMLOptionElement).value).find((entry) => entry && entry !== value)!, current);
   await role.selectOption(other);
   await editor.locator("textarea").fill("Audit test of the access notice");
-  await editor.getByRole("button", { name: "Save least-privilege role" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: "Project rights were updated and audited." })).toBeVisible({ timeout: 30_000 });
+  await editor.getByRole("button", { name: "Save role" }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: "Rights changed." })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Invitation is on its way")).toHaveCount(0);
 });
 
 test("audit 36: Start, Day log and Report show their words", async ({ page }) => {
   await signIn(page);
   const shows = (name: string, word: string) => expect(page.getByRole("button", { name, exact: true }).first().getByText(word, { exact: true })).toBeVisible();
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await shows("Day log", "Day log");
-  await shows("Check report", "Report");
+  await shows("Check report", "Check report");
+  await page.keyboard.press("Escape");
   // "Start" stands there only until the day is started, which another test may have done.
   if (!(await page.getByText("Day started", { exact: true }).isVisible())) await shows("Start today", "Start today");
 });

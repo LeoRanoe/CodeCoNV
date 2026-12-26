@@ -82,9 +82,12 @@ export function addDays(isoDate, days) {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1, 2)}-${pad(date.getUTCDate(), 2)}`;
 }
 
-/** The default target completion date for a priority, from the day the record is made; "" when unknown. */
-export function targetDateFromPriority(priority, fromIsoDate) {
-  const days = priorityDays[priority];
+/**
+ * The default target completion date for a priority, from the day the record is made; "" when unknown.
+ * `projectDays` are the project's own deadlines per severity (Management > Team & rules): { low, medium, high, critical }.
+ */
+export function targetDateFromPriority(priority, fromIsoDate, projectDays) {
+  const days = projectDays?.[String(priority).toLowerCase()] ?? priorityDays[priority];
   return days === undefined ? "" : addDays(fromIsoDate, days);
 }
 

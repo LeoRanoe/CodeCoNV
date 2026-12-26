@@ -1,18 +1,20 @@
 "use client";
 
-import { AlarmClock, ArrowRight, CheckCircle2, ClipboardX, CalendarX, FileSearch, Loader2, ShieldCheck } from "lucide-react";
+import { AlarmClock, ArrowRight, CheckCircle2, ClipboardX, CalendarX, FileSearch, Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
 import { LoadError } from "@/app/load-error";
 import { ContractorChart, PriorityChart, WorkersChart } from "@/app/overview-charts";
 import { useLanguage } from "@/lib/i18n";
+import { settlePlurals } from "@/lib/plural.mjs";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/project-cache";
 import { loadProjectOperations } from "@/lib/supabase/operations";
 import { loadPortalSnapshot } from "@/lib/portal/portal-data";
 import { isOpenItem, isOverdueItem } from "@/lib/actions/action-center.mjs";
+import { clientAnswers } from "@/lib/actions/auto-list.mjs";
 import { isWorklistRegister, workItemFromAction, workItemFromFinding, workItemFromRegister } from "@/lib/actions/open-work.mjs";
 import { summarizeProject } from "@/lib/reports/project-summary.mjs";
 import { buildVerificationQueue } from "@/lib/verification/verification-model.mjs";
@@ -36,6 +38,7 @@ export function OverviewPanels({
   openModule,
   openNav,
   openOverdue,
+  openShare,
 }: {
   /** First what needs attention, then the charts, then the status per subject. All read the same loaded project. */
   part: "attention" | "charts" | "status";
@@ -49,6 +52,8 @@ export function OverviewPanels({
   openNav: (nav: "acties" | "verify" | "meer" | "rapporten") => void;
   /** The deadlines view of the action centre, which opens on what is overdue. */
   openOverdue: () => void;
+  /** One portal item, where its notification opens it. */
+  openShare: (shareId: string) => void;
 }) {
   const { text } = useLanguage();
   const permissions = useProjectPermissions();
@@ -121,10 +126,13 @@ export function OverviewPanels({
     const failed = summary?.inspections.followUp ?? 0;
     const missed = summary?.inspections.overdue ?? 0;
     const review = permissions.can("documents.read") ? summary?.documents.awaitingReview ?? 0 : 0;
+    // The register that opens needs this right.
+    const answers = permissions.can("portal.share") ? clientAnswers(portalQuery.data?.shares ?? [], [...(data?.registerEntries ?? []), ...(data?.hseEvents ?? []), ...(data?.inspections ?? [])]) : [];
     const rows = [
       { id: "late", count: late, red: true, icon: <AlarmClock size={18} />, open: openOverdue, label: late === 1 ? text("follow-up item is overdue", "opvolgpunt is te laat") : text("follow-up items are overdue", "opvolgpunten zijn te laat") },
       { id: "missed", count: missed, red: true, icon: <CalendarX size={18} />, open: () => openModule("inspections"), label: missed === 1 ? text("planned inspection is overdue", "geplande inspectie is te laat") : text("planned inspections are overdue", "geplande inspecties zijn te laat") },
       { id: "failed", count: failed, red: false, icon: <ClipboardX size={18} />, open: () => openModule("inspections"), label: failed === 1 ? text("inspection failed or waits for re-inspection", "inspectie is afgekeurd of wacht op herkeuring") : text("inspections failed or wait for re-inspection", "inspecties zijn afgekeurd of wachten op herkeuring") },
+      { id: "client", count: answers.length, red: false, icon: <MessageSquare size={18} />, open: () => openShare(answers[0].id), label: answers.length === 1 ? text("answer from the client waits for CODECO", "antwoord van de opdrachtgever wacht op CODECO") : text("answers from the client wait for CODECO", "antwoorden van de opdrachtgever wachten op CODECO") },
       { id: "verify", count: toVerify, red: false, icon: <ShieldCheck size={18} />, open: () => openNav("verify"), label: toVerify === 1 ? text("record waits for verification", "registratie wacht op verificatie") : text("records wait for verification", "registraties wachten op verificatie") },
       { id: "review", count: review, red: false, icon: <FileSearch size={18} />, open: () => openModule("documents"), label: review === 1 ? text("document waits for review", "document wacht op beoordeling") : text("documents wait for review", "documenten wachten op beoordeling") },
     ].filter((row) => row.count);
@@ -143,7 +151,6 @@ export function OverviewPanels({
             </button>
           )) : <p className="overview-all-clear"><CheckCircle2 size={18} /> {text("Nothing is overdue and nothing waits for a check.", "Niets is te laat en niets wacht op controle.")}</p>}
         </section>
-        {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
       </div>
     );
   }
@@ -155,6 +162,7 @@ export function OverviewPanels({
       {panel(text("Open work by contractor", "Open werk per aannemer"), () => openNav("meer"), !summary ? waiting : summary.contractors.length ? (
         <ContractorChart contractors={summary.contractors} />
       ) : <p className="record-list-empty">{text("No contractor has open items.", "Geen aannemer heeft open items.")}</p>)}
+      {panel(text("Open work by priority", "Open werk naar prioriteit"), () => openNav("acties"), data ? <PriorityChart items={openWork} /> : waiting)}
     </div>
   );
   if (!summary) return null;
@@ -163,11 +171,13 @@ export function OverviewPanels({
   /** One subject on one line. Zeros are left out; a subject without anything open says so. */
   const subject = (title: string, open: () => void, facts: Fact[], none: string, note?: string) => {
     const present = facts.filter(([count]) => count);
+    // The figure is bold and apart from its label, so "NCR('s)" is settled here instead of in text().
+    const settled = (count: number, label: string) => settlePlurals(`${count} ${label}`).slice(`${count} `.length);
     return (
       <button className="overview-subject" type="button" onClick={open} key={title}>
         <strong>{title}</strong>
         <span>
-          {present.length ? present.map(([count, label, tone]) => <span className={tone ? `is-${tone}` : undefined} key={label}><b>{count}</b> {label}</span>) : <span>{none}</span>}
+          {present.length ? present.map(([count, label, tone]) => <span className={tone ? `is-${tone}` : undefined} key={label}><b>{count}</b> {settled(count, label)}</span>) : <span>{none}</span>}
           {note ? <span>{note}</span> : null}
         </span>
         <ArrowRight size={16} />
@@ -180,24 +190,24 @@ export function OverviewPanels({
     <section className="ui-panel overview-status" aria-labelledby="overview-status-title">
       <div className="ui-panel__heading"><h2 id="overview-status-title">{text("Status per subject", "Stand per onderwerp")}</h2></div>
       <div className="overview-subjects">
-        {subject(text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ items with progress", "BOQ-posten met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
+        {subject(text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ item(s) with progress", "BOQ-post(en) met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
           // The app holds no planned percentage, so it says so instead of comparing with one.
           summary.progress.actual === null ? undefined : text(`${summary.progress.actual}% done on average, no planning in the app to compare with`, `gemiddeld ${summary.progress.actual}% gereed, geen planning in de app om mee te vergelijken`))}
         {subject(text("Quality", "Kwaliteit"), () => openModule("ncr"), [
-          [summary.quality.openNcr, text("open NCRs", "open NCR's"), "amber"],
-          [summary.quality.severe, text("critical or high", "kritiek of hoog"), "red"],
-          [summary.quality.openIssues, text("open issues", "open issues")],
+          [summary.quality.openNcr, text("open NCR(s)", "open NCR('s)"), "amber"],
+          [summary.quality.severe, text("critical or high NCR(s)", "kritieke of hoge NCR('s)"), "red"],
+          [summary.quality.openIssues, text("open issue(s)", "open issue(s)")],
         ], nothingOpen, summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => `${row.name}: ${row.count} NCR`).join(", ") || undefined)}
         {subject("HSE", () => openModule("hse"), [
-          [summary.hse.incidents30, text("incidents in 30 days", "incidenten in 30 dagen"), "red"],
-          [summary.hse.openObservations, text("open observations", "open observaties")],
+          [summary.hse.incidents30, text("incident(s) in 30 days", "incident(en) in 30 dagen"), "red"],
+          [summary.hse.openObservations, text("open observation(s)", "open observatie(s)")],
           [summary.hse.openFollowUp, text("open follow-up", "open opvolging")],
         ], nothingOpen)}
         {subject(text("Actions and instructions", "Acties en instructies"), () => openNav("acties"), [
           [summary.actions.overdue, text("overdue", "te laat"), "red"],
-          [summary.actions.open, text("open actions", "open acties")],
-          [summary.registers.changeOrders, text("change orders", "wijzigingsopdrachten")],
-          [summary.registers.instructions, text("technical instructions", "technische instructies")],
+          [summary.actions.open, text("open action(s)", "open actie(s)")],
+          [summary.registers.changeOrders, text("change order(s)", "wijzigingsopdracht(en)")],
+          [summary.registers.instructions, text("technical instruction(s)", "technische instructie(s)")],
         ], nothingOpen)}
         {subject(text("Inspections", "Inspecties"), () => openModule("inspections"), [
           [summary.inspections.overdue, text("overdue", "te laat"), "red"],
@@ -205,8 +215,8 @@ export function OverviewPanels({
           [summary.inspections.upcoming, text("in the next 7 days", "in de komende 7 dagen")],
         ], text("None planned this week", "Geen gepland deze week"))}
         {permissions.can("documents.read") ? subject(text("Documents", "Documenten"), () => openModule("documents"), [
-          [summary.documents.awaitingReview, text("wait for review", "wachten op beoordeling"), "amber"],
-          [summary.documents.recentRevisions.length, text("new revisions in 7 days", "nieuwe revisies in 7 dagen")],
+          [summary.documents.awaitingReview, text("waiting for review", "wacht(en) op beoordeling"), "amber"],
+          [summary.documents.recentRevisions.length, text("new revision(s) in 7 days", "nieuwe revisie(s) in 7 dagen")],
         ], text("Nothing new this week", "Niets nieuws deze week")) : null}
       </div>
     </section>

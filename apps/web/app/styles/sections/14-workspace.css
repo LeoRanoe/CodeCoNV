@@ -178,7 +178,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.punchlist-stages > div {
+.punchlist-stages > :is(div, button) {
   align-items: center;
   background: var(--paper);
   border: 1px solid var(--panel-border);
@@ -190,7 +190,7 @@
   padding: 10px;
 }
 
-.punchlist-stages > div > span {
+.punchlist-stages > :is(div, button) > span {
   background: var(--ink-50);
   border-radius: var(--radius-pill);
   color: var(--ink-600);
@@ -201,12 +201,13 @@
   width: 25px;
 }
 
-.punchlist-stages > div strong { color: var(--ink-900); font-size: var(--text-lg); }
-.punchlist-stages > div small { color: var(--ink-600); font-size: var(--text-xs); line-height: 1.25; }
-.punchlist-stages > div.attention { background: var(--canvas); border-color: var(--ink-500); }
-.punchlist-stages > div.attention > span { background: var(--yellow-soft); color: var(--yellow); }
-.punchlist-stages > div.complete { background: var(--ink-50); border-color: var(--ink-600); }
-.punchlist-stages > div.complete > span { background: var(--ink-100); color: var(--teal); }
+.punchlist-stages > :is(div, button) strong { color: var(--ink-900); font-size: var(--text-lg); }
+.punchlist-stages > :is(div, button) small { color: var(--ink-600); font-size: var(--text-xs); line-height: 1.25; }
+.punchlist-stages > :is(div, button).attention { background: var(--canvas); border-color: var(--ink-500); }
+.punchlist-stages > :is(div, button).attention > span { background: var(--yellow-soft); color: var(--yellow); }
+.punchlist-stages > :is(div, button).complete { background: var(--ink-50); border-color: var(--ink-600); }
+.punchlist-stages > :is(div, button).complete > span { background: var(--ink-100); color: var(--teal); }
+.punchlist-stages > .is-zero strong { color: var(--ink-600); font-weight: var(--weight-normal); }
 
 .punchlist-cycle-card {
   align-items: center;

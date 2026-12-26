@@ -103,6 +103,11 @@ test("a client reads and signs; nothing offers to write", async ({ page }, testI
   const desktop = testInfo.project.name === "desktop-office";
 
   // The overview does not offer to start or answer the day, nor to take a photo.
+  await expect(page.locator(".overview-metric").first()).toBeVisible();
+  // The menu of the overview holds only the way to the workspace.
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
+  await expect(page.locator(".overview-day-menu .more-actions-menu button")).toHaveText(["Open workspace"]);
+  await expect(page.locator("[data-overview-task]:not([data-overview-task='tasks'])")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Day log", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Check report" })).toHaveCount(0);
   await expect(page.locator(".quick-add-side, .mobile-nav-button.quick")).toHaveCount(0);
@@ -111,7 +116,7 @@ test("a client reads and signs; nothing offers to write", async ({ page }, testI
   await expect(page.getByRole("button", { name: /New action/ })).toHaveCount(0);
 
   await openWorkspaceModule(page, "Project Docs");
-  await expect(page.getByRole("button", { name: /Upload file|New formal document/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Upload file|New formal document/, includeHidden: true })).toHaveCount(0);
   await expect(page.getByLabel("Create a folder and upload")).toHaveCount(0);
 
   await openWorkspaceModule(page, "Issues");
@@ -136,10 +141,13 @@ test("a contractor works in the contractor portal, never in the supervisor works
 
 test("a supervisor keeps every control a supervisor needs", async ({ page }) => {
   await signInAs(page, supervisorEmail!, supervisorPassword!);
+  for (const task of ["photo", "problem", "workforce", "tasks", "report"]) await expect(page.locator(`[data-overview-task="${task}"]`)).toBeVisible();
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("button", { name: "Day log", exact: true })).toBeVisible();
   await goTo(page, "Actions");
   await expect(page.getByRole("button", { name: /New action/ })).toBeVisible();
   await openWorkspaceModule(page, "Project Docs");
+  await page.locator(".document-register").getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("button", { name: /New formal document/ })).toBeVisible();
   await openWorkspaceModule(page, "Issues");
   await expect(page.getByRole("button", { name: /^New$/ })).toBeVisible();
@@ -162,7 +170,7 @@ test("a contractor who types the Reports address lands back on the overview, wit
 
 test("Management offers a contractor and a client only what their role may do", async ({ page }, testInfo) => {
   test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "The address check does not depend on the viewport.");
-  const admin = ["Team and access", "Project rules", "Structure and parties", "Backups", "Manage tasks", "Assign follow-up", "Manage employees"];
+  const admin = ["Team and access", "Project rules", "Project setup", "Structure and parties", "Backups", "Manage tasks", "Assign follow-up", "Manage team"];
 
   await signInAs(page, contractorEmail!, contractorPassword!);
   await page.goto(addressOf(page, "meer"));

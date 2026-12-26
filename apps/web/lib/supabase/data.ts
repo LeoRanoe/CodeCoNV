@@ -5,6 +5,7 @@ import {
   type ProjectStartAnswers,
 } from "@/lib/forms/daily-report";
 import type { InternalUserInviteAnswers } from "@/lib/forms/users";
+import { projectCodeInUse } from "@/lib/forms/workspace";
 import { validAccessToken } from "@/lib/supabase/access-token";
 import { dayReportFixed, dayReportFixedMessage } from "@/lib/forms/day-log-rules";
 import { pageAll, type PageQuery } from "@/lib/supabase/page-all.mjs";
@@ -13,6 +14,7 @@ import { worklistRegisterTypes } from "@/lib/actions/open-work.mjs";
 
 export type WorkspaceBuilding = {
   id: string;
+  code: string;
   name: string;
   description: string;
   progress: number | null;
@@ -307,7 +309,7 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
     ? await Promise.all([
         paged((from, to) => client
           .from("buildings")
-          .select("id,project_id,name,description,status")
+          .select("id,project_id,code,name,description,status")
           .in("project_id", projectIds)
           .eq("status", "active")
           .order("name")
@@ -428,6 +430,7 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
           const latestProgress = (progressResult.data ?? []).find((row) => row.building_id === buildingId);
           return {
             id: buildingId,
+            code: String(building.code),
             name: String(building.name),
             description: String(building.description ?? "Projectgebouw"),
             // A building without an entered progress has none; it does not borrow the project's.
@@ -518,6 +521,27 @@ export async function setUserProjectRole(
   }
   fail(result.error);
   return result.data;
+}
+
+/** Gives somebody who already has an account a role in one more project of the organisation. */
+export async function addMemberToProject(
+  client: SupabaseClient,
+  input: { organizationId: string; userId: string; displayName: string; projectId: string; roleCode: string },
+) {
+  // The function wakes a suspended or revoked account and puts a second role next to an existing one, so an old list on
+  // screen may not decide: read the access again first.
+  const member = (await loadInternalAccess(client, input.organizationId)).members.find((item) => item.userId === input.userId);
+  if (member?.membershipStatus !== "active" || member.projectRoles.some((role) => role.projectId === input.projectId)) {
+    throw new Error("The access of this person was changed in the meantime. Reload the page and try again");
+  }
+  const result = await client.rpc("provision_internal_user", {
+    p_organization_id: input.organizationId,
+    p_user_id: input.userId,
+    p_display_name: member.displayName || input.displayName,
+    p_role_code: input.roleCode,
+    p_project_id: input.projectId,
+  });
+  fail(result.error);
 }
 
 export async function inviteInternalUser(
@@ -722,6 +746,11 @@ export async function createProjectWorkspace(
   });
   fail(result.error);
   const workspace = result.data as { project_id: string; building_id: string; created: boolean };
+  if (!workspace.created) {
+    const existing = await client.from("project_settings").select("configuration_status,version").eq("project_id", workspace.project_id).maybeSingle();
+    fail(existing.error);
+    if (projectCodeInUse(workspace.created, existing.data)) throw new Error("A project with this code already exists. Use another code");
+  }
   const user = await currentUser(client);
   const disciplines = input.disciplines.split("\n").map((value) => value.trim()).filter(Boolean);
   const settingsResult = await client
@@ -833,6 +862,48 @@ export async function createBuilding(
   });
   fail(result.error);
   return result.data as NewBuilding;
+}
+
+/** Gives a building the floors of another one. One insert: all of them or none. */
+export async function copyFloors(client: SupabaseClient, input: { organizationId: string; projectId: string; buildingId: string; floors: Array<{ code: string; name: string }> }) {
+  const user = await currentUser(client);
+  const result = await client.from("location_nodes").insert(input.floors.map((floor, index) => ({
+    organization_id: input.organizationId,
+    project_id: input.projectId,
+    building_id: input.buildingId,
+    node_type: "floor",
+    code: floor.code,
+    name: floor.name,
+    sort_order: (index + 1) * 10,
+    created_by: user.id,
+  })));
+  fail(result.error);
+}
+
+/**
+ * The colleagues work can be assigned to, for whoever may not read the company's member list. The same rule as
+ * is_company_project_employee in the database: company staff, or one of CODECO's four project roles.
+ */
+export async function loadProjectEmployees(client: SupabaseClient, projectId: string): Promise<InternalMember[]> {
+  const [people, roles] = await Promise.all([
+    client.rpc("list_project_people", { p_project_id: projectId }),
+    client.from("roles").select("name").eq("scope", "project").in("code", ["supervisor", "lead_supervisor", "project_manager", "quality_hse_manager"]),
+  ]);
+  fail(people.error);
+  fail(roles.error);
+  const employeeRoles = new Set((roles.data ?? []).map((role) => String(role.name)));
+  return ((people.data ?? []) as Array<{ user_id: string; display_name: string; role_name: string | null; company_staff: boolean }>)
+    .map((person) => ({ ...person, roleNames: (person.role_name ?? "").split(", ").filter(Boolean) }))
+    .filter((person) => person.company_staff || person.roleNames.some((name) => employeeRoles.has(name)))
+    .map((person) => ({
+      userId: person.user_id,
+      email: "",
+      displayName: person.display_name,
+      membershipStatus: "active",
+      accessStatus: "active",
+      organizationRoles: person.roleNames.map((name) => ({ code: "", name })),
+      projectRoles: [],
+    }));
 }
 
 export type PreviousWorkdayAttendance = {
@@ -950,7 +1021,7 @@ export async function saveProjectStart(
   const existing = await client.from("day_start_checks").select("id").eq("day_report_id", reportId).eq("building_id", input.buildingId).maybeSingle();
   fail(existing.error);
   if (existing.data) {
-    const update = await client.from("day_start_checks").update(payload).eq("id", existing.data.id);
+    const update = await client.from("day_start_checks").update(payload).eq("id", existing.data.id).select("id").single();
     fail(update.error);
   } else {
     const insert = await client.from("day_start_checks").insert({
@@ -1048,9 +1119,10 @@ export async function saveDailyCloseout(
       .some((column) => column in updateValues && (updateValues[column] || null) !== (saved[column] || null))) {
       for (const column of signatureColumns) updateValues[column] = null;
     }
-    let update = await client.from("day_closeouts").update(updateValues).eq("id", existing.data.id);
+    // The row is asked back: who may read the day but not change it matches no row, and that is no error by itself.
+    let update = await client.from("day_closeouts").update(updateValues).eq("id", existing.data.id).select("id").single();
     if (schemaColumnMissing(update.error, "signed_by") || schemaColumnMissing(update.error, "signature_image")) {
-      update = await client.from("day_closeouts").update(withoutSignature(updateValues)).eq("id", existing.data.id);
+      update = await client.from("day_closeouts").update(withoutSignature(updateValues)).eq("id", existing.data.id).select("id").single();
     }
     fail(update.error);
   } else {
@@ -1161,7 +1233,7 @@ export async function saveAttendance(
     };
     const existingId = existing.get(key);
     const write = async (body: Record<string, unknown>) => existingId
-      ? client.from("attendance_entries").update(body).eq("id", existingId)
+      ? client.from("attendance_entries").update(body).eq("id", existingId).select("id").single()
       : client.from("attendance_entries").insert({
           ...body,
           idempotency_key: `attendance:${reportId}:${input.buildingId}:${row.partyId}:${row.discipline}`.slice(0, 200),
@@ -1181,7 +1253,11 @@ export async function saveAttendance(
   }
 
   const removedIds = (input.removed ?? []).flatMap((row) => existing.get(`${row.partyId}:${row.discipline}`) ?? []);
-  if (removedIds.length) fail((await client.from("attendance_entries").update({ headcount: 0 }).in("id", removedIds)).error);
+  if (removedIds.length) {
+    const removed = await client.from("attendance_entries").update({ headcount: 0 }).in("id", removedIds).select("id");
+    fail(removed.error);
+    if ((removed.data ?? []).length < removedIds.length) fail({ message: "Attendance entry not found", code: "P0002" });
+  }
 }
 
 export async function submitReportForReview(client: SupabaseClient, reportId: string) {
@@ -1298,12 +1374,14 @@ export async function transitionProjectAction(
   return result.data as ProjectAction;
 }
 
+export const notificationColumns = "id,notification_type,title,body,source_type,source_id,due_at,read_at,email_status,email_sent_at,push_status,push_sent_at,created_at";
+
 export async function loadProjectNotifications(client: SupabaseClient, projectId: string) {
   const refresh = await client.rpc("refresh_project_notifications", { p_project_id: projectId });
   fail(refresh.error);
   const result = await client
     .from("notifications")
-    .select("id,notification_type,title,body,source_type,source_id,due_at,read_at,email_status,email_sent_at,push_status,push_sent_at,created_at")
+    .select(notificationColumns)
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .limit(100);

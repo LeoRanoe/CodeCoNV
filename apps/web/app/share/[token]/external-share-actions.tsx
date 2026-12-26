@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Camera, CheckCircle2, ImageOff, Loader2, PenLine, Send, Upload } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, ImageOff, Loader2, MessageSquare, PenLine, Send, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
@@ -70,7 +70,8 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
   const waitingForVerification = sourceType === "finding" && status === "ready_for_verification";
   const correctionAllowed = sourceType === "finding" && recordKind === "ncr" && !finished && !waitingForVerification;
   const completionAllowed = sourceType === "finding" && !finished && !waitingForVerification;
-  const [responseType, setResponseType] = useState<ResponseType>(correctionAllowed ? "proposed_correction" : completionAllowed ? "ready_for_verification" : "issue");
+  const firstType: ResponseType = correctionAllowed ? "proposed_correction" : completionAllowed ? "ready_for_verification" : "issue";
+  const [responseType, setResponseType] = useState<ResponseType>(firstType);
   const [note, setNote] = useState("");
   const [contactName, setContactName] = useState("");
   /** The job the signer holds; the client's own form prints it under the name. */
@@ -114,8 +115,12 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
   // The name under a corrective action is the signature on the client's NCR form, so it
   // is not optional there.
   const signatureRequired = responseType === "proposed_correction";
+  /** Why it cannot be sent yet, in the words under the button. */
+  const missing = note.trim().length < 3 ? "Kies een antwoord of schrijf een toelichting."
+    : signatureRequired && (contactName.trim().length < 2 || !signature) ? "Vul uw naam in en teken in het vak."
+    : responseType === "ready_for_verification" && !completionAllowed ? "Dit punt wacht op controle door CODECO. U kunt alleen nog een probleem melden." : "";
   const submit = async () => {
-    if (note.trim().length < 3 || (signatureRequired && (contactName.trim().length < 2 || !signature))) return;
+    if (missing) return;
     if (submittingRef.current) return;
     submittingRef.current = true;
     setBusy(true);
@@ -152,7 +157,9 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
       // The status badge above reads the record again, so it shows the new state without a reload.
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "De reactie kon niet worden verzonden.");
+      const message = caught instanceof Error ? caught.message : "";
+      // The browser says this in English and in its own words.
+      setError(!navigator.onLine || /failed to fetch|network|load failed/i.test(message) ? "Geen verbinding. Uw tekst staat er nog; probeer het opnieuw." : message || "De reactie kon niet worden verzonden.");
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -160,7 +167,9 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
   };
 
   if (done) {
-    return <section className="external-response-success" role="status"><CheckCircle2 size={28} /><h2>Bedankt</h2><p>{done}</p></section>;
+    return <section className="external-response-success" role="status"><CheckCircle2 size={28} /><h2>Bedankt</h2><p>{done}</p>
+      <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => { attemptRef.current = null; chooseType(firstType); }}><MessageSquare size={15} /> Nog een reactie sturen</button>
+    </section>;
   }
   if (finished) {
     return <section className="external-response-note" role="status"><p>Dit punt is afgesloten. Neem contact op met CODECO als er nog iets niet klopt.</p></section>;
@@ -173,7 +182,7 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
         {completionAllowed ? <button className={responseType === "ready_for_verification" ? "active" : ""} type="button" onClick={() => chooseType("ready_for_verification")}><CheckCircle2 size={16} /> Gereedmelden</button> : null}
         <button className={responseType === "issue" ? "active issue" : ""} type="button" onClick={() => chooseType("issue")}><AlertTriangle size={16} /> Probleem melden</button>
       </div>
-      {waitingForVerification ? <p className="external-response-note">Dit werkpunt is gereedgemeld en wacht op controle door CODECO. Je kunt nog wel een probleem terugmelden.</p> : null}
+      {waitingForVerification ? <p className="external-response-note">Dit werkpunt is gereedgemeld en wacht op controle door CODECO. U kunt nog wel een probleem terugmelden.</p> : null}
       {responseType === "proposed_correction" ? <p className="external-response-note">Vul in wat u gaat doen om de afwijking op te lossen en stuur het terug. CODECO controleert het werk daarna op locatie.</p> : null}
       <div className="external-choice-grid">
         {choices.map((choice) => <button className={note === choice ? "active" : ""} type="button" onClick={() => setNote(choice)} key={choice}>{choice}</button>)}
@@ -182,7 +191,7 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
       <label className="external-photo-input">
         <Camera size={20} />
         <span><strong>{photo ? photo.name : "Bewijsfoto toevoegen (optioneel)"}</strong></span>
-        <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} />
       </label>
       <label className="form-field"><span>{signatureRequired ? "Naam van de ondertekenaar" : "Naam (optioneel)"}</span><input value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" required={signatureRequired} /></label>
       {/* Name and position stand under every signature line on the client's own NCR form:
@@ -196,7 +205,7 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
         <LanguageProvider fixed="nl">
           <SignatureField
             label="Onderteken de correctieve actie"
-            declaration="Met je handtekening bevestig je de correctieve actie die je hierboven hebt ingevuld."
+            declaration="Met uw handtekening bevestigt u de correctieve actie die u hierboven hebt ingevuld."
             hint="De handtekening komt op het non-conformance report van CODECO te staan."
             nameSuggestion={contactName}
             value={signature}
@@ -205,10 +214,11 @@ export function ExternalShareActions({ token, sourceType, status, recordKind = n
         </LanguageProvider>
       ) : null}
       {error ? <p className="field-error" role="alert">{error}</p> : null}
-      <button className={`external-submit ${responseType === "issue" ? "issue" : ""}`} type="button" disabled={busy || note.trim().length < 3 || (signatureRequired && (contactName.trim().length < 2 || !signature)) || (responseType === "ready_for_verification" && !completionAllowed)} onClick={() => void submit()}>
+      <button className={`external-submit ${responseType === "issue" ? "issue" : ""}`} type="button" disabled={busy || Boolean(missing)} aria-describedby={missing ? "external-missing" : undefined} onClick={() => void submit()}>
         {busy ? <Loader2 className="spin" size={17} /> : photo ? <Upload size={17} /> : <Send size={17} />}
         {busy ? "Veilig verzenden…" : responseType === "proposed_correction" ? "Verstuur correctieve actie" : responseType === "ready_for_verification" ? "Markeer gereed voor controle" : "Verstuur probleem"}
       </button>
+      {missing && !busy ? <p className="external-response-note" id="external-missing">{missing}</p> : null}
     </section>
   );
 }

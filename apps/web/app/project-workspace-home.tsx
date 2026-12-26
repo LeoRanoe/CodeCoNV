@@ -5,21 +5,22 @@ import {
   ArrowRight,
   CalendarClock,
   Calculator,
+  ChevronDown,
   Clock3,
   Filter,
-  Hash,
   Search,
   Eraser,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
-import { filterRecordDirectory } from "@/lib/records/record-directory.mjs";
+import { filterRecordDirectory, kindsWithoutProgress, recordRowDay } from "@/lib/records/record-directory.mjs";
 import { tileName } from "@/lib/records/workspace-folders";
+import { plainWord, type PlainWordKey } from "@/lib/plain-words";
 import { SpecFacetFilterBar } from "@/app/forms/spec-facet-filter";
 import type { SpecFacets } from "@/lib/forms/spec-facets";
 import type { BuildingOption } from "@/app/building-picker";
-import { codeText } from "@/lib/status-labels";
+import { statusText, typeText } from "@/lib/status-labels";
 import type { FormIconKey } from "@/app/forms/form-icons";
 import { ModuleIcon } from "@/app/forms/module-icon";
 
@@ -41,8 +42,13 @@ export type WorkspaceRecord = {
   author: string;
 };
 
+const emptyFilters = { kind: "", buildingId: "", status: "", dateFrom: "", dateTo: "", author: "", discipline: "", specType: "", specStatus: "", priority: "" };
+/** What was searched here; the shell keeps it while a result is open, so going back shows the same list. */
+export type WorkspaceSearch = { query: string; filters: typeof emptyFilters; filtersOpen: boolean; shown: number };
+
+const resultsStep = 50;
+
 type ProjectWorkspaceHomeProps = {
-  projectName?: string;
   counts: {
     inspections: number;
     issues: number;
@@ -65,6 +71,8 @@ type ProjectWorkspaceHomeProps = {
   /** Everything in this project that carries a unique code, for the search box. */
   records: WorkspaceRecord[];
   buildings: BuildingOption[];
+  initialSearch?: WorkspaceSearch | null;
+  keepSearch?: (search: WorkspaceSearch) => void;
   openRecord: (tab: string, recordId: string, kind: string) => void;
   openPhotoLibrary: () => void;
   openTask: (destination: WorkspaceDestination, create?: boolean, preset?: { registerType?: string; hseEventType?: string }) => void;
@@ -78,7 +86,7 @@ type ProjectWorkspaceHomeProps = {
 };
 
 type WorkspaceTile = {
-  id: string;
+  id: PlainWordKey;
   label: string;
   icon: FormIconKey;
   count?: number;
@@ -91,20 +99,28 @@ export function ProjectWorkspaceHome({
   modules,
   records,
   buildings,
+  initialSearch,
+  keepSearch,
   openRecord,
   openPhotoLibrary,
   openTask,
   openWorkforce,
   openFinding,
   openActionCenter,
-  projectName,
 }: ProjectWorkspaceHomeProps) {
   const { locale, text } = useLanguage();
   const permissions = useProjectPermissions();
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState({ kind: "", buildingId: "", status: "", dateFrom: "", dateTo: "", author: "", discipline: "", specType: "", specStatus: "", priority: "" });
+  const [query, setQuery] = useState(initialSearch?.query ?? "");
+  const [filters, setFilters] = useState(initialSearch?.filters ?? emptyFilters);
+  const [shown, setShown] = useState(initialSearch?.shown ?? resultsStep);
+  const search = (nextQuery: string, nextFilters: typeof emptyFilters) => {
+    setQuery(nextQuery);
+    setFilters(nextFilters);
+    setShown(resultsStep);
+  };
+  const changeFilters = (next: typeof emptyFilters) => search(query, next);
   /* Folded behind a button beside the search: open, they pushed the modules half a screen down. */
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(initialSearch?.filtersOpen ?? false);
   const moduleEnabled = (module?: string) => !module || modules[module] !== false;
 
   const tiles = useMemo<WorkspaceTile[]>(() => [
@@ -245,7 +261,7 @@ export function ProjectWorkspaceHome({
     if (!moduleEnabled(tile.module)) return false;
     if (!permissions.can(readPermission[tile.id] ?? "records.read")) return false;
     const term = query.trim().toLocaleLowerCase(locale);
-    return !term || tile.label.toLocaleLowerCase(locale).includes(term);
+    return !term || `${tile.label} ${plainWord(tile.id, text)}`.toLocaleLowerCase(locale).includes(term);
   });
 
   /**
@@ -264,22 +280,48 @@ export function ProjectWorkspaceHome({
     specType: filters.specType,
     specStatus: filters.specStatus,
     priority: filters.priority,
-  }, { buildings }, 50) as WorkspaceRecord[], [buildings, filters, query, records]);
+  }, { buildings }, Number.MAX_SAFE_INTEGER) as WorkspaceRecord[], [buildings, filters, query, records]);
   const recordFacets = useMemo(() => records.flatMap((record) => (record.facets ? [record.facets] : [])), [records]);
   const filtersActive = Object.values(filters).some(Boolean);
   const authors = useMemo(() => Array.from(new Set(records.map((record) => record.author).filter(Boolean))).sort(), [records]);
-  const groupedMatches = useMemo(() => Array.from(matches.reduce((groups, record) => {
+  const showResults = query.trim().length >= 2 || filtersActive;
+  const groupedMatches = useMemo(() => Array.from(matches.slice(0, shown).reduce((groups, record) => {
     const group = groups.get(record.kind) ?? [];
     group.push(record);
     groups.set(record.kind, group);
     return groups;
-  }, new Map<string, WorkspaceRecord[]>()).entries()), [matches]);
+  }, new Map<string, WorkspaceRecord[]>()).entries()), [matches, shown]);
+  /** The second line of a result: which form, where, when and how it stands. */
+  const resultFacts = (record: WorkspaceRecord) => {
+    const day = recordRowDay(record);
+    return [
+      record.kind === "register" ? typeText(record.subtitle, text) : "",
+      buildings.length > 1 && record.buildingIds.length >= buildings.length
+        ? text("All buildings", "Alle gebouwen")
+        : buildings.filter((building) => record.buildingIds.includes(building.id)).map((building) => building.name).join(", "),
+      day ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "America/Paramaribo" }).format(new Date(`${day}T12:00:00-03:00`)) : "",
+      kindsWithoutProgress.includes(record.kind) ? "" : statusText(record.status, text),
+    ].filter(Boolean).join(" · ");
+  };
+  const openResult = (record: WorkspaceRecord) => {
+    if (record.kind === "building") {
+      // A building has no page of its own: everything filed under it is the answer.
+      search("", { ...emptyFilters, buildingId: record.id });
+      setFiltersOpen(true);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    openRecord(record.tab, record.id, record.kind);
+    // Opening leaves this screen and starts the workspace clean, so what was searched is handed over last.
+    keepSearch?.({ query, filters, filtersOpen, shown });
+  };
   const kindLabels: Record<string, string> = {
     ncr: "NCR",
     finding: text("Issue", "Issue"),
     inspection: text("Inspection", "Inspectie"),
     hse: "HSE",
-    register: text("Register document", "Registerdocument"),
+    register: text("Form", "Formulier"),
+    workforce: "Workforce",
     report: text("Day report", "Dagrapport"),
     photo: text("Photo", "Foto"),
     drawing: text("Drawing", "Tekening"),
@@ -290,19 +332,51 @@ export function ProjectWorkspaceHome({
     delay: text("Delay", "Vertraging"),
   };
 
+  const results = showResults && matches.length ? (
+    <div className="workspace-code-results" role="region" aria-label={text("Search results", "Zoekresultaten")}>
+      <header><Search size={15} /> <strong>{matches.length === 1 ? text("1 record found", "1 registratie gevonden") : text(`${matches.length} records found`, `${matches.length} registraties gevonden`)}</strong></header>
+      {groupedMatches.map(([kind, group]) => <section className="workspace-code-group" key={kind}>
+        <h3>{kindLabels[kind] ?? kind} <span>{matches.filter((record) => record.kind === kind).length}</span></h3>
+        {group.map((record) => (
+          <button className="ui-list-row" type="button" onClick={() => openResult(record)} key={`${record.kind}:${record.id}`}>
+            {record.code ? <span className="workspace-code-chip">{record.code}</span> : null}
+            <span><strong>{record.title}</strong><small>{resultFacts(record)}</small></span>
+            <ArrowRight size={15} />
+          </button>
+        ))}</section>)}
+      {matches.length > shown ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setShown(shown + resultsStep)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show ${Math.min(resultsStep, matches.length - shown)} more`, `Toon ${Math.min(resultsStep, matches.length - shown)} meer`)}</button> : null}
+    </div>
+  ) : null;
+
+  const grid = visibleTiles.length ? (
+    <div className="workspace-launcher-grid client-workspace-grid">
+      {visibleTiles.map((tile) => {
+        return (
+          <button className="workspace-launcher-tile ui-list-row" type="button" onClick={tile.action} aria-describedby={`workspace-line-${tile.id}${typeof tile.count === "number" ? ` workspace-count-${tile.id}` : ""}`} data-workspace-destination={tile.id} key={tile.id}>
+            <span className="workspace-launcher-icon"><ModuleIcon name={tile.icon} /></span>
+            {typeof tile.count === "number" ? <span className={`workspace-launcher-count${tile.count ? "" : " is-zero"}`} id={`workspace-count-${tile.id}`} aria-hidden="true">{tile.count}</span> : null}
+            <strong>{tileName(tile.label)}</strong>
+            <small id={`workspace-line-${tile.id}`} aria-hidden="true">{plainWord(tile.id, text)}</small>
+            <ArrowRight className="workspace-launcher-arrow" size={15} />
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
   return (
     <section className="workspace-launcher" aria-labelledby="workspace-launcher-title">
       {/* One row: the page title on the left, search and filters on the right. */}
       <div className="workspace-launcher-toolbar ui-page-header">
         <div className="workspace-launcher-title">
           <h1 id="workspace-launcher-title">{text("Workspace", "Werkruimte")}</h1>
-          {projectName ? <p>{projectName}</p> : null}
+          <p>{plainWord("workspace", text)}</p>
         </div>
         <div className="workspace-launcher-tools">
           <label className="workspace-launcher-search">
             <Search size={16} />
             <span className="sr-only">{text("Search workspace", "Doorzoek werkruimte")}</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Search a code, number or module", "Zoek een code, nummer of module")} />
+            <input type="search" value={query} onChange={(event) => search(event.target.value, filters)} placeholder={text("Search by number, title or module", "Zoek op nummer, titel of module")} />
           </label>
           <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${filtersOpen ? " active" : ""}`} type="button" aria-expanded={filtersOpen} aria-controls="workspace-search-filters" onClick={() => setFiltersOpen((open) => !open)}>
             <Filter size={15} /> {text("Filters", "Filters")}
@@ -315,47 +389,21 @@ export function ProjectWorkspaceHome({
           They fold away behind their own summary there and on a tablet, where they pushed the modules
           half a screen down; on a desktop they stand open. */}
       {filtersOpen ? <div className="workspace-search-filters" id="workspace-search-filters" aria-label={text("Search filters", "Zoekfilters")}>
-        <label><span>{text("Kind", "Soort")}</span><select value={filters.kind} onChange={(event) => setFilters({ ...filters, kind: event.target.value })}><option value="">{text("All kinds", "Alle soorten")}</option>{Object.entries(kindLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-        <label><span>{text("Building", "Gebouw")}</span><select value={filters.buildingId} onChange={(event) => setFilters({ ...filters, buildingId: event.target.value })}><option value="">{text("All buildings", "Alle gebouwen")}</option>{buildings.map((building) => <option value={building.id} key={building.id}>{building.name}</option>)}</select></label>
-        <label><span>{text("Status", "Status")}</span><select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="">{text("All statuses", "Alle statussen")}</option><option value="open">Open</option><option value="closed">{text("Closed", "Gesloten")}</option><option value="completed">{text("Completed", "Afgerond")}</option><option value="urgent">{text("Urgent", "Dringend")}</option></select></label>
-        <label><span>{text("From", "Vanaf")}</span><input type="date" value={filters.dateFrom} onChange={(event) => setFilters({ ...filters, dateFrom: event.target.value })} /></label>
-        <label><span>{text("To", "Tot")}</span><input type="date" value={filters.dateTo} onChange={(event) => setFilters({ ...filters, dateTo: event.target.value })} /></label>
-        {authors.length ? <label><span>{text("Author", "Auteur")}</span><select value={filters.author} onChange={(event) => setFilters({ ...filters, author: event.target.value })}><option value="">{text("All authors", "Alle auteurs")}</option>{authors.map((author) => <option value={author} key={author}>{author}</option>)}</select></label> : null}
-        <SpecFacetFilterBar id="workspace-spec-facets" facets={recordFacets} value={{ discipline: filters.discipline, type: filters.specType, status: filters.specStatus, priority: filters.priority }} onChange={(next) => setFilters({ ...filters, discipline: next.discipline ?? "", specType: next.type ?? "", specStatus: next.status ?? "", priority: next.priority ?? "" })} />
-        {filtersActive ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setFilters({ kind: "", buildingId: "", status: "", dateFrom: "", dateTo: "", author: "", discipline: "", specType: "", specStatus: "", priority: "" })}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}
+        <label><span>{text("Kind", "Soort")}</span><select value={filters.kind} onChange={(event) => changeFilters({ ...filters, kind: event.target.value })}><option value="">{text("All kinds", "Alle soorten")}</option>{Object.entries(kindLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+        <label><span>{text("Building", "Gebouw")}</span><select value={filters.buildingId} onChange={(event) => changeFilters({ ...filters, buildingId: event.target.value })}><option value="">{text("All buildings", "Alle gebouwen")}</option>{buildings.map((building) => <option value={building.id} key={building.id}>{building.name}</option>)}</select></label>
+        <label><span>{text("Status", "Status")}</span><select value={filters.status} onChange={(event) => changeFilters({ ...filters, status: event.target.value })}><option value="">{text("All statuses", "Alle statussen")}</option><option value="open">Open</option><option value="closed">{text("Closed", "Gesloten")}</option><option value="completed">{text("Completed", "Afgerond")}</option><option value="urgent">{text("Urgent", "Urgent")}</option></select></label>
+        <label><span>{text("From", "Van")}</span><input type="date" value={filters.dateFrom} onChange={(event) => changeFilters({ ...filters, dateFrom: event.target.value })} /></label>
+        <label><span>{text("Through", "Tot en met")}</span><input type="date" value={filters.dateTo} onChange={(event) => changeFilters({ ...filters, dateTo: event.target.value })} /></label>
+        {authors.length ? <label><span>{text("Author", "Auteur")}</span><select value={filters.author} onChange={(event) => changeFilters({ ...filters, author: event.target.value })}><option value="">{text("All authors", "Alle auteurs")}</option>{authors.map((author) => <option value={author} key={author}>{author}</option>)}</select></label> : null}
+        <SpecFacetFilterBar id="workspace-spec-facets" labels={{ type: text("Type on the form", "Soort in formulier"), status: text("Status on the form", "Status in formulier") }} facets={recordFacets} value={{ discipline: filters.discipline, type: filters.specType, status: filters.specStatus, priority: filters.priority }} onChange={(next) => changeFilters({ ...filters, discipline: next.discipline ?? "", specType: next.type ?? "", specStatus: next.status ?? "", priority: next.priority ?? "" })} />
+        {filtersActive ? <button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => changeFilters(emptyFilters)}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}
       </div> : null}
 
-      {query.trim().length >= 2 || filtersActive ? (
-        <div className="workspace-code-results" aria-label={text("Records found by code", "Gevonden registraties op code")}>
-          <header><Hash size={15} /> <strong>{matches.length
-            ? text(`${matches.length} record${matches.length === 1 ? "" : "s"} with this code`, `${matches.length} registratie${matches.length === 1 ? "" : "s"} met deze code`)
-            : text("No record with this code", "Geen registratie met deze code")}</strong></header>
-          {groupedMatches.map(([kind, group]) => <section className="workspace-code-group" key={kind}>
-            <h3>{kindLabels[kind] ?? kind} <span>{group.length}</span></h3>
-          {group.map((record) => (
-            <button className="ui-list-row" type="button" onClick={() => openRecord(record.tab, record.id, record.kind)} key={`${record.kind}:${record.id}`}>
-              <span className="workspace-code-chip">{record.code || text("no code yet", "nog geen code")}</span>
-              <span><strong>{record.title}</strong><small>{kindLabels[record.kind] ?? record.kind}{record.subtitle ? ` · ${codeText(record.subtitle, text)}` : ""}</small></span>
-              <ArrowRight size={15} />
-            </button>
-          ))}</section>)}
-        </div>
-      ) : null}
+      {showResults && !matches.length && visibleTiles.length ? <p className="workspace-no-records" role="status">{text("No records found", "Geen registraties gevonden")}</p> : null}
+      {/* A word that names a module is most likely meant as that module: it stands before its records. */}
+      {query.trim() && grid ? <>{grid}{results}</> : <>{results}{grid}</>}
 
-      <div className="workspace-launcher-grid client-workspace-grid">
-        {visibleTiles.map((tile) => {
-          return (
-            <button className="workspace-launcher-tile ui-list-row" type="button" onClick={tile.action} data-workspace-destination={tile.id} key={tile.id}>
-              <span className="workspace-launcher-icon"><ModuleIcon name={tile.icon} /></span>
-              {typeof tile.count === "number" ? <span className={`workspace-launcher-count${tile.count ? "" : " is-zero"}`} aria-hidden="true">{tile.count}</span> : null}
-              <strong>{tileName(tile.label)}</strong>
-              <ArrowRight className="workspace-launcher-arrow" size={15} />
-            </button>
-          );
-        })}
-      </div>
-
-      {!visibleTiles.length && !matches.length ? <div className="workspace-launcher-empty"><span>{text("No workspace item found. Try another term.", "Geen werkruimte-item gevonden. Probeer een andere zoekterm.")}</span><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => setQuery("")}><Eraser size={15} aria-hidden="true" /> {text("Clear", "Wissen")}</button></div> : null}
+      {!grid && !results ? <div className="workspace-launcher-empty"><span>{text("Nothing found. Try another word or clear the filters.", "Niets gevonden. Probeer een ander woord of wis de filters.")}</span><button className="ui-button ui-button--quiet ui-button--sm" type="button" onClick={() => search("", emptyFilters)}><Eraser size={15} aria-hidden="true" /> {text("Clear", "Wissen")}</button></div> : null}
 
       <div className="workspace-support-strip" aria-label={text("Supporting project tools", "Ondersteunende projecttools")}>
         <span><Clock3 size={15} /> {text("Supporting tools", "Hulpmiddelen")}</span>
@@ -366,7 +414,7 @@ export function ProjectWorkspaceHome({
         <button type="button" onClick={() => openTask("tools", false)}><Calculator size={15} /> {text("Calculator & notes", "Rekenmachine & notities")}</button>
         {/* Deadlines lost their tile, not their way in: the action centre still opens
             on the deadline view, next to the other supporting tools. */}
-        <button type="button" onClick={() => openActionCenter("deadlines")}><CalendarClock size={15} /> {text("Deadlines", "Deadlines")}{counts.deadlines ? <span className="workspace-support-count">{counts.deadlines}</span> : null}</button>
+        <button type="button" onClick={() => openActionCenter("deadlines")}><CalendarClock size={15} /> {text("Deadlines", "Deadlines")}{counts.deadlines ? <span className="workspace-support-count">{counts.deadlines} {text("late", "te laat")}</span> : null}</button>
         {/* Reports and Management are in the main navigation; they are not repeated here. */}
       </div>
     </section>

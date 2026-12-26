@@ -67,10 +67,9 @@ async function api() {
 
 async function openCompliance(page: Page) {
   await openModule(page, "Rapid Verify");
-  const tab = page.getByRole("tab", { name: /Start spec compliance check/i }).first();
-  if (!(await tab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
-  await tab.click();
   const check = page.locator(".spec-compliance");
+  // The large button stands on the first screen; after a check the section is still open, so a next one starts there.
+  if (!(await check.isVisible())) await page.locator(".rapid-entries").getByRole("button", { name: /Start spec compliance check/ }).click();
   await expect(check).toBeVisible();
   return check;
 }
@@ -190,6 +189,13 @@ test("Rapid Verify checks a delivery's certificate, keeps requirement lists and 
   await signAndStore(page, check);
   const failed = check.locator(".spec-compliance-list li").first();
   await failed.getByPlaceholder("Reason for the contractor").fill("Strength class C25/30 is below C30/37");
+  // A refusal is said at the check itself, not only in the form far above the list.
+  await page.route("**/rest/v1/rpc/return_spec_check_submittal", (route) => route.fulfill({
+    status: 400, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify({ code: "22023", message: "The checked file is not a revision of the Project Documents register", details: null, hint: null }),
+  }), { times: 1 });
+  await failed.getByRole("button", { name: "Return to contractor" }).click();
+  await expect(failed.getByRole("alert")).toContainText("not a revision of the Project Documents register");
   await failed.getByRole("button", { name: "Return to contractor" }).click();
   await expect(failed).toContainText("Returned to the contractor");
   const submittal = await client.from("files").select("id").eq("project_id", project.data.id).eq("original_name", `SUB-${stamp}.pdf`).single();

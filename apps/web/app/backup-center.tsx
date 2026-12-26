@@ -19,13 +19,13 @@ import { ensureDailyBackup } from "@/lib/backups/client";
 import { downloadManualBackup, validateBackupDryRun, type BackupRun } from "@/lib/supabase/operations";
 
 /** How old the newest verified backup may be before the screen stops calling it healthy. */
-const backupStaleAfterHours = 30;
+export const backupStaleAfterHours = 30;
 /** A restore that has never been rehearsed is a backup nobody has proven they can use. */
 const restoreTestStaleAfterDays = 30;
 
 type BackupScope = "project" | "organization";
 
-function hoursSince(value: string | null | undefined) {
+export function hoursSince(value: string | null | undefined) {
   if (!value) return null;
   const then = new Date(value).getTime();
   if (!Number.isFinite(then) || then > Date.now() + 60_000) return null;
@@ -73,11 +73,14 @@ function RecordCounts({ counts }: { counts: Record<string, number> | null | unde
   return (
     <div className="backup-counts">
       <p>{text(`${total} records across ${rows.length} tables`, `${total} registraties verdeeld over ${rows.length} tabellen`)}</p>
-      <div className="backup-counts-grid">
-        {rows.map(([table, count]) => (
-          <span key={table}><strong>{count}</strong><small>{table.replaceAll("_", " ")}</small></span>
-        ))}
-      </div>
+      <details>
+        <summary>{text("Details", "Details")}</summary>
+        <div className="backup-counts-grid">
+          {rows.map(([table, count]) => (
+            <span key={table}><strong>{count}</strong><small>{table.replaceAll("_", " ")}</small></span>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
@@ -88,7 +91,7 @@ export function BackupCenter({
   organizationId,
   projectId,
   projectName,
-  canManageOrganization,
+  canBackup,
   isStorageGatewayConfigured,
   busy,
   run,
@@ -98,10 +101,11 @@ export function BackupCenter({
   organizationId: string;
   projectId: string;
   projectName: string;
-  canManageOrganization: boolean;
+  /** The right backup.manage: without it the database shows no runs and refuses every copy. */
+  canBackup: boolean;
   isStorageGatewayConfigured: boolean;
   busy: boolean;
-  run: (operation: () => Promise<unknown>, success: string) => Promise<boolean>;
+  run: (operation: () => Promise<unknown>, success: string | (() => string)) => Promise<boolean>;
 }) {
   const { language, locale, text } = useLanguage();
   const dutch = language !== "en";
@@ -111,6 +115,7 @@ export function BackupCenter({
   const [openRunId, setOpenRunId] = useState("");
   const [lastExport, setLastExport] = useState<{ scope: BackupScope; size: number; sha256: string; counts: Record<string, number> } | null>(null);
   const [lastDryRun, setLastDryRun] = useState<BackupRun | null>(null);
+  const [jobAnswer, setJobAnswer] = useState("");
 
   const runs = useMemo(() => [...data.backupRuns].sort((left, right) => String(right.created_at).localeCompare(String(left.created_at))), [data.backupRuns]);
   const scheduledAttempt = runs.find((item) => item.run_type === "scheduled");
@@ -160,6 +165,30 @@ export function BackupCenter({
     restore_test: text("Restore test", "Hersteltest"),
   } as Record<string, string>)[type] ?? type;
 
+  const tierLabel = (tier: string) => ({
+    daily: text("Daily", "Dagelijks"),
+    weekly: text("Weekly", "Wekelijks"),
+    monthly: text("Monthly", "Maandelijks"),
+  } as Record<string, string>)[tier] ?? tier;
+
+  const runJob = () => {
+    let answer = "";
+    setJobAnswer("");
+    void run(async () => {
+      const result = await ensureDailyBackup(client, organizationId);
+      answer = result.status === "skipped"
+        ? text("Today's backup already exists. Nothing new was made.", "De back-up van vandaag bestaat al. Er is niets nieuws gemaakt.")
+        : text("Backup made.", "Back-up gemaakt.");
+      setJobAnswer(answer);
+    }, () => answer);
+  };
+
+  if (!canBackup) return (
+    <section className="operation-panel backup-center">
+      <p className="backup-empty">{text("Only an administrator can run backups.", "Alleen een beheerder kan back-ups uitvoeren.")}</p>
+    </section>
+  );
+
   return (
     <section className="operation-panel backup-center">
       {/* Three questions a continuity screen has to answer before anything else: is there a
@@ -202,33 +231,31 @@ export function BackupCenter({
 
       <div className="backup-workbench">
         <article className="backup-tool">
-          <header><DatabaseBackup size={17} /><div><strong>{text("Take a backup now", "Nu een back-up maken")}</strong><small>{text("Same job as the nightly backup. Skipped if today's copy exists.", "Dezelfde taak als de nachtelijke back-up. Overgeslagen als de kopie van vandaag bestaat.")}</small></div></header>
+          <header><DatabaseBackup size={17} /><div><strong>{text("Daily backup", "Dagelijkse back-up")}</strong><small>{text("Same job as the nightly backup. Skipped if today's copy exists.", "Dezelfde taak als de nachtelijke back-up. Overgeslagen als de kopie van vandaag bestaat.")}</small></div></header>
           <button
             className="ui-button ui-button--secondary ui-button--md"
             type="button"
-            disabled={busy || !canManageOrganization}
-            onClick={() => void run(
-              () => ensureDailyBackup(client, organizationId),
-              text("Backup finished.", "Back-up afgerond."),
-            )}
+            disabled={busy}
+            onClick={runJob}
           >
-            {busy ? <Loader2 className="spin" size={15} /> : <DatabaseBackup size={15} />} {text("Run backup job", "Back-uptaak draaien")}
+            {busy ? <Loader2 className="spin" size={15} /> : <DatabaseBackup size={15} />} {text("Make backup now", "Nu back-up maken")}
           </button>
+          {jobAnswer ? <p className="portal-note">{jobAnswer}</p> : null}
         </article>
 
         <article className="backup-tool">
-          <header><Archive size={17} /><div><strong>{text("Download a copy", "Een kopie downloaden")}</strong><small>{text("Download a checksummed copy.", "Download een kopie met controlesom.")}</small></div></header>
+          <header><Archive size={17} /><div><strong>{text("Download a copy", "Een kopie downloaden")}</strong><small>{text("Download a copy to your computer.", "Download een kopie naar je computer.")}</small></div></header>
           <label className="form-field">
             <span>{text("What to include", "Wat meenemen")}</span>
             <select value={scope} onChange={(event) => setScope(event.target.value as BackupScope)}>
-              <option value="project">{text(`This project only — ${projectName}`, `Alleen dit project — ${projectName}`)}</option>
+              <option value="project">{text(`This project only: ${projectName}`, `Alleen dit project: ${projectName}`)}</option>
               <option value="organization">{text("Every project, plus members, roles and settings", "Alle projecten, plus leden, rollen en instellingen")}</option>
             </select>
           </label>
           <button
             className="ui-button ui-button--primary ui-button--md"
             type="button"
-            disabled={busy || !canManageOrganization}
+            disabled={busy}
             onClick={() => void run(async () => {
               const result = await downloadManualBackup(client, organizationId, scope === "project" ? projectId : null);
               setLastExport({ scope, size: result.size, sha256: result.sha256, counts: result.recordCounts });
@@ -241,7 +268,7 @@ export function BackupCenter({
 
         <article className="backup-tool">
           <header><RotateCcw size={17} /><div><strong>{text("Test a backup file", "Een back-upbestand testen")}</strong><small>{text("Check a downloaded backup. Nothing is overwritten.", "Controleer een gedownloade back-up. Er wordt niets overschreven.")}</small></div></header>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || !canManageOrganization} onClick={() => fileInput.current?.click()}>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
             <RotateCcw size={15} /> {text("Choose a backup file", "Kies een back-upbestand")}
           </button>
           <input
@@ -291,7 +318,7 @@ export function BackupCenter({
           <span><strong>{heldCopies.weekly}</strong><small>{text("of 4 weekly", "van 4 wekelijks")}</small></span>
           <span><strong>{heldCopies.monthly}</strong><small>{text("of 3 monthly", "van 3 maandelijks")}</small></span>
         </div>
-        <small>{text("A backup holds the records and the list of photo and document files, not the files themselves.", "Een back-up bevat de registraties en de lijst van foto- en documentbestanden, niet de bestanden zelf.")}</small>
+        <small>{text("A backup holds the records and the list of files. Photos, documents and issued reports (PDF and Word) are not in it.", "Een back-up bevat de registraties en de lijst van bestanden. Foto's, documenten en uitgegeven rapporten (PDF en Word) zitten er niet in.")}</small>
         <small>{text("Keep a downloaded copy outside this application too.", "Bewaar ook een gedownloade kopie buiten deze applicatie.")}</small>
       </article>
 
@@ -322,7 +349,7 @@ export function BackupCenter({
                     </span>
                     <span className={`backup-history-status ${item.status}`}>{interrupted(item) ? text("Not finished", "Niet voltooid") : statusLabel(item.status)}</span>
                     <span className="backup-history-size">{humanSize(item.size_bytes)}</span>
-                    {item.retention_tier ? <span className="backup-history-tier">{item.retention_tier}</span> : null}
+                    {item.retention_tier ? <span className="backup-history-tier">{tierLabel(item.retention_tier)}</span> : null}
                     <ChevronDown className={open ? "open" : ""} size={15} />
                   </button>
                   {open ? (
@@ -345,10 +372,6 @@ export function BackupCenter({
           <p className="backup-empty">{text("No run of this kind yet.", "Nog geen run van dit soort.")}</p>
         )}
       </article>
-
-      {!canManageOrganization ? (
-        <p className="backup-empty">{text("Only an administrator can run backups.", "Alleen een beheerder kan back-ups uitvoeren.")}</p>
-      ) : null}
     </section>
   );
 }

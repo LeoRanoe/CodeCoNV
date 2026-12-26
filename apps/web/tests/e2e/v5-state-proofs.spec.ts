@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
-import { openModule } from "./section-nav";
+import { openModule, openReportChoices } from "./section-nav";
 
 /**
  * Browser proof of three checklist points that were only proven in unit and database tests:
@@ -72,6 +72,9 @@ async function openFormLog(page: Page, tab: RegExp) {
   await openSection(page, /^Form Logs$/);
   const tabs = page.locator("[data-form-logs] .form-log-types");
   await expect(tabs).toBeVisible({ timeout: 30_000 });
+  // Forms without records stand behind one button.
+  const showAll = page.locator("[data-form-logs-show-all]");
+  if (await showAll.count()) await showAll.click();
   await tabs.getByRole("tab", { name: tab }).first().click();
   return page.locator("[data-form-logs]");
 }
@@ -141,6 +144,7 @@ test("LL-VIS09: a submitted Lesson Learned is in the Lessons Learned Form Log an
 
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const card = page.locator(".period-report-card");
   await expect(card).toBeVisible();
   for (const box of await card.getByRole("checkbox").all()) if (await box.isChecked()) await box.uncheck();
@@ -218,7 +222,9 @@ test("INC-VIS09: injury data is seen by HSE management only, also when reopened,
   const readerRow = log.locator(".form-log-table tr", { hasText: stored.data.event_number });
   await expect(readerRow).toBeVisible({ timeout: 30_000 });
   await expect(log.locator(".form-log-table")).not.toContainText("Lost Time");
-  const [csv] = await Promise.all([page.waitForEvent("download"), log.getByRole("button", { name: /CSV|Export/ }).first().click()]);
+  // The downloads of a log stand under "More actions" since release 9.
+  await log.getByRole("button", { name: "More actions" }).click();
+  const [csv] = await Promise.all([page.waitForEvent("download"), log.getByRole("button", { name: "CSV", exact: true }).click()]);
   const exported = await readFile((await csv.path())!, "utf8");
   expect(exported).toContain(stored.data.event_number);
   expect(exported).not.toContain("Lost Time");
@@ -248,6 +254,8 @@ test("EIND-03: every form's Form Log opens, lists the saved records of its form 
     await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
     const count = Number((await tabs.nth(index).locator("span").innerText()).trim() || "0");
     const rows = log.locator(".form-log-table tbody tr");
+    const more = log.getByRole("button", { name: "More actions" });
+    if (await more.getAttribute("aria-expanded") !== "true") await more.click();
     const csvButton = log.getByRole("button", { name: "CSV", exact: true });
     if (count === 0) {
       await expect(csvButton, `${name}: nothing to export`).toBeDisabled();

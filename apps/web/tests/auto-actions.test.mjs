@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { autoActionCounts, autoActionForms, autoActionRows, filterAutoActions, inView, waitingOn } from "../lib/actions/auto-list.mjs";
+import { autoActionCounts, autoActionForms, autoActionRows, clientAnswers, filterAutoActions, inView, waitingOn } from "../lib/actions/auto-list.mjs";
+import { siteDeadline } from "../lib/actions/action-center.mjs";
 
 const NOW = "2026-11-25T10:00:00Z";
 const snapshot = {
@@ -114,4 +115,74 @@ test("an action due today is not overdue in the evening on site, when it is alre
   assert.equal(inView(row, "overdue", "2026-12-24T01:00:00Z"), false);
   assert.equal(inView(row, "week", "2026-12-24T01:00:00Z"), true);
   assert.equal(inView(row, "overdue", "2026-12-24T03:00:00Z"), true);
+});
+
+test("a record waits for the party that owns it: supervision, the client or the contractor", () => {
+  const types = new Map([["CODECO", "supervisor"], ["Bank N.V.", "client"], ["Bouwco", "contractor"]]);
+  const waits = (owner) => waitingOn({ form: "issue", status: "open", owner }, types);
+  assert.equal(waits("CODECO"), "supervision");
+  assert.equal(waits("Bank N.V."), "client");
+  assert.equal(waits("Client Owner Representative"), "client");
+  assert.equal(waits("Bouwco"), "contractor");
+  assert.equal(waits(""), "contractor");
+});
+
+test("a finding is due at the end of the chosen day on site, not at midnight UTC", () => {
+  assert.equal(siteDeadline("2026-12-24T00:00:00+00:00", "2026-12-24"), "2026-12-24T23:59:59-03:00");
+  assert.equal(siteDeadline("2026-12-25T02:59:59+00:00", "2026-12-24"), "2026-12-25T02:59:59+00:00");
+  assert.equal(siteDeadline("2026-12-24T00:00:00+00:00", undefined), "2026-12-24T00:00:00+00:00");
+  assert.equal(siteDeadline(null, "2026-12-24"), null);
+});
+
+const changeShare = (overrides) => ({
+  id: "s1", audience: "contractor", party_id: "p1", record_type: "register_entry", record_id: "r1", requested_action: "propose",
+  status: "assigned", assigned_at: "2026-11-24T10:00:00Z", updated_at: "2026-11-24T10:00:00Z", ...overrides,
+});
+const changeOrderWith = (...portalShares) => {
+  const row = autoActionRows({ ...snapshot, parties: [...snapshot.parties, { id: "p2", name: "Bank N.V.", type: "client" }], portalShares }, { now: NOW }).find((item) => item.code === "CO-1");
+  return [row.waitingOn, row.owner];
+};
+const toClient = { id: "s2", audience: "client", party_id: "p2", requested_action: "approve" };
+
+test("a change order waits for whoever holds its open portal item", () => {
+  assert.deepEqual(changeOrderWith(), ["pm", "Project Manager"], "not shared");
+  assert.deepEqual(changeOrderWith(changeShare({})), ["contractor", "BouwCo N.V."]);
+  assert.deepEqual(changeOrderWith(changeShare(toClient)), ["client", "Bank N.V."]);
+  assert.deepEqual(changeOrderWith(changeShare({}), changeShare(toClient)), ["client", "Bank N.V."], "the client decides before the contractor");
+});
+
+test("a change order is back with the project manager once it is answered, closed or only shared to read", () => {
+  for (const share of [
+    changeShare({ status: "responded" }),
+    changeShare({ ...toClient, status: "approved" }),
+    changeShare({ ...toClient, status: "clarification_requested" }),
+    changeShare({ status: "closed" }),
+    changeShare({ status: "withdrawn" }),
+    changeShare({ ...toClient, requested_action: "information" }),
+    changeShare({ record_id: "another" }),
+  ]) assert.deepEqual(changeOrderWith(share), ["pm", "Project Manager"], `${share.audience} ${share.status}`);
+});
+
+test("the overview counts what the client answered, the oldest first", () => {
+  const answers = clientAnswers([
+    changeShare({ ...toClient, id: "new", status: "approved", updated_at: "2026-11-25T10:00:00Z" }),
+    changeShare({ ...toClient, id: "old", status: "clarification_requested", updated_at: "2026-11-22T10:00:00Z" }),
+    changeShare({ ...toClient, id: "comment", requested_action: "comment", status: "responded", updated_at: "2026-11-23T10:00:00Z" }),
+    changeShare({ ...toClient, id: "waiting", status: "assigned" }),
+    changeShare({ ...toClient, id: "done", status: "closed" }),
+    changeShare({ ...toClient, id: "read", requested_action: "information", status: "acknowledged" }),
+    changeShare({ id: "contractor", status: "responded" }),
+  ]);
+  assert.deepEqual(answers.map((share) => share.id), ["old", "comment", "new"]);
+  assert.deepEqual(clientAnswers(), []);
+});
+
+test("a decision of the client no longer waits once CODECO has settled the record; a comment still does", () => {
+  const shares = [
+    changeShare({ ...toClient, id: "decided", record_id: "done", status: "approved" }), changeShare({ ...toClient, id: "inspected", record_type: "inspection", record_id: "passed", status: "approved" }),
+    changeShare({ ...toClient, id: "undecided", record_id: "busy", status: "approved" }),
+    changeShare({ ...toClient, id: "comment", record_id: "done", requested_action: "comment", status: "responded" }),
+  ];
+  const records = [{ id: "done", status: "approved" }, { id: "busy", status: "submitted" }, { id: "passed", status: "passed" }];
+  assert.deepEqual(clientAnswers(shares, records).map((share) => share.id).sort(), ["comment", "undecided"]);
 });

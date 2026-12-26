@@ -6,8 +6,10 @@ import {
   panDrawingViewport,
   pinDragMoved,
   pinDragPoint,
+  pinFollowsPointer,
   pointerLiftPlacesPin,
   resetDrawingViewport,
+  tappedPinId,
   zoomDrawingViewport,
 } from "../lib/drawings/viewport.mjs";
 import {
@@ -49,6 +51,24 @@ test("a tap in pin mode places a pin, and panning or pinching never does", () =>
   assert.equal(pointerLiftPlacesPin({ tool: "pin", activePointerCount: 2, gesture: tap }), false);
   assert.equal(pointerLiftPlacesPin({ tool: "pan", activePointerCount: 1, gesture: tap }), false);
   assert.equal(pointerLiftPlacesPin({ tool: "pin", activePointerCount: 1, gesture: null }), false);
+});
+
+test("a finger on a pin moves the drawing, unless that pin was set to move", () => {
+  assert.equal(pinFollowsPointer({ pointerType: "touch", pinId: "a", movingPinId: "" }), false);
+  assert.equal(pinFollowsPointer({ pointerType: "pen", pinId: "a", movingPinId: "b" }), false, "another pin was set to move");
+  assert.equal(pinFollowsPointer({ pointerType: "touch", pinId: "a", movingPinId: "a" }), true);
+  assert.equal(pinFollowsPointer({ pointerType: "mouse", pinId: "a", movingPinId: "" }), true);
+});
+
+test("a tap on a pin opens it and never places a second one; panning or pinching from it does neither", () => {
+  const tap = { moved: false, multiTouch: false, pinId: "a" };
+  assert.equal(tappedPinId({ activePointerCount: 1, gesture: tap }), "a");
+  assert.equal(pointerLiftPlacesPin({ tool: "pin", activePointerCount: 1, gesture: tap }), false);
+  assert.equal(tappedPinId({ activePointerCount: 1, gesture: { ...tap, moved: true } }), "");
+  assert.equal(tappedPinId({ activePointerCount: 1, gesture: { ...tap, multiTouch: true } }), "");
+  assert.equal(tappedPinId({ activePointerCount: 2, gesture: tap }), "");
+  assert.equal(tappedPinId({ activePointerCount: 1, gesture: { ...tap, pinId: "" } }), "");
+  assert.equal(tappedPinId({ activePointerCount: 1, gesture: null }), "");
 });
 
 test("only a pin that actually travelled is written back", () => {

@@ -1,5 +1,5 @@
 import { mkdir, readFile, stat } from "node:fs/promises";
-import { openSection, openModule } from "./section-nav";
+import { openSection, openModule, openReportChoices } from "./section-nav";
 import { expect, type Page, test } from "@playwright/test";
 import { choosePhotoPurpose } from "./photo-purpose";
 
@@ -53,6 +53,7 @@ test("the period report PDF is Dutch, has a project head and a signature block",
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   await expect(page.locator(".period-report-card")).toBeVisible();
   // A window that contains the demo data.
   await page.locator(".period-report-card input[type='date']").first().fill("2026-09-01");
@@ -99,6 +100,7 @@ test("Reports opens with the forms saved under Client report sections, and Setti
   const ticked = async () => {
     await openModule(page, "Reports");
     await openSection(page, /^Create report$/);
+    await openReportChoices(page);
     return page.locator(".period-report-card");
   };
   try {
@@ -117,6 +119,7 @@ test("Word 11.1 options: photos, signatures, sign-off log and records still open
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const card = page.locator(".period-report-card");
   const options = card.locator("[data-report-options]");
   await expect(options.getByLabel("Photos")).toHaveValue("thumbnails");
@@ -169,6 +172,7 @@ test("a stored photo is printed in the report as a thumbnail or large, and not a
 
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const card = page.locator(".period-report-card");
   await card.locator("input[type='date']").first().fill("2026-01-01");
   await mkdir(testInfo.outputPath("documents"), { recursive: true });
@@ -195,6 +199,7 @@ test("Word 11.1 structure: group by contractor, summary versus full and contract
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const card = page.locator(".period-report-card");
   const options = card.locator("[data-report-options]");
   await card.locator("input[type='date']").first().fill("2026-09-01");

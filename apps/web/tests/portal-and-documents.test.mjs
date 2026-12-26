@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  awaitsReview,
   defaultDocumentFolders,
   documentFoldersFor,
+  fileStandings,
   filterRegister,
   registerCsv,
   registerTable,
@@ -19,10 +21,15 @@ import {
   expectedStepFor,
   isOverdueShare,
   label,
+  partyStatus,
   payloadLabels,
   portalModeFor,
   portalStepsFor,
   reviewStepsFor,
+  shareForLink,
+  snapshotForParty,
+  stepNeedsContent,
+  turnReason,
   visiblePayload,
 } from "../lib/portal/portal-model.mjs";
 
@@ -67,6 +74,49 @@ test("the register searches by number, title or file name and filters by status 
   assert.deepEqual(filterRegister(rows, { from: "2026-11-10" }).map((row) => row.document.id), ["2"]);
   assert.deepEqual(sortRegister(rows, "number").map((row) => row.document.document_number), ["A-101", "S-201"]);
   assert.deepEqual(sortRegister(rows, "received", "desc").map((row) => row.document.id), ["2", "1"]);
+});
+
+test("a newer revision that waits for review is found by status, revision and search", () => {
+  const rows = registerRows(
+    [
+      { id: "d1", document_number: "A-101", title: "Ground floor", folder_code: "01", current_revision_id: "r1", latest_revision_id: "r2", building_ids: [] },
+      { id: "d2", document_number: "A-102", title: "First floor", folder_code: "01", current_revision_id: "r3", latest_revision_id: "r3", building_ids: [] },
+    ],
+    [
+      { id: "r1", document_id: "d1", revision: "A", review_status: "approved", uploaded_at: "2026-11-01T10:00:00Z" },
+      { id: "r2", document_id: "d1", revision: "B", review_status: "submitted", transmittal_ref: "TR-9", uploaded_at: "2026-11-10T10:00:00Z" },
+      { id: "r3", document_id: "d2", revision: "A", review_status: "approved", uploaded_at: "2026-11-01T10:00:00Z" },
+    ],
+  );
+  const found = (filters) => filterRegister(rows, filters).map((row) => row.document.id);
+  assert.deepEqual(found({ status: "submitted" }), ["d1"]);
+  assert.deepEqual(found({ status: "approved" }), ["d1", "d2"], "its current revision is still approved");
+  assert.deepEqual(found({ revision: "b" }), ["d1"]);
+  assert.deepEqual(found({ search: "tr-9" }), ["d1"]);
+  assert.deepEqual(found({ toReview: true }), ["d1"]);
+  assert.deepEqual(rows.filter(awaitsReview).map((row) => row.document.id), ["d1"]);
+});
+
+test("a document received in the evening keeps its day on site in the filter and the export", () => {
+  const rows = [{ document: { id: "1", title: "Late plan", folder_code: "01", document_type: "method_statement", building_ids: [] }, current: { revision: "A", review_status: "submitted", uploaded_at: "2026-12-25T00:30:00Z" }, history: [{}] }];
+  assert.equal(filterRegister(rows, { to: "2026-12-24" }).length, 1);
+  assert.equal(filterRegister(rows, { from: "2026-12-25" }).length, 0);
+  const table = registerTable(rows, { language: "nl" });
+  assert.equal(table.rows[0][table.headers.indexOf("Ontvangen")], "2026-12-24");
+  assert.equal(table.rows[0][table.headers.indexOf("Type")], "Werkmethode", "the export says the type in words");
+});
+
+test("a drawing file knows whether it was replaced or is no longer valid", () => {
+  const standings = fileStandings([
+    { file_id: "old", revision: "A", review_status: "superseded", superseded_at: "2026-11-10T10:00:00Z" },
+    { file_id: "new", revision: "B", review_status: "approved", superseded_at: null },
+    { file_id: "bad", revision: "C", review_status: "rejected", superseded_at: null },
+    { file_id: null, revision: "D", review_status: "approved" },
+  ]);
+  assert.equal(standings.get("old").outdated, "replaced");
+  assert.deepEqual(standings.get("new"), { revision: "B", status: "approved", outdated: "" });
+  assert.equal(standings.get("bad").outdated, "invalid");
+  assert.equal(standings.size, 3);
 });
 
 test("the CSV export opens in Excel and cannot run a formula", () => {
@@ -136,6 +186,104 @@ test("a signature or a receipt is the whole answer when that is all that was ask
   assert.equal(awaitsCodeco(proposal), false);
 });
 
+test("an item sent to the client for approval waits for the decision, also after the receipt", () => {
+  const routed = share({ audience: "client", record_type: "document", requested_action: "approve", status: "acknowledged", due_at: "2026-11-19T00:00:00Z" });
+  assert.equal(awaitsParty(routed), true);
+  assert.equal(isOverdueShare(routed, now), true);
+  assert.equal(awaitsParty({ ...routed, status: "approved" }), false);
+  assert.equal(awaitsParty({ ...routed, requested_action: "acknowledge" }), false);
+});
+
+test("a question from the client waits on CODECO and is not late at the client", () => {
+  const asked = share({ audience: "client", record_type: "document", requested_action: "approve", status: "clarification_requested", due_at: "2026-11-19T00:00:00Z" });
+  assert.equal(isOverdueShare(asked, now), false);
+  assert.equal(isOverdueShare({ ...asked, status: "assigned" }, now), true);
+  for (const status of ["clarification_requested", "responded"]) {
+    assert.equal(awaitsParty({ ...asked, status }), false, status);
+    assert.equal(awaitsCodeco({ ...asked, status }), true, status);
+  }
+});
+
+test("a contractor's item is with one side at a time", () => {
+  for (const status of ["assigned", "acknowledged", "returned"]) assert.equal(awaitsParty(share({ status })), true, status);
+  for (const status of ["responded", "submitted_for_verification", "clarification_requested", "accepted", "verified", "closed", "withdrawn", "superseded"]) {
+    assert.equal(awaitsParty(share({ status })), false, status);
+  }
+});
+
+test("a notification or link opens the share, or the newest open share of the record it names", () => {
+  const shares = [
+    share({ id: "old", record_id: "act", assigned_at: "2026-11-01T10:00:00Z" }),
+    share({ id: "open", record_id: "act", assigned_at: "2026-11-10T10:00:00Z" }),
+    share({ id: "closed", record_id: "act", status: "closed", assigned_at: "2026-11-19T10:00:00Z" }),
+    share({ id: "done", record_id: "act2", status: "closed" }),
+  ];
+  assert.equal(shareForLink(shares, "old").id, "old");
+  assert.equal(shareForLink(shares, "act").id, "open");
+  assert.equal(shareForLink(shares, "act2").id, "done", "a closed item still opens");
+  assert.equal(shareForLink(shares, "unknown"), null);
+  assert.equal(shareForLink([share({})], null), null);
+});
+
+test("an item that came back shows CODECO's reason until it is answered", () => {
+  const events = [
+    { sequence: 1, share_id: "s1", action: "assign", actor_side: "codeco", comment: "Please propose", previous_status: null, resulting_status: "assigned" },
+    { sequence: 2, share_id: "s1", action: "respond", actor_side: "contractor", comment: "Done", previous_status: "assigned", resulting_status: "responded" },
+    { sequence: 3, share_id: "s1", action: "return", actor_side: "codeco", comment: "Photo is missing", previous_status: "responded", resulting_status: "returned" },
+    { sequence: 4, share_id: "s1", action: "comment", actor_side: "contractor", comment: "Which one?", previous_status: "returned", resulting_status: "returned" },
+  ];
+  assert.equal(turnReason(share({ status: "returned" }), events).comment, "Photo is missing");
+  assert.equal(turnReason(share({ status: "responded" }), events), null);
+  assert.equal(turnReason(share({}), events.slice(0, 1)), null, "the first request is not a reason");
+});
+
+test("every item says whose turn it is, in one line", () => {
+  const line = (overrides) => { const state = partyStatus(share(overrides)); return [state.en, state.nl, state.detail?.en ?? ""]; };
+  assert.deepEqual(line({}), ["Waiting for you", "Wacht op jou", ""]);
+  assert.deepEqual(line({ status: "returned" }), ["Waiting for you", "Wacht op jou", "Returned for correction"]);
+  assert.deepEqual(line({ status: "responded" }), ["Waiting for CODECO", "Wacht op CODECO", "Response submitted"]);
+  assert.deepEqual(line({ status: "submitted_for_verification" }), ["Waiting for CODECO", "Wacht op CODECO", "Submitted for verification"]);
+  assert.deepEqual(line({ requested_action: "sign", status: "acknowledged" }), ["Waiting for CODECO", "Wacht op CODECO", "Acknowledged"]);
+  assert.deepEqual(line({ status: "verified" }), ["Finished", "Klaar", "Verified"]);
+  assert.deepEqual(line({ status: "closed" }), ["Finished", "Klaar", ""]);
+  assert.deepEqual(line({ audience: "client", requested_action: "comment" }), ["Waiting for you", "Wacht op jou", ""]);
+  assert.deepEqual(line({ audience: "client", requested_action: "review", status: "responded" }), ["Waiting for CODECO", "Wacht op CODECO", "Response submitted"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "approve", status: "clarification_requested" }), ["Waiting for CODECO", "Wacht op CODECO", "Clarification requested"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "approve", status: "approved" }), ["Finished", "Klaar", "Approved"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "information" }), ["Finished", "Klaar", "Shared with you"]);
+  assert.deepEqual(line({ audience: "client", requested_action: "information", status: "clarification_requested" }), ["Waiting for CODECO", "Wacht op CODECO", "Clarification requested"], "a question about an item for information waits for CODECO");
+  assert.deepEqual(line({ audience: "client", record_type: "publication", requested_action: "information", status: "published" }), ["Finished", "Klaar", "Shared with you"]);
+});
+
+test("View as shows only what the database lets that organisation read", () => {
+  const snapshot = {
+    shares: [
+      share({ id: "own", party_id: "p1", record_type: "document" }),
+      share({ id: "gone", party_id: "p1", status: "withdrawn" }),
+      share({ id: "other", party_id: "p2" }),
+      share({ id: "client", party_id: "p1", audience: "client" }),
+    ],
+    events: [{ id: "e1", share_id: "own" }, { id: "e2", share_id: "gone" }, { id: "e3", share_id: "other" }],
+    shareFiles: [
+      { share_id: "own", file_id: "released", source: "shared" },
+      { share_id: "own", file_id: "unreleased", source: "shared" },
+      { share_id: "own", file_id: "answer", source: "response" },
+      { share_id: "other", file_id: "released", source: "shared" },
+    ],
+    revisions: [{ share_id: "own", file_id: "released" }, { share_id: "other", file_id: "unreleased" }],
+    files: new Map(),
+  };
+  const seen = snapshotForParty(snapshot, "contractor", "p1");
+  assert.deepEqual(seen.shares.map((item) => item.id), ["own"]);
+  assert.deepEqual(seen.events.map((item) => item.id), ["e1"]);
+  assert.deepEqual(seen.shareFiles.map((item) => item.file_id), ["released", "answer"]);
+  assert.deepEqual(seen.revisions.map((item) => item.share_id), ["own"]);
+});
+
+test("an answer, evidence or a completion needs a text or a file; a receipt or remark is judged elsewhere", () => {
+  assert.deepEqual(["acknowledge", "respond", "submit_evidence", "mark_complete", "comment", "sign"].filter((step) => stepNeedsContent(step)), ["respond", "submit_evidence", "mark_complete"]);
+});
+
 test("a returned signature or receipt can be given again", () => {
   assert.deepEqual(portalStepsFor(share({ requested_action: "sign", status: "returned" }), { respond: true }), ["sign", "comment"]);
   assert.deepEqual(portalStepsFor(share({ requested_action: "acknowledge", status: "returned" }), { respond: true }), ["acknowledge", "comment"]);
@@ -147,10 +295,13 @@ test("the step CODECO asked for is marked only while it can be taken", () => {
   const proposal = share({ requested_action: "propose" });
   assert.equal(expectedStepFor(proposal, portalStepsFor(proposal, { respond: true })), "respond");
   assert.equal(expectedStepFor(share({ requested_action: "implement" }), ["comment"]), "");
+  const review = share({ audience: "client", requested_action: "review" });
+  assert.equal(expectedStepFor(review, portalStepsFor(review, { review: true })), "comment", "the client reviews in writing");
 });
 
 test("the portal history shows what was filled in, not the system's own keys", () => {
   assert.deepEqual(visiblePayload({ signed: true, signoff_event_id: "x", due_at: null, position: "Foreman", cause: "" }), [["position", "Foreman"]]);
+  assert.deepEqual(visiblePayload({ revision_id: "7f0c", revision: "B", review_status: "for_construction", release_id: "91aa", a_later_key: "x" }), [["revision", "B"]], "no id or code of the system reaches a portal");
   assert.deepEqual(visiblePayload(null), []);
   assert.equal(label(payloadLabels, "corrective_action", "nl"), "Corrigerende maatregel");
 });
@@ -160,23 +311,35 @@ test("the contractor dashboard and the client sections read the same shares", ()
     share({ id: "a", status: "returned", due_at: "2026-11-19T00:00:00Z" }),
     share({ id: "b", record_type: "action", requested_action: "implement" }),
     share({ id: "c", status: "closed" }),
+    share({ id: "d", status: "accepted" }),
+    share({ id: "e", record_type: "action", requested_action: "implement", status: "verified" }),
   ];
   const sections = contractorSections(shares, now);
   assert.deepEqual(sections.assigned.map((item) => item.id), ["a"]);
   assert.deepEqual(sections.pendingActions.map((item) => item.id), ["b"]);
-  assert.deepEqual(sections.history.map((item) => item.id), ["c"]);
+  assert.deepEqual(sections.history.map((item) => item.id), ["c", "d", "e"], "finished work leaves the open lists and stays findable");
   assert.deepEqual(sections.returned.map((item) => item.id), ["a"]);
   assert.deepEqual(sections.overdue.map((item) => item.id), ["a"]);
+
+  const waiting = contractorSections([
+    share({ id: "none" }), share({ id: "late", due_at: "2026-12-01T00:00:00Z" }), share({ id: "soon", due_at: "2026-11-21T00:00:00Z" }),
+  ], now).awaiting;
+  assert.deepEqual(waiting.map((item) => item.id), ["soon", "late", "none"], "the nearest date first, without a date last");
 
   const client = clientSections([
     share({ id: "p1", audience: "client", record_type: "publication", status: "superseded", publication_type: "weekly", assigned_at: "2026-11-10T00:00:00Z" }),
     share({ id: "p2", audience: "client", record_type: "publication", status: "published", publication_type: "weekly", assigned_at: "2026-11-17T00:00:00Z" }),
     share({ id: "r", audience: "client", record_type: "document", requested_action: "approve", status: "assigned" }),
+    share({ id: "c", audience: "client", record_type: "document", requested_action: "comment", status: "assigned" }),
+    share({ id: "k", audience: "client", record_type: "file", requested_action: "acknowledge", status: "assigned" }),
+    share({ id: "i", audience: "client", record_type: "file", requested_action: "information", status: "assigned" }),
+    share({ id: "v", audience: "client", record_type: "document", requested_action: "review", status: "responded" }),
     share({ id: "w", audience: "client", record_type: "finding", status: "withdrawn" }),
   ], now);
   assert.deepEqual(client.publications.map((item) => item.id), ["p2", "p1"]);
   assert.deepEqual(client.currentPublications.map((item) => item.id), ["p2"]);
-  assert.deepEqual(client.openReview.map((item) => item.id), ["r"]);
+  assert.deepEqual(client.openReview.map((item) => item.id), ["r", "c", "k"]);
+  assert.deepEqual(client.review.map((item) => item.id), ["r", "c", "k", "v"], "what is only to be read keeps its own list");
   assert.equal(client.issues.length, 0, "a withdrawn item is gone from the client portal");
 });
 

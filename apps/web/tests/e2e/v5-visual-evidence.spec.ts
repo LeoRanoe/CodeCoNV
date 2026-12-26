@@ -1,5 +1,5 @@
 import { openSavedRecords } from "./section-nav";
-import { openSection } from "./section-nav";
+import { openSection, openReportChoices } from "./section-nav";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -114,6 +114,7 @@ for (const size of widths) {
       if (await reports.first().isVisible().catch(() => false)) await reports.first().click();
     }
     await openSection(page, /Rapport maken|Create report/);
+    await openReportChoices(page);
     const options = page.locator("[data-report-options]");
     await options.scrollIntoViewIfNeeded();
     await expect(options).toBeVisible();

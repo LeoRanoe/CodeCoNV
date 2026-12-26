@@ -54,7 +54,8 @@ async function signIn(page: Page, account: { email?: string; password?: string }
 }
 
 async function openSection(page: Page, scope: string, name: RegExp) {
-  await page.locator(scope).locator("[role='tablist'], button[aria-haspopup='true']").first().waitFor({ timeout: 60_000 });
+  // A kind stands in the bar only while it has work, so wait for the tab itself, in view or in the closed menu.
+  await page.locator(scope).getByRole("tab", { name, includeHidden: true }).first().waitFor({ state: "attached", timeout: 60_000 });
   const tab = page.locator(scope).getByRole("tab", { name }).first();
   if (!(await tab.isVisible().catch(() => false))) await page.locator(`${scope} button[aria-haspopup='true']`).first().click();
   await page.locator(scope).getByRole("tab", { name }).first().click();
@@ -120,7 +121,7 @@ test("17.1 an NCR is assigned, corrected in the contractor portal, verified and 
   await item.getByRole("button", { name: "Report complete", exact: true }).click();
   await item.getByLabel("Comment", { exact: true }).fill("Recast with vibration; cubes taken.");
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("Submitted for verification").first()).toBeVisible();
+  await expect(item.getByText("Waiting for CODECO").first()).toBeVisible();
 
   // F01: the NCR itself now waits for verification (one state across portal and record).
   expect((await lead.from("findings").select("status").eq("id", ncr.id).single()).data?.status).toBe("ready_for_verification");
@@ -223,6 +224,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await expect(detail.locator("[data-link-revision='A']")).toBeVisible({ timeout: 30_000 });
   await detail.getByRole("button", { name: "Upload new revision" }).click();
   await detail.locator("input[type='file']").setInputFiles({ name: `${documentNumber}-B.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n2 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
+  await detail.getByRole("button", { name: "Upload revision B" }).click();
   // Word 4.3: an upload is not approved. A stays current and B is shown as the newer revision under review.
   await expect(detail.locator("[data-pending-revision='B']")).toBeVisible({ timeout: 60_000 });
   await expect(revisions.getByText("A · current")).toBeVisible();
@@ -240,6 +242,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await expect(detail.locator(".document-link-stale")).toContainText("rev B approved since", { timeout: 30_000 });
   await detail.getByRole("button", { name: "Close" }).click();
   await register.getByRole("textbox", { name: "Search the register" }).fill(documentNumber);
+  await register.getByRole("button", { name: "More actions" }).click();
   const [workbook] = await Promise.all([
     page.waitForEvent("download"),
     register.getByRole("button", { name: "Excel (XLSX)" }).click(),
@@ -292,7 +295,7 @@ test("17.2 and 17.3 a revised drawing and a Technical Instruction issued against
   await item.getByRole("button", { name: "Respond", exact: true }).click();
   await item.getByLabel("Comment", { exact: true }).fill("Stirrups added at 150 mm; method attached to site file.");
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("Response submitted").first()).toBeVisible();
+  await expect(item.getByText("Waiting for CODECO").first()).toBeVisible();
   await portal.context().close();
 
   // The contractor's own item (the instruction may also be assigned to the company it was issued to on submission).

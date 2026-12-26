@@ -120,6 +120,7 @@ test("Return on the Issue card is a dialog: the reason and the next responsible 
   const { client, id } = await readyIssue(title);
   const card = await open(page, title);
 
+  await card.getByRole("button", { name: "More actions" }).click();
   await card.getByRole("button", { name: "Return for correction" }).click();
   const dialog = page.getByRole("dialog", { name: "Return issue for correction" });
   const send = dialog.getByRole("button", { name: "Send back for correction" });

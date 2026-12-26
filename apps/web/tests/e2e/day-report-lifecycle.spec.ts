@@ -115,6 +115,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
 
   // 3. The day log, for both buildings, on its own workspace page.
   await openModule(page, "Overview");
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Day log", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today on site" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -127,11 +128,12 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   await dayLog.getByLabel("Plan for tomorrow").fill("Concrete pour of the ground floor slab.");
   await dayLog.getByRole("button", { name: "Save daily log" }).click();
   await finishSigning(page);
-  await expect(page.getByText(/Daily log saved/)).toBeVisible();
+  await expect(page.getByText(/Day log saved/)).toBeVisible();
   await expect(page.locator(".record-row").filter({ hasText: "Formwork and reinforcement" }).first()).toBeVisible();
   await openModule(page, "Overview");
 
   // 4. Check and submit.
+  await page.locator(".overview-day-menu").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("button", { name: "Check report" }).click();
   await expect(dialog(page).getByText("All checks passed")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Ready for review" }).click();
@@ -151,7 +153,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
   // 6. Formal PDF and Word straight from the immutable version.
   await openSection(page, /Versions & history/);
   const fixedVersion = page.locator(".history-version").first();
-  await expect(fixedVersion).toContainText("SHA");
+  await expect(fixedVersion).toHaveAttribute("title", /^SHA-256 [0-9a-f]{64}$/);
   await mkdir(testInfo.outputPath("documents"), { recursive: true });
   const [pdf] = await Promise.all([page.waitForEvent("download"), fixedVersion.getByRole("button", { name: /PDF/ }).click()]);
   await pdf.saveAs(testInfo.outputPath("documents", "formal-day-report.pdf"));

@@ -6,7 +6,7 @@ import { buildFormLog, filterFormLog, formatLogCell, formLogColumns, formLogCsv,
 
 const snapshot = {
   buildings: [{ id: "b1", name: "Building A" }, { id: "b2", name: "Building B" }],
-  parties: [{ id: "p1", name: "BouwCo N.V." }],
+  parties: [{ id: "p1", name: "BouwCo N.V." }, { id: "p2", name: "ElectroCo" }],
   findings: [
     { id: "f1", finding_type: "issue", finding_number: "ISS-1", title: "Late steel", status: "open", created_at: "2026-11-20T08:00:00Z", building_id: "b1", responsible_party_id: "p1", issue_management: { spec: { issue_type: "Materials", issue_category: "Delayed Delivery", priority: "High", target_date: "2026-11-23" } } },
     { id: "f2", finding_type: "issue", finding_number: "ISS-2", title: "Cracked slab", status: "closed", created_at: "2026-11-10T08:00:00Z", building_id: "b2", issue_management: { spec: { issue_type: "Quality", issue_category: "Concrete Works", priority: "Low" } } },
@@ -25,9 +25,10 @@ const snapshot = {
   ],
   dayReports: [{ id: "d1", report_date: "2026-11-23", report_number: "DR-1" }],
   attendance: [
-    { day_report_id: "d1", building_id: "b1", headcount: 5, trade: "Mason", party_name: "BouwCo N.V." },
-    { day_report_id: "d1", building_id: "b1", headcount: 3, trade: "Electrician", party_name: "ElectroCo" },
-    { day_report_id: "d1", building_id: "b1", entry_type: "visitor", headcount: 9 },
+    // The columns loadProjectOperations reads: a party is an id here, never a name.
+    { id: "a1", day_report_id: "d1", building_id: "b1", party_id: "p1", discipline: "Mason", headcount: 5, entry_type: "workforce", signed_by: "Ina Inspector", notes: "Half day", spec: {}, created_at: "2026-11-23T11:00:00Z" },
+    { id: "a2", day_report_id: "d1", building_id: "b1", party_id: "p2", discipline: "Electrician", headcount: 3, entry_type: "workforce", signed_by: "Ina Inspector", notes: null, spec: {}, created_at: "2026-11-23T11:00:00Z" },
+    { id: "a3", day_report_id: "d1", building_id: "b1", party_id: "p1", discipline: "Visitor", headcount: 9, entry_type: "visitor", signed_by: null, notes: null, spec: {}, created_at: "2026-11-23T11:00:00Z" },
   ],
 };
 
@@ -93,6 +94,14 @@ test("totals per log: quantity per activity, cost per currency, workforce, count
   const totals = formLogTotals("issue", issues.rows);
   assert.equal(totals.find((item) => item.key === "open").value, "1");
   assert.equal(totals.find((item) => item.key === "closed").value, "1");
+});
+
+test("the Workforce log names the contractors, finds them and shows the remarks", () => {
+  const log = buildFormLog(snapshot, "workforce");
+  assert.equal(log.rows[0].cells.contractors, "BouwCo N.V.: 5; ElectroCo: 3");
+  assert.equal(log.rows[0].cells.remarks, "Half day");
+  assert.equal(filterFormLog(log, { contractor: "electroco" }).length, 1);
+  assert.equal(filterFormLog(log, { contractor: "p2" }).length, 0);
 });
 
 test("personal injury data is only shown to HSE roles", () => {

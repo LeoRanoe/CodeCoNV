@@ -32,9 +32,7 @@ test("a submitted 13 mm is flagged against a prescribed 12 mm", async ({ page },
   await signIn(page);
   await openModule(page, "Rapid Verify");
   // Rapid Verify opens on the verification queue; the source check is its own view.
-  const specs = page.getByRole("tab", { name: /Search project documents/ }).first();
-  if (!(await specs.isVisible().catch(() => false))) await page.locator(".verification-workspace button[aria-haspopup='true']").first().click();
-  await page.getByRole("tab", { name: /Search project documents/ }).first().click();
+  await page.locator(".rapid-entries").getByRole("button", { name: /Search project documents/ }).click();
   await expect(page.getByRole("heading", { name: "Rapid Verify", exact: true })).toBeVisible();
 
   await page.locator("#main-content input[type='file']").setInputFiles({

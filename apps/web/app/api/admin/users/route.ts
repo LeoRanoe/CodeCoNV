@@ -1,14 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { caller, json, limited } from "@/lib/auth/admin-request";
+import { owesSecondStep } from "@/lib/auth/second-step.mjs";
 import { internalUserInviteSchema } from "@/lib/forms/users";
 
 export const dynamic = "force-dynamic";
 
-function json(body: unknown, status = 200) {
-  return Response.json(body, {
-    status,
-    headers: { "cache-control": "no-store" },
-  });
-}
+const secondStepResetSchema = z.object({ organizationId: z.uuid(), userId: z.uuid() });
 
 export async function POST(request: Request) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -108,4 +106,43 @@ export async function POST(request: Request) {
   }
 
   return json({ invitation: provisionResult.data }, 201);
+}
+
+/** Removes the authenticator of somebody else, for a lost phone. */
+export async function PATCH(request: Request) {
+  const context = await caller(request);
+  if ("error" in context) return context.error;
+  const input = secondStepResetSchema.safeParse(await request.json().catch(() => null));
+  if (!input.success) return json({ error: "Controleer de gegevens." }, 400);
+  const { userClient, adminClient, user, accessToken } = context;
+  // A stolen password of an administrator may not take the second step off other accounts.
+  if (owesSecondStep({ user, access_token: accessToken })) return json({ error: "Bevestig eerst je eigen tweestapsverificatie." }, 403);
+
+  const permission = await userClient.rpc("can_reset_second_step", { p_organization_id: input.data.organizationId, p_user_id: input.data.userId });
+  if (permission.error || permission.data !== true) {
+    return json({ error: "Je kunt de tweestapsverificatie van deze persoon niet resetten." }, 403);
+  }
+  const refused = await limited(context);
+  if (refused) return refused;
+
+  const factors = await adminClient.auth.admin.mfa.listFactors({ userId: input.data.userId });
+  if (factors.error) return json({ error: "De tweestapsverificatie kon niet worden gereset." }, 502);
+  if (!factors.data.factors.length) return json({ error: "Deze persoon heeft geen tweestapsverificatie ingesteld." }, 409);
+
+  // Written first: a removed authenticator cannot be put back, so there is never a reset without a line in the history.
+  const audit = await adminClient.from("audit_events").insert({
+    organization_id: input.data.organizationId,
+    actor_user_id: user.id,
+    operation: "DELETE",
+    table_name: "mfa_factors",
+    record_id: input.data.userId,
+    old_values: { factors: factors.data.factors.length },
+    new_values: { second_step_reset: true },
+  });
+  if (audit.error) return json({ error: "De tweestapsverificatie kon niet worden gereset." }, 500);
+  for (const factor of factors.data.factors) {
+    const removed = await adminClient.auth.admin.mfa.deleteFactor({ id: factor.id, userId: input.data.userId });
+    if (removed.error) return json({ error: "De tweestapsverificatie kon niet worden gereset." }, 502);
+  }
+  return json({ ok: true });
 }

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
 import { fillSpecFields } from "./spec-fill";
-import { openModule } from "./section-nav";
+import { openModule, openSavedRecords } from "./section-nav";
 
 /**
  * An inspection from start to signed completion, the way a supervisor really works it:
@@ -81,6 +81,7 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
 
   // Back to the inspection: the same checklist is resumed with the answers still there.
   await openInspections(page);
+  await openSavedRecords(page);
   await page.locator(".record-row").filter({ hasText: code }).getByRole("button", { name: /Fill in checklist/ }).click();
   await expect(questions.first()).toBeVisible();
   await expect(questions.first().getByLabel("No", { exact: true })).toBeChecked();
@@ -118,10 +119,12 @@ test("inspection: failed point, approve section, NCR detour, resume, sign and co
   // After a reload the inspection is completed and carries the signature.
   await page.reload();
   await openInspections(page);
+  await openSavedRecords(page);
   const row = page.locator("main").getByText(/signed by Supervisor Alpha/).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
 
   // A finished inspection can still be corrected; its answers are fixed.
+  await page.locator(".record-row").filter({ hasText: code }).getByRole("button", { name: "More actions" }).click();
   await page.locator(".record-row").filter({ hasText: code }).locator(".record-row-edit").click();
   // Its own status, not "In progress".
   await expect(page.locator(".inspection-form .form-auto-bar")).toContainText("Failed");

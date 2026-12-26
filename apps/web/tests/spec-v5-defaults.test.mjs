@@ -28,6 +28,17 @@ test("Issue: the target date follows the priority until the user sets their own 
   assert.equal(values.target_date, "2026-12-24");
 });
 
+test("Issue: the target date uses the project's own days per severity", () => {
+  const days = { low: 20, medium: 10, high: 5, critical: 0 };
+  let values = setSpecValue("issue", { identified_at: "2026-11-23T11:02" }, "priority", "High", days);
+  assert.equal(values.target_date, "2026-11-28");
+  values = setSpecValue("issue", values, "priority", "Critical", days);
+  assert.equal(values.target_date, "2026-11-23");
+  values = setSpecValue("issue", values, "target_date", "2026-12-24", days);
+  values = setSpecValue("issue", values, "priority", "Low", days);
+  assert.equal(values.target_date, "2026-12-24");
+});
+
 test("HSE: the due date follows the risk rating until the user sets their own", () => {
   let values = { observed_at: "2026-11-23T08:00" };
   values = setSpecValue("hse", values, "risk_rating", "High");

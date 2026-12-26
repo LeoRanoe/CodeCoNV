@@ -44,6 +44,7 @@ export function DictateButton({
   const sessionRef = useRef<DictationSession | null>(null);
   // Set when the field leaves the screen, so a session that was still starting is stopped too.
   const goneRef = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const onTextRef = useRef(onText);
   // Why dictation stopped, shown beside the button: a tooltip never appears on a tablet.
   const [error, setError] = useState<"" | DictationError>("");
@@ -61,6 +62,20 @@ export function DictateButton({
     document.addEventListener("visibilitychange", onVisibility);
     return () => { goneRef.current = true; document.removeEventListener("visibilitychange", onVisibility); stop(); };
   }, [language]);
+
+  // A section that stays in the page while another one is shown keeps this button mounted: hidden is left as well.
+  useEffect(() => {
+    const button = buttonRef.current;
+    if (!listening || !button) return;
+    const watcher = new ResizeObserver(() => {
+      if (button.getClientRects().length) return;
+      sessionRef.current?.abort();
+      sessionRef.current = null;
+      setListening(false);
+    });
+    watcher.observe(button);
+    return () => watcher.disconnect();
+  }, [listening]);
 
   if (!supported) return null;
 
@@ -83,6 +98,7 @@ export function DictateButton({
     });
     // Left the screen while the microphone was still starting: never keep listening.
     if (goneRef.current) { session?.abort(); return; }
+    if (!buttonRef.current?.getClientRects().length) { session?.abort(); setListening(false); return; }
     sessionRef.current = session;
     if (!session) setListening(false);
   };
@@ -91,11 +107,13 @@ export function DictateButton({
   const startLabel = label ?? text("Dictate (Dutch or English)", "Dicteren (Nederlands of Engels)");
   const errorText = error === "blocked"
     ? text("Microphone blocked. Allow it for this site in the browser settings.", "Microfoon geblokkeerd. Sta hem toe voor deze site in de browserinstellingen.")
+    : error === "unsupported" ? text("This browser cannot dictate. Type the text instead.", "Deze browser kan niet dicteren. Typ de tekst.")
     : text("Dictation unavailable. Your typed text is kept; try again.", "Dicteren niet beschikbaar. Je tekst blijft bewaard; probeer opnieuw.");
 
   return (
     <>
       <button
+        ref={buttonRef}
         className={`${className} ${listening ? "recording" : ""}`}
         style={style}
         type="button"

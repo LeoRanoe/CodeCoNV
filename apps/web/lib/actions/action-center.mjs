@@ -29,6 +29,15 @@ export function daysUntilOnSite(dueAt, now = new Date()) {
   return Math.round((siteDay(new Date(dueAt)) - siteDay(now)) / dayInMilliseconds);
 }
 
+/**
+ * The deadline of a finding. The database stores a chosen target date as midnight UTC, which is the evening
+ * before on site; the deadline is the end of the chosen day here.
+ */
+export function siteDeadline(dueAt, targetDate) {
+  const midnightUtc = Boolean(dueAt) && new Date(dueAt).getTime() % dayInMilliseconds === 0;
+  return midnightUtc && /^\d{4}-\d{2}-\d{2}$/.test(targetDate ?? "") ? `${targetDate}T23:59:59-03:00` : dueAt;
+}
+
 export function isSettledStatus(status) {
   return settledStatuses.includes(String(status));
 }

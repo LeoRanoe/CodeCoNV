@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import * as fixture from "./fixtures/report-v12/fixture.mjs";
 import { buildReportModel } from "../lib/reports/v12/model.mjs";
 import { scheduledHistoryStart, scheduledOptions } from "../lib/reports/v12/scheduled.mjs";
-import { processReportDeliveries, waitingForConverter } from "../lib/reports/v12/scheduled-run.mjs";
+import { deliverScheduledReport, processReportDeliveries, scheduledMail, waitingForConverter } from "../lib/reports/v12/scheduled-run.mjs";
 import { specForms } from "../lib/forms/spec-forms.ts";
 
 function fakeAdmin(overrides = {}) {
@@ -110,4 +110,31 @@ test("the header and footer of the project rules reach the report; a company lin
     { language: "nl", headerText: "Lot 2", companyLine: "CODECO N.V." });
   assert.equal(projectReportSettings({ report_template_settings: { companyLine: "Own line" }, report_footer: "CODECO N.V." }).companyLine, "Own line");
   assert.deepEqual(projectReportSettings(null), { headerText: "", companyLine: "" });
+});
+
+test("the mail around a scheduled report is in the language of the report", () => {
+  const files = ["r.pdf", "r.docx"];
+  assert.match(scheduledMail("nl", "Dagrapport supervisie", files).text, /^Dagrapport supervisie\n\nHet geplande rapport zit als PDF en Word in de bijlage \(r\.pdf, r\.docx\)\./);
+  assert.match(scheduledMail("en", "Daily Supervision Report", files).text, /The scheduled report is attached as PDF and Word \(r\.pdf, r\.docx\)\./);
+  assert.equal(scheduledMail("nl", "Dagrapport supervisie", files).subject, "CODECO | Dagrapport supervisie");
+});
+
+test("a report that was mailed is recorded as sent, also when the first record of it fails: it is never sent twice", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(new TextEncoder().encode("%PDF-1.7")));
+  let finishes = 0;
+  const admin = fakeAdmin({
+    scheduled_report_snapshot_v12: () => ({ data: {
+      snapshot: fixture.snapshot(), project: { id: fixture.PROJECT, code: "CDC-2026-014", name: "Paramaribo Health Centre" }, signoffs: [],
+      template: { reportChoice: "daily", photoMode: "none", v12: { language: "nl", sections: ["summary"], maxPhotosPerRecord: 0 } }, schedule: { name: "Daily", frequency: "workdays" }, period: { start: "2026-11-23", end: "2026-11-23" },
+    }, error: null }),
+    finish_report_delivery: () => { finishes += 1; return finishes === 1 ? { data: null, error: { message: "Connection reset" } } : { data: null, error: null }; },
+  });
+  const mails = [];
+  const sent = await deliverScheduledReport(admin, { id: "d1", recipient_email: "pm@example.test" }, { env: { REPORT_CONVERTER_URL: "http://127.0.0.1:1" }, send: async (mail) => { mails.push(mail); } });
+  const finish = admin.calls.filter(([name]) => name === "finish_report_delivery").map(([, args]) => args);
+  assert.deepEqual(finish.map((args) => [args.p_sent, args.p_failure]), [[true, undefined], [true, undefined]]);
+  assert.equal(sent, true);
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].subject, /^CODECO \| Dagrapport supervisie/);
+  assert.match(mails[0].text, /Het geplande rapport/);
 });

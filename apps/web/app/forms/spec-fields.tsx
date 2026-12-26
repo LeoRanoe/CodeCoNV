@@ -140,10 +140,10 @@ export function SpecFields({
   }, [nowKeys, rawValues]);
   const layout = slots ? sheetLayouts[form] : undefined;
   if (!fields.length && !layout) return null;
-  const set = (key: string, value: SpecValue) => onChange(setSpecValue(form, values, key, value));
+  const set = (key: string, value: SpecValue) => onChange(setSpecValue(form, values, key, value, directory.findingDeadlines));
   const setMany = (patch: Record<string, SpecValue>) => {
     let next = values;
-    for (const [key, value] of Object.entries(patch)) next = setSpecValue(form, next, key, value);
+    for (const [key, value] of Object.entries(patch)) next = setSpecValue(form, next, key, value, directory.findingDeadlines);
     onChange(next);
   };
   const wide = (field: SpecField) => ["textarea", "multi", "completion", "rows", "people", "record"].includes(field.kind);
@@ -841,7 +841,7 @@ export function RevisionStanding({ standing, text }: { standing: ReturnType<type
   if (!standing?.stale) return null;
   const message = standing.newerApproved
     ? text(`Rev ${standing.newerApproved.revision} is approved; this record refers to rev ${standing.pinned.revision}.`, `Rev ${standing.newerApproved.revision} is goedgekeurd; deze registratie verwijst naar rev ${standing.pinned.revision}.`)
-    : text(`Rev ${standing.pinned.revision} is no longer valid (${standing.pinned.review_status.replace(/_/g, " ")}).`, `Rev ${standing.pinned.revision} is niet meer geldig (${standing.pinned.review_status.replace(/_/g, " ")}).`);
+    : text(`Rev ${standing.pinned.revision} is no longer valid (${statusMeta(standing.pinned.review_status).en}).`, `Rev ${standing.pinned.revision} is niet meer geldig (${statusMeta(standing.pinned.review_status).nl}).`);
   return <p className="form-helper spec-revision-stale" role="status" data-revision-stale="true">{message}</p>;
 }
 

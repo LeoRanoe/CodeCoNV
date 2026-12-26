@@ -81,7 +81,9 @@ test("a supervisor submits a Change Order and another Project Manager approves i
   await expect(form.locator("[data-spec-readonly='approval_status']")).toHaveCount(0);
   await openSavedRecords(page);
   // A Change Order is a formal client document: its card opens the record with its history and sign-off.
-  await page.locator("article", { hasText: title }).getByRole("button", { name: "Sign-off & approval" }).click();
+  const card = page.locator("article", { hasText: title });
+  await card.getByRole("button", { name: "More actions" }).click();
+  await card.getByRole("button", { name: "Sign-off & approval" }).click();
   const dialog = page.getByRole("dialog", { name: "Record details" });
   const panel = dialog.getByRole("region", { name: "Sign-off and review" });
   await expect(panel).toBeVisible();

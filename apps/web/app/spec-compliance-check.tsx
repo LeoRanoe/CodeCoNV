@@ -1,14 +1,17 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2, ListChecks, Save, BookOpen, FileText, History, PenLine } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, Loader2, Plus, Trash2, Undo2, ArrowDown, ListChecks, Save, BookOpen, FileText, History, PenLine } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DraftNotice } from "@/app/forms/draft-notice";
 import { LoadError } from "@/app/load-error";
 import { SignatureField, type HandwrittenSignature } from "@/app/signature-pad";
 import { ComplianceDocumentPane } from "@/app/compliance-document-pane";
 import { indexFile, loadFileRevisions } from "@/app/rapid-verify-workspace";
 import { useLanguage } from "@/lib/i18n";
+import { useReturnToRow } from "@/lib/navigation/record-focus";
+import { useFormAutosave } from "@/lib/offline/use-form-autosave";
 import { loadProjectFileBlob } from "@/lib/storage/gateway";
 import { proposeComplianceRows } from "@/lib/verification/compliance-assistant.mjs";
 import { complianceRowResults, complianceVerdict, flagSupersededChecks } from "@/lib/verification/spec-compliance.mjs";
@@ -49,6 +52,8 @@ const resultLabels = {
   not_applicable: { en: "N/A", nl: "N.v.t." },
 } as const;
 
+const overallTone = { complies: "green", complies_with_comments: "amber", does_not_comply: "red" } as const;
+
 const overallLabels = {
   complies: { en: "Complies", nl: "Voldoet" },
   complies_with_comments: { en: "Complies with comments", nl: "Voldoet met opmerkingen" },
@@ -63,7 +68,7 @@ const emptyRow = (): ComplianceRow => ({ parameter: "", required: "", submitted:
  * requirement, and the supervisor signs the overall result. The check is stored with both document
  * revisions; a failed check starts an NCR; a check whose documents have since been superseded is flagged.
  */
-export function SpecComplianceCheck({ client, projectId, projectFiles, records = [], buildingId, currentUserName, canVerify }: {
+export function SpecComplianceCheck({ client, projectId, projectFiles, records = [], buildingId, currentUserName, canVerify, openedCheckId = "" }: {
   client: SupabaseClient;
   projectId: string;
   projectFiles: FileRecord[];
@@ -71,9 +76,10 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   buildingId: string;
   currentUserName: string;
   canVerify: boolean;
+  openedCheckId?: string;
 }) {
   const { language, locale, text } = useLanguage();
-  const documents = useMemo(() => projectFiles.filter((file) => file.category !== "photo" && file.mime_type !== "image/jpeg"), [projectFiles]);
+  const documents = useMemo(() => projectFiles.filter((file) => file.category !== "photo" && file.category !== "export" && file.mime_type !== "image/jpeg"), [projectFiles]);
   const [subjectId, setSubjectId] = useState("");
   // V5-10: what is checked: a submittal document, or a Materials Delivery / Inspection record with one of its attachments.
   const [subjectKind, setSubjectKind] = useState<"document" | "delivery" | "inspection">("document");
@@ -95,6 +101,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const [saveKey, setSaveKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** A refused follow-up is said at the check it belongs to; the form above can be screens away. */
+  const [rowError, setRowError] = useState<{ checkId: string; message: string } | null>(null);
   const [saved, setSaved] = useState<StoredCheck | null>(null);
   /** The page of the submittal the viewer shows (the page reference of the row being checked). */
   const [viewPage, setViewPage] = useState(1);
@@ -103,6 +111,28 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   const [assistantMessage, setAssistantMessage] = useState("");
   /** Phone: one document at a time; both panes stay mounted so the comparison keeps its place. */
   const [shownPane, setShownPane] = useState<"submittal" | "bestek">("submittal");
+  const storedRef = useRef<HTMLHeadingElement>(null);
+  useReturnToRow(openedCheckId, checks.length > 0);
+
+  // Everything but the signature: that is given once the check is complete.
+  const autosave = useFormAutosave({
+    id: `form:compliance:${projectId}`,
+    value: { subjectId, subjectKind, recordId, requirementId, sourceKind, boqId, clause, materialGroup, rows, comments, assisted },
+    enabled: canVerify,
+    restore: (draft) => {
+      setSubjectKind(draft.subjectKind); setRecordId(draft.recordId); setSubjectId(draft.subjectId);
+      setSourceKind(draft.sourceKind); setRequirementId(draft.requirementId); setBoqId(draft.boqId);
+      setClause(draft.clause); setMaterialGroup(draft.materialGroup);
+      setRows(draft.rows); setComments(draft.comments); setAssisted(draft.assisted);
+    },
+  });
+  const startOver = () => {
+    autosave.discard();
+    setSubjectKind("document"); setRecordId(""); setSubjectId("");
+    setSourceKind("document"); setRequirementId(""); setBoqId("");
+    setClause(""); setMaterialGroup("");
+    setRows([emptyRow()]); setComments(""); setAssisted(false); setAssistantMessage(""); setSignature(null);
+  };
 
   const fetchChecks = useCallback(async () => {
     return client.from("spec_compliance_checks")
@@ -237,6 +267,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
     });
     setBusy(false);
     if (result.error) { setError(userFacingError(result.error, text)); return; }
+    autosave.discard();
     setSaved(result.data as StoredCheck);
     setSaveKey(crypto.randomUUID());
     setRows([emptyRow()]);
@@ -250,12 +281,12 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   /** "Does not comply → one tap creates an NCR or Issue (pre-filled)". */
   const createFollowUp = async (check: StoredCheck, kind: "ncr" | "issue") => {
     setBusy(true);
-    setError("");
+    setRowError(null);
     try {
       const failed = check.rows.filter((row) => row.result === "does_not_comply");
       const finding = await createFinding(client, {
         projectId,
-        buildingId,
+        buildingId: projectFiles.find((file) => file.id === check.subject_file_id)?.building_id || buildingId,
         type: kind === "ncr" ? "ncr" : "deficiency",
         title: `${check.subject_label} — ${text("does not comply with", "voldoet niet aan")} ${check.clause}`.slice(0, 240),
         description: [
@@ -270,7 +301,7 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       await load();
       setSaved(null);
     } catch (caught) {
-      setError(userFacingError(caught, text));
+      setRowError({ checkId: check.id, message: userFacingError(caught, text) });
     } finally {
       setBusy(false);
     }
@@ -279,25 +310,29 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
   /** "…or returns the submittal to the contractor via the Contractor Portal" (Revise & resubmit with the reason). */
   const returnSubmittal = async (check: StoredCheck) => {
     const reason = (notes[check.id] ?? "").trim() || `${text("Does not comply with", "Voldoet niet aan")} ${check.clause} (${check.check_number})`;
-    setBusy(true); setError("");
+    setBusy(true); setRowError(null);
     const result = await client.rpc("return_spec_check_submittal", { p_check_id: check.id, p_comment: reason });
     setBusy(false);
-    if (result.error) { setError(userFacingError(result.error, text)); return; }
+    if (result.error) { setRowError({ checkId: check.id, message: userFacingError(result.error, text) }); return; }
     setSaved(null);
     await load();
   };
   /** "Complies with comments → stays in Actions until resolved". */
   const resolveCheck = async (check: StoredCheck) => {
-    setBusy(true); setError("");
+    setBusy(true); setRowError(null);
     const result = await client.rpc("resolve_spec_compliance_check", { p_check_id: check.id, p_note: (notes[check.id] ?? "").trim() });
     setBusy(false);
-    if (result.error) { setError(userFacingError(result.error, text)); return; }
+    if (result.error) { setRowError({ checkId: check.id, message: userFacingError(result.error, text) }); return; }
     setSaved(null);
     await load();
   };
+  const failedOpen = (check: StoredCheck) => check.overall_result === "does_not_comply" && !check.follow_up_kind && !check.follow_up_finding_id;
+  const commentsOpen = (check: StoredCheck) => check.overall_result === "complies_with_comments" && !check.resolved_at;
+  const waiting = checks.filter((check) => failedOpen(check) || commentsOpen(check)).length;
   const followUpActions = (check: StoredCheck) => {
     if (!canVerify) return null;
-    if (check.overall_result === "does_not_comply" && !check.follow_up_kind && !check.follow_up_finding_id) {
+    const refusal = rowError?.checkId === check.id ? <small className="field-error" role="alert">{rowError.message}</small> : null;
+    if (failedOpen(check)) {
       return (
         <span className="spec-compliance-follow-up">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void createFollowUp(check, "ncr")}><AlertTriangle size={15} /> {text("Create NCR", "NCR aanmaken")}</button>
@@ -308,14 +343,16 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
               <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy} onClick={() => void returnSubmittal(check)}><Undo2 size={15} /> {text("Return to contractor", "Terugsturen naar aannemer")}</button>
             </>
           ) : null}
+          {refusal}
         </span>
       );
     }
-    if (check.overall_result === "complies_with_comments" && !check.resolved_at) {
+    if (commentsOpen(check)) {
       return (
         <span className="spec-compliance-follow-up">
           <input aria-label={text(`How the comments of ${check.check_number} were resolved`, `Hoe de opmerkingen van ${check.check_number} zijn opgelost`)} placeholder={text("How were the comments resolved?", "Hoe zijn de opmerkingen opgelost?")} value={notes[check.id] ?? ""} maxLength={1000} onChange={(event) => setNotes({ ...notes, [check.id]: event.target.value })} />
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || (notes[check.id] ?? "").trim().length < 3} onClick={() => void resolveCheck(check)}><CheckCircle2 size={15} /> {text("Mark resolved", "Markeren als opgelost")}</button>
+          {refusal}
         </span>
       );
     }
@@ -336,6 +373,8 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
       {canVerify ? (
         <div className="spec-compliance-form">
           {documents.length ? null : <p className="form-hint" role="status">{text("No specification or submittal documents yet. Register them under Project Documents with a type other than Drawing, then choose them here.", "Nog geen bestekken of inzendingen. Registreer ze onder Projectdocumenten met een ander type dan Tekening en kies ze dan hier.")}</p>}
+          {waiting ? <button className="text-link spec-compliance-waiting" type="button" onClick={() => storedRef.current?.scrollIntoView({ block: "start" })}><ArrowDown size={15} aria-hidden="true" /> {waiting === 1 ? text("1 stored check needs a follow-up", "1 bewaarde controle wacht op opvolging") : text(`${waiting} stored checks need a follow-up`, `${waiting} bewaarde controles wachten op opvolging`)}</button> : null}
+          <DraftNotice status={autosave.status} savedAt={autosave.savedAt} onDiscard={startOver} />
           <section className="compliance-step" aria-labelledby="cs-1">
           <h3 id="cs-1">{text("1. Choose the submittal and the source", "1. Kies de inzending en de bron")}</h3>
           <p className="form-hint" role="status">{missing1.length ? `${text("Still missing", "Nog nodig")}: ${missing1.join(", ")}` : text("Step 1 is complete.", "Stap 1 is compleet.")}</p>
@@ -479,13 +518,14 @@ export function SpecComplianceCheck({ client, projectId, projectFiles, records =
         </div>
       ) : null}
 
-      <h3>{text("Stored checks", "Bewaarde controles")}</h3>
+      <h3 ref={storedRef}>{text("Stored checks", "Bewaarde controles")}</h3>
       {checksFailed ? <LoadError message={text("The stored checks could not be loaded.", "De bewaarde controles konden niet worden geladen.")} retry={() => void load()} /> : null}
       {flagged.length ? (
         <ul className="spec-compliance-list">
           {flagged.map(({ check, superseded }) => (
-            <li key={check.id}>
-              <strong>{check.check_number}</strong> · {text(overallLabels[check.overall_result].en, overallLabels[check.overall_result].nl)}
+            <li key={check.id} data-row-id={check.id} {...(check.id === openedCheckId ? { className: "record-focused", tabIndex: -1 } : {})}>
+              <strong>{check.check_number}</strong>
+              <span className={`ui-status-badge ui-status-badge--${overallTone[check.overall_result]}`}>{text(overallLabels[check.overall_result].en, overallLabels[check.overall_result].nl)}</span>
               <span>{check.subject_label} → {check.requirement_label} · {check.clause} · {check.signed_by} · {when(check.signed_at)}</span>
               {superseded ? <em className="spec-compliance-superseded">{text("Based on superseded revision", "Gebaseerd op vervangen revisie")}</em> : null}
               {followUpActions(check)}

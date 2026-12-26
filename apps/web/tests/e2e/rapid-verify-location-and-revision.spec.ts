@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page, test } from "@playwright/test";
 import { finishSigning } from "./sign-popup";
-import { openModule, openSection } from "./section-nav";
+import { openModule } from "./section-nav";
 
 /**
  * Rapid Verify, review round of 7 December 2026, on phone, tablet and desktop:
@@ -130,6 +130,9 @@ test("a drawing and a BOQ item are sources of a check, and a new revision during
   };
   await registerDocument(`DR-${stamp}`, `Drawing ${stamp}`, "drawing", ["Foundation beam detail", "Concrete class C30/37", "Cover 40 mm"]);
   await registerDocument(`SB-${stamp}`, `Datasheet ${stamp}`, "submittal", ["Datasheet concrete", "Concrete class C25/30", "Cover 45 mm"]);
+  // The app still writes its own address right after the dialog closes; a reload in that same instant is cancelled by it.
+  await expect(register.getByText(`Datasheet ${stamp}`).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.reload();
 
   const pick = async (select: ReturnType<Page["locator"]>, text: string) => {
@@ -152,7 +155,7 @@ test("a drawing and a BOQ item are sources of a check, and a new revision during
 
   // Check 1: the drawing is the source. It stays open (unsigned) while the drawing gets a new revision.
   await openModule(page, "Rapid Verify");
-  await openSection(page, /Start spec compliance check/);
+  await page.locator(".rapid-entries").getByRole("button", { name: /Start spec compliance check/ }).click();
   const check = page.locator(".spec-compliance");
   await pick(check.getByLabel("Submittal / datasheet to check"), `SB-${stamp}`);
   await check.getByLabel("Kind of source").selectOption("document");
@@ -173,6 +176,7 @@ test("a drawing and a BOQ item are sources of a check, and a new revision during
   await detail.getByRole("button", { name: "Upload new revision" }).click();
   await detail.getByLabel("Revision mark").fill("B");
   await detail.locator("input[type='file']").setInputFiles({ name: `DR-${stamp}-B.pdf`, mimeType: "application/pdf", buffer: textPdf(["Foundation beam detail", "Concrete class C35/45", "Cover 50 mm"]) });
+  await detail.getByRole("button", { name: "Upload revision B" }).click();
   await expect(detail.getByText("B · current")).toBeVisible({ timeout: 60_000 });
   await detail.getByRole("button", { name: "Review status" }).click();
   await detail.getByLabel(/New status for revision/).selectOption("approved");

@@ -46,6 +46,9 @@ test("Records & Photos folders carry the Workspace names and open their records"
   await expect(page.getByRole("heading", { name: "Records & Photos" })).toBeVisible();
   const folders = page.locator("[data-records-folder]").filter({ hasNot: page.locator("xpath=self::*[@data-records-folder='all' or @data-records-folder='back']") });
   await expect(folders.first()).toBeVisible();
+  // Folders without records stand behind one button.
+  const showAll = page.locator("[data-records-show-empty]");
+  if (await showAll.count()) await showAll.click();
   const names = (await page.locator(".records-folders [data-records-folder] strong").allTextContents()).map((name) => name.trim());
   for (const tile of tiles) expect(names, `folder "${tile}"`).toContain(tile);
   expect(names[0]).toBe("Photos");
@@ -63,6 +66,48 @@ test("Records & Photos folders carry the Workspace names and open their records"
   // Photos opens the photo library.
   await page.locator('[data-records-folder="photos"]').click();
   await expect(page.getByRole("heading", { name: "Project photos" })).toBeVisible();
+});
+
+test("Back from an opened record shows the same list, in Records & Photos and in the Workspace search", async ({ page }, testInfo) => {
+  test.skip((testInfo.project.name !== "desktop-office" && !process.env.CODECO_E2E_ALL_VIEWPORTS), "One viewport is enough for the way back.");
+  test.setTimeout(180_000);
+  const project = await signIn(page);
+  const closeRecord = async () => {
+    const dialog = page.getByRole("dialog");
+    await dialog.first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
+    if (await dialog.count()) await dialog.first().getByRole("button", { name: "Close" }).first().click();
+    await expect(dialog).toHaveCount(0);
+  };
+
+  // Records & Photos: folder and search word.
+  await page.goto(`/supervisie?project=${project}&nav=records`);
+  await page.locator('[data-records-folder="issues"]').click();
+  const archive = page.locator(".records-archive");
+  const row = archive.locator(".portal-list button").first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  const code = (await row.locator(".ui-list-row__code").textContent())!.split(" · ")[0].trim();
+  await archive.getByRole("textbox", { name: "Search records" }).fill(code);
+  await expect(archive.locator("[data-archive-source='server']")).toBeVisible({ timeout: 30_000 });
+  await expect(row).toContainText(code);
+  await row.click();
+  await expect(archive).toHaveCount(0);
+  await closeRecord();
+  await page.locator(".workspace-back-button").click();
+  await expect(page.getByRole("heading", { name: "Issues", exact: true })).toBeVisible();
+  await expect(archive.getByRole("textbox", { name: "Search records" })).toHaveValue(code);
+  await expect(row).toContainText(code);
+
+  // Workspace: the search stays while one of its results is open.
+  await page.goto(`/supervisie?project=${project}&nav=project`);
+  const search = page.locator(".workspace-launcher-search input").first();
+  await search.fill(code);
+  const result = page.locator(".workspace-code-group > button").filter({ hasText: code }).first();
+  await result.click();
+  await expect(page.locator(".workspace-current-module")).toBeVisible();
+  await closeRecord();
+  await page.locator(".workspace-back-button").click();
+  await expect(search).toHaveValue(code);
+  await expect(result).toBeVisible();
 });
 
 test("On a phone no Dutch tile name breaks inside a word", async ({ page }, testInfo) => {

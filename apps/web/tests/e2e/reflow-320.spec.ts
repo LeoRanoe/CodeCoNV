@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openSection } from "./section-nav";
 
 /**
  * QA sweep M24. At 400% zoom a 1280 px window is 320 CSS px wide. Middelen and Management ran
@@ -66,6 +67,17 @@ test("the main screens fit a 320 px wide window", async ({ page }, testInfo) => 
     await page.waitForTimeout(1200);
     const measured = await overflow(page);
     if (measured.scrollWidth > measured.limit) failures.push(`${address.split("&").slice(1).join("&")}: ${measured.scrollWidth}px ${JSON.stringify(measured.wide)}`);
+  }
+  // The register reports stand folded shut under "Create report"; their wide tables scroll inside the panel.
+  await page.goto(`/supervisie?project=${project}&nav=rapporten`);
+  await openSection(page, /^Create report$/);
+  const reports = page.getByRole("region", { name: "Register reports" });
+  await reports.locator("summary").click();
+  for (const kind of ["contractor", "actions", "documents"]) {
+    await reports.getByLabel("Report").selectOption(kind);
+    await expect(reports.locator("table, .record-list-empty").first()).toBeVisible();
+    const measured = await overflow(page);
+    if (measured.scrollWidth > measured.limit) failures.push(`register report ${kind}: ${measured.scrollWidth}px ${JSON.stringify(measured.wide)}`);
   }
   expect(failures).toEqual([]);
 });

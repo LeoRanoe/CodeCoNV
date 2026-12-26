@@ -10,10 +10,10 @@ import { useLanguage } from "@/lib/i18n";
 
 type PortalProps = ComponentProps<typeof PortalApp>;
 
-/** Party types that sit on each side of the project (the client side includes the client's representatives). */
+/** Party types per portal, as share_to_portal in the database: a consultant gets its items in the contractor portal. */
 const sideTypes: Record<"contractor" | "client", string[]> = {
-  contractor: ["contractor", "subcontractor", "supplier"],
-  client: ["client", "consultant"],
+  contractor: ["contractor", "subcontractor", "supplier", "consultant", "other"],
+  client: ["client"],
 };
 
 /**

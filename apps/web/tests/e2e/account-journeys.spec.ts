@@ -62,12 +62,17 @@ async function noErrorShown(page: Page, where: string) {
   await expect(page.locator(".error-screen, .operation-alert.error, .access-message.error"), where).toHaveCount(0);
 }
 
-async function signOut(page: Page) {
+async function signOut(page: Page, method: "email" | "PIN" = "email") {
+  // The device remembers how somebody signs in: a PIN account comes back to the PIN form.
+  const back = async () => {
+    await expect(page.getByRole("tab", { name: method === "PIN" ? "With PIN" : "With email" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", { name: method === "PIN" ? "Sign in" : "Sign in securely", exact: true })).toBeVisible();
+  };
   // The app reloads itself once the session is gone.
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: /Sign out/ }).first().click()]);
-  await expect(page.getByRole("button", { name: "Sign in securely" })).toBeVisible();
+  await back();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Sign in securely" })).toBeVisible();
+  await back();
 }
 
 const own = { email: process.env.CODECO_E2E_EMAIL!, password: process.env.CODECO_E2E_PASSWORD! };
@@ -125,7 +130,7 @@ for (const [name, kind, email, password, role] of portals) test(`${name}: signs 
     await openSection(page, new RegExp(`^${section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
     await noErrorShown(page, section);
   }
-  await signOut(page);
+  await signOut(page, kind === "email" ? "email" : "PIN");
   expect(found).toEqual([]);
 });
 

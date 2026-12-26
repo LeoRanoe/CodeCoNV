@@ -80,7 +80,7 @@ export function ProjectInformationPanel({ client, projectId, canEdit }: { client
         ...(archived ? {} : { status: draft.status }),
       }).eq("id", projectId).eq("version", edit?.version ?? project.version).select(columns);
       if (result.error) throw result.error;
-      if (!result.data?.length) throw new Error(text("Nothing was saved: you may not change the project information, or someone else changed it first. Reload and try again.", "Er is niets opgeslagen: u mag de projectgegevens niet wijzigen, of iemand anders was u voor. Laad opnieuw en probeer het nog eens."));
+      if (!result.data?.length) throw new Error(text("Nothing was saved: you may not change the project information, or someone else changed it first. Reload and try again.", "Er is niets opgeslagen: je mag de projectgegevens niet wijzigen, of iemand anders was je voor. Laad opnieuw en probeer het nog eens."));
       queryClient.setQueryData(queryKey, result.data[0]);
       setEdit(null);
       setMessage({ kind: "ok", text: text("Project information saved.", "Projectgegevens opgeslagen.") });
@@ -93,7 +93,7 @@ export function ProjectInformationPanel({ client, projectId, canEdit }: { client
     <section className="operation-panel project-information" aria-label={text("Project information", "Projectgegevens")} data-project-information>
       <div className="operation-form">
         <div className="operation-form-heading"><div><h2>{text("Project information", "Projectgegevens")}</h2></div></div>
-        {canEdit ? null : <p className="form-helper" data-project-information-readonly>{text("You can read the project information; changing it needs the project configuration right.", "U kunt de projectgegevens lezen; wijzigen vraagt het recht Projectinstellingen.")}</p>}
+        {canEdit ? null : <p className="form-helper" data-project-information-readonly>{text("You can read the project information; changing it needs the right to set up the project.", "Je kunt de projectgegevens lezen; wijzigen vraagt het recht om het project in te richten.")}</p>}
         <div className="form-grid form-grid-2">
           <label className="form-field"><span>{text("Project name", "Projectnaam")}</span><input value={project.name} readOnly aria-readonly="true" /></label>
           <label className="form-field"><span>{text("Project code", "Projectcode")}</span><input value={project.code} readOnly aria-readonly="true" /></label>
@@ -112,7 +112,7 @@ export function ProjectInformationPanel({ client, projectId, canEdit }: { client
           </label>
           <label className="form-field"><span>{text("Time zone", "Tijdzone")}</span><input value={project.timezone} readOnly aria-readonly="true" /></label>
         </div>
-        <p className="form-helper">{text("The time zone is the same for every CODECO project and is not changed here. An archived project is restored in Archive management, not here.", "De tijdzone is voor elk CODECO-project hetzelfde en wordt hier niet gewijzigd. Een gearchiveerd project wordt hersteld in archiefbeheer, niet hier.")}</p>
+        <p className="form-helper">{text("The time zone is the same for every CODECO project and is not changed here. An archived project can only be reopened by the CODECO administrator.", "De tijdzone is voor elk CODECO-project hetzelfde en wordt hier niet gewijzigd. Een gearchiveerd project kan alleen de CODECO-beheerder weer openen.")}</p>
         {problem ? <p className="field-warning" role="alert">{problem}</p> : null}
         {message ? <p className={message.kind === "ok" ? "form-helper" : "field-warning"} role={message.kind === "ok" ? "status" : "alert"} data-project-information-message>{message.text}</p> : null}
       </div>

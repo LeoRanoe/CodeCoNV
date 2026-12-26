@@ -88,8 +88,8 @@ test("a number on a tile or a tab is the number of rows it leaves", async ({ pag
   await openActions(page);
   await page.getByRole("tab", { name: /All project work/ }).click();
   const rows = page.locator(".unified-action-list > button");
-  const countOf = async (locator: ReturnType<Page["locator"]>) => Number((await locator.innerText()).match(/(\d+)\s*$/m)?.[1] ?? "NaN");
-  const allWorkTab = page.locator(".action-type-tabs [role='tab']").first();
+  const countOf = async (locator: ReturnType<Page["locator"]>) => Number((await locator.textContent())?.match(/\((\d+)\)\s*$/)?.[1] ?? "NaN");
+  const allWorkTab = page.locator("[data-action-type] option").first();
   const tile = (name: string) => page.locator(".action-center-summary button", { hasText: name }).locator("strong");
 
   // The default state is "Still open": tile, tab and list agree.
@@ -164,6 +164,7 @@ test("the Action center can be filtered to one contractor and reset", async ({ p
   await page.locator(".action-center-summary button", { hasText: "All records" }).click();
   const rows = page.locator(".unified-action-list > button");
   const select = page.locator("[data-action-contractor]");
+  await page.locator(".action-center").getByRole("button", { name: "Filters" }).click();
   await expect(select, "a project with contractor follow-up offers the filter").toBeVisible();
   const everything = await rows.count();
 
@@ -183,10 +184,11 @@ test("the Action center can be filtered to one contractor and reset", async ({ p
 
   // Combined with a type: the list is the intersection, and an empty result offers a reset.
   await select.selectOption(contractors[0].value);
-  const typeTabs = page.locator(".action-type-tabs [role='tab']");
-  for (let index = 1; index < await typeTabs.count(); index += 1) {
-    if (Number((await typeTabs.nth(index).innerText()).match(/(\d+)\s*$/m)?.[1] ?? "0") === 0) {
-      await typeTabs.nth(index).click();
+  const typeSelect = page.locator("[data-action-type]");
+  const typeOptions = await typeSelect.locator("option").evaluateAll((items) => items.map((item) => ({ value: (item as HTMLOptionElement).value, label: item.textContent ?? "" })));
+  for (const option of typeOptions.slice(1)) {
+    if (Number(option.label.match(/\((\d+)\)\s*$/)?.[1] ?? "0") === 0) {
+      await typeSelect.selectOption(option.value);
       await expect(rows).toHaveCount(0);
       await page.getByRole("button", { name: "Clear filters" }).click();
       await expect(select).toHaveValue("");

@@ -74,3 +74,13 @@ test("a day without records is empty, not filled with defaults", () => {
 test("the day picker offers the days that hold records, newest first", () => {
   assert.deepEqual(daysWithRecords(input), ["2026-11-18", "2026-11-17"]);
 });
+
+test("a day with only an inspection is offered too, on the day the overview shows it", () => {
+  const inspections = [
+    { id: "i2", status: "passed", completed_at: "2026-11-13T01:00:00Z", started_at: "2026-11-10T16:00:00Z" },
+    { id: "i3", status: "scheduled", completed_at: null, started_at: null, planned_at: "2026-11-09T16:00:00Z" },
+    { id: "i4", status: "cancelled", completed_at: null, started_at: null, planned_at: "2026-11-08T16:00:00Z" },
+  ];
+  assert.deepEqual(daysWithRecords({ inspections }), ["2026-11-12", "2026-11-09"]);
+  for (const day of ["2026-11-12", "2026-11-09"]) assert.equal(buildDayOverview(day, { inspections }).inspections.length, 1);
+});

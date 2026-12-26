@@ -28,7 +28,7 @@ export const recordKindTabs = {
   inspection: "inspections",
   hse: "hse",
   register: "registers",
-  report: "documents",
+  report: "reports",
   // A photo is opened in the library, where its code and its links are shown.
   photo: "files",
   drawing: "drawings",
@@ -211,6 +211,9 @@ const kindWords = new Map([
   ["tekening", "drawing"], ["tekeningen", "drawing"], ["drawing", "drawing"], ["drawings", "drawing"],
 ]);
 
+/** These are filed, not worked on: their stored state ("available") is not an open task. */
+export const kindsWithoutProgress = ["photo", "drawing", "file", "folder", "building"];
+
 /** Calendar dates in search use the project timezone, even on a device abroad. */
 export function projectRecordDay(value) {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -222,6 +225,15 @@ export function projectRecordDay(value) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Paramaribo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
   const part = (type) => parts.find((item) => item.type === type)?.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
+ * The day a record is listed under. A day report and a workforce count belong to a calendar day; the
+ * server stores that as midnight, which must not be shifted to the day before in the project's time zone.
+ * @param {{ kind: string, date?: string | null }} entry
+ */
+export function recordRowDay({ kind, date }) {
+  return projectRecordDay(["report", "workforce"].includes(kind) ? String(date ?? "").slice(0, 10) : date);
 }
 
 function isoDay(date) {
@@ -320,7 +332,7 @@ export function filterRecordDirectory(entries, query, filters = {}, context = {}
   }).filter(({ item, rank, itemStatus }) => rank >= 0
     && (!combined.kind || item.kind === combined.kind || (combined.kind === "file" && ["file", "report"].includes(item.kind)))
     && (!combined.buildingIds?.length || combined.buildingIds.some((id) => item.buildingIds.includes(id)))
-    && (!combined.status || (combined.status === "open" ? !["closed", "cancelled", "completed", "approved", "archived"].some((status) => itemStatus.includes(status)) : combined.status === "urgent" ? ["critical", "urgent", "overdue", "action_required"].some((status) => itemStatus.includes(status)) : itemStatus.includes(combined.status)))
+    && (!combined.status || (combined.status === "open" ? !kindsWithoutProgress.includes(item.kind) && !["closed", "cancelled", "completed", "approved", "archived"].some((status) => itemStatus.includes(status)) : combined.status === "urgent" ? ["critical", "urgent", "overdue", "action_required"].some((status) => itemStatus.includes(status)) : itemStatus.includes(combined.status)))
     && (!combined.dateFrom || projectRecordDay(item.date) >= combined.dateFrom)
     && (!combined.dateTo || projectRecordDay(item.date) <= combined.dateTo)
     && (!combined.author || item.author.toLocaleLowerCase("nl").includes(combined.author.toLocaleLowerCase("nl")))

@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { settlePlurals } from "../plural.mjs";
 
+/**
+ * Creating a project under a code that exists answers with the existing one. Only a creation that stopped halfway (or
+ * whose settings were never written) is finished then; a project in use keeps its rules.
+ */
+export const projectCodeInUse = (created: boolean, settings: { configuration_status: string; version: number } | null) =>
+  !created && settings?.configuration_status !== "setup" && settings?.version !== 1;
+
 export function createAuthSchema(language: "en" | "nl" = "en") {
   const text = (english: string, dutch: string) => language === "en" ? english : dutch;
   return z.object({

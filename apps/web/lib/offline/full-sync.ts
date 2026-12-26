@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cacheProjectSnapshot } from "@/lib/offline/project-cache";
 import { cacheQueryResult } from "@/lib/offline/query-cache";
 import { offlineQueryKeys } from "@/lib/offline/query-keys";
-import { cacheProjectDay, cacheWorkspace } from "@/lib/offline/workspace-cache";
+import { cacheProjectDay, cacheProjectRights, cacheWorkspace } from "@/lib/offline/workspace-cache";
 import { cachedFileUsage } from "@/lib/offline/file-cache";
 import { purgeReadableOfflineData } from "@/lib/offline/account-isolation";
 import { idbGet, idbKeys, idbPut } from "@/lib/offline/idb";
@@ -112,6 +112,7 @@ export async function syncEverythingForOffline(
   onProgress?.({ step: "workspace", projectName: "", completed: 0, total: 1, bytes });
   const workspace = await loadWorkspace(client);
   await cacheWorkspace(userId, workspace);
+  await cacheProjectRights(client, userId, workspace.projects);
 
   // The member list belongs to the organization, not to a project, and the action centre
   // needs it to put a name behind an assignment.

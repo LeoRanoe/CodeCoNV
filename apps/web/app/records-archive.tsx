@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Search, ChevronDown, Eraser, Filter } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, ChevronDown, ClipboardList, Eraser, Filter, History, Image as ImageIcon, Paperclip, RefreshCw, Table2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
-import { FormLogs } from "@/app/form-logs";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FormLogs, type FormLogsView } from "@/app/form-logs";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
 import { ModuleIcon } from "@/app/forms/module-icon";
 import { SectionNav } from "@/app/section-nav";
 import { tileName, workspaceFolders } from "@/lib/records/workspace-folders";
+import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { useLanguage } from "@/lib/i18n";
-import { buildRecordDirectory, filterRecordDirectory, recordKindTabs } from "@/lib/records/record-directory.mjs";
+import { plainWord, type PlainWordKey } from "@/lib/plain-words";
+import { buildRecordDirectory, filterRecordDirectory, recordKindTabs, recordRowDay } from "@/lib/records/record-directory.mjs";
 import { signoffStatusText, statusText, stepText, typeText } from "@/lib/status-labels";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
@@ -19,6 +21,17 @@ type DirectoryEntry = { id: string; kind: string; tab: string; code: string; tit
 /** One row of public.search_project_archive (F04/F11). */
 type ArchiveRow = { kind: string; form_type: string; record_id: string; code: string; title: string; status: string; at: string | null; building_ids: string[] | null; total_count: number };
 type HistoryRow = { id: string; at: string; source: string; code: string; action: string; actor: string; change?: Array<string | null>; detail: string };
+
+/** What stood on this screen when a record was opened; the shell keeps it, so going back shows the same list. */
+export type RecordsView = {
+  section: string; query: string; kind: string; folder: string; status: string; building: string; from: string; to: string; historySource: string;
+  discipline: string; party: string; responsible: string; linkedAction: string; shown: number; filtersOpen: boolean; openedId: string; logs?: FormLogsView;
+};
+type OpenRecord = (tab: string, recordId: string, logs?: FormLogsView) => void;
+
+/** Colour says how a record stands; a state that is neither done nor refused has none. */
+const doneStatuses = ["closed", "completed", "passed", "approved", "accepted", "signed", "verified"];
+const refusedStatuses = ["failed", "rejected", "overdue", "action_required"];
 
 const formKinds = ["ncr", "finding", "inspection", "hse", "register", "workforce", "report", "daily_work", "delay"];
 const pageSize = 100;
@@ -84,17 +97,19 @@ async function loadHistory(client: SupabaseClient, projectId: string, depth: num
  * produced: submitted forms with their filters, the photo library, attachments, and one
  * record history across sign-offs, portal rounds, document revisions and verifications.
  */
-export function RecordsArchive({ client, projectId, data, projectName, buildings, photoLibrary, attachments, openRecord }: {
+export function RecordsArchive({ client, projectId, data, buildings, photoLibrary, attachments, openRecord, initialView = null, keepView }: {
   client: SupabaseClient;
   projectId: string;
-  projectName: string;
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
-  photoLibrary: ReactNode;
-  attachments: ReactNode;
+  /** Both open records through the function they are given, so the way back leads here. */
+  photoLibrary: (query: string, openRecord: OpenRecord) => ReactNode;
+  attachments: (openRecord: OpenRecord) => ReactNode;
   openRecord: (tab: string, recordId: string) => void;
+  initialView?: RecordsView | null;
+  keepView?: (view: RecordsView) => void;
 }) {
-  const { locale, text } = useLanguage();
+  const { language, locale, text } = useLanguage();
   // "Open log" on a Workspace tab leaves the form to open in Form Logs.
   const [requestedLog] = useState(() => {
     if (typeof window === "undefined") return "";
@@ -104,23 +119,29 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
       return form;
     } catch { return ""; }
   });
-  const [section, setSection] = useState(requestedLog ? "formlogs" : "forms");
-  const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
+  const [section, setSection] = useState(requestedLog ? "formlogs" : initialView?.section ?? "forms");
+  const [query, setQuery] = useState(initialView?.query ?? "");
+  const [kind, setKind] = useState(initialView?.kind ?? "");
   /** The open folder (the same names as the Workspace); empty shows the folders themselves. */
-  const [folder, setFolder] = useState("");
-  const [status, setStatus] = useState("");
-  const [building, setBuilding] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [historySource, setHistorySource] = useState("");
-  const [discipline, setDiscipline] = useState("");
-  const [party, setParty] = useState("");
-  const [responsible, setResponsible] = useState("");
-  const [linkedAction, setLinkedAction] = useState("");
-  const [shown, setShown] = useState(pageSize);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [folder, setFolder] = useState(initialView?.folder ?? "");
+  const [status, setStatus] = useState(initialView?.status ?? "");
+  const [building, setBuilding] = useState(initialView?.building ?? "");
+  const [from, setFrom] = useState(initialView?.from ?? "");
+  const [to, setTo] = useState(initialView?.to ?? "");
+  const [historySource, setHistorySource] = useState(initialView?.historySource ?? "");
+  const [discipline, setDiscipline] = useState(initialView?.discipline ?? "");
+  const [party, setParty] = useState(initialView?.party ?? "");
+  const [responsible, setResponsible] = useState(initialView?.responsible ?? "");
+  const [linkedAction, setLinkedAction] = useState(initialView?.linkedAction ?? "");
+  const [shown, setShown] = useState(initialView?.shown ?? pageSize);
+  const [filtersOpen, setFiltersOpen] = useState(initialView?.filtersOpen ?? false);
+  const openFromHere: OpenRecord = (tab, recordId, logs) => {
+    openRecord(tab, recordId);
+    // Opening leaves this screen and clears what the shell kept, so the view is handed over last.
+    keepView?.({ section, query, kind, folder, status, building, from, to, historySource, discipline, party, responsible, linkedAction, shown, filtersOpen, openedId: recordId, logs });
+  };
   const [historyDepth, setHistoryDepth] = useState(300);
+  const [allFolders, setAllFolders] = useState(false);
   const partiesQuery = useQuery({
     queryKey: ["archive-parties", projectId],
     queryFn: async () => {
@@ -189,6 +210,17 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
   const serverTotal = Number(archiveQuery.data?.pages[0]?.[0]?.total_count ?? 0);
   const listed = fromServer ? serverRows : results.slice(0, shown);
   const total = fromServer ? serverTotal : results.length;
+  // Back from a record: its row stands in view again, once.
+  const [returnedTo] = useState(initialView?.openedId ?? "");
+  const rowShown = useRef(false);
+  const returnedRowListed = section === "forms" && Boolean(returnedTo) && listed.some((entry) => entry.id === returnedTo);
+  useEffect(() => {
+    if (!returnedRowListed || rowShown.current) return;
+    const row = document.getElementById(`archive-${returnedTo}`);
+    if (!row) return;
+    rowShown.current = true;
+    row.scrollIntoView({ block: "center" });
+  }, [returnedRowListed, returnedTo]);
   const formTypes = useMemo(() => [...new Set(directory.map(formTypeOf))].sort(), [directory]);
   const disciplines = useMemo(() => [...new Set(directory.map((entry) => entry.facets?.discipline).filter(Boolean))].sort() as string[], [directory]);
   const codes = useMemo(() => new Map(directory.filter((entry) => entry.code).map((entry) => [entry.id, entry.code])), [directory]);
@@ -209,10 +241,18 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
   const clearButton = filtersActive ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={clearFilters}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null;
   const listOpen = section === "forms" && Boolean(folder || query.trim());
 
+  const rowDate = (entry: DirectoryEntry) => {
+    const day = recordRowDay(entry);
+    return day ? new Date(`${day}T12:00:00-03:00`).toLocaleDateString(locale, { timeZone: "America/Paramaribo" }) : "";
+  };
+  const folderCount = (item: (typeof workspaceFolders)[number]) => item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
+  const filledFolders = workspaceFolders.filter((item) => folderCount(item));
+  const shownFolders = allFolders || !filledFolders.length ? workspaceFolders : filledFolders;
+
   let body: ReactNode;
-  if (section === "photos") body = photoLibrary;
-  else if (section === "attachments") body = attachments;
-  else if (section === "formlogs") body = <FormLogs data={data} buildings={buildings} parties={partiesQuery.data ?? []} openRecord={openRecord} initialForm={(formTabOrder.includes(requestedLog) ? requestedLog : "issue") as (typeof formTabOrder)[number]} />;
+  if (section === "photos") body = photoLibrary(query, openFromHere);
+  else if (section === "attachments") body = attachments(openFromHere);
+  else if (section === "formlogs") body = <FormLogs data={data} buildings={buildings} parties={partiesQuery.data ?? []} openRecord={openFromHere} initialView={requestedLog ? undefined : initialView?.logs} initialForm={(formTabOrder.includes(requestedLog) ? requestedLog : "issue") as (typeof formTabOrder)[number]} />;
   else if (section === "history") {
     body = (
       <section className="ui-panel">
@@ -225,7 +265,10 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
           </label>
         </div>
         {historyQuery.isLoading ? <p className="portal-loading">{text("Loading…", "Laden…")}</p> : historyQuery.isError ? (
-          <p className="field-error" role="alert">{text("History could not be loaded.", "De historie kon niet worden geladen.")}</p>
+          <div className="records-empty">
+            <p className="field-error" role="alert">{text("History could not be loaded.", "De historie kon niet worden geladen.")}</p>
+            <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void historyQuery.refetch()}><RefreshCw size={15} aria-hidden="true" /> {text("Try again", "Opnieuw proberen")}</button>
+          </div>
         ) : history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
@@ -235,7 +278,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
               ))}</tbody>
             </table>
           </div>
-        ) : <p className="record-list-empty">{text("No history yet.", "Nog geen historie.")}</p>}
+        ) : <p className="record-list-empty">{historyQuery.data?.rows.length ? text("Nothing found in the loaded history.", "Niets gevonden in de geladen historie.") : text("No history yet.", "Nog geen historie.")}</p>}
         {historyQuery.data?.more && !historyQuery.isFetching ? (
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setHistoryDepth((depth) => depth + 300)}><ChevronDown size={15} aria-hidden="true" /> {text("Load older history", "Oudere historie laden")}</button>
         ) : null}
@@ -245,19 +288,21 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
     body = (
       <section className="ui-panel records-folders">
         <div className="workspace-launcher-grid client-workspace-grid" role="list" aria-label={text("Folders", "Mappen")}>
-          {workspaceFolders.map((item) => {
-            const count = item.kind ? directory.filter((entry) => formTypeOf(entry) === item.kind || entry.kind === item.kind).length : data.visualCaptures.filter((capture) => capture.status === "active").length;
+          {shownFolders.map((item) => {
+            const count = folderCount(item);
             return (
-              <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" data-records-folder={item.id} key={item.id}
+              <button className="workspace-launcher-tile ui-list-row" type="button" role="listitem" aria-describedby={`records-line-${item.id}`} data-records-folder={item.id} key={item.id}
                 onClick={() => { if (item.kind) { setKind(item.kind); setFolder(item.id); setShown(pageSize); setFiltersOpen([status, building, discipline, party, responsible.trim(), linkedAction, from, to].some(Boolean)); } else setSection("photos"); }}>
                 <span className="workspace-launcher-icon"><ModuleIcon name={item.icon} /></span>
                 <span className={`workspace-launcher-count${count ? "" : " is-zero"}`} aria-hidden="true">{count}</span>
                 <strong>{tileName(text(item.en, item.nl))}</strong>
+                <small id={`records-line-${item.id}`} aria-hidden="true">{plainWord(item.id as PlainWordKey, text)}</small>
                 <ArrowRight className="workspace-launcher-arrow" size={15} />
               </button>
             );
           })}
         </div>
+        {shownFolders.length < workspaceFolders.length ? <button className="ui-button ui-button--quiet ui-button--md" type="button" data-records-show-empty onClick={() => setAllFolders(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all folders (${workspaceFolders.length})`, `Toon alle mappen (${workspaceFolders.length})`)}</button> : null}
         <button className="ui-button ui-button--secondary ui-button--md" type="button" data-records-folder="all" onClick={() => { setFolder("*"); setFiltersOpen(filtersActive > 0); }}>{text("All records", "Alle registraties")} ({directory.length}) <ArrowRight size={15} aria-hidden="true" /></button>
       </section>
     );  } else {
@@ -278,7 +323,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
             <select value={building} onChange={(event) => setBuilding(event.target.value)}><option value="">{text("All", "Alle")}</option>{buildings.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
           </label>
           <label className="form-field"><span>{text("Discipline", "Discipline")}</span>
-            <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+            <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((value) => <option key={value} value={value}>{specLabel(value, language)}</option>)}</select>
           </label>
           <label className="form-field"><span>{text("Contractor / party", "Aannemer / partij")}</span>
             <select value={party} onChange={(event) => setParty(event.target.value)}><option value="">{text("All", "Alle")}</option>{(partiesQuery.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
@@ -290,7 +335,7 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
           <label className="form-field"><span>{text("From", "Van")}</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </div>
-        <p className="portal-note" data-archive-source={fromServer ? "server" : "device"}>{total} {text("records", "registraties")}{fromServer ? "" : online ? "" : text(" · saved on this device", " · op dit apparaat")}</p>
+        <p className="portal-note" data-archive-source={fromServer ? "server" : "device"}>{total} {total === 1 ? text("record", "registratie") : text("records", "registraties")}{fromServer ? "" : online ? "" : text(" · saved on this device", " · op dit apparaat")}</p>
         {(listed.length && filtersActive) || query.trim() ? (
           <div className="records-count-actions">
             {listed.length ? clearButton : null}
@@ -300,13 +345,13 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
         {listed.length ? (
           <div className="portal-list">
             {listed.map((entry) => (
-              <button key={`${entry.kind}:${entry.id}`} type="button" className="ui-list-row portal-row" onClick={() => openRecord(entry.tab, entry.id)}>
+              <button key={`${entry.kind}:${entry.id}`} id={`archive-${entry.id}`} type="button" className="ui-list-row portal-row" onClick={() => openFromHere(entry.tab, entry.id)}>
                 <span className="portal-row-main">
                   <span className="ui-list-row__code">{entry.code || "—"} · {kindLabel(formTypeOf(entry))}</span>
-                  <span className="ui-list-row__title">{entry.title}</span>
-                  <span className="ui-list-row__meta">{[entry.date ? new Date(entry.date).toLocaleDateString(locale, { timeZone: "America/Paramaribo" }) : "", (entry.buildingIds ?? []).map((id) => buildings.find((item) => item.id === id)?.name).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
+                  <span className="ui-list-row__title">{["report", "workforce"].includes(entry.kind) ? kindLabel(entry.kind) : entry.title}</span>
+                  <span className="ui-list-row__meta">{[rowDate(entry), (entry.buildingIds ?? []).map((id) => buildings.find((item) => item.id === id)?.name).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
                 </span>
-                {entry.status ? <span className="ui-status-badge ui-status-badge--blue">{statusText(entry.status, text)}</span> : null}
+                {entry.status ? <span className={`ui-status-badge${doneStatuses.includes(entry.status) ? " ui-status-badge--green" : refusedStatuses.includes(entry.status) ? " ui-status-badge--red" : ""}`}>{statusText(entry.status, text)}</span> : null}
               </button>
             ))}
           </div>
@@ -323,10 +368,10 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
 
   return (
     <section className="verification-workspace records-archive">
-      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{projectName}</p></div>
+      <header className="secondary-header ui-page-header"><div><h1>{text("Records & Photos", "Registraties & foto's")}</h1><p>{plainWord("records", text)}</p></div>
         {section === "forms" || section === "history" ? (
           <div className="records-search">
-            <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text("Number, title, person or words", "Nummer, titel, persoon of woorden")} /></label>
+            <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search records", "Doorzoek registraties")}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={section === "history" ? text("Number, person or remark", "Nummer, persoon of opmerking") : text("Number or title", "Nummer of titel")} /></label>
             {listOpen ? (
               <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${filtersOpen ? " active" : ""}`} type="button" aria-expanded={filtersOpen} aria-controls="records-filters" onClick={() => setFiltersOpen((open) => !open)}>
                 <Filter size={15} /> {text("Filters", "Filters")}
@@ -337,11 +382,11 @@ export function RecordsArchive({ client, projectId, data, projectName, buildings
         ) : null}
       </header>
       <SectionNav label={text("Records & Photos sections", "Onderdelen registraties & foto's")} items={[
-        { id: "forms", label: text("Submitted forms", "Ingediende formulieren"), count: directory.length },
-        { id: "photos", label: text("Photo library", "Fotobibliotheek") },
-        { id: "attachments", label: text("Attachments", "Bijlagen") },
-        { id: "formlogs", label: text("Form Logs", "Logboeken") },
-        { id: "history", label: text("Record history", "Registratiehistorie") },
+        { id: "forms", icon: <ClipboardList size={16} />, label: text("Submitted forms", "Ingediende formulieren"), count: directory.length },
+        { id: "photos", icon: <ImageIcon size={16} />, label: text("Photo library", "Fotobibliotheek") },
+        { id: "attachments", icon: <Paperclip size={16} />, label: text("Attachments", "Bijlagen") },
+        { id: "formlogs", icon: <Table2 size={16} />, label: text("Form Logs", "Logboeken") },
+        { id: "history", icon: <History size={16} />, label: text("Record history", "Registratiehistorie") },
       ].map((item) => ({ ...item, selected: section === item.id, onSelect: () => setSection(item.id) }))} />
       <div className="portal-section">{body}</div>
     </section>

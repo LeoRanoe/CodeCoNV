@@ -1,3 +1,4 @@
+import { siteDeadline } from "@/lib/actions/action-center.mjs";
 import { downloadBlob } from "@/lib/browser/download";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { constructionDisciplines } from "@/lib/forms/disciplines";
@@ -8,6 +9,7 @@ import { pageAll, pageAllIn } from "@/lib/supabase/page-all.mjs";
 import { todayOnSite } from "@/lib/reports/day-overview";
 import { isPhotoFile, photoSourceIds } from "@/lib/media/photo-library.mjs";
 import type { SpecConfiguration } from "@/lib/forms/spec-forms";
+import { mergeSpecConfiguration, settingsKey } from "@/lib/forms/spec-configuration";
 
 export type ChecklistItem = {
   id: string;
@@ -343,6 +345,7 @@ export type AttendanceRecord = {
   entry_type?: "workforce" | "visitor" | null;
   spec?: Record<string, unknown> | null;
   signed_by?: string | null;
+  notes?: string | null;
   created_at: string;
 };
 
@@ -737,7 +740,7 @@ export async function loadProjectOperations(
     pageAll((from, to) => client.from("file_links").select("id,file_id,record_type,record_id,relationship,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 50000),
     pageAll((from, to) => client.from("day_closeouts").select("id,building_id,day_report_id,day_summary,work_ongoing,work_performed,progress_percent,delay_cause,delay_hours,delay_reason,contractor_company,contractor_signed_by,contractor_signed_at,contractor_signature_image,signed_by,signed_at,signature_image,tomorrow_plan,created_at").eq("project_id", projectId).order("created_at", { ascending: false }).order("id").range(from, to), 5000),
     pageAll((from, to) => client.from("record_buildings").select("record_type,record_id,building_id").eq("project_id", projectId).order("id").range(from, to), 50000),
-    pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,entry_type,signed_by,spec,created_at").eq("project_id", projectId).gt("headcount", 0).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
+    pageAll((from, to) => client.from("attendance_entries").select("id,building_id,day_report_id,party_id,discipline,headcount,entry_type,signed_by,notes,spec,created_at").eq("project_id", projectId).gt("headcount", 0).order("created_at", { ascending: false }).order("id").range(from, to), 20000),
   ]);
   // The specification's project settings and the restricted incident data (readable with
   // hse.manage only) are newer than the rest; a database or a role without them reads nothing.
@@ -745,7 +748,11 @@ export async function loadProjectOperations(
     client.from("project_settings").select("spec_configuration").eq("project_id", projectId).maybeSingle(),
     pageAll((from, to) => client.from("hse_event_sensitive").select("event_id,data").eq("project_id", projectId).order("event_id").range(from, to), 10000),
   ]);
+  // Shown as empty after a failed load, the lists, approvers and folders would be saved away.
+  if (!schemaFeatureMissing(specConfigurationResult.error, ["spec_configuration", "project_settings"])) fail(specConfigurationResult.error);
   const specConfiguration = (specConfigurationResult.error ? {} : (specConfigurationResult.data?.spec_configuration ?? {})) as SpecConfiguration;
+  // The form would show the restricted incident fields empty and save them away.
+  if (!schemaFeatureMissing(hseSensitiveResult.error, ["hse_event_sensitive"])) fail(hseSensitiveResult.error);
   const hseSensitive = new Map(((hseSensitiveResult.error ? [] : hseSensitiveResult.data ?? []) as Array<{ event_id: string; data: Record<string, unknown> }>).map((row) => [row.event_id, row.data]));
   // Visitors and the signature arrived with later migrations; a database behind them still
   // lists the counted crew, and one without access to the table simply shows no history.
@@ -886,7 +893,7 @@ export async function loadProjectOperations(
         .map((builtIn) => ({ ...builtIn, prompts: [...builtIn.prompts] })),
     ].sort((left, right) => left.sort_order - right.sort_order),
     inspections: inspectionRows.map((record) => ({ ...record, building_ids: buildingsForRecord(recordBuildings, "inspection", record.id, record.building_id) })),
-    findings: findingRows.map((record) => ({ ...record, building_ids: buildingsForRecord(recordBuildings, "finding", record.id, record.building_id) })),
+    findings: findingRows.map((record) => ({ ...record, due_at: siteDeadline(record.due_at, record.issue_management?.expected_resolution_date), building_ids: buildingsForRecord(recordBuildings, "finding", record.id, record.building_id) })),
     findingProgressUpdates: (findingProgressResult.data ?? []) as FindingProgressUpdate[],
     hseEvents: hseRows.map((record) => ({
       ...record,
@@ -1491,9 +1498,9 @@ async function writeHseExtraFields(client: SupabaseClient, eventId: string, extr
   if (!schemaFeatureMissing(result.error, ["responsible_role", "contractor_signed_by", "contractor_signed_at", "contractor_signature_image", "contractor_signed_position", "spec"])) fail(result.error);
 }
 
-export async function createHseEvent(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; description: string; severity: string; immediateMeasure: string; confidential: boolean; category?: string; issueType?: string; issueCategory?: string; immediateActions?: string[]; immediateActionOther?: string; responsiblePerson?: string; responsibleUserId?: string; dueAt?: string | null; rootCause?: string; correctiveAction?: string; notes?: string; latitude?: number | null; longitude?: number | null; locationLabel?: string; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string; extra?: HseExtraFields }) {
+export async function createHseEvent(client: SupabaseClient, input: { projectId: string; buildingId: string; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; description: string; severity: string; immediateMeasure: string; confidential: boolean; category?: string; issueType?: string; issueCategory?: string; immediateActions?: string[]; immediateActionOther?: string; responsiblePerson?: string; responsibleUserId?: string; dueAt?: string | null; rootCause?: string; correctiveAction?: string; notes?: string; latitude?: number | null; longitude?: number | null; locationLabel?: string; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string; /** For a record that waited on the device. */ occurredAt?: string; extra?: HseExtraFields }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
-  const occurredAt = new Date().toISOString();
+  const occurredAt = input.occurredAt ?? new Date().toISOString();
   const idempotencyKey = input.idempotencyKey ?? `hse:${crypto.randomUUID()}`;
   // The twelve boxes of the client's own HSE screen. A database that has not been given
   // them yet still records the event, one signature down, with the boxes it does know.
@@ -1594,7 +1601,7 @@ export async function createHseEvent(client: SupabaseClient, input: { projectId:
   };
 }
 
-export async function createRegisterEntry(client: SupabaseClient, input: { projectId: string; buildingId: string | null; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; responsiblePartyId?: string; dueAt?: string | null; details: Record<string, unknown>; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string }) {
+export async function createRegisterEntry(client: SupabaseClient, input: { projectId: string; buildingId: string | null; buildingIds?: string[]; locationNodeId?: string; reportId?: string | null; type: string; title: string; responsiblePartyId?: string; dueAt?: string | null; details: Record<string, unknown>; signedBy?: string; signedAt?: string; signatureImage?: string | null; idempotencyKey?: string; /** For a record that waited on the device. */ occurredAt?: string }) {
   const reportId = await ensureProjectDayReport(client, input.projectId, input.reportId);
   const result = await client.rpc("create_project_register_entry", {
     p_project_id: input.projectId,
@@ -1602,7 +1609,7 @@ export async function createRegisterEntry(client: SupabaseClient, input: { proje
     p_day_report_id: reportId,
     p_register_type: input.type,
     p_title: input.title,
-    p_occurred_at: new Date().toISOString(),
+    p_occurred_at: input.occurredAt ?? new Date().toISOString(),
     p_due_at: input.dueAt ? `${input.dueAt}T23:59:59-03:00` : null,
     p_responsible_party_id: input.responsiblePartyId || null,
     p_details: { ...input.details, location_node_id: input.locationNodeId || null },
@@ -1817,7 +1824,8 @@ export async function withdrawWorkspaceRecord(
     const details = current.data?.details && typeof current.data.details === "object" ? current.data.details : {};
     update = { status: "cancelled", details: { ...details, withdrawal_reason: explanation, withdrawn_at: new Date().toISOString() } };
   }
-  const result = await client.from(table).update(update).eq("id", recordId);
+  // The row is asked back: without the right the rules of the database match no row, which by itself is no error.
+  const result = await client.from(table).update(update).eq("id", recordId).select("id").single();
   fail(result.error);
 }
 
@@ -1919,7 +1927,7 @@ export async function recordBoqProgress(client: SupabaseClient, input: {
       progress_updated_at: recordedAt,
       progress_note: input.note.trim(),
     },
-  }).eq("id", input.registerEntryId);
+  }).eq("id", input.registerEntryId).select("id").single();
   fail(updateResult.error);
   return {
     id: `legacy-${input.registerEntryId}-${recordedAt}`,
@@ -2022,7 +2030,10 @@ export async function installChecklistLibraryTemplate(client: SupabaseClient, pr
 }
 
 export async function saveProjectSettings(client: SupabaseClient, settings: ProjectSettings, update: Partial<ProjectSettings>) {
-  const result = await client.from("project_settings").update(update).eq("id", settings.id).select("*").single();
+  // Only what differs from the row on screen: a rule somebody else changed in the meantime stays.
+  const changes = Object.fromEntries(Object.entries(update).filter(([key, value]) => settingsKey(value) !== settingsKey(settings[key as keyof ProjectSettings])));
+  if (!Object.keys(changes).length) return settings;
+  const result = await client.from("project_settings").update(changes).eq("id", settings.id).select("*").single();
   if (!result.error) return result.data as ProjectSettings;
   if (!schemaFeatureMissing(result.error, [
     "project_settings", "configuration_status", "default_shift_start", "default_shift_end",
@@ -2226,6 +2237,7 @@ export async function createVisualAnnotationFinding(client: SupabaseClient, inpu
   });
   fail(result.error);
   const annotation = result.data as VisualAnnotation;
+  let signatureStored = true;
   // The routine files the finding under one building. The association list is what makes
   // the same numbered record visible under every building the marker covers.
   if (input.projectId && input.buildingIds?.length && annotation?.finding_id) {
@@ -2252,11 +2264,15 @@ export async function createVisualAnnotationFinding(client: SupabaseClient, inpu
           signed_at: input.signedAt || new Date().toISOString(),
           signature_image: input.signatureImage || null,
         },
-      }).eq("id", annotation.finding_id);
-      if (!schemaFeatureMissing(signed.error, ["issue_management"])) fail(signed.error);
+      }).eq("id", annotation.finding_id).select("id");
+      if (!schemaFeatureMissing(signed.error, ["issue_management"])) {
+        fail(signed.error);
+        // Whoever may create an issue may not always change it. The marker and the issue stand, so this is told, not thrown: a retry would file both twice.
+        signatureStored = Boolean(signed.data?.length);
+      }
     }
   }
-  return annotation;
+  return { ...annotation, signatureStored };
 }
 
 export async function linkVisualAnnotationToFinding(client: SupabaseClient, input: {
@@ -2334,8 +2350,9 @@ export async function saveRecordDrawingPin(client: SupabaseClient, input: {
   if (same) {
     if (Math.abs(same.x_ratio - location.xRatio) < 1e-6 && Math.abs(same.y_ratio - location.yRatio) < 1e-6 && sameArea(same)) return same;
     if (area) return withArea(same);
-    const moved = await moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
-    return withArea(moved);
+    // First without its old area: the database keeps an area whole on the page, which would hold the pin back.
+    await withArea(same);
+    return moveDrawingPin(client, { pinId: same.id, xRatio: location.xRatio, yRatio: location.yRatio });
   }
   const created = await createDrawingPin(client, {
     drawingFileId: location.fileId,
@@ -2364,6 +2381,7 @@ export function recordPinLocation(pins: DrawingPin[], files: FileRecord[], recor
   return { fileId: pin.drawing_file_id, fileName: file?.original_name ?? pin.linked_record_number, pageNumber: pin.page_number, xRatio: Number(pin.x_ratio), yRatio: Number(pin.y_ratio), ...(pin.area_points?.length ? { area: pin.area_points } : {}) };
 }
 
+/** An area drawn with the pin moves along in the same database step (202612240016). */
 export async function moveDrawingPin(client: SupabaseClient, input: { pinId: string; xRatio: number; yRatio: number }) {
   const result = await client.rpc("move_drawing_pin", {
     p_pin_id: input.pinId,
@@ -2539,11 +2557,23 @@ export async function loadSharedLessons(client: SupabaseClient, organizationId: 
   return (result.data ?? []) as Array<{ entry_id: string; project_id: string; project_name: string; project_code: string; entry_number: string; title: string; occurred_at: string; details: Record<string, unknown> }>;
 }
 
-/** Saves the specification part of the project settings (workflow settings, lists, risk matrix). */
-export async function saveSpecConfiguration(client: SupabaseClient, projectId: string, configuration: SpecConfiguration) {
-  const result = await client.from("project_settings").update({ spec_configuration: { ...configuration, lists_version: (configuration.lists_version ?? 0) + 1 } }).eq("project_id", projectId).select("id").maybeSingle();
-  if (result.error) throw new Error(result.error.message);
-  if (!result.data) throw new Error("The project has no settings yet; open Project rules once and save them first.");
+/**
+ * Saves the keys one settings section owns (Workflows & lists, Document settings) on top of what is stored now. The
+ * version catches a save of somebody else between the reading and the writing; the newer row is then read again.
+ * `seen` is what the section opened with: with it, only the values changed since then are written.
+ */
+export async function saveSpecConfiguration(client: SupabaseClient, projectId: string, patch: Partial<SpecConfiguration>, seen?: Partial<SpecConfiguration>) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const current = await client.from("project_settings").select("id,version,spec_configuration").eq("project_id", projectId).maybeSingle();
+    fail(current.error);
+    if (!current.data) throw new Error("This project has no settings yet. Ask the CODECO administrator");
+    const saved = await client.from("project_settings")
+      .update({ spec_configuration: mergeSpecConfiguration(current.data.spec_configuration as SpecConfiguration | null, patch, seen) })
+      .eq("id", current.data.id).eq("version", current.data.version).select("id").maybeSingle();
+    fail(saved.error);
+    if (saved.data) return;
+  }
+  throw new Error("Nothing was saved. Changing this needs the right to set up the project");
 }
 
 /** The specification fields of an inspection (discipline, inspected work, contractor witness). */

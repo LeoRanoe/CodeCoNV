@@ -126,12 +126,19 @@ function decodeBlobs(value: unknown): unknown {
   return value;
 }
 
+/** Fired on the window after work that still has to be sent was added, changed or taken away on this device. */
+export const WAITING_WORK_CHANGED = "codeco-waiting-work-changed";
+
+function announceWaitingWork(store: OfflineStore) {
+  if (typeof window !== "undefined" && (store === "uploads" || store === "records" || store === "drawingPins")) window.dispatchEvent(new Event(WAITING_WORK_CHANGED));
+}
+
 export async function idbPut<T>(store: OfflineStore, value: T) {
   let stored: unknown = await encodeBlobs(value);
   if (ownedStores.has(store)) {
     const owner = (value as Owned).ownerUserId ?? activeUserId;
     // Unsent work without an author could later be sent by whoever signs in next.
-    if (!owner) throw new Error("Offline werk kan alleen worden opgeslagen terwijl u bent aangemeld.");
+    if (!owner) throw new Error("Offline werk kan alleen worden opgeslagen terwijl je bent aangemeld.");
     stored = { ...(stored as object), ownerUserId: owner };
   }
   const database = await openDatabase();
@@ -142,6 +149,7 @@ export async function idbPut<T>(store: OfflineStore, value: T) {
     transaction.onerror = () => reject(transaction.error ?? new Error("Offline gegevens konden niet worden opgeslagen."));
     transaction.onabort = transaction.onerror;
   }).finally(() => database.close());
+  announceWaitingWork(store);
 }
 
 export async function idbGet<T>(store: OfflineStore, id: string) {
@@ -170,6 +178,22 @@ export async function idbGetAll<T>(store: OfflineStore) {
   return values.filter((value) => visibleToActiveUser(store, value));
 }
 
+/** The project of each of the user's own items, read one by one: counting photos must not put them all in memory. */
+export async function idbProjectIds(store: "uploads" | "records" | "drawingPins") {
+  const database = await openDatabase();
+  return new Promise<string[]>((resolve, reject) => {
+    const projectIds: string[] = [];
+    const request = database.transaction(store, "readonly").objectStore(store).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) { resolve(projectIds); return; }
+      if (visibleToActiveUser(store, cursor.value)) projectIds.push(String((cursor.value as { projectId?: unknown }).projectId));
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error ?? new Error("Offline gegevens konden niet worden gelezen."));
+  }).finally(() => database.close());
+}
+
 /** The keys in a store, without reading the values: a blob store must stay cheap to inspect. */
 export async function idbKeys(store: OfflineStore) {
   if (ownedStores.has(store)) {
@@ -193,6 +217,7 @@ export async function idbDelete(store: OfflineStore, id: string) {
     transaction.onerror = () => reject(transaction.error ?? new Error("Offline gegeven kon niet worden verwijderd."));
     transaction.onabort = transaction.onerror;
   }).finally(() => database.close());
+  announceWaitingWork(store);
 }
 
 /**

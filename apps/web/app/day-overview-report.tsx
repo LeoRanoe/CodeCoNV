@@ -4,7 +4,7 @@ import { loadSignoffHistory, signoffHistoryEntries, type SignoffEvent } from "@/
 import { SignoffPanel } from "@/app/forms/signoff-panel";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, PenLine, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { delayCauseLabels } from "@/app/daily-work-register";
@@ -14,6 +14,7 @@ import { ReportDownloadButtons } from "@/app/report-download-buttons";
 import { useLanguage } from "@/lib/i18n";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
 import { buildDayOverview, daysWithRecords, SITE_TIME_ZONE, todayOnSite } from "@/lib/reports/day-overview";
+import { registerState } from "@/lib/records/record-rules";
 import { severityText, statusText } from "@/lib/status-labels";
 import { buildDayExport } from "@/lib/reports/day-overview-export";
 import type { FileRecord, OperationSnapshot } from "@/lib/supabase/operations";
@@ -125,8 +126,10 @@ export function DayOverviewReport({
     findings: data.findings,
     hseEvents: data.hseEvents,
     registerEntries: data.registerEntries,
+    inspections: data.inspections,
     visualCaptures: data.visualCaptures,
-  }).filter((recorded) => recorded <= today).slice(0, 14), [data, today]);
+  }).filter((recorded) => recorded <= today), [data, today]);
+  const previousRecordedDay = recordedDays.find((recorded) => recorded < day);
 
   const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: SITE_TIME_ZONE }).format(new Date(`${day}T12:00:00-03:00`));
   const timeOf = (value: string | null | undefined) => value
@@ -166,7 +169,7 @@ export function DayOverviewReport({
     ),
     statusLabel: record.signed_by ? text("Signed", "Ondertekend") : text("Saved", "Opgeslagen"),
     tone: kind === "delay" ? "red" : record.signed_by ? "green" : "",
-    onOpen: () => openRecord("daily"),
+    onOpen: () => openRecord("daily", record.id),
   }));
 
   // Workforce: per organisation and trade, the way the attendance form counts them.
@@ -196,8 +199,8 @@ export function DayOverviewReport({
     icon: registerIcon(type),
     title: record.title,
     meta: meta(record.entry_number, timeOf(record.occurred_at), buildingNames(record.building_id, record.building_ids), otherRegisterTypes.includes(type) ? registerNames[type] ?? type : ""),
-    statusLabel: statusText(record.status, text),
-    tone: record.status === "closed" || record.status === "approved" ? "green" : "",
+    statusLabel: statusText(registerState(record), text),
+    tone: ["closed", "approved", "completed"].includes(registerState(record)) ? "green" : "",
     onOpen: () => openRecord("registers", record.id),
   }));
 
@@ -213,6 +216,8 @@ export function DayOverviewReport({
           <p><strong>{text(`${overview.workforce.headcount} on site`, `${overview.workforce.headcount} aanwezig`)}</strong>{overview.workforce.visitors ? <span>{text(` · ${overview.workforce.visitors} visitor(s)`, ` · ${overview.workforce.visitors} bezoeker(s)`)}</span> : null}</p>
           <dl>{workforceGroups.map((group) => <div key={group.label}><dt>{group.label}</dt><dd>{group.headcount}</dd></div>)}</dl>
           {dayReport && projectId ? (
+            <details className="report-fold day-overview-signoff">
+              <summary><PenLine size={16} aria-hidden="true" /> {text("Check and sign who was on site", "Aanwezigheid controleren en ondertekenen")}</summary>
             <SignoffPanel
               client={client}
               projectId={projectId}
@@ -224,6 +229,7 @@ export function DayOverviewReport({
               canReview={permissions.can("findings.verify") || permissions.can("reports.review") || permissions.can("attendance.manage")}
               partyNames={Object.values(partyNames)}
             />
+            </details>
           ) : null}
         </div>
       ) : null,
@@ -377,7 +383,23 @@ export function DayOverviewReport({
       <header className="day-overview-header">
         <div>
           <h2>{dayLabel}</h2>
-          <p>{text(`${projectName} · ${overview.total} ${overview.total === 1 ? "record" : "records"} from Workspace`, `${projectName} · ${overview.total} ${overview.total === 1 ? "registratie" : "registraties"} uit Werkruimte`)}</p>
+          <p>{text(`${projectName} · ${overview.total} ${overview.total === 1 ? "record" : "records"} on this day`, `${projectName} · ${overview.total} ${overview.total === 1 ? "registratie" : "registraties"} op deze dag`)}</p>
+        </div>
+        <div className="day-overview-download">
+          <span>{text("Download", "Downloaden")}</span>
+          <ReportDownloadButtons
+            disabled={busy}
+            onDownloadPdf={() => run(async () => {
+              const document = await exportDocument();
+              const { downloadDayExportPdf } = await import("@/lib/reports/day-overview-pdf");
+              await downloadDayExportPdf(document, nothingRecorded, (page, total) => text(`Page ${page} of ${total}`, `Pagina ${page} van ${total}`));
+            }, text(`Day report of ${day} downloaded.`, `Dagrapport van ${day} gedownload.`))}
+            onDownloadWord={() => run(async () => {
+              const document = await exportDocument();
+              const { downloadDayExportDocx } = await import("@/lib/reports/day-overview-docx");
+              await downloadDayExportDocx(document, nothingRecorded);
+            }, text(`Day report of ${day} downloaded as Word.`, `Dagrapport van ${day} als Word gedownload.`))}
+          />
         </div>
         <div className="day-overview-day-picker">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(shiftDay(day, -1))} aria-label={text("Previous day", "Vorige dag")}><ChevronLeft size={16} /></button>
@@ -386,36 +408,31 @@ export function DayOverviewReport({
             <input type="date" value={day} max={today} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} />
           </label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))} aria-label={text("Next day", "Volgende dag")}><ChevronRight size={16} /></button>
-          {day !== today ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setDay(today)}>{text("Today", "Vandaag")}</button> : null}
+          {day !== today ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setDay(today)}><CalendarDays size={15} aria-hidden="true" /> {text("Today", "Vandaag")}</button> : null}
         </div>
       </header>
       {recordedDays.length ? (
-        <div className="day-overview-recent" role="group" aria-label={text("Days with records", "Dagen met registraties")}>
-          {recordedDays.map((recorded) => (
-            <button type="button" className={recorded === day ? "active" : ""} aria-pressed={recorded === day} onClick={() => setDay(recorded)} key={recorded}>
-              {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: SITE_TIME_ZONE }).format(new Date(`${recorded}T12:00:00-03:00`))}
-            </button>
-          ))}
-        </div>
+        <details className="report-fold">
+          <summary><CalendarDays size={16} aria-hidden="true" /> {text("Days with records", "Dagen met registraties")}</summary>
+          <div className="day-overview-recent" role="group" aria-label={text("Days with records", "Dagen met registraties")}>
+            {recordedDays.slice(0, 14).map((recorded) => (
+              <button type="button" className={recorded === day ? "active" : ""} aria-pressed={recorded === day} onClick={() => setDay(recorded)} key={recorded}>
+                {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: SITE_TIME_ZONE }).format(new Date(`${recorded}T12:00:00-03:00`))}
+              </button>
+            ))}
+          </div>
+        </details>
       ) : null}
-      <ReportDownloadButtons
-        disabled={busy}
-        className="day-overview-download"
-        onDownloadPdf={() => run(async () => {
-          const document = await exportDocument();
-          const { downloadDayExportPdf } = await import("@/lib/reports/day-overview-pdf");
-          await downloadDayExportPdf(document, nothingRecorded, (page, total) => text(`Page ${page} of ${total}`, `Pagina ${page} van ${total}`));
-        }, text(`Day report of ${day} downloaded.`, `Dagrapport van ${day} gedownload.`))}
-        onDownloadWord={() => run(async () => {
-          const document = await exportDocument();
-          const { downloadDayExportDocx } = await import("@/lib/reports/day-overview-docx");
-          await downloadDayExportDocx(document, nothingRecorded);
-        }, text(`Day report of ${day} downloaded as Word.`, `Dagrapport van ${day} als Word gedownload.`))}
-      />
+      {filled.length ? (
+        <ul className="day-overview-glance" aria-label={text("This day in figures", "Deze dag in cijfers")}>
+          {filled.map(({ key, icon: Icon, title, count }) => <li key={key}><Icon size={20} aria-hidden="true" /><b>{count}</b><span>{title}</span></li>)}
+        </ul>
+      ) : null}
       {filled.length ? filled.map((block) => (
         <DayBlock icon={block.icon} title={block.title} count={block.count} key={block.key}>{block.content}</DayBlock>
       )) : (
-        <div className="empty-list-state"><strong>{text("Nothing recorded on this day", "Niets geregistreerd op deze dag")}</strong><span>{text("Records made under Workspace appear here on the day they were made.", "Registraties uit Workspace verschijnen hier op de dag dat ze zijn gemaakt.")}</span></div>
+        <div className="empty-list-state"><strong>{text("Nothing recorded on this day", "Niets geregistreerd op deze dag")}</strong><span>{text("Records made under Workspace appear here on the day they were made.", "Registraties uit de Werkruimte verschijnen hier op de dag dat ze zijn gemaakt.")}</span>
+          {previousRecordedDay ? <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => setDay(previousRecordedDay)}><ChevronLeft size={15} aria-hidden="true" /> {text("Previous day with records", "Vorige dag met registraties")}</button> : null}</div>
       )}
       {filled.length && empty.length ? (
         <p className="day-overview-nothing">

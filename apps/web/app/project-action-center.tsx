@@ -1,10 +1,12 @@
 "use client";
 
-import { AutoActionList } from "@/app/auto-action-list";
+import { AutoActionList, type FollowUpPlace } from "@/app/auto-action-list";
+import type { FormIconKey } from "@/app/forms/form-icons";
+import { ModuleIcon } from "@/app/forms/module-icon";
+import { MoreActions } from "@/app/forms/more-actions";
 import { SectionNav } from "@/app/section-nav";
 import { autoActionRows } from "@/lib/actions/auto-list.mjs";
 import {
-  AlertTriangle,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
@@ -23,6 +25,8 @@ import {
 import { useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { useLanguage } from "@/lib/i18n";
+import { plainWord } from "@/lib/plain-words";
+import { useReturnToRow } from "@/lib/navigation/record-focus";
 import {
   compareActionItems,
   daysUntilOnSite,
@@ -61,8 +65,13 @@ type ActionType = "all" | "action" | "wcr" | "rfi" | "rfa" | "wir" | "issue" | "
 export type ActionCenterView = "mine" | "work" | "all" | "deadlines" | "followup";
 type WorkFilter = "open" | "escalated" | "verification" | "closed" | "all";
 /** The menu's action views: contractor, corrective and preventive actions. */
-type FocusFilter = "all" | "contractor" | "corrective" | "preventive";
+type FocusFilter = "all" | "contractor" | "corrective" | "preventive" | "unassigned" | "week";
 type DeadlineFilter = "overdue" | "week" | "later" | "none" | "all";
+/** The worklist as it stood when a row was opened, to return to. */
+export type ActionsPlace = {
+  view: ActionCenterView; typeFilter: ActionType; workFilter: WorkFilter; deadlineFilter: DeadlineFilter; focusFilter: FocusFilter;
+  contractorFilter: string; search: string; followUp: FollowUpPlace | null; openedId: string;
+};
 /** Which record a row opens, so tapping it never lands on a list the record is not in. */
 export type ActionCenterTarget = "findings" | "ncr" | "registers" | "drawings" | "inspections" | "hse";
 
@@ -83,7 +92,7 @@ type UnifiedItem = {
   ownerLabel: string;
   /** Marked for escalation on the client's own issue form. */
   escalationRequired: boolean;
-  /** For a finding: the finding type, so an NCR opens in the NCR module. */
+  /** The finding or register type: an NCR opens in the NCR module, and the row shows the picture of its module. */
   recordKind?: string;
   /** The responsible organisation, when the record names one. */
   partyId?: string | null;
@@ -92,20 +101,25 @@ type UnifiedItem = {
   action?: ProjectActionItem;
 };
 
-function typeIcon(type: UnifiedItem["type"]) {
-  if (type === "rfi") return <MessageCircle size={16} />;
-  if (type === "rfa") return <PackageCheck size={16} />;
-  if (type === "wir") return <ClipboardCheck size={16} />;
-  if (type === "issue") return <AlertTriangle size={16} />;
-  if (type === "punchlist") return <CheckCircle2 size={16} />;
-  return <FileCheck2 size={16} />;
+/** The kinds that have a module of their own; the others keep their plain icon. */
+const modulePictures: Record<string, FormIconKey> = {
+  ncr: "ncr", wcr: "works_completed", inspection_request: "inspection", delivery: "delivery", technical_instruction: "technical_instruction",
+  change_order: "change_order", lessons_learned: "lessons_learned", agreement: "agreement", delay_report: "delay_report",
+};
+
+function rowIcon({ type, recordKind = "" }: UnifiedItem) {
+  const picture = type === "action" ? "inspection" : modulePictures[recordKind] ?? (type === "issue" ? "issue" : null);
+  if (picture) return <ModuleIcon name={picture} />;
+  if (type === "rfi") return <MessageCircle size={28} />;
+  if (type === "rfa") return <PackageCheck size={28} />;
+  if (type === "punchlist") return <CheckCircle2 size={28} />;
+  return <FileCheck2 size={28} />;
 }
 
 export function ProjectActionCenter({
   data,
   buildings,
   actions,
-  projectName,
   initialView = "work",
   currentUserId,
   parties,
@@ -113,11 +127,13 @@ export function ProjectActionCenter({
   openAction,
   createAction,
   openProjectArea,
+  openCheck,
+  place = null,
+  keepPlace,
 }: {
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
   actions: ProjectActionItem[];
-  projectName: string;
   /** "deadlines" when the workspace deadline tile opened this page. */
   initialView?: ActionCenterView;
   /** Who is looking, so the page can start with the work that is theirs. */
@@ -128,19 +144,25 @@ export function ProjectActionCenter({
   createAction: () => void;
   /** Opens the module with the record itself in front of the user, not just its list. */
   openProjectArea: (tab: ActionCenterTarget, recordId?: string) => void;
+  /** Opens Rapid Verify on one stored compliance check. */
+  openCheck: (checkId: string) => void;
+  /** Where the user was before opening a record; only read when the page opens. */
+  place?: ActionsPlace | null;
+  keepPlace?: (place: ActionsPlace) => void;
 }) {
   const { locale, text } = useLanguage();
   const permissions = useProjectPermissions();
   // Saving an action assigns it to a company employee, which the database allows only with
   // actions.manage. A button for someone who only holds actions.create always ended in a refusal.
   const canCreateAction = permissions.can("actions.create") && permissions.can("actions.manage");
-  const [typeFilter, setTypeFilter] = useState<ActionType>("all");
-  const [workFilter, setWorkFilter] = useState<WorkFilter>("open");
-  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>("overdue");
-  const [focusFilter, setFocusFilter] = useState<FocusFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<ActionType>(place?.typeFilter ?? "all");
+  const [workFilter, setWorkFilter] = useState<WorkFilter>(place?.workFilter ?? "open");
+  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>(place?.deadlineFilter ?? "overdue");
+  const [focusFilter, setFocusFilter] = useState<FocusFilter>(place?.focusFilter ?? "all");
   /** One contractor (party id) or "" for all: the list, the tiles and the tabs follow it. */
-  const [contractorFilter, setContractorFilter] = useState("");
-  const [search, setSearch] = useState("");
+  const [contractorFilter, setContractorFilter] = useState(place?.contractorFilter ?? "");
+  const [search, setSearch] = useState(place?.search ?? "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const partyName = (partyId: string | null | undefined) => parties.find((party) => party.id === partyId)?.name ?? "";
 
@@ -200,9 +222,10 @@ export function ProjectActionCenter({
         priority: String(entry.details.priority ?? "normal"),
         dueAt: entry.due_at,
         meta: typeText(entry.register_type, text),
+        recordKind: entry.register_type,
         // A controlled document is addressed to a party, never to a single colleague.
         ownerUserId: null,
-        ownerLabel: String(entry.details.requested_to ?? entry.details.contractor ?? ""),
+        ownerLabel: String(entry.details.requested_to ?? entry.details.contractor ?? "") || partyName((entry as { responsible_party_id?: string | null }).responsible_party_id),
         escalationRequired: false,
         partyId: (entry as { responsible_party_id?: string | null }).responsible_party_id ?? null,
       }));
@@ -216,7 +239,7 @@ export function ProjectActionCenter({
   // Somebody who has work of their own starts on it: that is the question the page exists
   // to answer. Somebody without assigned work would only see an empty page, so they start
   // on the whole project instead.
-  const [view, setView] = useState<ActionCenterView>(() => initialView === "work" && mine.some(isOpenItem) ? "mine" : initialView === "all" ? "work" : initialView);
+  const [view, setView] = useState<ActionCenterView>(() => place?.view ?? (initialView === "work" && mine.some(isOpenItem) ? "mine" : initialView === "all" ? "work" : initialView));
 
   const isOpen = (item: UnifiedItem) => isOpenItem(item);
   const isEscalated = (item: UnifiedItem) => isEscalatedItem(item);
@@ -235,6 +258,8 @@ export function ProjectActionCenter({
   const contractorPartyIds = new Set(parties.filter((party) => ["contractor", "subcontractor"].includes(party.type)).map((party) => party.id));
   const matchesFocus = (item: UnifiedItem) => focusFilter === "all"
     || focusFilter === "contractor" && Boolean(item.partyId && contractorPartyIds.has(item.partyId))
+    || focusFilter === "unassigned" && unassigned(item)
+    || focusFilter === "week" && withinWeek(item)
     || focusFilter === item.category;
   const matchesDeadlineFilter = (item: UnifiedItem) => deadlineFilter === "all"
     || deadlineFilter === "overdue" && overdue(item)
@@ -248,8 +273,12 @@ export function ProjectActionCenter({
     .filter((option) => option.count > 0)
     .sort((left, right) => left.name.localeCompare(right.name, locale));
   const activeContractor = contractorOptions.some((option) => option.id === contractorFilter) ? contractorFilter : "";
-  const scopedItems = (view === "mine" ? mine : items).filter(matchesFocus).filter((item) => !activeContractor || item.partyId === activeContractor);
-  const filtersActive = Boolean(activeContractor || focusFilter !== "all" || typeFilter !== "all" || search.trim());
+  const ofContractor = (view === "mine" ? mine : items).filter((item) => !activeContractor || item.partyId === activeContractor);
+  const scopedItems = ofContractor.filter(matchesFocus);
+  const chosenFilters = [activeContractor, focusFilter !== "all", typeFilter !== "all"].filter(Boolean).length;
+  const filtersActive = Boolean(chosenFilters || search.trim());
+  /** Another tile than the one this view opens on. */
+  const tileChanged = view === "deadlines" ? deadlineFilter !== "overdue" : workFilter !== "open";
   const resetFilters = () => { setContractorFilter(""); setFocusFilter("all"); setTypeFilter("all"); setSearch(""); setWorkFilter("open"); setDeadlineFilter("overdue"); };
   // A number on a tile or a tab is what the list shows after pressing it: tiles count within
   // the chosen type, tabs within the chosen state.
@@ -299,29 +328,37 @@ export function ProjectActionCenter({
   const typeTabs: Array<{ id: ActionType; label: string }> = [
     { id: "all", label: text("All work", "Alle opvolging") },
     { id: "action", label: text("Actions", "Acties") },
-    { id: "issue", label: text("Issues / NCR", "Issues / NCR") },
-    { id: "document", label: text("TI / CO / documents", "TI / CO / documenten") },
-    { id: "wcr", label: "WCR" },
-    { id: "rfi", label: "RFI" },
-    { id: "rfa", label: "RFA" },
-    { id: "wir", label: "WIR" },
+    { id: "issue", label: text("Issues and non-conformance reports (NCR)", "Issues en afwijkingen (NCR)") },
+    { id: "document", label: text("Technical instructions (TI), change orders (CO) and documents", "Technische instructies (TI), wijzigingen (CO) en documenten") },
+    { id: "wcr", label: text("Work Completion Request (WCR)", "Gereedmelding van werk (WCR)") },
+    { id: "rfi", label: text("Request for Information (RFI)", "Verzoek om informatie (RFI)") },
+    { id: "rfa", label: text("Request for Approval (RFA)", "Verzoek om goedkeuring (RFA)") },
+    { id: "wir", label: text("Work Inspection Request (WIR)", "Werkinspectieverzoek (WIR)") },
     { id: "punchlist", label: "Punchlist" },
   ];
 
+  // After opening: going to another screen starts that screen clean, so what is kept has to come last.
+  const keep = (followUp: FollowUpPlace | null, openedId: string) => keepPlace?.({ view, typeFilter, workFilter, deadlineFilter, focusFilter, contractorFilter, search, followUp, openedId });
   const openItem = (item: UnifiedItem) => {
     if (item.source === "action" && item.action) openAction(item.action.id);
     // An NCR lives in its own module; sending the user to Issues would be a dead end. The
     // record itself is opened, not the list it happens to be in.
     else if (item.source === "finding") openProjectArea(item.recordKind === "ncr" ? "ncr" : "findings", item.id);
     else openProjectArea("registers", item.id);
+    keep(null, item.id);
   };
+  useReturnToRow(view === "followup" ? "" : place?.openedId ?? "", visibleItems.some((item) => item.id === place?.openedId));
 
-  const escalations = scopedItems.filter(isEscalated).slice(0, 4);
   return (
     <section className="action-center">
       <header className="action-center-hero">
-        <div><h1>{text("Actions", "Acties")}</h1><p>{projectName}</p></div>
-        {canCreateAction ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={createAction}><Plus size={15} /> {text("New action", "Nieuwe actie")}</button> : null}
+        <div><h1>{text("Actions", "Acties")}</h1><p>{plainWord("actions", text)}</p></div>
+        <div className="action-center-hero-actions">
+          {canCreateAction ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={createAction}><Plus size={15} /> {text("New action", "Nieuwe actie")}</button> : null}
+          <MoreActions>
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => openProjectArea("drawings")}><MapPin size={16} aria-hidden="true" /> {text("Drawings & pins", "Tekeningen & pins")} · {data.drawingPins.length} {text("points", "punten")}</button>
+          </MoreActions>
+        </div>
       </header>
 
       {/* One page, three ways of looking at the same worklist. */}
@@ -337,7 +374,9 @@ export function ProjectActionCenter({
       />
 
       {view === "followup" ? (
-        <AutoActionList data={data} buildings={buildings} parties={parties} openRecord={(tab, recordId) => openProjectArea(tab as ActionCenterTarget, recordId)} />
+        <AutoActionList data={data} buildings={buildings} parties={parties} openRecord={(tab, recordId) => openProjectArea(tab as ActionCenterTarget, recordId)} openCheck={openCheck} place={place?.followUp} openedId={place?.followUp ? place.openedId : ""} keepPlace={keep} />
+      ) : !items.length ? (
+        <div className="action-center-empty"><Filter size={24} /><div><strong>{text("No follow-up in this project yet", "Nog geen opvolging in dit project")}</strong></div></div>
       ) : <>
       {view === "deadlines" ? (
         <div className="action-center-summary deadline-summary">
@@ -361,85 +400,58 @@ export function ProjectActionCenter({
         </div>
       )}
 
-      <div className="action-center-layout">
         <div className="action-center-worklist">
-          <div className="action-center-toolbar">
-            {/* Every type stands in view with its count. A menu of nine that had to be scrolled
-                hid where the list was and which types held anything (client, 01-11-2026). */}
-            <div className="action-type-tabs action-type-chips" role="tablist" aria-label={text("Action type", "Actietype")}>
-              {typeTabs.map((tab) => {
-                const count = tab.id === "all" ? stateScopedItems.length : stateScopedItems.filter((item) => item.type === tab.id).length;
-                const selected = typeFilter === tab.id;
-                return (
-                  <button type="button" role="tab" aria-selected={selected} className={`${selected ? "active" : ""}${count ? "" : " empty"}`} onClick={() => setTypeFilter(tab.id)} key={tab.id}>
-                    <span className="section-nav__label">{tab.label}</span>
-                    <span className="section-nav__count">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <label className="action-center-focus"><span className="sr-only">{text("Show actions", "Acties tonen")}</span>
-              <select aria-label={text("Show actions", "Acties tonen")} value={focusFilter} onChange={(event) => setFocusFilter(event.target.value as FocusFilter)}>
+          <div className="form-log-toolbar">
+            <label className="document-register-search"><Search size={15} aria-hidden="true" /><span className="sr-only">{text("Search action center", "Doorzoek actiecentrum")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search reference, title or person", "Zoek referentie, titel of persoon")} /></label>
+            <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${filtersOpen ? " active" : ""}`} type="button" aria-expanded={filtersOpen} aria-controls="action-filters" onClick={() => setFiltersOpen((open) => !open)}>
+              <Filter size={15} aria-hidden="true" /> {text("Filters", "Filters")}
+              {chosenFilters ? <b>{chosenFilters}</b> : null}
+            </button>
+            {filtersActive && visibleItems.length ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={resetFilters} data-action-reset><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}
+          </div>
+          <div className="form-log-filters" id="action-filters" hidden={!filtersOpen}>
+            <label className="form-field"><span>{text("Action type", "Actietype")}</span>
+              <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as ActionType)} data-action-type>
+                {typeTabs.map((tab) => <option value={tab.id} key={tab.id}>{tab.label} ({tab.id === "all" ? stateScopedItems.length : stateScopedItems.filter((item) => item.type === tab.id).length})</option>)}
+              </select>
+            </label>
+            <label className="form-field"><span>{text("Show actions", "Acties tonen")}</span>
+              <select value={focusFilter} onChange={(event) => setFocusFilter(event.target.value as FocusFilter)}>
                 <option value="all">{text("All responsible parties and kinds", "Alle partijen en soorten")}</option>
                 <option value="contractor">{text("Contractor actions", "Acties aannemer")}</option>
                 <option value="corrective">{text("Corrective actions", "Corrigerende acties")}</option>
                 <option value="preventive">{text("Preventive actions", "Preventieve acties")}</option>
+                <option value="unassigned">{text("Without an owner", "Zonder verantwoordelijke")} ({ofContractor.filter(unassigned).length})</option>
+                <option value="week">{text("Due within 7 days", "Binnen 7 dagen")} ({ofContractor.filter(withinWeek).length})</option>
               </select>
             </label>
-            {contractorOptions.length ? <label className="action-center-focus"><span className="sr-only">{text("Contractor", "Aannemer")}</span>
-              <select aria-label={text("Contractor", "Aannemer")} value={activeContractor} onChange={(event) => setContractorFilter(event.target.value)} data-action-contractor>
+            {contractorOptions.length ? <label className="form-field"><span>{text("Contractor", "Aannemer")}</span>
+              <select value={activeContractor} onChange={(event) => setContractorFilter(event.target.value)} data-action-contractor>
                 <option value="">{text("All contractors", "Alle aannemers")}</option>
                 {contractorOptions.map((option) => <option value={option.id} key={option.id}>{option.name} ({option.count})</option>)}
               </select>
             </label> : null}
-            {filtersActive ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={resetFilters} data-action-reset><Eraser size={15} aria-hidden="true" /> {text("Reset filters", "Filters herstellen")}</button> : null}
-            <label className="action-center-search"><Search size={15} /><span className="sr-only">{text("Search action center", "Doorzoek actiecentrum")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search reference, title or person", "Zoek referentie, titel of persoon")} /></label>
           </div>
 
           <div className="unified-action-list">
             {visibleItems.length ? visibleItems.map((item) => (
-              <button className={overdue(item) ? "overdue" : ""} type="button" onClick={() => openItem(item)} key={`${item.source}:${item.id}`}>
-                <span className={`unified-action-icon ${item.type}`}>{typeIcon(item.type)}</span>
+              <button className={overdue(item) ? "overdue" : ""} type="button" data-row-id={item.id} onClick={() => openItem(item)} key={`${item.source}:${item.id}`}>
+                <span className={`unified-action-icon ${item.type}`}>{rowIcon(item)}</span>
                 <span className="unified-action-copy">
-                  <span><b>{typeTabs.find((tab) => tab.id === item.type)?.label ?? item.type}</b><em>{item.reference}</em>{isEscalated(item) ? <i className="unified-action-flag"><ShieldAlert size={10} /> {text("Escalation", "Escalatie")}</i> : null}</span>
-                  <strong>{item.title}</strong>
+                  <span><strong>{item.title}</strong>{isEscalated(item) && (item.escalationRequired || !overdue(item)) ? <i className="unified-action-flag"><ShieldAlert size={12} /> {item.escalationRequired ? text("Escalation", "Escalatie") : text("Urgent", "Urgent")}</i> : null}</span>
                   {/* What has to happen next, in words, so the row can be acted on without
                       opening it first. */}
-                  <span className={`unified-action-next step-${nextStepFor(item)}`}><ArrowRight size={11} /> {nextStepLabel(item)}</span>
-                  <small className={overdue(item) ? "overdue" : ""}>{ownerLabel(item)} · {deadlineLabel(item)}</small>
+                  <span className={`unified-action-next step-${nextStepFor(item)}`}><ArrowRight size={14} /> {nextStepLabel(item)}</span>
+                  <span className="unified-action-facts"><small className={overdue(item) ? "overdue" : ""}>{ownerLabel(item)} · {deadlineLabel(item)}</small><b>{item.type === "action" ? text("Action", "Actie") : ["issue", "document"].includes(item.type) ? item.meta : typeTabs.find((tab) => tab.id === item.type)?.label ?? item.type}</b><em>{item.reference}</em></span>
                 </span>
                 <span className={`unified-action-priority ${item.priority}`}>{priorityText(item.priority, text)}</span>
                 <span className={`document-status ${isSettledStatus(item.status) ? "approved" : ""}`}>{statusText(item.status, text)}</span>
                 <ArrowRight size={15} />
               </button>
-            )) : <div className="action-center-empty"><Filter size={24} /><div><strong>{view === "mine" ? text("Nothing is waiting for you", "Er wacht niets op jou") : !items.length ? text("No follow-up in this project yet", "Nog geen opvolging in dit project") : view === "deadlines" && deadlineFilter === "overdue" ? text("Nothing is overdue", "Niets is te laat") : text("No records match this view", "Geen registraties in deze weergave")}</strong></div>{items.length ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFilters(); setWorkFilter("all"); setDeadlineFilter("all"); }}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}</div>}
+            )) : <div className="action-center-empty"><Filter size={24} /><div><strong>{filtersActive ? text("Nothing found. Change the search or clear the filters.", "Niets gevonden. Pas de zoekterm aan of wis de filters.") : view === "mine" ? text("Nothing is waiting for you", "Er wacht niets op jou") : view === "deadlines" && deadlineFilter === "overdue" ? text("Nothing is overdue", "Niets is te laat") : text("No records match this view", "Geen registraties in deze weergave")}</strong></div>{filtersActive || tileChanged ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => { resetFilters(); setWorkFilter("all"); setDeadlineFilter("all"); }}><Eraser size={15} aria-hidden="true" /> {text("Clear filters", "Wis filters")}</button> : null}</div>}
           </div>
         </div>
 
-        {/* What needs a decision today, instead of a drawing of a floor plan that was not
-            the real one. */}
-        <div className="action-focus-card">
-          <header><span><ShieldAlert size={17} /></span><div><h2>{text("Needs attention now", "Vraagt nu aandacht")}</h2><p>{scopedItems.filter(isEscalated).length} {text("late or urgent records", "te late of urgente registraties")}</p></div></header>
-          {escalations.length ? (
-            <ul className="action-escalation-list">
-              {escalations.map((item) => (
-                <li key={`${item.source}:${item.id}`}>
-                  <button type="button" onClick={() => openItem(item)}>
-                    <strong>{item.reference} · {item.title}</strong>
-                    <small>{nextStepLabel(item)} · {deadlineLabel(item)}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="action-focus-empty"><CheckCircle2 size={16} /> {text("Nothing late or urgent.", "Niets te laat of urgent.")}</p>}
-          <dl className="action-focus-counts">
-            <div><dt>{text("Without an owner", "Zonder verantwoordelijke")}</dt><dd>{scopedItems.filter(unassigned).length}</dd></div>
-            <div><dt>{text("Waiting for verification", "Wacht op verificatie")}</dt><dd>{scopedItems.filter((item) => item.status === "ready_for_verification").length}</dd></div>
-            <div><dt>{text("Due within 7 days", "Binnen 7 dagen")}</dt><dd>{scopedItems.filter(withinWeek).length}</dd></div>
-          </dl>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => openProjectArea("drawings")}><MapPin size={14} /> {text("Drawings & pins", "Tekeningen & pins")} · {data.drawingPins.length} {text("points", "punten")} <ArrowRight size={14} /></button>
-        </div>
-      </div>
       </>}
     </section>
   );

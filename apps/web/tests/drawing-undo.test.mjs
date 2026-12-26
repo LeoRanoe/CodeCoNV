@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { undoableMarkups } from "../lib/drawings/markup-geometry.mjs";
+import { pinPointWithArea, undoableMarkups } from "../lib/drawings/markup-geometry.mjs";
 
 const markup = (id, created_at, extra = {}) => ({ id, drawing_file_id: "d1", page_number: 1, status: "active", created_at, ...extra });
 
@@ -25,4 +25,12 @@ test("Undo steps back through every markup on the page, newest first (image 2)",
   assert.deepEqual(undone, ["c", "b", "a"]);
   assert.deepEqual(undoableMarkups(stored, "d1", 1, hidden), []);
   assert.deepEqual(undoableMarkups(stored, "d1", 2, []).map((m) => m.id), ["other-page"]);
+});
+
+test("A pin with a drawn area stops where the area meets the edge of the page", () => {
+  const near = (actual, x, y) => { assert.ok(Math.abs(actual.xRatio - x) < 1e-9); assert.ok(Math.abs(actual.yRatio - y) < 1e-9); };
+  const pin = { x_ratio: "0.2", y_ratio: 0.2, area_points: [[0.1, 0.1], [0.3, 0.1], [0.3, 0.3], [0.1, 0.3]] };
+  near(pinPointWithArea(pin, { xRatio: 0.5, yRatio: 0.4 }), 0.5, 0.4);
+  near(pinPointWithArea(pin, { xRatio: 1, yRatio: 0 }), 0.9, 0.1);
+  near(pinPointWithArea({ ...pin, area_points: null }, { xRatio: 1, yRatio: 0 }), 1, 0);
 });

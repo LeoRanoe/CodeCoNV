@@ -70,6 +70,8 @@ export function SignoffPanel({
   const [events, setEvents] = useState<SignoffEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  /** The action that was just recorded, said until the next one is chosen. */
+  const [recorded, setRecorded] = useState("");
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<SignoffAction | "">("");
   const [role, setRole] = useState("");
@@ -117,13 +119,16 @@ export function SignoffPanel({
   const outcomeFieldList = outcomeFields(profile.code, action);
   const external = attestation !== "account";
   const signedDocument = attestation === "signed_document";
-  const ready = Boolean(chosen)
-    && (!needsComment || comments.trim().length >= 3)
-    && outcomeReady(outcomeFieldList, outcome)
-    && (action !== "return" || nextActor.trim().length >= 2 || Boolean(nextActorUserId))
-    && (!external || externalName.trim().length >= 2)
-    && (attestation !== "external_representative" || Boolean(signature?.image))
-    && (!signedDocument || Boolean(signedFile));
+  // A button that stays grey says what it waits for.
+  const missing = [
+    action === "return" && nextActor.trim().length < 2 && !nextActorUserId ? text("who acts next", "wie nu aan zet is") : "",
+    external && externalName.trim().length < 2 ? text("representative name", "naam vertegenwoordiger") : "",
+    signedDocument && !signedFile ? text("signed document or photo", "ondertekend document of foto") : "",
+    ...outcomeFieldList.filter((field) => !outcomeReady([field], outcome)).map((field) => field.label[language].toLowerCase()),
+    needsComment && comments.trim().length < 3 ? text("comments", "opmerkingen") : "",
+    attestation === "external_representative" && !signature?.image ? text("signature", "handtekening") : "",
+  ].filter(Boolean);
+  const ready = Boolean(chosen) && !missing.length;
   const stageConfig = chosen ? workflowConfig?.stages?.[String(chosen.stage)] : undefined;
   const word = (value: { en: string; nl: string }) => value[language];
   const when = (value: string) => new Intl.DateTimeFormat(language === "nl" ? "nl-NL" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -157,6 +162,7 @@ export function SignoffPanel({
         dueAt: dueAt ? new Date(dueAt).toISOString() : null,
         details: outcomeDetails(outcomeFieldList, outcome),
       });
+      setRecorded(word(signoffActionLabels[chosen.action]));
       setAction("");
       setComments("");
       setNextActor("");
@@ -222,6 +228,7 @@ export function SignoffPanel({
               <select value={action} onChange={(event) => {
                 const next = event.target.value as SignoffAction | "";
                 setAction(next);
+                setRecorded("");
                 // Fields of the chosen action start at the record's own values where the sheet says so; they stay editable.
                 const fields = next ? outcomeFields(profileCode, next) : [];
                 setOutcome(Object.fromEntries(fields.filter((field) => outcomeDefaults[field.key]).map((field) => [field.key, outcomeDefaults[field.key]])));
@@ -230,6 +237,7 @@ export function SignoffPanel({
                 {offered.map((item) => <option key={item.action} value={item.action}>{word(signoffActionLabels[item.action])}</option>)}
               </select>
             </label>
+            {action ? <>
             <label className="form-field">
               <span>{text("Your role in this step", "Jouw rol in deze stap")}</span>
               <input value={role} maxLength={120} placeholder={chosen ? word(stageOf(chosen.stage)?.role ?? { en: "", nl: "" }) : ""} onChange={(event) => setRole(event.target.value)} />
@@ -285,7 +293,9 @@ export function SignoffPanel({
                 <input type="file" accept="application/pdf,image/*" onChange={(event) => setSignedFile(event.target.files?.[0] ?? null)} />
               </label>
             ) : null}
+            </> : null}
           </div>
+          {action ? <>
           {stageConfig?.required_approvals && stageConfig.required_approvals > 1 ? (
             <p className="form-helper">{text(`This step needs ${stageConfig.required_approvals} approvals before the record moves on.`, `Deze stap vraagt ${stageConfig.required_approvals} goedkeuringen voordat de registratie verder gaat.`)}</p>
           ) : null}
@@ -330,13 +340,16 @@ export function SignoffPanel({
           ) : null}
           {action === "acknowledge" && !external ? <p className="form-helper">{text("Acknowledging confirms receipt only; it is not acceptance of quality, cost, time or liability.", "Bevestigen is alleen ontvangst; het is geen acceptatie van kwaliteit, kosten, tijd of aansprakelijkheid.")}</p> : null}
           <div className="record-form-actions">
+            {missing.length ? <small className="confirm-needs">{text("Still needed", "Nog nodig")}: {missing.join(" · ")}</small> : null}
             <button type="button" className="ui-button ui-button--primary ui-button--md" disabled={!ready || busy} onClick={submit}>
               <PenLine size={15} aria-hidden="true" />
               {chosen ? word(signoffActionLabels[chosen.action]) : text("Record action", "Actie vastleggen")}
             </button>
           </div>
+          </> : null}
         </div>
       ) : null}
+      {recorded ? <p className="form-helper" role="status">{text(`Recorded: ${recorded}.`, `Vastgelegd: ${recorded}.`)}</p> : null}
       {error ? <p className="field-error" role="alert">{error}</p> : null}
     </section>
   );

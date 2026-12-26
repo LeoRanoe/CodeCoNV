@@ -49,9 +49,9 @@ export function RecordReportExport({ client, projectId, recordId, form }: { clie
         {busy === "export" ? <Loader2 size={15} className="spin" /> : <FileDown size={15} />} {text("Export", "Export")}
       </button>
       <button className="ui-button ui-button--quiet ui-button--md" type="button" disabled={Boolean(busy)} onClick={() => void run("data")}>
-        {busy === "data" ? <Loader2 size={15} className="spin" /> : <FileArchive size={15} />} {text("Export data", "Export data")}
+        {busy === "data" ? <Loader2 size={15} className="spin" /> : <FileArchive size={15} />} {text("Export data", "Gegevens exporteren")}
       </button>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? <p className="field-error" role="alert">{error}</p> : null}
     </div>
   );
 }

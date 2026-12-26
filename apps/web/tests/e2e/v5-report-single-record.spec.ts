@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Download, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
-import { openSection, openModule } from "./section-nav";
+import { openSection, openModule, openReportChoices } from "./section-nav";
 
 /**
  * Gecombineerde audit 28-11-2026 · G08 (Rapportsjablonen v1.2 §7.8 and §12.2): a Photos record (PH) and a Workforce
@@ -72,6 +72,7 @@ test("G08 Photos and Workforce records as Single record, in Reports and from the
   await expect(page.getByRole("region", { name: "Project command center" })).toBeVisible();
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const panel = page.locator("[data-report-templates-v12]");
   await expect(panel).toBeVisible();
   await panel.locator("[data-report-type]").selectOption("single_record");
@@ -110,6 +111,7 @@ test("G08 Photos and Workforce records as Single record, in Reports and from the
   await page.goto(`/supervisie?project=${project.id}&nav=project&tab=workforce`);
   const workforceRow = page.locator(".record-row", { hasText: report.workforce_number! });
   await expect(workforceRow).toBeVisible({ timeout: 60_000 });
+  await workforceRow.getByRole("button", { name: "More actions" }).click();
   const [workforceData] = await Promise.all([page.waitForEvent("download", { timeout: 180_000 }), workforceRow.locator("[data-record-report-export='workforce']").getByRole("button", { name: "Export data" }).click()]);
   expect(await (await JSZip.loadAsync(await bytes(workforceData))).file("report_data.json")!.async("string")).toContain(report.workforce_number!);
   await page.screenshot({ path: testInfo.outputPath("03-workforce-record-export.png") });

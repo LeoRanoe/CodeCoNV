@@ -90,6 +90,8 @@ test("a new action opened before the parties have loaded still gets its responsi
   await expect(party).toHaveValue("");
   release();
   await expect(party).not.toHaveValue("", { timeout: 30_000 });
+  // The action starts on the name of who writes it, never on the first colleague of the list.
+  await expect(page.getByRole("dialog").last().locator("select[name='ownerUserId'] option:checked")).toContainText("Supervisor Alpha");
 });
 
 test("an action is saved online, and one written offline is sent when the connection returns", async ({ page, context }, testInfo) => {

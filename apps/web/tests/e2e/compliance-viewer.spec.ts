@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { openSection } from "./section-nav";
 
 /**
  * Developer package v5, Word 10.1: Rapid Verify "Check against specs" with two real PDFs. The bestek and the submittal are
@@ -85,9 +86,8 @@ test("the bestek and the submittal open side by side and the assistant proposes 
   await expect(page.getByRole("button", { name: "Search project documents" }).first()).toBeVisible();
   await entries.getByRole("button", { name: /Work to verify/ }).click();
   await expect(page.getByRole("heading", { name: "Pending verification" })).toBeVisible();
-  const complianceTab = page.getByRole("tab", { name: /Start spec compliance check/i }).first();
-  if (!(await complianceTab.isVisible())) await page.locator(".verification-workspace .section-nav__trigger").first().click();
-  await complianceTab.click();
+  await openSection(page, /Verification dashboard/);
+  await entries.getByRole("button", { name: /Start spec compliance check/ }).click();
   const check = page.locator(".spec-compliance");
   await expect(check).toBeVisible();
   const subject = check.getByLabel(/Submittal \/ datasheet to check/);

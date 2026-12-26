@@ -1,11 +1,11 @@
 "use client";
 
-import { Camera, Download, ExternalLink, FileText, Folder, FolderPlus, Grid3X3, HardDrive, Image as ImageIcon, Link2, List, Loader2, Maximize2, Pencil, RefreshCw, ScanLine, SlidersHorizontal, Trash2, Upload, X, Save } from "lucide-react";
+import { CalendarClock, Camera, Download, ExternalLink, FileText, Filter, Folder, FolderPlus, Grid3X3, HardDrive, Image as ImageIcon, Link2, List, Loader2, Maximize2, Pencil, RefreshCw, ScanLine, Search, SlidersHorizontal, Trash2, Upload, X, Save } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { askConfirm, askText } from "@/app/ask-dialog";
-import { BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
+import { ALL_BUILDINGS, BuildingPicker, resolveDefaultBuildingId, type BuildingOption } from "@/app/building-picker";
 import { appendDictation, DictateButton } from "@/app/dictate-button";
 import { photoFiles, photoTitle, photoUploadDescription, PhotoEvidenceList, samePhotoFile, toPhotoEvidence, type PhotoEvidence, photoSpecFromDetails } from "@/app/photo-evidence";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
@@ -128,6 +128,8 @@ export function MediaLibraryWorkspace({
   organizationId,
   openRecord,
   focusRecordId = "",
+  initialQuery = "",
+  headerAction,
 }: {
   data: OperationSnapshot;
   projectId: string;
@@ -151,6 +153,9 @@ export function MediaLibraryWorkspace({
    * open this tab and leave the person to find the file again themselves.
    */
   focusRecordId?: string;
+  /** The word the user already searched on in Records & Photos. */
+  initialQuery?: string;
+  headerAction?: ReactNode;
 }) {
   const assetsMode = mode === "assets";
   const { language, locale, text } = useLanguage();
@@ -177,14 +182,20 @@ export function MediaLibraryWorkspace({
   // each with its own marks. A stack (one situation, several frames) is a choice.
   const [keepAsStack, setKeepAsStack] = useState(false);
   const [pendingCapture, setPendingCapture] = useState<PhotoEvidence[]>([]);
-  const [libraryBuildingId, setLibraryBuildingId] = useState(() => resolveDefaultBuildingId(buildings, buildingId));
-  const libraryBuildingName = buildings.find((building) => building.id === libraryBuildingId)?.name ?? buildingName;
+  // Empty shows the photos of all buildings. What is stored always goes to one: the chosen building, or
+  // the project's own first choice while none is chosen.
+  const [libraryBuildingId, setLibraryBuildingId] = useState(() => assetsMode ? resolveDefaultBuildingId(buildings, buildingId) : "");
+  const uploadBuildingId = libraryBuildingId || resolveDefaultBuildingId(buildings, buildingId);
+  const uploadBuildingName = buildings.find((building) => building.id === uploadBuildingId)?.name ?? buildingName;
+  const buildingNameOf = (id: string | null) => buildings.find((building) => building.id === id)?.name ?? "";
   const [originFilter, setOriginFilter] = useState<"all" | FileOriginKind>("all");
-  const [assetQuery, setAssetQuery] = useState("");
+  const [assetQuery, setAssetQuery] = useState(initialQuery);
   const [assetKind, setAssetKind] = useState("");
   const [assetDateFrom, setAssetDateFrom] = useState("");
   const [assetDateTo, setAssetDateTo] = useState("");
   const [assetStatus, setAssetStatus] = useState("");
+  const [datesOpen, setDatesOpen] = useState(false);
+  const [photoFiltersOpen, setPhotoFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   /* Open where there is room, folded away on a phone. Read once, at mount. */
   const [assetFiltersOpen, setAssetFiltersOpen] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 761px)").matches);
@@ -206,12 +217,16 @@ export function MediaLibraryWorkspace({
     return (visibleLibraryFiles(data.files, libraryBuildingId) as FileRecord[]).filter((file) => isPhotoFile(file) && !sourceIds.has(file.id));
   }, [assetsMode, data.files, data.visualCaptures, libraryBuildingId]);
   const folderFiles = useMemo<FileRecord[]>(() => assetsMode ? filesInFolder(buildingFiles, folderId) : buildingFiles, [assetsMode, buildingFiles, folderId]);
+  const captureByFile = useMemo(() => new Map(data.visualCaptures.map((capture) => [capture.file_id, capture])), [data.visualCaptures]);
   const files = useMemo(() => folderFiles.filter((file) => {
     const normalizedQuery = normalizeRecordCode(assetQuery);
-    const queryMatches = !assetQuery.trim() || `${file.document_code ?? ""} ${file.original_name}`.toLocaleLowerCase(locale).includes(assetQuery.trim().toLocaleLowerCase(locale)) || normalizeRecordCode(file.document_code).includes(normalizedQuery);
+    const capture = captureByFile.get(file.id);
+    const words = [file.document_code, file.original_name, capture?.capture_number, capture?.title, capture?.description, capture?.location_label].filter(Boolean).join(" ").toLocaleLowerCase(locale);
+    const queryMatches = !assetQuery.trim() || words.includes(assetQuery.trim().toLocaleLowerCase(locale)) || normalizeRecordCode(file.document_code).includes(normalizedQuery);
     const kindMatches = !assetKind || file.category === assetKind || (assetKind === "photo" && file.mime_type.startsWith("image/"));
     const date = libraryDayKey(file.created_at);
-    if (assetsMode && (!queryMatches || !kindMatches || (assetStatus && file.status !== assetStatus) || (assetDateFrom && date < assetDateFrom) || (assetDateTo && date > assetDateTo))) return false;
+    if (!queryMatches || (assetDateFrom && date < assetDateFrom) || (assetDateTo && date > assetDateTo)) return false;
+    if (assetsMode && (!kindMatches || (assetStatus && file.status !== assetStatus))) return false;
     if (originFilter === "all") return true;
     const origins = originResolver.origins(file.id);
     if (originFilter === "unlinked") return origins.length === 0;
@@ -221,7 +236,7 @@ export function MediaLibraryWorkspace({
     const leftExact = searchedCode && normalizeRecordCode(left.document_code) === searchedCode ? 0 : 1;
     const rightExact = searchedCode && normalizeRecordCode(right.document_code) === searchedCode ? 0 : 1;
     return leftExact - rightExact || right.created_at.localeCompare(left.created_at);
-  }), [assetDateFrom, assetDateTo, assetKind, assetQuery, assetStatus, assetsMode, folderFiles, locale, originFilter, originResolver]);
+  }), [assetDateFrom, assetDateTo, assetKind, assetQuery, assetStatus, assetsMode, captureByFile, folderFiles, locale, originFilter, originResolver]);
   const originFilters: Array<{ id: "all" | FileOriginKind; label: string }> = [
     { id: "all", label: text("All", "Alles") },
     { id: "finding", label: text("Issue / NCR", "Issue / NCR") },
@@ -243,9 +258,11 @@ export function MediaLibraryWorkspace({
   // The folders of the daily routine first, in the order the client works in; folders made
   // by hand follow alphabetically instead of in whatever order they were created.
   const folders = useMemo<MediaFolder[]>(
-    () => orderMediaFolders(data.mediaFolders.filter((folder) => !folder.building_id || folder.building_id === libraryBuildingId), standardFolderNames),
+    () => orderMediaFolders(data.mediaFolders.filter((folder) => !folder.building_id || !libraryBuildingId || folder.building_id === libraryBuildingId), standardFolderNames),
     [data.mediaFolders, libraryBuildingId, standardFolderNames],
   );
+  /** The folders a new file may go into: never one of another building. */
+  const uploadFolders = useMemo(() => folders.filter((folder) => !folder.building_id || folder.building_id === uploadBuildingId), [folders, uploadBuildingId]);
   /** The same folders as a tree: a folder inside another reads as one, with its full path. */
   const folderTree = useMemo<Array<MediaFolder & { depth: number; path: string }>>(
     () => nestMediaFolders(folders, standardFolderNames) as Array<MediaFolder & { depth: number; path: string }>,
@@ -280,7 +297,7 @@ export function MediaLibraryWorkspace({
       const file = data.files.find((item) => item.id === fileId);
       if (!file) return;
       focusHandled.current = focusRecordId;
-      if (file.building_id) setLibraryBuildingId(file.building_id);
+      if (file.building_id) setLibraryBuildingId((current) => current && file.building_id ? file.building_id : current);
       setFolderId("all");
       setOpenFileId(file.id);
       const stackId = data.visualCaptures.find((item) => item.file_id === file.id)?.stack_id ?? null;
@@ -352,17 +369,17 @@ export function MediaLibraryWorkspace({
     if (!selected?.length) return false;
     setFieldError("");
     try {
-      let targetFolder = folders.some((folder) => folder.id === folderId) ? folderId : null;
+      let targetFolder = uploadFolders.some((folder) => folder.id === folderId) ? folderId : null;
       const automaticFolderName = preferredFolderName ?? (uploadKind === "photo" ? text("Daily progress", "Dagvoortgang") : uploadKind === "drawing" ? text("Approved drawings", "Goedgekeurde tekeningen") : text("Project documents", "Projectdocumenten"));
       if (!targetFolder && navigator.onLine) {
-        const existing = folders.find((folder) => folder.name.toLocaleLowerCase() === automaticFolderName.toLocaleLowerCase());
+        const existing = uploadFolders.find((folder) => folder.name.toLocaleLowerCase() === automaticFolderName.toLocaleLowerCase());
         if (existing) {
           targetFolder = existing.id;
         } else {
           try {
             const created = await ensureMediaFolder(client, {
               projectId,
-              buildingId: libraryBuildingId,
+              buildingId: uploadBuildingId,
               name: automaticFolderName,
               folderType: uploadKind === "photo" ? "images" : uploadKind === "drawing" ? "drawings" : "mixed",
             });
@@ -406,7 +423,7 @@ export function MediaLibraryWorkspace({
         const original = uploadKind === "photo" ? await fingerprintOriginal(sourcePhoto ?? file) : null;
         await queueOfflineUpload({
           projectId,
-          buildingId: libraryBuildingId,
+          buildingId: uploadBuildingId,
           reportId,
           folderId: targetFolder,
           folderName: automaticFolderName,
@@ -416,7 +433,7 @@ export function MediaLibraryWorkspace({
           mimeType: prepared.mimeType,
           title: detailsFor?.(file)?.title?.trim() || automaticTitle(file.name),
           description: detailsFor?.(file)?.description?.trim() || descriptionOverride?.trim() || photoDescription.trim() || undefined,
-          locationLabel: libraryBuildingName,
+          locationLabel: uploadBuildingName,
           locationNodeId: detailsFor?.(file)?.locationNodeId ?? null,
           capturedAt,
           originalSize: sourcePhoto?.size ?? file.size,
@@ -457,7 +474,7 @@ export function MediaLibraryWorkspace({
       await reloadQueue().catch(() => undefined);
       return false;
     }
-  }, [libraryBuildingId, libraryBuildingName, client, folderId, folders, kind, photoDescription, projectId, reloadQueue, reportId, run, synchronize, text]);
+  }, [uploadBuildingId, uploadBuildingName, client, folderId, uploadFolders, kind, photoDescription, projectId, reloadQueue, reportId, run, synchronize, text]);
 
   useEffect(() => {
     if (!initialFiles.length) return;
@@ -490,7 +507,7 @@ export function MediaLibraryWorkspace({
 
   const savePendingCapture = useCallback(async () => {
     if (!pendingCapture.length) return;
-    if (!assetsMode && (!libraryBuildingId || pendingCapture.some(({ details }) =>
+    if (!assetsMode && (!uploadBuildingId || pendingCapture.some(({ details }) =>
       !photoPurposes.includes(details.purpose ?? "") || (details.purpose === "Other" && !details.purposeOther?.trim())
         || !(photoPurposeCategories[details.purpose ?? ""] ?? []).some((option) => option.value === details.photoCategory)
         // G03 / D-59: Photos row 9, the exact location is required; quick capture has no drawing, so it is typed.
@@ -522,7 +539,7 @@ export function MediaLibraryWorkspace({
         return {
           title: sharedTitle || photoTitle(photo),
           description: asStack ? sharedDescription : photoUploadDescription(photo, photoDescription, language),
-          locationNodeId: data.locationNodes.some((node) => node.id === photo.details.locationNodeId && (!node.building_id || node.building_id === libraryBuildingId)) ? photo.details.locationNodeId : null,
+          locationNodeId: data.locationNodes.some((node) => node.id === photo.details.locationNodeId && (!node.building_id || node.building_id === uploadBuildingId)) ? photo.details.locationNodeId : null,
           capturedAt: photo.details.capturedAt,
           spec: { ...photoSpecFromDetails(photo.details), ...(photo.details.capturedAt && photo.original.lastModified ? { original_capture_at: new Date(photo.original.lastModified).toISOString() } : {}) },
           sourcePhoto: photo.untouched ?? (photo.file !== photo.original ? photo.original : undefined),
@@ -540,7 +557,7 @@ export function MediaLibraryWorkspace({
     setStackTitle("");
     setKeepAsStack(false);
     void writeDraft(() => clearFormDraft(formDraftKey("library-photos", projectId)));
-  }, [addFiles, assetsMode, data.locationNodes, keepAsStack, language, libraryBuildingId, pendingCapture, photoDescription, projectId, stackTitle, text, writeDraft]);
+  }, [addFiles, assetsMode, data.locationNodes, keepAsStack, language, uploadBuildingId, pendingCapture, photoDescription, projectId, stackTitle, text, writeDraft]);
 
   // The photos taken here are kept on the device until they are saved or thrown away, so a
   // back press, a reload or a phone that drops the tab behind the camera does not lose them.
@@ -571,8 +588,8 @@ export function MediaLibraryWorkspace({
     let createdFolderId = "";
     const okay = await run(
       async () => {
-        const existing = folders.find((folder) => folder.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
-        const folder = existing ?? await createMediaFolder(client, { projectId, buildingId: libraryBuildingId, parentId: parentFolderId || null, name: name.trim(), folderType: kind === "photo" ? "images" : kind === "drawing" ? "drawings" : "mixed" });
+        const existing = uploadFolders.find((folder) => folder.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+        const folder = existing ?? await createMediaFolder(client, { projectId, buildingId: uploadBuildingId, parentId: parentFolderId || null, name: name.trim(), folderType: kind === "photo" ? "images" : kind === "drawing" ? "drawings" : "mixed" });
         createdFolderId = folder.id;
       },
       text("Folder created.", "Map aangemaakt."),
@@ -584,7 +601,8 @@ export function MediaLibraryWorkspace({
     }
   };
 
-  const selectedFiles = data.files.filter((file) => selectedIds.includes(file.id));
+  // Only what is on the screen: a photo ticked before the building or a filter changed is never removed or linked unseen.
+  const selectedFiles = files.filter((file) => selectedIds.includes(file.id));
   const recordTargets = [
     ...data.findings.map((record) => ({ value: `finding:${record.id}`, type: "finding" as const, id: record.id, label: `${record.finding_number} · ${record.title}` })),
     ...data.inspections.map((record) => ({ value: `inspection:${record.id}`, type: "inspection" as const, id: record.id, label: `${record.inspection_number} · ${record.title}` })),
@@ -597,7 +615,7 @@ export function MediaLibraryWorkspace({
       ...data.findings.map((record) => ({ id: record.id, tab: record.finding_type === "ncr" ? "ncr" : "findings", kind: "form", code: record.finding_number, title: record.title, status: record.status, date: record.created_at, buildingIds: record.building_ids ?? [record.building_id], signed: Boolean(record.issue_management?.signed_at) })),
       ...data.hseEvents.map((record) => ({ id: record.id, tab: "hse", kind: "form", code: record.event_number, title: record.title, status: record.status, date: record.occurred_at, buildingIds: record.building_ids ?? [record.building_id], signed: Boolean(record.signed_at) })),
       ...data.registerEntries.map((record) => ({ id: record.id, tab: "registers", kind: "form", code: record.entry_number, title: record.title, status: record.status, date: record.occurred_at, buildingIds: record.building_ids ?? [record.building_id], signed: Boolean(record.signed_at) })),
-      ...(data.dayReports ?? []).map((record) => ({ id: record.id, tab: "documents", kind: "report", code: record.report_number, title: record.report_date, status: record.status, date: record.report_date, buildingIds: [] as string[], signed: record.status === "signed" })),
+      ...(data.dayReports ?? []).map((record) => ({ id: record.id, tab: "reports", kind: "report", code: record.report_number, title: record.report_date, status: record.status, date: record.report_date, buildingIds: [] as string[], signed: record.status === "signed" })),
     ];
     const normalizedQuery = normalizeRecordCode(assetQuery);
     return records.filter((record) => {
@@ -623,7 +641,7 @@ export function MediaLibraryWorkspace({
   const renameFile = async (file: FileRecord) => {
     const [name] = await askText({ title: text("Rename file", "Bestand hernoemen"), action: text("Rename", "Hernoemen"), fields: [{ label: text("New file name", "Nieuwe bestandsnaam"), value: file.original_name, minimum: 1 }] }) ?? [];
     if (!name || name === file.original_name) return;
-    await run(() => updateProjectFile(client, file.id, { name }), text("Asset renamed.", "Middel hernoemd."));
+    await run(() => updateProjectFile(client, file.id, { name }), text("File renamed.", "Bestand hernoemd."));
   };
 
   const softDeleteFiles = async (targets: FileRecord[]) => {
@@ -646,21 +664,28 @@ export function MediaLibraryWorkspace({
       if (capture && !capture.derived_from_file) return updateVisualCaptureDetails(client, capture.id, { title, description });
       await createVisualCapture(client, {
         projectId,
-        buildingId: file.building_id || libraryBuildingId,
+        buildingId: file.building_id || uploadBuildingId,
         fileId: file.id,
         captureType: "photo",
         title,
         description,
-        locationLabel: libraryBuildingName,
+        locationLabel: buildingNameOf(file.building_id) || uploadBuildingName,
         capturedAt: file.created_at,
         stackId: firstCapture?.stack_id || null,
       });
-    })), text("Photo description saved for the complete stack.", "Foto-omschrijving voor de volledige stapel opgeslagen."));
+    })), targets.length === 1 ? text("Photo description saved.", "Foto-omschrijving opgeslagen.") : text("Photo description saved for the complete stack.", "Foto-omschrijving voor de volledige stapel opgeslagen."));
   };
 
   const stackSelectedPhotos = async () => {
     const targets = selectedFiles.filter((file) => file.mime_type.startsWith("image/"));
     if (targets.length < 2) return;
+    const stackBuildings = [...new Set(targets.map((file) => file.building_id).filter(Boolean))];
+    if (stackBuildings.length > 1) {
+      setFieldError(text("Choose photos of one building.", "Kies foto's van één gebouw."));
+      return;
+    }
+    setFieldError("");
+    const stackBuildingId = stackBuildings[0] || uploadBuildingId;
     const first = targets[0]!;
     const firstCapture = data.visualCaptures.find((capture) => capture.file_id === first.id);
     const answers = await askText({ title: text(`Make one stack of ${targets.length} photos`, `Eén stapel maken van ${targets.length} foto's`), action: text("Make one stack", "Maak één stapel"), fields: [
@@ -675,17 +700,17 @@ export function MediaLibraryWorkspace({
       const capture = data.visualCaptures.find((item) => item.file_id === file.id);
       await updateProjectFile(client, file.id, { folderId: first.folder_id });
       if (capture && !capture.derived_from_file) {
-        await updateVisualCaptureStack(client, capture.id, { stackId, buildingId: libraryBuildingId, title, description, capturedAt });
+        await updateVisualCaptureStack(client, capture.id, { stackId, buildingId: stackBuildingId, title, description, capturedAt });
         return;
       }
       await createVisualCapture(client, {
         projectId,
-        buildingId: libraryBuildingId,
+        buildingId: stackBuildingId,
         fileId: file.id,
         captureType: "photo",
         title,
         description,
-        locationLabel: libraryBuildingName,
+        locationLabel: buildingNameOf(stackBuildingId) || uploadBuildingName,
         capturedAt,
         stackId,
       });
@@ -695,7 +720,7 @@ export function MediaLibraryWorkspace({
 
   const moveSelected = async () => {
     if (!selectedFiles.length) return;
-    const okay = await run(() => Promise.all(selectedFiles.map((file) => updateProjectFile(client, file.id, { folderId: bulkFolderId || null }))), text("Assets moved together.", "Middelen samen verplaatst."));
+    const okay = await run(() => Promise.all(selectedFiles.map((file) => updateProjectFile(client, file.id, { folderId: bulkFolderId || null }))), text("Files moved together.", "Bestanden samen verplaatst."));
     if (okay) setSelectedIds([]);
   };
 
@@ -742,21 +767,36 @@ export function MediaLibraryWorkspace({
     if (okay && folderId === folder.id) setFolderId("all");
   };
 
+  type FileStack = { key: string; files: FileRecord[] };
+  const dayGroups = (groupFilesByDay(files) as Array<{ key: string; files: FileRecord[] }>).map((group) => ({
+    ...group,
+    stacks: (assetsMode ? group.files.map((file) => ({ key: `file:${file.id}`, files: [file] })) : groupPhotoStacks(group.files, data.visualCaptures)) as FileStack[],
+  }));
+  // The photo before and after the open one, in the order they stand on the screen.
+  const photoOrder = assetsMode ? [] : dayGroups.flatMap((group) => group.stacks);
+  const openAt = photoOrder.findIndex((stack) => stack.files.some((file) => file.id === openFileId));
+  const openStackAt = (index: number) => {
+    const stack = openAt < 0 ? undefined : photoOrder[index];
+    return stack ? () => { setOpenFileId(stack.files[0]!.id); setOpenStackIds(stack.files.map((file) => file.id)); } : undefined;
+  };
+  const photoFilterCount = [libraryBuildingId, originFilter !== "all", assetDateFrom || assetDateTo].filter(Boolean).length;
+  const narrowed = Boolean(assetQuery.trim() || assetDateFrom || assetDateTo || originFilter !== "all" || (assetsMode ? assetKind || assetStatus : libraryBuildingId));
+
   return (
     <section className="media-library">
       <div className="media-library-toolbar">
         <div>
-          <span className={`connectivity-pill ${online ? "online" : "offline"}`}>{online ? text("Online", "Online") : text("Offline · stored on device", "Offline · opgeslagen op apparaat")}</span>
-          <h2>{assetsMode ? text("Project assets", "Projectmiddelen") : text("Project photos", "Projectfoto's")}</h2>
+          {online ? null : <span className="connectivity-pill offline">{text("Offline · stored on device", "Offline · opgeslagen op apparaat")}</span>}
+          <h2>{assetsMode ? text("Project files", "Projectbestanden") : text("Project photos", "Projectfoto's")}</h2>
         </div>
-        <label className="data-saver-toggle"><input type="checkbox" checked={savingData} onChange={(event) => { setSavingData(event.target.checked); setDataSaverEnabled(event.target.checked); }} /><span><strong>{text("Save mobile data", "Mobiele data besparen")}</strong><small>{text("Pause automatic uploads on a metered connection. Photo files keep their original size.", "Pauzeert automatische uploads op een databundel. Fotobestanden behouden hun oorspronkelijke grootte.")}</small></span></label>
+        {headerAction}
       </div>
 
       {/* Tapping Photos in the workspace lands here, on the photos themselves, and the
           choice of what to add is made afterwards — instead of a camera that opens before
           anybody has said what the picture is for. */}
       {canAddMedia ? (
-      <div className="media-choice-bar" role="group" aria-label={assetsMode ? text("Add a project asset", "Voeg een projectmiddel toe") : text("Add photos", "Voeg foto's toe")}>
+      <div className={`media-choice-bar${assetsMode ? "" : " media-choice-row"}`} role="group" aria-label={assetsMode ? text("Add a project file", "Voeg een projectbestand toe") : text("Add photos", "Voeg foto's toe")}>
         <button className={`media-choice${assetsMode ? " primary" : ""}`} type="button" onClick={() => { setKind("photo"); cameraInputRef.current?.click(); }}>
           <span><Camera size={20} /></span>
           <span><strong>{text("Take photo", "Foto maken")}</strong></span>
@@ -789,7 +829,7 @@ export function MediaLibraryWorkspace({
           </button>
           {/* Where this folder sits. Choosing another folder moves it, with itself and
               everything inside it left out of the list. */}
-          <select
+          {canAddMedia ? <><select
             className="asset-folder-move"
             value={folder.parent_id ?? ""}
             onChange={(event) => void moveFolder(folder, event.target.value)}
@@ -799,12 +839,21 @@ export function MediaLibraryWorkspace({
             {(folderMoveTargets(folders, folder.id) as MediaFolder[]).map((target) => <option value={target.id} key={target.id}>{target.name}</option>)}
           </select>
           <button type="button" onClick={() => void renameFolder(folder)} aria-label={text(`Rename ${folder.name}`, `${folder.name} hernoemen`)}><Pencil size={13} /></button>
-          <button type="button" onClick={() => void archiveFolder(folder)} aria-label={text(`Archive ${folder.name}`, `${folder.name} archiveren`)}><Trash2 size={13} /></button>
+          <button type="button" onClick={() => void archiveFolder(folder)} aria-label={text(`Archive ${folder.name}`, `${folder.name} archiveren`)}><Trash2 size={13} /></button></> : null}
         </span>)}
       </div> : null}
 
       <div className="media-actions-panel">
-        <BuildingPicker id="media-library-building" buildings={buildings} value={libraryBuildingId} onChange={(next) => { setLibraryBuildingId(next); setFolderId("all"); }} />
+        {assetsMode ? null : <>
+          <label className="document-register-search media-search"><Search size={15} aria-hidden="true" /><span className="sr-only">{text("Search photos", "Zoek foto's")}</span><input value={assetQuery} onChange={(event) => setAssetQuery(event.target.value)} placeholder={text("Search number, title or place", "Zoek op nummer, titel of plaats")} /></label>
+          <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle media-filter-toggle${photoFiltersOpen ? " active" : ""}`} type="button" aria-expanded={photoFiltersOpen} aria-controls="media-filters" onClick={() => setPhotoFiltersOpen((open) => !open)}>
+            <Filter size={15} aria-hidden="true" /> {text("Filters", "Filters")}
+            {photoFilterCount ? <b>{photoFilterCount}</b> : null}
+          </button>
+        </>}
+        {/* Folded on a phone, except while photos wait to be saved: then the building they go to must be in sight. */}
+        <div id="media-filters" className={`media-filters${assetsMode || photoFiltersOpen || pendingCapture.length ? " open" : ""}`}>
+        <BuildingPicker id="media-library-building" buildings={buildings} allowAll={!assetsMode && !pendingCapture.length} value={pendingCapture.length ? uploadBuildingId : libraryBuildingId || ALL_BUILDINGS} onChange={(next) => { setLibraryBuildingId(next === ALL_BUILDINGS ? "" : next); setFolderId("all"); }} />
         {/* A list, not a row of chips. Seven of those wrapped over two ragged rows on a
             phone and pushed the pictures themselves below the fold — the same reason the
             building beside it is a dropdown. It stands next to the building because both
@@ -822,12 +871,18 @@ export function MediaLibraryWorkspace({
             ))}
           </select>
         </label>
-        {assetsMode ? <div className="media-kind-toggle">
+        {assetsMode ? null : <button className={`ui-button ui-button--secondary ui-button--md workspace-filter-toggle${assetDateFrom || assetDateTo ? " active" : ""}`} type="button" aria-expanded={datesOpen} onClick={() => setDatesOpen((open) => !open)}><CalendarClock size={15} aria-hidden="true" /> {text("Date", "Datum")}</button>}
+        {!assetsMode && datesOpen ? <div className="media-date-range">
+          <label className="form-field"><span>{text("From", "Van")}</span><input type="date" value={assetDateFrom} onChange={(event) => setAssetDateFrom(event.target.value)} /></label>
+          <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={assetDateTo} onChange={(event) => setAssetDateTo(event.target.value)} /></label>
+        </div> : null}
+        </div>
+        {canAddMedia && assetsMode ? <div className="media-kind-toggle">
           <button className={kind === "photo" ? "active" : ""} type="button" onClick={() => setKind("photo")}><ImageIcon size={16} /> {text("Photo", "Foto")}</button>
           <button className={kind === "drawing" ? "active" : ""} type="button" onClick={() => setKind("drawing")}><HardDrive size={16} /> {text("Drawing", "Tekening")}</button>
           <button className={kind === "document" ? "active" : ""} type="button" onClick={() => setKind("document")}><FileText size={16} /> {text("Document", "Document")}</button>
         </div> : null}
-        {assetsMode ? <div className="quick-issue-presets media-folder-presets" aria-label={text("Choose an asset folder", "Kies een middelenmap")}>{standardFolderNames.map((name) => { const folder = folders.find((item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase()); return <button className={Boolean(folder && folderId === folder.id) ? "active" : ""} type="button" disabled={busy} onClick={() => folder ? setFolderId(folder.id) : void addFolder(name)} key={name}><Folder size={13} /> {name}</button>; })}</div> : null}
+        {canAddMedia && assetsMode ? <div className="quick-issue-presets media-folder-presets" aria-label={text("Choose a file folder", "Kies een bestandsmap")}>{standardFolderNames.map((name) => { const folder = folders.find((item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase()); return <button className={Boolean(folder && folderId === folder.id) ? "active" : ""} type="button" disabled={busy} onClick={() => folder ? setFolderId(folder.id) : void addFolder(name)} key={name}><Folder size={13} /> {name}</button>; })}</div> : null}
         <input ref={cameraInputRef} hidden type="file" accept={photoAccept} capture="environment" onChange={(event) => { void stagePhotos(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
         <input
           ref={photoImportRef}
@@ -920,7 +975,7 @@ export function MediaLibraryWorkspace({
                 // name its own: one image can cover more than one building, and the
                 // client's punch list is organised per building.
                 buildings: buildings.map((building) => ({ id: building.id, label: building.name })),
-                defaultBuildingId: libraryBuildingId,
+                defaultBuildingId: uploadBuildingId,
                 locations: data.locationNodes.map((node) => ({ id: node.id, label: `${node.code} · ${node.name}`, buildingId: node.building_id })),
               }}
             />
@@ -942,7 +997,7 @@ export function MediaLibraryWorkspace({
             </div>
           </div>
         ) : null}
-        {assetsMode ? <details className="optional-text-entry media-folder-create">
+        {canAddMedia && assetsMode ? <details className="optional-text-entry media-folder-create">
           <summary>{text("Custom folder", "Eigen map")}</summary>
           <span><input value={newFolder} onChange={(event) => setNewFolder(event.target.value)} aria-label={text("Folder name", "Mapnaam")} placeholder={text("Folder name", "Mapnaam")} /><select value={parentFolderId} onChange={(event) => setParentFolderId(event.target.value)} aria-label={text("Parent folder", "Bovenliggende map")}><option value="">{text("At the top level", "Op hoofdniveau")}</option>{folderTree.map((folder) => <option value={folder.id} key={folder.id}>{folder.path}</option>)}</select><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={busy || newFolder.trim().length < 2} onClick={() => void addFolder(newFolder)}><FolderPlus size={15} /> {text("Create", "Maken")}</button></span>
         </details> : null}
@@ -955,25 +1010,25 @@ export function MediaLibraryWorkspace({
           <label><span>{text("Search code or name", "Zoek code of naam")}</span><input type="search" value={assetQuery} onChange={(event) => setAssetQuery(event.target.value)} placeholder="DOC-2026" /></label>
           <label><span>{text("Kind", "Soort")}</span><select value={assetKind} onChange={(event) => setAssetKind(event.target.value)}><option value="">{text("All kinds", "Alle soorten")}</option><option value="photo">{text("Photos", "Foto's")}</option><option value="document">{text("Documents", "Documenten")}</option><option value="drawing">{text("Drawings", "Tekeningen")}</option><option value="report">{text("Reports", "Rapporten")}</option><option value="form">{text("Forms and signed records", "Formulieren en ondertekende registraties")}</option></select></label>
           <label><span>{text("Status", "Status")}</span><select value={assetStatus} onChange={(event) => setAssetStatus(event.target.value)}><option value="">{text("All statuses", "Alle statussen")}</option><option value="available">{text("Available", "Beschikbaar")}</option><option value="pending">{text("Pending", "In afwachting")}</option><option value="open">Open</option><option value="signed">{text("Signed", "Ondertekend")}</option><option value="approved">{text("Approved", "Goedgekeurd")}</option><option value="closed">{text("Closed", "Gesloten")}</option></select></label>
-          <label><span>{text("From", "Vanaf")}</span><input type="date" value={assetDateFrom} onChange={(event) => setAssetDateFrom(event.target.value)} /></label>
-          <label><span>{text("To", "Tot")}</span><input type="date" value={assetDateTo} onChange={(event) => setAssetDateTo(event.target.value)} /></label>
+          <label><span>{text("From", "Van")}</span><input type="date" value={assetDateFrom} onChange={(event) => setAssetDateFrom(event.target.value)} /></label>
+          <label><span>{text("Through", "Tot en met")}</span><input type="date" value={assetDateTo} onChange={(event) => setAssetDateTo(event.target.value)} /></label>
           <span className="asset-view-toggle"><button className={viewMode === "grid" ? "active" : ""} type="button" onClick={() => setViewMode("grid")} aria-label={text("Grid view", "Rasterweergave")}><Grid3X3 size={16} /></button><button className={viewMode === "list" ? "active" : ""} type="button" onClick={() => setViewMode("list")} aria-label={text("List view", "Lijstweergave")}><List size={16} /></button></span>
         </div>
         </details>
     {selectedFiles.length ? <div className="asset-bulk-actions">
           <strong>{selectedFiles.length} {text("selected", "geselecteerd")}</strong>
-          <label><span>{text("Move to folder", "Verplaats naar map")}</span><select value={bulkFolderId} onChange={(event) => setBulkFolderId(event.target.value)}><option value="">{text("Unfiled", "Zonder map")}</option>{folderTree.map((folder) => <option value={folder.id} key={folder.id}>{folder.path}</option>)}</select></label>
+          {canAddMedia ? <><label><span>{text("Move to folder", "Verplaats naar map")}</span><select value={bulkFolderId} onChange={(event) => setBulkFolderId(event.target.value)}><option value="">{text("Unfiled", "Zonder map")}</option>{folderTree.map((folder) => <option value={folder.id} key={folder.id}>{folder.path}</option>)}</select></label>
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => void moveSelected()}><Folder size={15} /> {text("Move", "Verplaatsen")}</button>
           <label><span>{text("Link to record", "Koppel aan registratie")}</span><select value={recordTarget} onChange={(event) => setRecordTarget(event.target.value)}><option value="">{text("Choose a record", "Kies een registratie")}</option>{recordTargets.map((target) => <option value={target.value} key={target.value}>{target.label}</option>)}</select></label>
-          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!recordTarget || !organizationId} onClick={() => void linkSelected()}><Link2 size={15} /> {text("Link", "Koppelen")}</button>
+          <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!recordTarget || !organizationId} onClick={() => void linkSelected()}><Link2 size={15} /> {text("Link", "Koppelen")}</button></> : null}
           <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={() => selectedFiles.forEach((file) => transfer(downloadProjectFile(client, file.id, file.original_name)))}><Download size={15} /> {text("Download", "Downloaden")}</button>
-          <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button>
+          {canAddMedia ? <button className="ui-button ui-button--danger ui-button--md" type="button" onClick={() => void softDeleteFiles(selectedFiles)}><Trash2 size={15} /> {text("Remove", "Verwijderen")}</button> : null}
         </div> : null}
       </div> : null}
-      {!assetsMode && selectedFiles.length ? (
+      {canAddMedia && !assetsMode && selectedFiles.length ? (
         <div className="photo-stack-actions">
           <strong>{selectedFiles.length} {text("photos selected", "foto's geselecteerd")}</strong>
-          {canAddMedia && recordTargets.length ? (
+          {recordTargets.length ? (
             <>
               <label className="form-field">
                 <span>{text("Related record", "Gekoppelde registratie")}</span>
@@ -996,14 +1051,9 @@ export function MediaLibraryWorkspace({
       {queue.length ? <div className="offline-queue"><div><strong>{text(`${queue.length} upload(s) waiting to be sent`, `${queue.length} upload(s) nog te verzenden`)}</strong><span>{!online ? text("Sent when you're online.", "Wordt verstuurd zodra je online bent.") : savingData && connectionIsMetered() ? text("Automatic sync is paused on this metered connection.", "Automatische synchronisatie is gepauzeerd op deze databundel.") : text("Automatic synchronization is active.", "Automatische synchronisatie is actief.")}</span></div><button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!online || syncing} onClick={() => void run(() => synchronize(true, true), text("Waiting uploads sent.", "Wachtende uploads verzonden.")).then((sent) => { if (sent) setFieldError(""); })}>{syncing ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />} {text("Send now", "Nu verzenden")}</button><div className="offline-queue-list">{queue.map((upload) => <span className={upload.lastError ? "failed" : ""} key={upload.id}><ImageIcon size={14} /><b>{upload.fileName}</b><small title={upload.lastError ?? undefined}>{upload.lastError ? text("Sending failed · tap Send now", "Verzenden mislukt · tik op Nu verzenden") : humanSize(upload.queuedSize)}{!upload.lastError && upload.compressed ? ` · ${Math.round((1 - upload.queuedSize / upload.originalSize) * 100)}% ${text("saved", "bespaard")}` : ""}</small><button type="button" aria-label={text("Remove queued upload", "Verwijder wachtende upload")} onClick={() => void askConfirm({ title: text(`Remove ${upload.fileName} from this device?`, `${upload.fileName} van dit apparaat verwijderen?`), note: text("It has not been sent and cannot be restored.", "Het bestand is niet verstuurd en kan niet worden hersteld."), action: text("Remove", "Verwijderen"), danger: true }).then((sure) => { if (sure) void removeOfflineUpload(upload.id).then(reloadQueue); })}><Trash2 size={14} /></button></span>)}</div></div> : null}
 
 
-      {assetsMode && assetRecords.length ? <section className="asset-record-library" aria-label={text("Project reports and forms", "Projectrapporten en formulieren")}>
-        <header><div><strong>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")}</strong></div><b>{assetRecords.length > 250 ? text(`250 of ${assetRecords.length}, search for older ones`, `250 van ${assetRecords.length}, zoek voor oudere`) : assetRecords.length}</b></header>
-        <div className="asset-record-grid">{assetRecords.slice(0, 250).map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.kind === "report" ? text("Day report", "Dagrapport") : record.title}</strong><small>{statusText(record.status, text)} · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${recordDay(record.date)}T12:00:00Z`))}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
-      </section> : null}
-
       {/* The pictures stand under the day they were taken, newest day first: that is the
           order a supervisor remembers them in, and the order the day report reads in. */}
-      {(groupFilesByDay(files) as Array<{ key: string; files: FileRecord[] }>).map((group) => (
+      {dayGroups.map((group) => (
         <section className="media-day-group" key={group.key || "undated"}>
           <header className="media-day-heading">
             <strong>{dayGroupLabel(group.key, {
@@ -1017,14 +1067,14 @@ export function MediaLibraryWorkspace({
             <small>{group.files.length} {text(group.files.length === 1 ? "file" : "files", group.files.length === 1 ? "bestand" : "bestanden")}</small>
           </header>
       <div className={`media-gallery${assetsMode && viewMode === "list" ? " asset-list-view" : ""}`}>
-        {(assetsMode ? group.files.map((file) => ({ key: `file:${file.id}`, files: [file] })) : groupPhotoStacks(group.files, data.visualCaptures) as Array<{ key: string; files: FileRecord[] }>).map((stack) => {
+        {group.stacks.map((stack) => {
           const file = stack.files[0];
           if (!file) return null;
           const folder = data.mediaFolders.find((item) => item.id === file.folder_id);
           const capture = data.visualCaptures.find((item) => item.file_id === file.id);
           const origins = originResolver.origins(file.id);
           return <article className={`media-card${stack.files.length > 1 ? " media-stack-card" : ""}`} key={stack.key}>
-            <label className="asset-select"><input type="checkbox" checked={stack.files.every((frame) => selectedIds.includes(frame.id))} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...stack.files.map((frame) => frame.id)])] : current.filter((id) => !stack.files.some((frame) => frame.id === id)))} /><span className="sr-only">{text(`Select ${file.original_name}`, `Selecteer ${file.original_name}`)}</span></label>
+            {canAddMedia || assetsMode ? <label className="asset-select"><input type="checkbox" checked={stack.files.every((frame) => selectedIds.includes(frame.id))} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...stack.files.map((frame) => frame.id)])] : current.filter((id) => !stack.files.some((frame) => frame.id === id)))} /><span className="sr-only">{text(`Select ${file.original_name}`, `Selecteer ${file.original_name}`)}</span></label> : null}
             <button className="media-card-open" type="button" onClick={() => { setOpenFileId(file.id); setOpenStackIds(stack.files.map((frame) => frame.id)); }} aria-label={text(`Open the details of ${file.original_name}`, `Open de details van ${file.original_name}`)}>
               {file.mime_type.startsWith("image/") ? <span className="media-stack-thumbnails">{stack.files.slice(0, 4).map((frame) => <SecureImage client={client} file={frame} key={frame.id} />)}{stack.files.length > 1 ? <em>{stack.files.length} {text("photos", "foto's")}</em> : null}</span> : <span className="media-file-icon"><HardDrive size={28} /></span>}
               {/* The crop below squashes a 2:1 sphere into a thin band; without this badge that
@@ -1036,16 +1086,22 @@ export function MediaLibraryWorkspace({
               title: capture?.title ?? "",
               kindLabel: capture?.capture_type === "panorama" ? "360°" : file.mime_type.startsWith("image/") ? text("Photo", "Foto") : text("File", "Bestand"),
               formatDate: (value: string) => value ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "America/Paramaribo" }).format(new Date(value)) : "",
-            })}</strong><span>{[capture?.capture_number, capture?.location_label || libraryBuildingName, assetsMode ? folder?.name ?? text("Unfiled", "Zonder map") : "", stack.files.length > 1 ? text(`${stack.files.length} frames`, `${stack.files.length} beelden`) : humanSize(file.size_bytes)].filter(Boolean).join(" · ")}</span><span className="media-origin-chips">{origins.length ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>) : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een registratie gekoppeld")}</em>}</span></div><span className="media-file-actions"><button type="button" onClick={() => transfer(openProjectFile(client, file.id, file.original_name))} aria-label={text("Open file", "Bestand openen")}><ExternalLink size={15} /></button><button type="button" onClick={() => transfer(downloadProjectFile(client, file.id, file.original_name))} aria-label={text("Download file", "Bestand downloaden")}><Download size={15} /></button>{assetsMode ? <button type="button" onClick={() => void renameFile(file)} aria-label={text("Rename file", "Bestand hernoemen")}><Pencil size={15} /></button> : null}<button type="button" onClick={() => void softDeleteFiles(stack.files)} aria-label={text("Delete", "Verwijderen")}><Trash2 size={15} /></button></span></article>;
+            })}</strong><span>{[capture?.capture_number, capture?.location_label || buildingNameOf(file.building_id), assetsMode ? folder?.name ?? text("Unfiled", "Zonder map") : "", stack.files.length > 1 ? text(`${stack.files.length} frames`, `${stack.files.length} beelden`) : humanSize(file.size_bytes)].filter(Boolean).join(" · ")}</span><span className="media-origin-chips">{origins.length ? origins.map((origin) => <em className="media-origin-chip" title={origin.title} key={`${origin.kind}:${origin.recordId}`}>{origin.number || origin.kind}</em>) : <em className="media-origin-chip">{text("Not linked to a record yet", "Nog niet aan een registratie gekoppeld")}</em>}</span></div><span className="media-file-actions"><button type="button" onClick={() => transfer(openProjectFile(client, file.id, file.original_name))} aria-label={text("Open file", "Bestand openen")}><ExternalLink size={15} /></button><button type="button" onClick={() => transfer(downloadProjectFile(client, file.id, file.original_name))} aria-label={text("Download file", "Bestand downloaden")}><Download size={15} /></button>{canAddMedia && assetsMode ? <button type="button" onClick={() => void renameFile(file)} aria-label={text("Rename file", "Bestand hernoemen")}><Pencil size={15} /></button> : null}{canAddMedia ? <button type="button" onClick={() => void softDeleteFiles(stack.files)} aria-label={text("Delete", "Verwijderen")}><Trash2 size={15} /></button> : null}</span></article>;
         })}
       </div>
         </section>
       ))}
       {/* The photo screen has no folders, so its empty state cannot talk about one: "this
           folder is empty" named a thing the supervisor could not go and look at. */}
-      {!files.length ? <div className="empty-list-state"><strong>{originFilter === "all"
-        ? assetsMode ? text("This folder is empty", "Deze map is leeg") : text("No photos yet", "Nog geen foto's")
-        : text("No photo matches this filter", "Geen foto voldoet aan dit filter")}</strong></div> : null}
+      {!files.length ? <div className="empty-list-state"><strong>{narrowed
+        ? assetsMode ? text("No files match these filters.", "Geen bestanden met deze filters.") : text("No photos found.", "Geen foto's gevonden.")
+        : assetsMode ? text("This folder is empty", "Deze map is leeg") : text("No photos yet", "Nog geen foto's")}</strong></div> : null}
+      {assetsMode && assetRecords.length ? <details className="asset-record-library" open={Boolean(assetQuery.trim())}>
+        <summary>{text("Reports and registered forms", "Rapporten en geregistreerde formulieren")} ({assetRecords.length})</summary>
+        {assetRecords.length > 250 ? <p>{text(`250 of ${assetRecords.length}, search for older ones`, `250 van ${assetRecords.length}, zoek voor oudere`)}</p> : null}
+        <div className="asset-record-grid">{assetRecords.slice(0, 250).map((record) => <button type="button" onClick={() => openRecord?.(record.tab, record.id, record.kind)} key={`${record.tab}:${record.id}`}><span className="media-code-chip">{record.code}</span><strong>{record.kind === "report" ? text("Day report", "Dagrapport") : record.title}</strong><small>{statusText(record.status, text)} · {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${recordDay(record.date)}T12:00:00Z`))}</small>{record.signed ? <em>{text("Signed", "Ondertekend")}</em> : null}</button>)}</div>
+      </details> : null}
+      <label className="data-saver-toggle"><input type="checkbox" checked={savingData} onChange={(event) => { setSavingData(event.target.checked); setDataSaverEnabled(event.target.checked); }} /><span><strong>{text("Save mobile data", "Mobiele data besparen")}</strong><small>{text("Pause automatic uploads on a metered connection. Photo files keep their original size.", "Pauzeert automatische uploads op een databundel. Fotobestanden behouden hun oorspronkelijke grootte.")}</small></span></label>
       {openFile ? (
         <StoredPhotoDetail
           data={data}
@@ -1059,8 +1115,11 @@ export function MediaLibraryWorkspace({
           openMarking={markPhotoIssue}
           showFolder={assetsMode}
           stackFiles={openStackFiles.length ? openStackFiles : [openFile]}
-          onDelete={(targets) => { setOpenFileId(""); setOpenStackIds([]); void softDeleteFiles(targets); }}
-          onDescribe={(targets) => void describeFiles(targets)}
+          openRecord={openRecord}
+          onPrevious={openStackAt(openAt - 1)}
+          onNext={openStackAt(openAt + 1)}
+          onDelete={canAddMedia ? (targets) => { setOpenFileId(""); setOpenStackIds([]); void softDeleteFiles(targets); } : undefined}
+          onDescribe={canAddMedia ? (targets) => void describeFiles(targets) : undefined}
         />
       ) : null}
     </section>

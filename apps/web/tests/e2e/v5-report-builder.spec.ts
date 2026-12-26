@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import JSZip from "jszip";
-import { openSection, openModule } from "./section-nav";
+import { openSection, openModule, openReportChoices } from "./section-nav";
 
 /**
  * V5-11 · Word §11.1: the report builder offers the 15 forms + Actions + Project Documents, the filters building / area,
@@ -74,6 +74,7 @@ test("the report builder filters by building and previews the records the files 
   await signIn(page);
   await openModule(page, "Reports");
   await openSection(page, /^Create report$/);
+  await openReportChoices(page);
   const card = page.locator(".period-report-card");
   await expect(card).toBeVisible();
   // 15 forms + Actions + Project Documents.

@@ -304,3 +304,64 @@ test("permissions never widen when the permission service is missing, failing or
   const supervisor = permissionsFrom(["records.create", "files.manage"]);
   assert.equal(supervisor.canAny("records.create"), true);
 });
+
+test("A record that waited on the device keeps its own time, not the time of sending", async () => {
+  const { recordMoment } = await import("../lib/offline/record-rules.mjs");
+  const savedAt = "2026-12-01T14:30:00.000Z";
+  assert.equal(recordMoment({ extra: { spec: { observed_at: "2026-11-30T16:05" } } }, savedAt), "2026-11-30T19:05:00.000Z");
+  assert.equal(recordMoment({ details: { spec: { delivery_at: "2026-12-01T08:00" } } }, savedAt), "2026-12-01T11:00:00.000Z");
+  assert.equal(recordMoment({ details: { spec: { completion_date: "2026-11-30" } } }, savedAt), savedAt);
+  assert.equal(recordMoment({ extra: { spec: { incident_at: "2026-99-99T10:00" } } }, savedAt), savedAt);
+  assert.equal(recordMoment({}, savedAt), savedAt);
+
+  // Queued by an earlier version: no time in the input, only the moment of saving on the row.
+  const waiting = [
+    { id: "pending:1", projectId: "p", kind: "hse", input: { title: "Open edge" }, createdAt: savedAt, lastError: null },
+    { id: "pending:2", projectId: "p", kind: "register", input: { title: "Delivery", details: { spec: { delivery_at: "2026-12-01T08:00" } } }, createdAt: "2026-12-01T14:31:00.000Z", lastError: null },
+  ];
+  const sent = [];
+  const create = async (_client, input) => { sent.push([input.title, input.occurredAt, input.idempotencyKey]); return { id: `real-${sent.length}` }; };
+  await withModule("../lib/offline/record-queue.ts", {
+    recordMoment, connectionFailure: () => false, pendingRecordId: () => true, newLocalId: (id) => id,
+    idbGet: async () => null, idbGetAll: async () => waiting, idbPut: async () => {}, idbDelete: async () => {},
+    createHseEvent: create, createRegisterEntry: create, createFinding: create, createProjectAction: create, saveRecordDrawingPin: async () => {},
+  }, async (queue) => {
+    assert.equal((await queue.syncOfflineRecords({}, "p")).synced, 2);
+  });
+  assert.deepEqual(sent, [["Open edge", savedAt, "offline-hse:pending:1"], ["Delivery", "2026-12-01T11:00:00.000Z", "offline-register:pending:2"]]);
+});
+
+/** A PostgREST-like client over fixed rows; it answers at most 1000 rows and counts exactly. */
+function rowsClient(rows) {
+  const from = () => {
+    let selected = rows, head = false;
+    const query = {
+      select: (_columns, options) => { head = Boolean(options?.head); return query; },
+      eq: () => query, order: () => query,
+      is: (column, value) => { selected = selected.filter((row) => row[column] === value); return query; },
+      range: async (start, end) => ({ data: selected.slice(start, Math.min(end + 1, start + 1000)), error: null }),
+      then: (resolve) => resolve({ data: head ? null : selected, count: selected.length, error: null }),
+    };
+    return query;
+  };
+  return { from, rpc: async () => ({ data: [{ user_id: "u", display_name: "Sam" }], error: null }) };
+}
+
+test("Older notifications follow the shown ones, and unread is the real number", async () => {
+  const rows = Array.from({ length: 75 }, (_, index) => ({ id: `n${index}`, read_at: index < 40 ? null : "2026-12-01" }));
+  await withModule("../lib/notifications/history.ts", {}, async (history) => {
+    assert.deepEqual(await history.loadNotificationCounts(rowsClient(rows), "p"), { total: 75, unread: 40 });
+    const older = await history.loadNotificationsFrom(rowsClient(rows), "p", "id,read_at", 30, 30);
+    assert.deepEqual(older.map((row) => row.id), rows.slice(30, 60).map((row) => row.id));
+  });
+});
+
+test("The verification history reads past the first 1,000 rows", async () => {
+  const { pageAll } = await import("../lib/supabase/page-all.mjs");
+  const rows = Array.from({ length: 1250 }, (_, index) => ({ id: `v${index}` }));
+  await withModule("../lib/verification/load-verifications.ts", { pageAll }, async (module) => {
+    const loaded = await module.loadVerifications(rowsClient(rows), "p");
+    assert.equal(loaded.verifications.length, 1250);
+    assert.equal(loaded.names.get("u"), "Sam");
+  });
+});

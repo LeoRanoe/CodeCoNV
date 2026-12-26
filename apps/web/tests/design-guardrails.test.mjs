@@ -113,14 +113,16 @@ test("every button with words has an icon", () => {
   assert.deepEqual(buttons.filter((button) => !button.icon && !choices.test(button.label)).map((button) => `${button.at} ${button.label}`), []);
 });
 
-test("the same action looks the same: taking away is red, cancelling and clearing are quiet", () => {
-  const wrong = buttons.filter(({ label, look }) => look && (/^(Remove|Delete|Discard|Withdraw|Revoke|Suspend)/.test(label) ? look !== "danger" : /^(Cancel|Clear)/.test(label) && look !== "quiet"));
+test("the same action looks the same: taking away is red, a pause is not, cancelling and clearing are quiet", () => {
+  // Suspending access can be undone and stands beside Revoke, which cannot: the two must not look alike.
+  const looks = [[/^(Remove|Delete|Discard|Withdraw|Revoke)/, "danger"], [/^Suspend/, "secondary"], [/^(Cancel|Clear)/, "quiet"]];
+  const wrong = buttons.filter(({ label, look }) => look && looks.some(([words, wanted]) => words.test(label) && look !== wanted));
   assert.deepEqual(wrong.map((button) => `${button.at} ${button.label} (${button.look})`), []);
 });
 
 test("the same word has the same icon", () => {
   // The first pattern that fits decides; a photo or a file keeps the icon of what is added.
-  const icons = [[/^Sign in/, "LogIn"], [/^Sign out/, "LogOut"], [/^Sign/, "PenLine"], [/^Add (photo|from gallery|file|sources)/, null], [/^(Add|New(?! PIN))\b/, "Plus"], [/^(Remove|Delete|Discard|Throw)/, "Trash2"], [/^(Clear|Reset)/, "Eraser"], [/^(Cancel|Close$)/, "X"], [/^Back/, "ArrowLeft"], [/^Save\b/, "Save"], [/^Download/, "Download"], [/^Search/, "Search"], [/^Edit\b/, "Pencil"], [/^(Retry|Try again|Reload)/, "RefreshCw"], [/^Withdraw/, "Undo2"]];
+  const icons = [[/^Sign in/, "LogIn"], [/^Sign out/, "LogOut"], [/^Sign/, "PenLine"], [/^Add (photo|from gallery|file|sources)/, null], [/^(Add|New(?! PIN))\b/, "Plus"], [/^(Remove|Delete|Discard|Throw)/, "Trash2"], [/^(Clear|Reset)/, "Eraser"], [/^(Cancel|Close$)/, "X"], [/^Back/, "ArrowLeft"], [/^Save\b/, "Save"], [/^Download/, "Download"], [/^Search/, "Search"], [/^Edit\b/, "Pencil"], [/^(Retry|Try again|Reload)/, "RefreshCw"], [/^Withdraw/, "Ban"]];
   const expected = (label) => icons.find(([words]) => words.test(label))?.[1];
   const wrong = buttons.filter(({ label, icon }) => icon && expected(label) && expected(label) !== icon);
   assert.deepEqual(wrong.map((button) => `${button.at} ${button.label} (${button.icon})`), []);

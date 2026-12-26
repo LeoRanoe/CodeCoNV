@@ -172,3 +172,21 @@ export function undoableMarkups(markups, drawingFileId, pageNumber, hiddenIds = 
       && markup.status === "active" && !hidden.has(markup.id))
     .sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)));
 }
+
+/**
+ * Where a pin ends up when it is moved to `point`. The area drawn with it moves the same distance and stays
+ * whole on the page, so a pin with an area stops where its area meets the edge. `pin` is the stored pin: its
+ * place and its area belong together. The database (move_drawing_pin) keeps to the same limits.
+ *
+ * @param {{ x_ratio: number | string, y_ratio: number | string, area_points?: Array<[number, number]> | null }} pin
+ * @param {{ xRatio: number, yRatio: number }} point
+ */
+export function pinPointWithArea(pin, point) {
+  const area = pin.area_points ?? [];
+  if (!area.length) return point;
+  const within = (value, own, places) => Math.min(Math.max(value, own - Math.min(...places)), own + 1 - Math.max(...places));
+  return {
+    xRatio: within(point.xRatio, Number(pin.x_ratio), area.map(([x]) => x)),
+    yRatio: within(point.yRatio, Number(pin.y_ratio), area.map(([, y]) => y)),
+  };
+}

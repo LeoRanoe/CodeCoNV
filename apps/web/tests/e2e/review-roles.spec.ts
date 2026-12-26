@@ -103,12 +103,10 @@ test.describe.serial("role acceptance on REVIEW-001", () => {
       return (created.data as { id: string }).id;
     };
     const a1 = await action(T.contractor, "1");
-    const shared1 = await lead.rpc("share_to_portal", {
-      p_project_id: projectId, p_audience: "contractor", p_party_id: contractorParty, p_record_type: "action", p_record_id: a1, p_title: T.contractor,
-      p_summary: "Lever bewijs aan.", p_requested_action: "implement", p_priority: "normal", p_due_at: due, p_file_ids: [], p_contact_user_id: null,
-    });
+    // An action for a contractor with a portal account is shared with that portal by itself (202612110003).
+    const shared1 = await lead.from("portal_shares").select("id").eq("record_id", a1).eq("audience", "contractor").single();
     if (shared1.error) throw shared1.error;
-    contractorShare = typeof shared1.data === "string" ? shared1.data : (shared1.data as { id: string }).id;
+    contractorShare = shared1.data.id as string;
     const a2 = await action(T.client, "2");
     const shared2 = await lead.rpc("share_to_portal", {
       p_project_id: projectId, p_audience: "client", p_party_id: clientParty, p_record_type: "action", p_record_id: a2, p_title: T.client,

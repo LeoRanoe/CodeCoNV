@@ -2,7 +2,7 @@
 
 import { SectionNav } from "@/app/section-nav";
 import { CheckCircle2, HardHat, TimerOff } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { BuildingOption } from "@/app/building-picker";
 import { RecordList } from "@/app/forms/record-list";
 import { useLanguage } from "@/lib/i18n";
@@ -31,6 +31,7 @@ export function DailyWorkRegister({
   view,
   onViewChange,
   onOpen,
+  start,
 }: {
   records: DailyWorkRecord[];
   dayReports: DayReportSummary[];
@@ -39,6 +40,8 @@ export function DailyWorkRegister({
   onViewChange: (view: DailyWorkView) => void;
   /** Opens the day log of a recorded day, read-only, in the workspace record viewer. */
   onOpen: (record: DailyWorkRecord, title: string, meta: string) => void;
+  /** The button that starts the first record of an empty list. */
+  start?: ReactNode;
 }) {
   const { language, locale, text } = useLanguage();
   const [buildingFilter, setBuildingFilter] = useState("all");
@@ -57,11 +60,12 @@ export function DailyWorkRegister({
   const recordBuildings = (record: DailyWorkRecord) => record.building_ids?.length ? record.building_ids : [record.building_id];
   const scoped = records.filter((record) => buildingFilter === "all" || recordBuildings(record).includes(buildingFilter));
   const isDelay = (record: DailyWorkRecord) => record.delay_cause !== "none" && Number(record.delay_hours) > 0;
-  const visible = scoped.filter((record) => {
+  const inView = (record: DailyWorkRecord) => {
     if (view === "works_ongoing") return Boolean(record.work_ongoing?.trim());
     if (view === "works_completed") return Boolean(record.work_performed?.trim());
     return isDelay(record);
-  });
+  };
+  const visible = scoped.filter(inView);
 
   const views: Array<{ id: DailyWorkView; label: string; icon: typeof HardHat; count: number }> = [
     { id: "works_ongoing", label: text("Works ongoing", "Werkzaamheden gaande"), icon: HardHat, count: scoped.filter((record) => Boolean(record.work_ongoing?.trim())).length },
@@ -75,20 +79,26 @@ export function DailyWorkRegister({
       <div className="daily-work-header-actions">
         <SectionNav
           label={text("Daily work view", "Dagwerkweergave")}
-          items={views.map((item) => ({ id: item.id, label: item.label, count: item.count, selected: view === item.id, onSelect: () => onViewChange(item.id) }))}
+          items={views.map((item) => ({ id: item.id, label: item.label, icon: <item.icon size={15} aria-hidden="true" />, count: item.count, selected: view === item.id, onSelect: () => onViewChange(item.id) }))}
         />
-        {buildings.length > 1 ? (
-          <label className="form-field">
-            <span>{text("Building", "Gebouw")}</span>
-            <select value={buildingFilter} onChange={(event) => setBuildingFilter(event.target.value)}>
-              <option value="all">{text("All buildings", "Alle gebouwen")}</option>
-              {buildings.map((building) => <option value={building.id} key={building.id}>{building.name}</option>)}
-            </select>
-          </label>
-        ) : null}
       </div>
 
       <RecordList
+        start={start}
+        extraFilters={buildings.length > 1 && records.some(inView) ? {
+          total: records.filter(inView).length,
+          active: buildingFilter !== "all",
+          clear: () => setBuildingFilter("all"),
+          fields: (
+            <label className="form-field">
+              <span>{text("Building", "Gebouw")}</span>
+              <select value={buildingFilter} onChange={(event) => setBuildingFilter(event.target.value)}>
+                <option value="all">{text("All buildings", "Alle gebouwen")}</option>
+                {buildings.map((building) => <option value={building.id} key={building.id}>{building.name}</option>)}
+              </select>
+            </label>
+          ),
+        } : undefined}
         empty={text(`No ${activeView.label.toLowerCase()} recorded yet.`, `Nog geen ${activeView.label.toLowerCase()} vastgelegd.`)}
         rows={visible.map((record) => {
           const day = formatDay(record);

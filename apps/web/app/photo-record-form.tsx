@@ -229,6 +229,8 @@ function PhotoRecordSheet({
       }
       // The photos are in the device queue from here on. A send that does not go through leaves them there;
       // it must not keep the form filled, because saving again filed the same photos a second time.
+      // The draft goes first: closing the app while they are sent must not offer the same photos again.
+      autosave.clear();
       if (navigator.onLine) await syncNow().catch(() => undefined);
       const queuedIds = [...queuedFiles.current.values()];
       keptOnDevice = (await listOfflineUploads(projectId).catch(() => [])).some((item) => queuedIds.includes(item.id));
@@ -260,7 +262,7 @@ function PhotoRecordSheet({
           idNote: text("one per photo", "één per foto"),
           dateLabel: text("Photo date/time", "Datum/tijd foto"),
           dateValue: correcting ? (
-            <input type="datetime-local" aria-label={text("Photo date/time", "Datum/tijd foto")} value={localInput(takenAt)} max={localInput(new Date().toISOString())}
+            <input className="form-auto-bar-input" type="datetime-local" aria-label={text("Photo date/time", "Datum/tijd foto")} value={localInput(takenAt)} max={localInput(new Date().toISOString())}
               onChange={(event) => { if (event.target.validity.valid && event.target.value) { setTakenAt(fromLocalInput(event.target.value)); setTakenAtTouched(true); } }}
               onBlur={() => setCorrecting(false)} autoFocus />
           ) : (

@@ -459,12 +459,8 @@
 
   /* Four punchlist stages across a phone clipped their own labels. */
   .punchlist-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .punchlist-stages > div { grid-template-columns: 22px auto minmax(0, 1fr); min-height: 52px; padding: var(--space-2); }
-  .punchlist-stages > div small { font-size: var(--text-xs); }
-
-  /* The review-cycle card's two photo buttons sit under its text, not beside it. */
-  .punchlist-cycle-card > .button-row { grid-column: 1 / -1; }
-  .punchlist-cycle-card > .button-row > button { flex: 1 1 0; justify-content: center; min-height: 44px; }
+  .punchlist-stages > :is(div, button) { grid-template-columns: 22px auto minmax(0, 1fr); min-height: 52px; padding: var(--space-2); }
+  .punchlist-stages > :is(div, button) small { font-size: var(--text-xs); }
 }
 
 /* At the narrowest phone the tile grids give up their second column rather than clip. */

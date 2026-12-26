@@ -7,10 +7,12 @@ import { useMemo, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
+import { LoadError } from "@/app/load-error";
 import { RegisterExportButtons } from "@/app/register-export-buttons";
 import { loadPortalSnapshot } from "@/lib/portal/portal-data";
 import { contractorPerformance } from "@/lib/reports/project-summary.mjs";
 import { statusMeta } from "@/lib/documents/document-register.mjs";
+import { siteDay } from "@/lib/reports/day-overview";
 import { actionReferenceDate, defaultPeriod, documentReferenceDate, inPeriod } from "@/lib/reports/report-period.mjs";
 import { statusText, priorityText } from "@/lib/status-labels";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
@@ -40,7 +42,9 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
   const [to, setTo] = useState(() => defaultPeriod().to);
   const [party, setParty] = useState("");
   const [state, setState] = useState("all");
-  const portalQuery = useQuery({ queryKey: ["portal-register", projectId], queryFn: () => loadPortalSnapshot(client, projectId), enabled: permissions.canAny("portal.share", "records.edit") });
+  /** Without this right the portal figures are never loaded, so their columns are left out instead of showing zeros. */
+  const readsPortal = permissions.canAny("portal.share", "records.edit");
+  const portalQuery = useQuery({ queryKey: ["portal-register", projectId], queryFn: () => loadPortalSnapshot(client, projectId), enabled: readsPortal });
   const documentsQuery = useQuery({
     queryKey: ["report-documents", projectId],
     enabled: kind === "documents" && permissions.can("documents.read"),
@@ -64,9 +68,9 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
       const rows = contractorPerformance({ shares: portalQuery.data?.shares ?? [], events: portalQuery.data?.events ?? [], findings: data.findings, actions, parties }, { from, to })
         .filter((row: { id: string }) => !party || row.id === party);
       return {
-        head: [text("Contractor", "Aannemer"), text("Assigned", "Toegewezen"), text("Answered", "Beantwoord"), text("On time", "Op tijd"), text("Avg. days to answer", "Gem. dagen tot antwoord"), text("Returned", "Teruggestuurd"), text("Overdue now", "Nu te laat"), text("NCRs raised", "NCR's"), text("NCRs closed", "NCR's gesloten"), text("Open actions", "Open acties"), text("Overdue actions", "Acties te laat")],
+        head: [text("Contractor", "Aannemer"), ...(readsPortal ? [text("Assigned", "Toegewezen"), text("Answered", "Beantwoord"), text("On time", "Op tijd"), text("Avg. days to answer", "Gem. dagen tot antwoord"), text("Returned", "Teruggestuurd"), text("Overdue now", "Nu te laat")] : []), text("NCRs raised", "NCR's"), text("NCRs closed", "NCR's gesloten"), text("Open actions", "Open acties"), text("Overdue actions", "Acties te laat")],
         rows: rows.map((row: { name: string; assigned: number; answered: number; onTime: number; averageDays: number | null; returned: number; overdue: number; ncrRaised: number; ncrClosed: number; openActions: number; overdueActions: number }) =>
-          [row.name, row.assigned, row.answered, row.onTime, row.averageDays ?? "–", row.returned, row.overdue, row.ncrRaised, row.ncrClosed, row.openActions, row.overdueActions]),
+          [row.name, ...(readsPortal ? [row.assigned, row.answered, row.onTime, row.averageDays ?? "–", row.returned, row.overdue] : []), row.ncrRaised, row.ncrClosed, row.openActions, row.overdueActions]),
       };
     }
     if (kind === "actions") {
@@ -94,14 +98,20 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
       head: [text("Number", "Nummer"), text("Title", "Titel"), text("Folder", "Map"), text("Discipline", "Discipline"), text("Originator", "Opsteller"), text("Revision", "Revisie"), text("Status", "Status"), text("Received", "Ontvangen"), text("Days waiting", "Dagen wachtend")],
       rows: rows.map(({ document, current }) => [document.document_number ?? "", document.title, document.folder_code, document.discipline ?? "",
         document.originator_party_id ? partyName(document.originator_party_id) : document.originator_name ?? "", current?.revision ?? "",
-        current ? statusMeta(current.review_status)[language] : "", current ? current.uploaded_at.slice(0, 10) : "",
+        current ? statusMeta(current.review_status)[language] : "", current ? siteDay(current.uploaded_at) : "",
         current && ["submitted", "under_review"].includes(current.review_status) ? Math.floor((now.getTime() - new Date(current.uploaded_at).getTime()) / 86_400_000) : ""]),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, from, to, party, state, portalQuery.data, documentsQuery.data, data.findings, actions, parties, language]);
+  }, [kind, from, to, party, state, readsPortal, portalQuery.data, documentsQuery.data, data.findings, actions, parties, language]);
 
   const title = ({ contractor: text("Contractor performance summary", "Prestatieoverzicht aannemers"), actions: text("Action register", "Actieregister"), documents: text("Document register / outstanding submittals", "Documentregister / openstaande indieningen") } as Record<Kind, string>)[kind];
-  const filters = [party ? partyName(party) : text("all organisations", "alle organisaties"), kind !== "contractor" && state !== "all" ? state : ""].filter(Boolean).join(" · ");
+  const stateLabels: Record<string, string> = {
+    all: text("All", "Alle"),
+    open: kind === "documents" ? text("Outstanding reviews", "Openstaande beoordelingen") : text("Open", "Open"),
+    overdue: text("Overdue", "Te laat"),
+    closed: text("Closed", "Gesloten"),
+  };
+  const filters = [party ? partyName(party) : text("all organisations", "alle organisaties"), kind !== "contractor" && state !== "all" ? stateLabels[state] : ""].filter(Boolean).join(" · ");
   // What the period is applied to, stated in the export and on screen.
   const periodBasis = kind === "actions" ? text("due date (raised date if none)", "uiterste datum (anders datum aangemaakt)")
     : kind === "documents" ? text("date the current revision was received", "ontvangstdatum huidige revisie")
@@ -117,11 +127,15 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
     headers: table.head,
     rows: table.rows,
   });
-  const loading = (kind === "contractor" && portalQuery.isLoading) || (kind === "documents" && documentsQuery.isLoading);
+  const source = kind === "documents" ? documentsQuery : kind === "contractor" && readsPortal ? portalQuery : null;
+  const loading = Boolean(source?.isLoading);
+  // Without a connection a query waits instead of failing; that is no answer either.
+  const failed = Boolean(source && !loading && (source.isError || !source.data));
 
   return (
     <section className="ui-panel register-reports" aria-label={text("Register reports", "Registerrapporten")}>
-      <div className="ui-panel__heading"><h2>{text("Register reports", "Registerrapporten")}</h2></div>
+      <details className="report-fold">
+      <summary><h2>{text("Register reports", "Registerrapporten")}</h2></summary>
       <div className="portal-filters">
         <label className="form-field"><span>{text("Report", "Rapport")}</span>
           <select value={kind} onChange={(event) => { setKind(event.target.value as Kind); setState("all"); }}>
@@ -138,16 +152,15 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
         {kind !== "contractor" ? (
           <label className="form-field"><span>{text("Show", "Tonen")}</span>
             <select value={state} onChange={(event) => setState(event.target.value)}>
-              <option value="all">{text("All", "Alle")}</option>
-              <option value="open">{kind === "documents" ? text("Outstanding reviews", "Openstaande beoordelingen") : text("Open", "Open")}</option>
-              {kind === "actions" ? <option value="overdue">{text("Overdue", "Te laat")}</option> : null}
-              {kind === "actions" ? <option value="closed">{text("Closed", "Gesloten")}</option> : null}
+              {(kind === "actions" ? ["all", "open", "overdue", "closed"] : ["all", "open"]).map((value) => <option value={value} key={value}>{stateLabels[value]}</option>)}
             </select>
           </label>
         ) : null}
       </div>
       <p className="portal-note" data-report-period-basis={kind}>{text("Period", "Periode")} {from} – {to} ({periodBasis}) · {text("data cut-off", "peildatum")} {generated} · {filters}</p>
-      {loading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : table.rows.length ? (
+      {loading ? <p className="portal-loading"><Loader2 className="spin" size={14} /> {text("Loading…", "Laden…")}</p> : failed ? (
+        <LoadError message={text("The figures could not be loaded.", "De cijfers konden niet worden geladen.")} retry={() => void source?.refetch()} />
+      ) : table.rows.length ? (
         <div className="portal-table-wrap">
           <table className="portal-table">
             <thead><tr>{table.head.map((cell) => <th key={cell}>{cell}</th>)}</tr></thead>
@@ -156,8 +169,9 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
         </div>
       ) : <p className="record-list-empty">{text("Nothing to report for this selection.", "Niets te rapporteren voor deze selectie.")}</p>}
       <div className="portal-response-actions">
-        <RegisterExportButtons getReport={exportReport} filename={`${projectName.replace(/[^a-z0-9]+/gi, "-")}-${kind}-${to}`} disabled={loading || !table.rows.length || (kind === "documents" ? documentsQuery.isError : kind === "contractor" && portalQuery.isError)} />
+        <RegisterExportButtons getReport={exportReport} filename={`${projectName.replace(/[^a-z0-9]+/gi, "-")}-${kind}-${to}`} disabled={loading || failed || !table.rows.length} />
       </div>
+      </details>
     </section>
   );
 }

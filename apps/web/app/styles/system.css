@@ -488,13 +488,6 @@ input[type="radio"] { accent-color: var(--green); }
 /* Built-in guide: the small label above the question is plain muted text, not an orange caps line;
    task icons are line work, and the chosen task carries the orange selection on its border. */
 .field-guide-dialog > header span { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-.field-guide-task-picker button,
-.field-guide-task-detail { border-color: var(--line); }
-.field-guide-task-picker button > span,
-.field-guide-task-picker button.active > span { background: transparent; color: var(--ink-700); }
-.field-guide-task-picker button strong { color: var(--ink-900); font-size: var(--text-sm); }
-.field-guide-task-picker button.active { background: var(--paper); border-color: var(--signal); color: var(--ink-950); }
-.field-guide-task-picker button.active > span { color: var(--signal-dark); }
 
 /* Phone module sheet: one ruled list, icons without a tinted square. */
 .mobile-module-grid { gap: 0; }
@@ -565,7 +558,6 @@ input[type="radio"] { accent-color: var(--green); }
 .workspace-back-button { background: var(--paper); border: 1px solid var(--ink-500); color: var(--ink-900); font-size: var(--text-sm); }
 .workspace-back-button:hover { background: var(--ink-50); }
 .workspace-current-module { border-left: 0; padding: 0 var(--space-2); }
-.workspace-current-module > span { color: var(--ink-700); font-size: var(--text-sm); font-weight: var(--weight-normal); letter-spacing: 0; text-transform: none; }
 .workspace-current-module > h1 { color: var(--ink-950); font-size: var(--text-xl); line-height: 1.2; }
 .workspace-current-module > b { background: var(--ink-100); color: var(--ink-800); font-size: var(--text-sm); }
 .workspace-module-create { min-width: 112px; }

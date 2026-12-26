@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   FileCheck2,
   FileText,
+  LayoutDashboard,
   Loader2,
   RefreshCw,
   Ruler,
@@ -27,14 +28,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { LoadError } from "@/app/load-error";
+import { ModuleIcon } from "@/app/forms/module-icon";
+import { MoreActions } from "@/app/forms/more-actions";
 import { useLanguage } from "@/lib/i18n";
+import { plainWord } from "@/lib/plain-words";
 import { nonPhotoCategoryList, photoSourceIds } from "@/lib/media/photo-library.mjs";
-import { isOpenItem } from "@/lib/actions/action-center.mjs";
+import { isOpenItem, siteDeadline } from "@/lib/actions/action-center.mjs";
 import { isWorklistRegister, summarizeOpenWork, workItemFromAction, workItemFromFinding, workItemFromRegister } from "@/lib/actions/open-work.mjs";
 import { getCachedProjectSnapshot, cacheProjectSnapshot } from "@/lib/offline/project-cache";
 import type { ProjectRecentPhoto } from "@/lib/supabase/data";
 import { loadProjectOperations } from "@/lib/supabase/operations";
-import { pageAll } from "@/lib/supabase/page-all.mjs";
+import { pageAll, pageAllIn } from "@/lib/supabase/page-all.mjs";
 import { useLiveProjectWeather } from "@/lib/weather-client";
 import { statusText, typeText, priorityText } from "@/lib/status-labels";
 import { loadProjectThumbnailUrl } from "@/lib/images/thumbnail";
@@ -234,9 +238,15 @@ export function ClientDashboard({
   organizationId,
   projectId,
   reportId,
+  modules,
   openActions,
   openAction,
   openWorkspace,
+  openTasks,
+  takePhoto,
+  reportProblem,
+  openWorkforce,
+  openReports,
   openDailyQuestions,
   openProjectStart,
   openReportCheck,
@@ -268,10 +278,20 @@ export function ClientDashboard({
   projectId: string;
   /** The day report this overview stands on, so the search shares the workspace's cache. */
   reportId: string | null;
+  /** The project's modules; one that is switched off has no tile here, as in the Workspace. */
+  modules: Record<string, boolean>;
   openActions: () => void;
   /** Opens one action's own detail. */
   openAction: (actionId: string) => void;
   openWorkspace: () => void;
+  /** The follow-up in the reader's own name. */
+  openTasks?: () => void;
+  /** The same camera as the button in the bar; it opens from the tap itself. */
+  takePhoto: () => void;
+  /** A new issue. */
+  reportProblem: () => void;
+  openWorkforce: () => void;
+  openReports?: () => void;
   openDailyQuestions: () => void;
   /** The day start (weather, hours, plan per building), required before the report. */
   openProjectStart?: () => void;
@@ -289,12 +309,10 @@ export function ClientDashboard({
   const canWriteDay = projectPermissions.canAny("reports.create", "reports.edit");
   // On a first visit the rights arrive after the screen: the place of the day controls is kept, unseen, so nothing jumps.
   const keepDayPlace = canWriteDay || !projectPermissions.known;
-  const unseen = canWriteDay ? "" : " is-unknown";
   const canAddPhotos = projectPermissions.canAny("records.create", "files.manage");
   const [search, setSearch] = useState("");
   // Shared with the top bar so both show the same reading from one request.
   const { weather: liveWeather, error: weatherError, loading: weatherLoading, reload: loadLiveWeather } = useLiveProjectWeather(projectLocation);
-  const completedItems = actions.filter((action) => ["verified", "cancelled"].includes(action.status));
   // Every number on this screen is the project's, not today's timeline: an issue written on the
   // Issues form never was a daily record, and an inspection from last week is still an inspection.
   // Open work is read the way the action centre reads it (actions, findings/NCRs and the
@@ -309,25 +327,28 @@ export function ClientDashboard({
         pageAll((from, to) => client!.from("project_register_entries").select("id,entry_number,title,status,register_type,due_at,details").eq("project_id", projectId).order("id").range(from, to)),
         client!.from("inspections").select("id", { count: "exact", head: true }).eq("project_id", projectId),
         client!.from("files").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "available").like("mime_type", "image/%").not("category", "in", `(${nonPhotoCategoryList.join(",")})`),
-        client!.from("visual_captures").select("file_id,spec").eq("project_id", projectId),
+        pageAll((from, to) => client!.from("visual_captures").select("file_id,spec").eq("project_id", projectId).order("id").range(from, to)),
       ]);
       if (findings.error) throw findings.error;
       if (registers.error) throw registers.error;
       if (inspectionCount.error) throw inspectionCount.error;
       if (photoCount.error) throw photoCount.error;
+      if (captureRows.error) throw captureRows.error;
+      // An answer that lost its total is a failed answer, never a zero.
+      if (inspectionCount.count === null || photoCount.count === null) throw new Error("The project count is missing.");
       // A preserved original belongs to its photo; the Workspace tile does not list it as a second picture, so neither does this count.
       const originals = [...photoSourceIds((captureRows.data ?? []) as Array<{ file_id: string; spec?: { _original?: { file_id?: string } } }>)];
       let originalPhotos = 0;
       if (originals.length) {
-        const counted = await client!.from("files").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "available").like("mime_type", "image/%").not("category", "in", `(${nonPhotoCategoryList.join(",")})`).in("id", originals);
+        const counted = await pageAllIn(originals, (part, from, to) => client!.from("files").select("id").eq("project_id", projectId).eq("status", "available").like("mime_type", "image/%").not("category", "in", `(${nonPhotoCategoryList.join(",")})`).in("id", part).order("id").range(from, to));
         if (counted.error) throw counted.error;
-        originalPhotos = counted.count ?? 0;
+        originalPhotos = (counted.data ?? []).length;
       }
       return {
-        findings: findings.data ?? [],
+        findings: (findings.data ?? []).map((row) => ({ ...row, due_at: siteDeadline(row.due_at, row.issue_management?.expected_resolution_date) })),
         registers: (registers.data ?? []).filter(isWorklistRegister),
-        inspections: inspectionCount.count ?? 0,
-        photos: Math.max(0, (photoCount.count ?? 0) - originalPhotos),
+        inspections: inspectionCount.count,
+        photos: Math.max(0, photoCount.count - originalPhotos),
       };
     },
   });
@@ -336,6 +357,8 @@ export function ClientDashboard({
     ...(projectCounts.data?.findings ?? []).map(workItemFromFinding),
     ...(projectCounts.data?.registers ?? []).map(workItemFromRegister),
   ], [actions, projectCounts.data]);
+  const completedItems = actions.filter((action) => ["verified", "cancelled"].includes(action.status));
+  const completion = actions.length ? Math.round((completedItems.length / actions.length) * 100) : 0;
   const openWork = useMemo(() => summarizeOpenWork(workItems), [workItems]);
   const openFindings = (projectCounts.data?.findings ?? []).filter((row) => isOpenItem(row));
   const qualityOpen = openFindings.length;
@@ -344,7 +367,6 @@ export function ClientDashboard({
   const photoTotal = projectCounts.data?.photos ?? 0;
   // A queue without the actions would call a project "under control" too early.
   const queueReady = Boolean(projectCounts.data) && (actionsLoaded || entriesState === "failed");
-  const completion = actions.length ? Math.round((completedItems.length / actions.length) * 100) : 0;
 
   /**
    * Searching from the overview reaches the whole project, not only the day on the screen:
@@ -467,12 +489,25 @@ export function ClientDashboard({
     else openRecord(openFindings.find((row) => row.id === item.id)?.finding_type === "ncr" ? "ncr" : "findings", item.id);
   };
 
+  /** The things a supervisor comes here for, in the order of the day. The day tile keeps its place while the day is loading. */
+  const may = (...codes: string[]) => projectPermissions.canAny(...codes) || !projectPermissions.known;
+  const tasks: Array<{ id: string; label: string; icon: React.ReactNode; open: () => void; className?: string; module?: string }> = [
+    ...(!keepDayPlace || !openProjectStart ? [] : dayStarted
+      ? [{ id: "close-day", label: text("Close the day", "Werkdag afsluiten"), icon: <ModuleIcon name="works_completed" />, open: openDailyQuestions }]
+      : [{ id: "start-day", label: text("Start today", "Werkdag starten"), icon: <ModuleIcon name="works_ongoing" />, open: openProjectStart, className: dayStarted === null || !canWriteDay ? "is-unknown" : "overview-start-button" }]),
+    ...(may("records.create", "files.manage") ? [{ id: "photo", label: text("Take photo", "Foto maken"), icon: <ModuleIcon name="photos" />, open: takePhoto, module: "visual_evidence" }] : []),
+    ...(may("findings.create") ? [{ id: "problem", label: text("Report a problem", "Probleem melden"), icon: <ModuleIcon name="issue" />, open: reportProblem, module: "quality" }] : []),
+    ...(may("attendance.manage") ? [{ id: "workforce", label: text("Who is here today?", "Wie is er vandaag?"), icon: <ModuleIcon name="workforce" />, open: openWorkforce }] : []),
+    ...(openTasks ? [{ id: "tasks", label: text("My tasks", "Mijn taken"), icon: <ModuleIcon name="inspection" />, open: openTasks }] : []),
+    ...(openReports && keepDayPlace ? [{ id: "report", label: text("Make a report", "Rapport maken"), icon: <ModuleIcon name="report" />, open: openReports }] : []),
+  ].filter((task: { module?: string }) => !task.module || modules[task.module] !== false);
+
   const activityEntries = entries.slice(0, 8);
   const evidencePhotos = recentPhotos.slice(0, 4);
   const today = new Date();
+  const buildingContextLabel = buildingCount > 1 ? text(`${buildingCount} buildings`, `${buildingCount} gebouwen`) : buildingName;
   const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Paramaribo" }).format(today);
   const todayLabel = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "America/Paramaribo" }).format(today);
-  const buildingContextLabel = buildingCount > 1 ? text(`${buildingCount} buildings`, `${buildingCount} gebouwen`) : buildingName;
   const weatherLabel = weather
     ? ({
       sunny: text("Clear", "Helder"),
@@ -488,6 +523,7 @@ export function ClientDashboard({
       <header className="overview-hero">
         <div className="overview-hero-copy">
           <h1>{projectName}</h1>
+          <p className="overview-plain">{plainWord("overview", text)}</p>
           <p>
             <span>{buildingContextLabel}</span>
             <time dateTime={todayIso}>{todayLabel}</time>
@@ -499,22 +535,35 @@ export function ClientDashboard({
             ) : null}
           </p>
         </div>
-        <div className="overview-hero-actions">
-          <label className="overview-search">
-            <Search size={16} />
-            <span className="sr-only">{text("Search project", "Zoek in project")}</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search project", "Zoek in project")} />
-          </label>
-          {/* The day in its order: start it, answer the day's questions, check the report.
-              The built-in guide and the report screen both point here. */}
-          {canWriteDay && dayStarted === false && openProjectStart ? <button className="overview-icon-button overview-start-button overview-day-action" type="button" aria-label={text("Start today", "Werkdag starten")} title={text("Start today", "Werkdag starten")} onClick={openProjectStart}><CloudSun size={17} /> <span>{text("Start today", "Werkdag starten")}</span></button> : null}
-          {keepDayPlace ? <button className={`overview-icon-button overview-day-action${unseen}`} type="button" aria-label={text("Day log", "Daglog")} title={text("Day log", "Daglog")} onClick={openDailyQuestions}><CalendarDays size={17} /> <span>{text("Day log", "Daglog")}</span></button> : null}
-          {keepDayPlace && openReportCheck ? <button className={`overview-icon-button overview-day-action${unseen}`} type="button" aria-label={text("Check report", "Rapport controleren")} title={text("Check report", "Rapport controleren")} onClick={openReportCheck}><FileCheck2 size={17} /> <span>{text("Report", "Rapport")}</span></button> : null}
-          {/* This screen reads the day; it does not write it. Recording a photo or a field
-              record has its own button in the bar at the bottom, on every screen. */}
-          <button className="ui-button ui-button--secondary ui-button--md overview-create-button" type="button" onClick={openWorkspace}>{text("Open workspace", "Open werkruimte")} <ArrowRight size={15} /></button>
-        </div>
       </header>
+
+      {tasks.length > 1 ? (
+        <section className={`overview-tasks${projectPermissions.known ? "" : " is-unknown"}`} aria-labelledby="overview-tasks-title">
+          <h2 id="overview-tasks-title">{text("What do you want to do?", "Wat wil je doen?")}</h2>
+          <div className="overview-tasks-grid">
+            {tasks.map((task) => (
+              <button className={`overview-task${task.className ? ` ${task.className}` : ""}`} type="button" onClick={task.open} key={task.id} data-overview-task={task.id}>
+                {task.icon}<span>{task.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <div className="overview-hero-actions">
+        <label className="overview-search">
+          <Search size={16} />
+          <span className="sr-only">{text("Search project", "Zoek in project")}</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search project", "Zoek in project")} />
+        </label>
+        <div className="overview-day-menu">
+          <MoreActions>
+            {canWriteDay ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openDailyQuestions}><CalendarDays size={17} aria-hidden="true" /> <span>{text("Day log", "Daglog")}</span></button> : null}
+            {canWriteDay && openReportCheck ? <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openReportCheck}><FileCheck2 size={17} aria-hidden="true" /> <span>{text("Check report", "Rapport controleren")}</span></button> : null}
+            <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={openWorkspace}><LayoutDashboard size={17} aria-hidden="true" /> <span>{text("Open workspace", "Open werkruimte")}</span></button>
+          </MoreActions>
+        </div>
+      </div>
 
       {searching ? (
         <SearchResults
@@ -527,11 +576,10 @@ export function ClientDashboard({
         />
       ) : (
         <>
-
         {attention}
 
         <div className="overview-metrics">
-          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("high priority", "hoge prioriteit")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
+          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("critical or high", "kritiek of hoog")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
           <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
           <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("inspections", "")} />
           <MetricCard icon={<Camera size={22} />} label={text("Pictures", "Foto's")} value={projectCounts.data ? photoTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("files", "")} />
@@ -550,7 +598,7 @@ export function ClientDashboard({
                 {activityEntries.length ? activityEntries.map((entry) => (
                   <button type="button" onClick={() => openRecord(entry.tab, entry.recordId)} key={entry.id}>
                     <i className={entry.badgeTone === "red" ? "alert" : entry.kind}><EntryIcon kind={entry.kind} alert={entry.badgeTone === "red"} /></i>
-                    <span><strong>{entry.title}</strong><small>{[entry.kind === "activity" ? entry.detail : entry.person, entry.location || buildingName].filter(Boolean).join(" · ")}</small></span>
+                    <span><strong>{entry.title}</strong><small>{Array.from(new Set([entry.kind === "activity" ? entry.detail : entry.person, entry.location || buildingName].filter(Boolean).join(" · ").split(" · "))).join(" · ")}</small></span>
                     <time>{entry.time}</time>
                   </button>
                 )) : entriesState === "ready" ? <p className="overview-inline-empty">{text("Nothing recorded today yet.", "Vandaag is nog niets vastgelegd.")}</p>
@@ -566,7 +614,7 @@ export function ClientDashboard({
             <div className="overview-progress">
               <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady && actions.length ? `${completion}%` : "–"}</strong></div>
               <span><i style={{ width: `${completion}%` }} /></span>
-              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : text("Loading…", "Laden…")}</small>
+              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : projectCounts.isError ? "–" : text("Loading…", "Laden…")}</small>
             </div>
             <div className={`overview-priority-list${queueReady ? "" : " is-loading"}`}>
               {projectCounts.isError && !projectCounts.data ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={() => void projectCounts.refetch()} /> : null}
@@ -598,7 +646,7 @@ export function ClientDashboard({
                   </span>
                   <span><strong>{photo.title}</strong><small>{new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" }).format(new Date(photo.capturedAt))}</small></span>
                 </button>
-              )) : <button className="ui-button ui-button--quiet ui-button--md overview-evidence-empty" type="button" onClick={() => openRecord("files", "")}>{canAddPhotos ? text("No photos yet · Take photo", "Nog geen foto’s · Maak een foto") : text("No photos yet · Open the photo library", "Nog geen foto’s · Open de fotobibliotheek")}</button>}
+              )) : <button className="ui-button ui-button--quiet ui-button--md overview-evidence-empty" type="button" onClick={() => openRecord("files", "")}><Camera size={17} aria-hidden="true" /> {canAddPhotos ? text("No photos yet · Take photo", "Nog geen foto’s · Maak een foto") : text("No photos yet · Open the photo library", "Nog geen foto’s · Open de fotobibliotheek")}</button>}
             </div>
           </article>
 

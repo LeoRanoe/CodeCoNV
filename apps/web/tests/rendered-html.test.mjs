@@ -216,7 +216,7 @@ test("keeps the central post-MVP interaction and accessibility hooks in source",
   assert.match(app, /must_set_password/);
   assert.match(app, /bootstrapOrganization/);
   assert.match(app, /createProjectWorkspace/);
-  assert.match(app, /Centraal opgeslagen/);
+  assert.match(app, /"Saved", "Opgeslagen"/);
   assert.match(app, /Alles is bijgewerkt/);
   assert.match(app, /postgres_changes/);
   assert.doesNotMatch(app, /Demosessie|Kwattaweg Residence|Commewijne Port Facility/);
@@ -680,7 +680,9 @@ test("implements the customer video workflows without external accounts", async 
   assert.match(sharePage, /ExternalShareActions/);
   assert.match(shareActions, /ready_for_verification/);
   assert.match(shareActions, /Probleem melden/);
-  assert.match(shareActions, /capture="environment"/);
+  // A photo comes from the camera or the gallery: the phone asks which.
+  assert.match(shareActions, /accept="image\/jpeg,image\/png,image\/webp" onChange/);
+  assert.doesNotMatch(shareActions, /capture=/);
   assert.match(responseRoute, /submit_external_share_response/);
   assert.match(uploadRoute, /submitted_via_share_id/);
   assert.match(migration, /create table public\.external_share_responses/);
@@ -714,7 +716,7 @@ test("minimizes repetitive field typing with controlled quick choices", async ()
   assert.match(operations, /Choose a standard register item|Kies een standaard registeritem/);
   assert.match(operations, /Choose the completed measure|Kies de uitgevoerde maatregel/);
   assert.match(visuals, /Choose a common issue|Kies een veelvoorkomend probleem/);
-  assert.match(media, /Choose an asset folder|Kies een middelenmap/);
+  assert.match(media, /Choose a file folder|Kies een bestandsmap/);
 });
 
 test("keeps the project workspace mobile-first and task driven", async () => {
@@ -798,7 +800,7 @@ test("ships automatic project weather, anchor checklists and stacked issue photo
   assert.match(supabaseOperations, /create_project_checklist/);
   assert.match(supabaseOperations, /anchorChecklistLibrary[\s\S]*\.filter/);
   assert.match(offlineQueue, /findingIds = new Map/);
-  assert.match(fieldGuide, /Built-in field guide|Ingebouwde veldgids/);
+  assert.match(fieldGuide, /What do you want to do\?|Wat wil je nu doen\?/);
   assert.match(fieldGuide, /All functions from A to Z|Alle functies van A tot Z/);
   assert.match(fieldGuide, /Photos, folders, offline use and 360°/);
   assert.match(fieldGuide, /Inspections and checklists/);
@@ -854,10 +856,11 @@ test("treats every project as a multi-building workspace", async () => {
 });
 
 test("keeps employee assignment, editable external rights and openable document history enforceable", async () => {
-  const [app, operations, documents, media, data, storage, pushClient, roleRoute, migration, roleRepairMigration] = await Promise.all([
+  const [app, operations, documents, documentWindow, media, data, storage, pushClient, roleRoute, migration, roleRepairMigration] = await Promise.all([
     readFile(new URL("../app/codeco-supervision-app.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/operational-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/project-documents-home.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/document-preview.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/media-library-workspace.tsx", import.meta.url), "utf8"),
     readFile(new URL("../lib/supabase/data.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/storage/gateway.ts", import.meta.url), "utf8"),
@@ -868,15 +871,20 @@ test("keeps employee assignment, editable external rights and openable document 
   ]);
 
   assert.match(app, /Assigned company employee/);
-  assert.match(app, /defaultProjectRole[\s\S]*external_guest/);
+  // The invitation starts without a role, so nobody gets one that was not chosen; every role says what it gives.
+  assert.match(app, /emptyInvite = \{[^}]*roleCode: ""/);
+  assert.match(app, /defaultValues: emptyInvite/);
+  assert.match(app, /roleAccess\[selectedRole\.code\]/);
   assert.match(app, /Edit rights|Rechten aanpassen/);
   assert.match(app, /setUserProjectRole/);
   assert.match(operations, /Assign and redistribute project tasks|Projecttaken toewijzen en herverdelen/);
   assert.match(operations, /assignProjectAction/);
   assert.match(operations, /Open record & history|Open dossier & historie/);
   assert.match(operations, /attachment_files/);
-  assert.match(documents, /loadProjectFileBlob/);
-  assert.match(documents, /document-preview-modal/);
+  // The documents page and the register open a file in one shared window.
+  assert.match(documents, /<DocumentWindow/);
+  assert.match(documentWindow, /loadProjectFileBlob/);
+  assert.match(documentWindow, /document-preview-modal/);
   assert.match(media, /Open file|Bestand openen/);
   assert.match(storage, /export async function openProjectFile/);
   assert.match(data, /agreementCount/);
@@ -1082,7 +1090,7 @@ test("processes the second batch of annotated screens from 31 July", async () =>
   // A started checklist can be reopened from the list and completed.
   assert.match(operations, /export async function loadInspectionResponses/);
   assert.match(workspace, /const resumeInspection = async/);
-  assert.match(workspace, /onEdit: inspection\.status[^\n]+resumeInspection\(inspection\)/);
+  assert.match(workspace, /onEdit: mayEdit\("inspection", inspection\.status\)[^\n]+resumeInspection\(inspection\)/);
   assert.match(styles, /\.record-row-open/);
 
   // Controlled documents: project information and dates on top, a chosen author, an
@@ -1163,7 +1171,7 @@ test("processes the third batch of annotated screens from 31 July", async () => 
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Date identified", "Datum vastgesteld"\)/);
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Expected resolution date", "Verwachte oplossingsdatum"\)/);
   // Replaced by the workbook sheet layout (20-11-2026): assert.match(workspace, /text\("Escalation required", "Escalatie nodig"\)/);
-  assert.match(workspace, /Final Resolution & Rationale/);
+  assert.match(workspace, /text\("Final resolution & rationale", "Definitieve oplossing en onderbouwing"\)/);
   // The issue type list on the NCR is struck off (19-11-2026): in the NCR module it can only
   // say NCR. The issue screen keeps its own tiles; the log columns around it stayed.
   assert.doesNotMatch(workspace, /const issueTypeOptions = \[/);
@@ -1494,7 +1502,7 @@ test("gives the phone back button a screen to go back to", async () => {
 
   // The open module belongs to the shell, so back can bring a module back.
   assert.match(workspace, /onTabChange: \(tab: ProjectTab\) => void;/);
-  assert.match(app, /onProjectTabChange=\{\(tab\) => \{ setOpenAsList\(false\); setInitialProjectTab\(tab\); \}\}/);
+  assert.match(app, /onProjectTabChange=\{\(tab\) => \{ setOpenAsList\(false\); setInitialProjectTab\(tab\); setFromRecords\(false\); \}\}/);
   assert.doesNotMatch(workspace, /key=\{`\$\{projectId\}:\$\{initialProjectTab\}/);
 
   // A full-screen overlay closes on back instead of leaving the screen behind it.
@@ -1549,9 +1557,13 @@ test("makes the action centre say what the user has to do and open the record it
   assert.match(styles, /\.record-focused/);
 
   // The decorative floor plan is replaced by what actually needs a decision today.
-  assert.match(actionCenter, /action-focus-card/);
-  assert.match(actionCenter, /Needs attention now|Vraagt nu aandacht/);
-  assert.match(styles, /\.action-focus-card/);
+  // 24-12-2026: the figures above the list already count the late and urgent work, so the card beside it is gone;
+  // "without an owner" is a choice in the filters.
+  assert.doesNotMatch(actionCenter, /action-focus-card/);
+  assert.match(actionCenter, /Escalations · late or urgent", "Escalaties · te laat of urgent/);
+  assert.match(actionCenter, /<option value="unassigned">/);
+  assert.match(actionCenter, /<option value="week">/);
+  assert.match(actionCenter, /Drawings & pins", "Tekeningen & pins/);
   assert.doesNotMatch(actionCenter, /plan-mass/);
   assert.doesNotMatch(actionCenter, /action-plan-preview/);
 });
@@ -1683,7 +1695,7 @@ test("opens and works as an installed app with or without internet", async () =>
   assert.match(app, /modal === "offline"/);
   assert.match(app, /<OfflineManagerModal/);
   assert.match(manager, /Make everything available offline|Alles offline beschikbaar maken/);
-  assert.match(manager, /What works without internet|Wat werkt zonder internet/);
+  assert.match(manager, /What works without a connection\?|Wat werkt zonder verbinding\?/);
   assert.match(manager, /What still needs a connection|Waar nog verbinding voor nodig is/);
   assert.match(manager, /Remove offline copy|Offline kopie verwijderen/);
   assert.match(styles, /\.offline-manager-state/);
@@ -2754,7 +2766,7 @@ test("nothing is left open: folders nest, a marker is signed, and a note can be 
   // The field notepad opens a saved note back into its own form and updates it.
   assert.match(tools, /const openNote =/);
   assert.match(tools, /updateRegisterRecord\(client, \{/);
-  assert.match(tools, /Open and edit/);
+  assert.match(tools, /onClick=\{\(\) => openNote\(entry\)\}>[\s\S]{0,80}text\("Edit", "Bewerken"\)/);
   // The number is assigned once, at creation; editing never mints a second one.
   assert.doesNotMatch(tools, /editingNoteId[\s\S]{0,200}entry_number:/);
 });
@@ -2913,7 +2925,8 @@ test("the photo screen has no folders, and nothing sends the user to a screen th
 
   // The guide sent people to the photo screen to manage folders that are not there.
   assert.doesNotMatch(guide, /Photo folders|Fotomappen/);
-  assert.match(guide, /Assets & folders|Middelen & mappen/);
+  assert.doesNotMatch(guide, /Assets & folders|Middelen & mappen/);
+  assert.match(guide, /text\("Where photos and documents are", "Waar foto's en documenten staan"\)/);
 
   // "Photos & folders" is not a screen in this app; the sync queue lives under Photos.
   for (const [name, source] of [["app", app], ["workspace", workspace], ["visual evidence", visual], ["guide", guide], ["media", media]]) {
@@ -3449,22 +3462,22 @@ test("the overview reads the day instead of writing it", async () => {
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
 
-  // Nothing on the overview may hand the user to the camera or to a blank record. The
-  // photo button in the bottom bar is on every screen already, which is what made a
-  // second route to it from a dashboard tile read as a mistake.
-  assert.doesNotMatch(dashboard, /openQuickAdd/);
+  // The owner asked for "What do you want to do?" on top of the overview (24-12-2026): its tiles start the day, take a
+  // photo and report a problem. The camera stays the one of the top bar; the dashboard has no second one of its own.
+  assert.match(dashboard, /What do you want to do\?", "Wat wil je doen\?/);
   assert.doesNotMatch(dashboard, /openCamera|captureInputRef|capture="environment"/);
-  // The dashboard is mounted without that route at all, so it cannot grow one by accident.
   const mountStart = app.indexOf("<ClientDashboard");
   assert.ok(mountStart > 0, "the overview must still be mounted from the app shell");
   const dashboardMount = app.slice(mountStart, app.indexOf("/>", mountStart));
   assert.match(dashboardMount, /openActions=/, "the mount slice must cover the props");
-  assert.doesNotMatch(dashboardMount, /openQuickAdd/);
-  // Every remaining route out of it leads to something that already exists.
+  assert.match(dashboardMount, /takePhoto=\{openQuickAdd\}/);
+  // A tile is offered only to somebody with the right to do it.
+  for (const right of [/may\("records\.create", "files\.manage"\) \? \[\{ id: "photo"/, /may\("findings\.create"\) \? \[\{ id: "problem"/, /may\("attendance\.manage"\) \? \[\{ id: "workforce"/]) assert.match(dashboard, right);
+  // Every other route out of it leads to something that already exists.
   for (const viewRoute of [
     /onClick=\{openWorkspace\}/,
-    /onClick=\{openActions\}/,
     /Open workspace", "Open werkruimte/,
+    /onClick=\{openActions\}/,
     /View all", "Alles bekijken/,
   ]) {
     assert.match(dashboard, viewRoute);
@@ -3693,7 +3706,9 @@ test("QA M6/L3/L4: save buttons say what they wait for; pin removal is confirmed
   assert.doesNotMatch(workspace, /Nog niemand van dit project staat in de app/);
   assert.doesNotMatch(drawings, /window\.confirm/);
   assert.match(drawings, /role="alertdialog"/);
-  assert.match(drawings, /\{activeDrawing \? <div className="operation-alert"><ShieldCheck/);
+  // The help line under the open drawing says that marking leaves the original alone.
+  assert.match(drawings, /className="visual-stage-help"[\s\S]{0,400}\{stageHelp\}/);
+  assert.match(drawings, /The original is not changed\./);
 });
 
 test("QA L18: a refused work-day start says why next to the button and scrolls to the reason", async () => {

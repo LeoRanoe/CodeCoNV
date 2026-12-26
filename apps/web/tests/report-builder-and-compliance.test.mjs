@@ -26,6 +26,13 @@ test("quick periods follow Monday to Sunday weeks and calendar months", () => {
   assert.throws(() => reportPresetRange("next_year", today));
 });
 
+test("the Weekly report tab is the last 7 days on every weekday, without a quick button of its own", () => {
+  // 2026-11-23 is a Monday: "this week" is one day there.
+  assert.deepEqual(reportPresetRange("rolling_week", "2026-11-23"), { start: "2026-11-17", end: "2026-11-23" });
+  assert.deepEqual(reportPresetRange("this_week", "2026-11-23"), { start: "2026-11-23", end: "2026-11-23" });
+  assert.equal(reportPresets.includes("rolling_week"), false);
+});
+
 test("the client report keeps the forms saved in the project settings", () => {
   assert.deepEqual(savedClientForms(["photos", "workforce", "hse"]), ["photos", "workforce", "hse"]);
   // The database default names chapters: nobody has chosen yet.

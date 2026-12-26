@@ -101,13 +101,16 @@ test("the main menu follows the client's mind map and the overview shows every p
     await page.locator(".mobile-module-sheet").getByRole("button", { name: "Close" }).click();
   }
   await expect(page.getByLabel("Charts of this project", { exact: true })).toBeVisible();
-  const panels = page.getByLabel("Project overview", { exact: true });
-  await expect(panels).toBeVisible();
-  for (const heading of ["Progress", "Quality", "HSE", "Inspections", "Verification", "Contractors", "Documents"]) {
-    await expect(panels.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  // Release 8 replaced the block "Project overview": one line per subject, the contractors as a chart, and what waits for
+  // verification under "Needs attention". Every subject of the client's mind map still has its place.
+  const subjects = page.getByRole("region", { name: "Status per subject", exact: true });
+  for (const subject of ["Progress", "Quality", "HSE", "Actions and instructions", "Inspections", "Documents"]) {
+    await expect(subjects.getByRole("button", { name: new RegExp(`^${subject}`) })).toBeVisible();
   }
+  await expect(page.getByRole("heading", { name: "Open work by contractor", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /records? waits? for verification/ })).toBeVisible();
   // A planned figure is never invented without a schedule.
-  await expect(panels.getByText("No baseline schedule in the app")).toBeVisible();
+  await expect(subjects.getByRole("button", { name: /^Progress.*(No progress recorded|no planning in the app)/ })).toBeVisible();
 });
 
 test("a document is registered, revised and superseded without losing the earlier revision", async ({ page }, testInfo) => {
@@ -134,6 +137,7 @@ test("a document is registered, revised and superseded without losing the earlie
   await detail.getByRole("button", { name: "Upload new revision" }).click();
   await expect(detail.getByLabel("Revision mark")).toHaveValue("B");
   await detail.locator("input[type='file']").setInputFiles({ name: `${documentNumber}-B.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n2 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
+  await detail.getByRole("button", { name: "Upload revision B" }).click();
   const history = detail.locator("table").first();
   // Nothing is approved yet, so the newest live revision is shown as current; A keeps its status (Word 4.3).
   await expect(history.getByText("B · current")).toBeVisible({ timeout: 60_000 });
@@ -198,7 +202,7 @@ test("a contractor reports an action complete with a photo and Rapid Verify clos
   await item.locator("input[type='file']").setInputFiles(photo!);
   await expect(item.locator(".portal-upload-list li")).toHaveCount(1, { timeout: 60_000 });
   await item.locator(".portal-response-actions .ui-button--primary").click();
-  await expect(item.getByText("Submitted for verification").first()).toBeVisible();
+  await expect(item.getByText("Waiting for CODECO").first()).toBeVisible();
   await contractorPage.context().close();
 
   const page = await (await browser.newContext()).newPage();
@@ -240,14 +244,16 @@ test("Records & Photos, the register reports, the action views and document sett
   await openSection(page, "#main-content", /^Create report$/);
   const reports = page.getByRole("region", { name: "Register reports" });
   await expect(reports).toBeVisible();
+  await reports.locator("summary").click();
   for (const option of ["Action register / overdue actions", "Document register / outstanding submittals", "Contractor performance summary"]) {
     await reports.getByLabel("Report").selectOption({ label: option });
     await expect(reports.getByText(/data cut-off/)).toBeVisible();
   }
 
   await nav(page, "Actions");
+  await page.locator(".action-center").getByRole("button", { name: "Filters" }).click();
   const focus = page.getByLabel("Show actions");
-  await expect(focus.locator("option")).toHaveText(["All responsible parties and kinds", "Contractor actions", "Corrective actions", "Preventive actions"]);
+  await expect(focus.locator("option")).toHaveText(["All responsible parties and kinds", "Contractor actions", "Corrective actions", "Preventive actions", /^Without an owner \(\d+\)$/, /^Due within 7 days \(\d+\)$/]);
   await expect(page.locator(".action-center-summary button", { hasText: "Completed / closed" })).toBeVisible();
 
   await nav(page, "Management");

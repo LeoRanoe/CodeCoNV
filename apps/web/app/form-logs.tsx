@@ -1,10 +1,14 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Columns3, Download, Filter, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Columns3, Download, Filter, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ModuleIcon } from "@/app/forms/module-icon";
+import type { FormIconKey } from "@/app/forms/form-icons";
+import { MoreActions } from "@/app/forms/more-actions";
 import { RegisterExportButtons } from "@/app/register-export-buttons";
 import { downloadBlob } from "@/lib/browser/download";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
+import { specLabel } from "@/lib/forms/spec-labels-nl";
 import { useLanguage } from "@/lib/i18n";
 import {
   buildFormLog,
@@ -22,6 +26,11 @@ import type { OperationSnapshot } from "@/lib/supabase/operations";
 
 type Row = { id: string; cells: Record<string, string>; status: string; record: Record<string, unknown> };
 type FormKey = (typeof formTabOrder)[number];
+/** The log as it stood when a row was opened, to return to. */
+export type FormLogsView = {
+  form: FormKey; period: string; custom: { from: string; to: string }; status: string; building: string; discipline: string; contractor: string; author: string;
+  search: string; extra: Record<string, string>; sort: { key: string; direction: 1 | -1 } | null; filtersOpen: boolean;
+};
 
 /** The module a log row opens in (the workspace tabs of record-directory.mjs). */
 const openTabFor: Record<string, string> = {
@@ -51,29 +60,30 @@ const storageKey = (form: string) => `codeco.formlog.columns.${form}`;
  * filtered view. Columns can be shown, hidden, reordered and sorted; the choice is kept per user
  * on this device. A row opens the record. Drafts are not shown.
  */
-export function FormLogs({ data, buildings, parties = [], openRecord, initialForm = "issue", canSeeSensitive = false }: {
+export function FormLogs({ data, buildings, parties = [], openRecord, initialForm = "issue", initialView, canSeeSensitive = false }: {
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
   parties?: Array<{ id: string; name: string }>;
-  openRecord: (tab: string, recordId: string) => void;
+  openRecord: (tab: string, recordId: string, view: FormLogsView) => void;
   initialForm?: FormKey;
+  initialView?: FormLogsView;
   canSeeSensitive?: boolean;
 }) {
   const { locale, text } = useLanguage();
   const lang = locale === "nl-NL" ? "nl" : "en";
-  const [form, setForm] = useState<FormKey>(initialForm);
-  const [period, setPeriod] = useState("");
-  const [custom, setCustom] = useState({ from: "", to: "" });
-  const [status, setStatus] = useState("");
-  const [building, setBuilding] = useState("");
-  const [discipline, setDiscipline] = useState("");
-  const [contractor, setContractor] = useState("");
-  const [author, setAuthor] = useState("");
-  const [search, setSearch] = useState("");
-  const [extra, setExtra] = useState<Record<string, string>>({});
-  const [sort, setSort] = useState<{ key: string; direction: 1 | -1 } | null>(null);
+  const [form, setForm] = useState<FormKey>(initialView?.form ?? initialForm);
+  const [period, setPeriod] = useState(initialView?.period ?? "");
+  const [custom, setCustom] = useState(initialView?.custom ?? { from: "", to: "" });
+  const [status, setStatus] = useState(initialView?.status ?? "");
+  const [building, setBuilding] = useState(initialView?.building ?? "");
+  const [discipline, setDiscipline] = useState(initialView?.discipline ?? "");
+  const [contractor, setContractor] = useState(initialView?.contractor ?? "");
+  const [author, setAuthor] = useState(initialView?.author ?? "");
+  const [search, setSearch] = useState(initialView?.search ?? "");
+  const [extra, setExtra] = useState<Record<string, string>>(initialView?.extra ?? {});
+  const [sort, setSort] = useState<{ key: string; direction: 1 | -1 } | null>(initialView?.sort ?? null);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(initialView?.filtersOpen ?? false);
   const typesRef = useRef<HTMLDivElement>(null);
   // On a phone the form types are one row; bring the chosen one into it without scrolling the page.
   useEffect(() => {
@@ -128,12 +138,15 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
   const disciplines = useMemo(() => Array.from(new Set((log.rows as Array<{ discipline: string }>).map((row) => row.discipline).filter(Boolean))).sort(), [log]);
   const filtersActive = [period, status, building, discipline, contractor.trim(), author.trim(), ...Object.values(extra).map((value) => value.trim())].filter(Boolean).length;
   const periodLabel = periods.find((item) => item[0] === period)?.[lang === "nl" ? 2 : 1] ?? "";
+  const filterLabel = (filterKey: string, columnKey: string) => filterKey === "status" ? text("Workflow status", "Workflowstatus") : (log.columns.find((column: { key: string }) => column.key === columnKey) as { label: { en: string; nl: string } } | undefined)?.label[lang] ?? "";
   const filtersText = [
     `${text("Period", "Periode")}: ${range.from || range.to ? `${range.from || "…"} – ${range.to || "…"}` : periodLabel}`,
-    status ? `${text("Status", "Status")}: ${status}` : "",
+    status ? `${text("Status", "Status")}: ${status === "open" ? text("Open", "Open") : text("Closed", "Gesloten")}` : "",
     building ? `${text("Building", "Gebouw")}: ${buildings.find((item) => item.id === building)?.name ?? ""}` : "",
-    discipline ? `${text("Discipline", "Discipline")}: ${discipline}` : "",
+    discipline ? `${text("Discipline", "Discipline")}: ${specLabel(discipline, lang)}` : "",
     contractor ? `${text("Contractor", "Aannemer")}: ${contractor}` : "",
+    author ? `${text("Created by", "Aangemaakt door")}: ${author}` : "",
+    ...filterColumns.map(([filterKey, columnKey]) => extra[filterKey]?.trim() ? `${filterLabel(filterKey, columnKey)}: ${extra[filterKey].trim()}` : ""),
     search ? `${text("Search", "Zoeken")}: ${search}` : "",
   ].filter(Boolean).join(" · ");
   const getReport = () => {
@@ -146,16 +159,19 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
     for (const key of formTabOrder) byForm[key] = (buildFormLog(snapshot, key, { now: nowIso }).rows as unknown[]).length;
     return byForm;
   }, [snapshot, nowIso]);
+  const [allForms, setAllForms] = useState(false);
+  const shownForms = allForms ? formTabOrder : formTabOrder.filter((key) => counts[key] || key === form);
 
   return (
     <section className="form-logs" data-form-logs>
       <div className="form-log-types" ref={typesRef} role="tablist" aria-label={text("Form logs", "Logboeken")}>
-        {formTabOrder.map((key) => (
+        {shownForms.map((key) => (
           <button key={key} type="button" role="tab" aria-selected={key === form} className={`form-log-type${key === form ? " is-selected" : ""}`} onClick={() => { setForm(key); setExtra({}); setDiscipline(""); setSort(null); }}>
-            {(formLogLabels as Record<string, { en: string; nl: string }>)[key][lang]}<span>{counts[key]}</span>
+            <ModuleIcon name={(key === "photo" ? "photos" : key) as FormIconKey} />{(formLogLabels as Record<string, { en: string; nl: string }>)[key][lang]}<span>{counts[key]}</span>
           </button>
         ))}
       </div>
+      {shownForms.length < formTabOrder.length ? <button className="ui-button ui-button--quiet ui-button--md form-logs-show-all" type="button" data-form-logs-show-all onClick={() => setAllForms(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all lists (${formTabOrder.length})`, `Toon alle lijsten (${formTabOrder.length})`)}</button> : null}
 
       <div className="form-log-toolbar">
         <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search ID, title and text", "Zoek op ID, titel en tekst")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Search ID, title and text", "Zoek op ID, titel en tekst")} /></label>
@@ -171,7 +187,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
         {period === "custom" ? (
           <>
             <label className="form-field"><span>{text("From", "Van")}</span><input type="date" value={custom.from} onChange={(event) => setCustom({ ...custom, from: event.target.value })} /></label>
-            <label className="form-field"><span>{text("To", "Tot")}</span><input type="date" value={custom.to} onChange={(event) => setCustom({ ...custom, to: event.target.value })} /></label>
+            <label className="form-field"><span>{text("Through", "Tot en met")}</span><input type="date" value={custom.to} onChange={(event) => setCustom({ ...custom, to: event.target.value })} /></label>
           </>
         ) : null}
         <label className="form-field"><span>{text("Status", "Status")}</span>
@@ -185,12 +201,12 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
           <select value={building} onChange={(event) => setBuilding(event.target.value)}><option value="">{text("All", "Alle")}</option>{buildings.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
         </label>
         <label className="form-field"><span>{text("Discipline", "Discipline")}</span>
-          <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+          <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}><option value="">{text("All", "Alle")}</option>{disciplines.map((item) => <option key={item} value={item}>{specLabel(item, lang)}</option>)}</select>
         </label>
         <label className="form-field"><span>{text("Contractor / company", "Aannemer / bedrijf")}</span><input value={contractor} onChange={(event) => setContractor(event.target.value)} /></label>
         <label className="form-field"><span>{text("Created by", "Aangemaakt door")}</span><input value={author} onChange={(event) => setAuthor(event.target.value)} /></label>
         {filterColumns.map(([filterKey, columnKey]) => (
-          <label className="form-field" key={filterKey}><span>{filterKey === "status" ? text("Workflow status", "Werkstroomstatus") : columns.find((column) => column.key === columnKey)?.label[lang] ?? log.columns.find((column: { key: string }) => column.key === columnKey)?.label[lang]}</span>
+          <label className="form-field" key={filterKey}><span>{filterLabel(filterKey, columnKey)}</span>
             <input value={extra[filterKey] ?? ""} onChange={(event) => setExtra({ ...extra, [filterKey]: event.target.value })} />
           </label>
         ))}
@@ -202,8 +218,10 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
         </ul>
         <div className="form-log-actions">
           <button className="ui-button ui-button--secondary ui-button--md" type="button" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}><Columns3 size={15} /> {text("Columns", "Kolommen")}</button>
+          <MoreActions><small className="more-actions-caption">{text("Save this list", "Deze lijst bewaren")}</small><div className="download-group">
           <RegisterExportButtons getReport={getReport} filename={filename} disabled={!rows.length} />
           <button className="ui-button ui-button--secondary ui-button--md" type="button" disabled={!rows.length} onClick={() => downloadBlob(new Blob([`﻿${formLogCsv(getReport())}`], { type: "text/csv;charset=utf-8" }), `${filename}.csv`)}><Download size={15} /> CSV</button>
+          </div></MoreActions>
         </div>
       </div>
 
@@ -238,7 +256,7 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
                     const value = formatLogCell(row.cells[column.key], locale) || "—";
                     return (
                       <td key={column.key} className={value.length > 24 ? "is-long" : undefined}>
-                        {index === 0 ? <button className="text-link" type="button" onClick={() => openRecord(openTabFor[form] ?? "registers", form === "workforce" ? row.id.split(":")[0] : row.id)}>{value}</button> : value}
+                        {index === 0 ? <button className="text-link" type="button" onClick={() => openRecord(openTabFor[form] ?? "registers", row.id, { form, period, custom, status, building, discipline, contractor, author, search, extra, sort, filtersOpen })}>{value}</button> : value}
                       </td>
                     );
                   })}

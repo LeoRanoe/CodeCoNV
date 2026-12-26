@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/lib/i18n";
 
 /** Sign-in for contractor and client accounts that CODECO created with a name and a PIN. */
-export function PinSignIn({ client }: { client: SupabaseClient }) {
+export function PinSignIn({ client, signedIn }: { client: SupabaseClient; signedIn: () => void }) {
   const { text, locale } = useLanguage();
   const [loginName, setLoginName] = useState("");
   const [pin, setPin] = useState("");
@@ -43,6 +43,7 @@ export function PinSignIn({ client }: { client: SupabaseClient }) {
       }
       const verified = await client.auth.verifyOtp({ token_hash: body.tokenHash, type: "email" });
       if (verified.error) throw verified.error;
+      signedIn();
     } catch {
       setError(text("The server cannot be reached. Check the connection and try again.", "De server is niet bereikbaar. Controleer de verbinding en probeer het opnieuw."));
     } finally {

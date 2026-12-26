@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { projectCodeInUse } from "../lib/forms/workspace.ts";
 import { userFacingError } from "../lib/user-facing-error.ts";
 
 const nl = (_english, dutch) => dutch;
@@ -11,6 +12,15 @@ test("business rules are explained in the interface language", () => {
   assert.equal(userFacingError(dbError("Project start check is required", "23514"), nl), "De projectstart ontbreekt nog; start eerst de werkdag.");
   assert.equal(userFacingError(dbError("Project start check is required", "23514"), en), "Project start check is required.");
   assert.match(userFacingError(dbError("Invalid finding transition: open -> closed", "23514"), nl), /statuswijziging/);
+});
+
+test("a project code that is in use is refused; a creation that stopped halfway is finished", () => {
+  assert.equal(projectCodeInUse(true, null), false);
+  assert.equal(projectCodeInUse(false, { configuration_status: "active", version: 4 }), true);
+  assert.equal(projectCodeInUse(false, null), true);
+  assert.equal(projectCodeInUse(false, { configuration_status: "setup", version: 2 }), false);
+  assert.equal(projectCodeInUse(false, { configuration_status: "active", version: 1 }), false);
+  assert.match(userFacingError(new Error("A project with this code already exists. Use another code"), nl), /bestaat al een project/);
 });
 
 test("database internals never reach the screen", () => {
@@ -44,6 +54,14 @@ test("the reason behind a refusal reaches the user in both languages", () => {
   assert.equal(userFacingError(dbError("A void reason of at least five characters is required", "22023"), nl), "Vul een reden voor het vervallen in van minimaal 5 tekens.");
   assert.equal(userFacingError(dbError("A period may not end before it starts", "22023"), en), "A period may not end before it starts.");
   assert.match(userFacingError(dbError("new row for relation \"files\" violates check constraint \"files_kind\"", "23514"), nl), /voldoet niet aan de eisen/);
+});
+
+test("a missing PDF service is named in both languages, without advice that cannot help", () => {
+  const missing = new Error("The PDF service is not connected yet, so a preview, a PDF and publishing do not work here. Download Word does work.");
+  assert.match(userFacingError(missing, nl), /nog niet aangesloten.*Word downloaden werkt wel/);
+  assert.match(userFacingError(missing, en), /not connected yet.*Download Word does work/);
+  assert.doesNotMatch(userFacingError(missing, nl), /probeer/i);
+  assert.match(userFacingError(new Error("The PDF service is not available right now; the report was not made. Try again in a moment."), nl), /Probeer het zo opnieuw/);
 });
 
 test("messages of the browser code follow the interface language", () => {

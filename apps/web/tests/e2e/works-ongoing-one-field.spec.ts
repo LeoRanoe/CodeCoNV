@@ -28,13 +28,13 @@ test("Works ongoing is one text box and the buildings it happens in", async ({ p
   for (const absent of ["Work completed today", "Plan for tomorrow", "Advice recorded for the contractor", "Delay cause"]) {
     await expect(form.getByLabel(absent)).toHaveCount(0);
   }
-  await expect(form.getByRole("button", { name: "Confirm project start" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Start the workday" })).toHaveCount(0);
   await expect(form.getByText("Sign this day")).toHaveCount(0);
 
   // Ticking where it happens, writing what happens, saving: nothing else is asked for.
   await form.getByLabel("All buildings").check();
   await form.getByLabel("What is in progress, and where?").fill("Columns of block B");
   await form.getByRole("button", { name: "Save daily log" }).click();
-  await expect(page.getByText(/Daily log saved/)).toBeVisible();
+  await expect(page.getByText(/Saved in today's day log/)).toBeVisible();
   await expect(form.locator(".record-form-validation")).toHaveCount(0);
 });

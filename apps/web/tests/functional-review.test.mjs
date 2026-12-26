@@ -43,4 +43,18 @@ test("a notification reads in the language of the screen", () => {
   assert.equal(notificationBody("Aannemer Een answered in the contractor portal.", nl), "Aannemer Een heeft geantwoord in het portaal van de aannemer.");
   assert.equal(notificationBody("Extra drainage wacht op goedkeuring van de Project Manager.", en), "Extra drainage is waiting for approval by the Project Manager.");
   assert.equal(notificationBody("Finish and clean work area", nl), "Finish and clean work area");
+  assert.equal(notificationTitle("Portal sign: SI-1", nl), "Portaal, ondertekend: SI-1");
+  assert.equal(notificationTitle("Portal sign: SI-1", en), "Portal, signed: SI-1");
+  assert.equal(notificationTitle("Document released: DOC-1", nl), "Document vrijgegeven: DOC-1");
+  assert.equal(notificationTitle("Overdue at Aannemer Een", nl), "Te laat bij Aannemer Een");
+  assert.equal(notificationTitle("Sign-off escalated: INS-1", en), "Sign-off overdue: INS-1");
+  assert.equal(notificationTitle("Voorgestelde correctieve actie ontvangen", en), "Proposed repair received");
+  assert.equal(notificationTitle("Portal item closed: NCR-1", nl), "Portaalitem afgerond: NCR-1");
+  assert.equal(notificationTitle("Portal item withdrawn: NCR-1", nl), "Portaalitem ingetrokken: NCR-1");
+  assert.equal(notificationTitle("Portal item due soon", nl), "Portaalitem moet bijna klaar zijn");
+  assert.equal(notificationBody("Revision B is available in the portal.", nl), "Revisie B staat in het portaal.");
+  assert.equal(notificationBody("Revision B is waiting for review.", nl), "Revisie B wacht op beoordeling.");
+  assert.equal(notificationBody("A new revision is available in the portal.", nl), "Er staat een nieuwe revisie in het portaal.");
+  assert.equal(notificationBody("Overdue since 2026-12-20 17:00 · waiting for Aannemer Een", nl), "Te laat sinds 2026-12-20 17:00 · wacht op Aannemer Een");
+  assert.equal(notificationBody("Overdue since 2026-12-20 17:00", nl), "Te laat sinds 2026-12-20 17:00");
 });

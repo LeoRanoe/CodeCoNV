@@ -24,12 +24,12 @@ test("Works completed asks what was finished, nothing else", async ({ page }, te
   for (const absent of ["What happens tomorrow", "What is in progress, and where?", "Advice recorded for the contractor", "Delay cause"]) {
     await expect(form.getByLabel(absent)).toHaveCount(0);
   }
-  await expect(form.getByRole("button", { name: "Confirm project start" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Start the workday" })).toHaveCount(0);
   await expect(form.getByText("Sign this day")).toHaveCount(0);
 
   await form.getByLabel("All buildings").check();
   await form.getByLabel("Work completed today").fill("Formwork of axis A to C");
   await form.getByRole("button", { name: "Save daily log" }).click();
-  await expect(page.getByText(/Daily log saved/)).toBeVisible();
+  await expect(page.getByText(/Saved in today's day log/)).toBeVisible();
   await expect(form.locator(".record-form-validation")).toHaveCount(0);
 });

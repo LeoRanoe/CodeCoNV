@@ -93,6 +93,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const takeOver = () => {
       if (reloading || !hadController) return;
       reloading = true;
+      // The app says afterwards why the screen jumped.
+      try { window.sessionStorage.setItem("codeco-updated", "1"); } catch { /* the message is optional */ }
       window.location.reload();
     };
     navigator.serviceWorker.addEventListener("controllerchange", takeOver);

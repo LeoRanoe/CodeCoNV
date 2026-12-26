@@ -25,7 +25,8 @@ export function SharedLessons({ client, organizationId, projectId }: { client: S
     <section className="record-section shared-lessons" aria-labelledby="shared-lessons-title">
       <h3 id="shared-lessons-title">{text("Lessons shared by other projects", "Lessen gedeeld door andere projecten")}</h3>
       {query.isLoading ? <p className="form-helper">{text("Loading…", "Laden…")}</p> : null}
-      {!query.isLoading && !lessons.length ? <p className="form-helper">{text("No lessons from other projects are shared yet.", "Nog geen lessen van andere projecten gedeeld.")}</p> : null}
+      {query.isError ? <p className="field-error" role="alert">{text("The shared lessons could not be loaded.", "De gedeelde lessen konden niet worden geladen.")}</p> : null}
+      {!query.isLoading && !query.isError && !lessons.length ? <p className="form-helper">{text("No lessons from other projects are shared yet.", "Nog geen lessen van andere projecten gedeeld.")}</p> : null}
       {lessons.length ? (
         <ul className="shared-lesson-list">
           {lessons.map((lesson) => {

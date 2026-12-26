@@ -9,6 +9,8 @@
 type Translate = (english: string, dutch: string) => string;
 
 const ruleMessages: Record<string, string> = {
+  "The PDF service is not available right now": "De PDF-dienst is nu niet bereikbaar; het rapport is niet gemaakt. Probeer het zo opnieuw.",
+  "The PDF service is not connected yet": "De PDF-dienst is nog niet aangesloten. Een voorbeeld, een PDF en publiceren werken hier daarom nog niet. Word downloaden werkt wel.",
   "A final corrective measure is required before verification": "Vul eerst de definitieve correctieve maatregel in; daarna kan worden geverifieerd.",
   "A report version must be frozen before approval": "Zet eerst een rapportversie vast; daarna kan het rapport worden goedgekeurd.",
   "Access already has the requested status": "Deze toegang heeft die status al.",
@@ -21,7 +23,7 @@ const ruleMessages: Record<string, string> = {
   "A client account belongs to the client, a contractor account to a contractor": "Een opdrachtgeversaccount hoort bij de opdrachtgever, een aannemersaccount bij een aannemer.",
   "A file that belongs to a record cannot be removed": "Een bestand dat bij een registratie hoort, kan niet worden verwijderd.",
   "A signed document keeps its signature": "Een ondertekend document behoudt zijn handtekening. De wijziging is niet opgeslagen.",
-  "A completed inspection keeps its result": "Een afgeronde inspectie behoudt haar resultaat. Plan een herinspectie als het resultaat moet veranderen.",
+  "A completed inspection keeps its result": "Een afgeronde inspectie behoudt haar resultaat. Plan een herkeuring als het resultaat moet veranderen.",
   "A signed record keeps its signature": "Een ondertekende registratie behoudt haar handtekening. De wijziging is niet opgeslagen.",
   "The recorded response can only change through a formal response": "Dit document is intussen beantwoord. Open het opnieuw en bewerk het vanaf de actuele versie.",
   "The issuer has to sign the document before the recipient": "Het document moet eerst door de uitgever zijn ondertekend.",
@@ -186,6 +188,10 @@ const ruleMessages: Record<string, string> = {
   "Delivery not found": "Deze levering bestaat niet meer.",
   "Project not found": "Dit project bestaat niet meer, of je hebt er geen toegang toe.",
   "Title is required": "Vul een titel in.",
+  "A project with this code already exists": "Er bestaat al een project met deze code. Gebruik een andere code.",
+  "This project has no settings yet. Ask the CODECO administrator": "Dit project heeft nog geen instellingen. Vraag het de CODECO-beheerder.",
+  "Nothing was saved. Changing this needs the right to set up the project": "Er is niets opgeslagen. Wijzigen vraagt het recht om het project in te richten.",
+  "The access of this person was changed in the meantime": "De toegang van deze persoon is intussen gewijzigd. Laad de pagina opnieuw en probeer het nog eens.",
   "Action not found": "Deze actie bestaat niet meer, of je mag haar niet openen.",
   "File not found": "Dit bestand bestaat niet meer.",
   // Sign-in service: password and two-step code.
@@ -235,6 +241,10 @@ const dutchMessages: Record<string, string> = {
   "Alleen een beheerder kan portaalaccounts aanmaken.": "Only an administrator can create portal accounts.",
   "Alleen een beheerder kan een pincode wijzigen.": "Only an administrator can change a PIN.",
   "De pincode kon niet worden gewijzigd.": "The PIN could not be changed.",
+  "Bevestig eerst je eigen tweestapsverificatie.": "Confirm your own two-step verification first.",
+  "Je kunt de tweestapsverificatie van deze persoon niet resetten.": "You cannot reset the two-step verification of this person.",
+  "De tweestapsverificatie kon niet worden gereset.": "Two-step verification could not be reset.",
+  "Deze persoon heeft geen tweestapsverificatie ingesteld.": "This person has not set up two-step verification.",
   "De pincode heeft 4 tot 8 cijfers.": "The PIN has 4 to 8 digits.",
   "De naam heeft minimaal 2 tekens.": "The name has at least 2 characters.",
   "De naam heeft maximaal 60 tekens.": "The name has at most 60 characters.",
@@ -333,7 +343,7 @@ const dutchMessages: Record<string, string> = {
   "Offline opslag wordt niet ondersteund door deze browser.": "This browser does not support offline storage.",
   "Offline opslag is geblokkeerd. Sluit andere app-tabbladen en probeer opnieuw.": "Offline storage is blocked. Close other tabs of this app and try again.",
   "Offline opslag kon niet worden geopend.": "Offline storage could not be opened.",
-  "Offline werk kan alleen worden opgeslagen terwijl u bent aangemeld.": "Offline work can only be saved while you are signed in.",
+  "Offline werk kan alleen worden opgeslagen terwijl je bent aangemeld.": "Offline work can only be saved while you are signed in.",
   "Offline gegevens konden niet worden opgeslagen.": "The data could not be saved on this device.",
   "Offline gegevens konden niet worden gelezen.": "The data on this device could not be read.",
   "Offline gegeven kon niet worden verwijderd.": "The item could not be removed from this device.",
@@ -344,6 +354,8 @@ const dutchMessages: Record<string, string> = {
   "De verbinding met Vercel Blob is tijdens de upload verbroken.": "The connection was lost during the upload. Try again.",
   "De upload is afgebroken.": "The upload was cancelled.",
   "De beveiligde upload-URL ontbreekt.": "The upload could not be started. Try again.",
+  "Pushregistratie kon niet worden opgeslagen.": "Notifications could not be turned on for this device.",
+  "Synchronisatie mislukt.": "Sending failed.",
 };
 
 function codeOf(error: unknown) {

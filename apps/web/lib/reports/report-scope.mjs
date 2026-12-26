@@ -5,7 +5,10 @@
  * PDF, the Word file, the Excel workbook, the published version and the scheduled report, so they hold the same records.
  */
 
-const closedStates = new Set(["closed", "cancelled", "withdrawn", "approved", "accepted", "passed", "failed", "completed", "verified", "rejected", "submitted"]);
+import { siteDay } from "./day-overview.ts";
+
+// A failed inspection is not closed: it still waits for its re-inspection.
+const closedStates = new Set(["closed", "cancelled", "withdrawn", "approved", "accepted", "passed", "completed", "verified", "rejected", "submitted"]);
 const formSections = ["findings", "hse_events", "register_entries", "inspections", "visual_captures"];
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
@@ -82,6 +85,29 @@ export function scopeReportSnapshot(snapshot, scope) {
     next.open_actions = snapshot.open_actions.filter((row) => (!text(scope.building) || !row.building_id || row.building_id === text(scope.building))
       && (!text(scope.contractor) || row.owner_party_id === text(scope.contractor)));
   }
+  return /** @type {T} */ (next);
+}
+
+/**
+ * The records of a period as the day overview counts them: an inspection belongs to the day it was done, not the day its
+ * form was made, and a withdrawn record is not in a report.
+ * @template {Record<string, any>} T
+ * @param {T} snapshot
+ * @param {Array<Record<string, any>>} inspections every inspection of the project
+ * @param {string} start
+ * @param {string} end
+ * @returns {T}
+ */
+export function periodRecords(snapshot, inspections, start, end) {
+  const live = (row) => row.status !== "cancelled";
+  /** @type {Record<string, any>} */
+  const next = { ...snapshot };
+  for (const section of ["findings", "hse_events", "register_entries"]) if (Array.isArray(snapshot[section])) next[section] = snapshot[section].filter(live);
+  const loaded = new Map((snapshot.inspections ?? []).map((row) => [row.id, row]));
+  next.inspections = inspections.filter((row) => {
+    const day = siteDay(row.completed_at ?? row.started_at ?? row.planned_at ?? row.created_at);
+    return live(row) && day >= start && day <= end;
+  }).map((row) => loaded.get(row.id) ?? row);
   return /** @type {T} */ (next);
 }
 

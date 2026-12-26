@@ -45,8 +45,14 @@ export function MoreActions({ children, label }: { children: ReactNode; label?: 
         role="group"
         aria-label={label ?? text("More actions", "Meer acties")}
         hidden={!open}
-        // A chosen action closes the menu; a download or an inline form opens where it always did.
-        onClick={(event) => { if ((event.target as HTMLElement).closest("button")) setOpen(false); }}
+        // A chosen action closes the menu; a download keeps it open, its spinner and its error stand in here.
+        onClick={(event) => {
+          const button = (event.target as HTMLElement).closest("button");
+          if (!button || button.closest(".record-report-export, .download-group")) return;
+          // A dialog gives the focus back to where it was: that has to be a button still in view.
+          root.current?.querySelector<HTMLButtonElement>(".more-actions-trigger")?.focus({ preventScroll: true });
+          setOpen(false);
+        }}
       >
         {children}
       </div>

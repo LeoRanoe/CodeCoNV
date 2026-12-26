@@ -8,6 +8,8 @@
 import { siteDay } from "../reports/day-overview.ts";
 import { formTabOrder } from "../forms/record-defaults.mjs";
 import { buildFormLog, formLogLabels, isClosedStatus } from "../records/form-logs.mjs";
+import { isSettledStatus } from "./action-center.mjs";
+import { awaitsCodeco, awaitsParty, isClosedShare } from "../portal/portal-model.mjs";
 
 const str = (value) => (value === null || value === undefined ? "" : String(value).trim());
 const spec = (record) => {
@@ -110,16 +112,41 @@ export function complianceActionRows(checks = []) {
   return rows;
 }
 
-/** Who has to move next: the Project Manager (CO), Supervision (response received) or the contractor. */
-export function waitingOn(row) {
+/** The portal item a change order waits on: with the client first, else with a contractor; null when it is CODECO's turn. */
+function changeOrderShare(shares, recordId) {
+  const waiting = shares.filter((share) => share.record_type === "register_entry" && share.record_id === recordId
+    && !isClosedShare(share) && share.requested_action !== "information" && !awaitsCodeco(share) && awaitsParty(share));
+  return waiting.find((share) => share.audience === "client") ?? waiting[0] ?? null;
+}
+
+/**
+ * What the client answered and CODECO still has to handle, oldest first. A report that was only read asks nothing, and
+ * neither does a decision on a record that CODECO has settled since: the database keeps that decision as it was given.
+ */
+export function clientAnswers(shares = [], records = []) {
+  const settled = new Set(records.filter((record) => record.status === "passed" || isSettledStatus(record.status)).map((record) => record.id));
+  return shares
+    .filter((share) => share.audience === "client" && !isClosedShare(share) && awaitsCodeco(share)
+      && !(share.status === "acknowledged" && share.requested_action === "information")
+      && !(["approved", "rejected"].includes(share.status) && settled.has(share.record_id)))
+    .sort((a, b) => str(a.updated_at).localeCompare(str(b.updated_at)));
+}
+
+/** Who has to move next: the Project Manager (CO), Supervision (response received or CODECO's own), the client or the contractor. */
+export function waitingOn(row, partyTypes = new Map()) {
   if (row.form === "change_order") return "pm";
   if (/response received|ready_for_verification|waiting for verification|submitted for verification|verification/i.test(`${row.status} ${row.stage ?? ""}`)) return "supervision";
+  const ownerType = partyTypes.get(row.owner);
+  if (ownerType === "supervisor") return "supervision";
+  if (ownerType === "client" || is(row.owner, "Client Owner Representative")) return "client";
   return "contractor";
 }
 
 /** The auto-list rows of a snapshot, most urgent first (due date, rows without one last). */
 export function autoActionRows(snapshot, { now } = {}) {
   const rows = [];
+  const partyTypes = new Map((snapshot?.parties ?? []).map((party) => [str(party.name), party.type]));
+  const partyNames = new Map((snapshot?.parties ?? []).map((party) => [party.id, str(party.name)]));
   for (const form of autoActionForms) {
     const rule = autoActionRules[form];
     const log = buildFormLog(snapshot, form, { now });
@@ -142,7 +169,10 @@ export function autoActionRows(snapshot, { now } = {}) {
         contractor: str(row.contractor),
         date: row.date,
       };
-      item.waitingOn = waitingOn({ ...item, record: row.record });
+      const share = form === "change_order" ? changeOrderShare(snapshot?.portalShares ?? [], row.id) : null;
+      // The organisation that has it now is named as the one responsible.
+      if (share) item.owner = partyNames.get(share.party_id) || item.owner;
+      item.waitingOn = share ? share.audience : waitingOn({ ...item, record: row.record }, partyTypes);
       rows.push(item);
     }
   }

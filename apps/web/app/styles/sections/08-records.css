@@ -197,7 +197,8 @@
 
 .finding-card-main {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
   padding: var(--space-4);
 }
 
@@ -225,19 +226,12 @@
   letter-spacing: 0.05em;
 }
 
-.record-severity {
-  display: grid;
-  width: 8px;
-  height: 38px;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  background: var(--ink-500);
-  color: transparent;
-}
-
-.record-severity.high { background: var(--signal); }
-.record-severity.critical { background: var(--red); }
-.record-severity.low { background: var(--ink-500); }
+/* The priority is a word; the bar before it repeats it in colour. */
+.finding-card-line { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.record-severity { align-items: center; color: var(--ink-800); display: inline-flex; font-size: var(--text-sm); font-weight: var(--weight-semibold); gap: 6px; }
+.record-severity::before { background: var(--ink-500); block-size: 14px; border-radius: var(--radius-control); content: ""; flex: none; inline-size: 4px; }
+.record-severity.high::before { background: var(--signal); }
+.record-severity.critical::before { background: var(--red); }
 
 .finding-actions {
   display: flex;

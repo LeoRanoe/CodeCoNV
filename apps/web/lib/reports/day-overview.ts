@@ -60,6 +60,8 @@ export type DayOverview<F, H, R, W, A, I, V> = {
 
 const live = (record: WithStatus) => record.status !== "cancelled" && record.status !== "archived";
 
+const inspectionMoment = (record: { completed_at?: string | null; started_at?: string | null; planned_at?: string | null }) => record.completed_at ?? record.started_at ?? record.planned_at ?? "";
+
 export function buildDayOverview<
   F extends FindingLike,
   H extends HseLike,
@@ -96,7 +98,6 @@ export function buildDayOverview<
   const registerGroups: Record<string, R[]> = {};
   for (const type of dayOverviewRegisterTypes) registerGroups[type] = [];
   for (const record of registers) (registerGroups[record.register_type] ??= []).push(record);
-  const inspectionMoment = (record: I) => record.completed_at ?? record.started_at ?? record.planned_at ?? "";
 
   const overview: DayOverview<F, H, R, W, A, I, V> = {
     day,
@@ -129,6 +130,7 @@ export function daysWithRecords(input: {
   findings?: Array<{ created_at: string; status?: string | null }>;
   hseEvents?: Array<{ occurred_at: string; status?: string | null }>;
   registerEntries?: Array<{ occurred_at: string; register_type: string; status?: string | null }>;
+  inspections?: InspectionLike[];
   visualCaptures?: Array<{ captured_at: string; status?: string | null }>;
 }): string[] {
   const days = new Set<string>();
@@ -136,6 +138,7 @@ export function daysWithRecords(input: {
   for (const record of input.findings ?? []) if (record.status !== "cancelled") days.add(siteDay(record.created_at));
   for (const record of input.hseEvents ?? []) if (record.status !== "cancelled") days.add(siteDay(record.occurred_at));
   for (const record of input.registerEntries ?? []) if (record.status !== "cancelled" && record.register_type !== "boq") days.add(siteDay(record.occurred_at));
+  for (const record of input.inspections ?? []) if (live(record)) days.add(siteDay(inspectionMoment(record)));
   for (const record of input.visualCaptures ?? []) if (record.status !== "archived") days.add(siteDay(record.captured_at));
   days.delete("");
   return [...days].sort((left, right) => right.localeCompare(left));
