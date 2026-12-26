@@ -4424,7 +4424,7 @@ function ProjectSwitcherModal({
             ) : null}
           </div>
           <button className="ui-button ui-button--secondary ui-button--md project-switcher-overview" type="button" onClick={openProjectOverview}>
-            <LayoutDashboard size={15} /> {text("Open the project overview", "Projectoverzicht openen")}
+            <LayoutDashboard size={15} /> {text("All my projects", "Al mijn projecten")}
           </button>
         </div>
       </section>

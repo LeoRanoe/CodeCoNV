@@ -172,7 +172,7 @@
 
 .project-start-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 370px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 22px;
 }
