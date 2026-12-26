@@ -254,7 +254,7 @@ export function PortalApp({
       { id: "responses", icon: <MessageSquare size={16} />, label: text("Responses & submissions", "Reacties & indieningen") },
       { id: "pending", icon: <ListTodo size={16} />, label: text("Pending actions", "Openstaande acties"), count: contractor.pendingActions.length },
       { id: "history", icon: <History size={16} />, label: text("History", "Historie"), count: contractor.history.length },
-      { id: "documents", icon: <FileText size={16} />, label: text("Shared documents", "Gedeelde documenten"), count: contractor.sharedDocuments.length },
+      { id: "documents", icon: <FileText size={16} />, label: text("Shared documents", "Documenten"), count: contractor.sharedDocuments.length },
     ]
     : [
       { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Client dashboard", "Dashboard"), count: clientView.openReview.length },
@@ -306,8 +306,8 @@ export function PortalApp({
             : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for you.", "Er wacht niets op jou.")}</p>}
           {tasks.length ? <PortalPanel title={text("Status of your tasks", "Stand van jouw taken")}><SplitBar parts={[
             { label: text("done", "afgerond"), count: contractor.history.length, tone: "green" },
-            { label: text("being checked by CODECO", "in controle bij CODECO"), count: tasks.length - contractor.history.length - late.length - waiting.length },
             { label: text("waiting for you", "wacht op jou"), count: waiting.length, tone: "amber" },
+            { label: text("being checked by CODECO", "in controle bij CODECO"), count: tasks.length - contractor.history.length - late.length - waiting.length },
             { label: text("overdue", "te laat"), count: late.length, tone: "red" },
           ]} /></PortalPanel> : null}
           {contractor.upcoming.length ? <PortalPanel title={text("Upcoming deadlines", "Komende deadlines")}>{list(contractor.upcoming, "")}</PortalPanel> : null}

@@ -160,6 +160,8 @@ input[type="radio"],
   .overview-work-panel { order: 1; }
   .overview-priority-panel { order: 2; }
   .overview-activity-panel { order: 3; }
+  .overview-evidence-panel { order: 4; }
+  .overview-site-panel { order: 5; }
 }
 
 /* The remove button of a source row is as wide as a thumb needs, whatever the row reserved for it. */

@@ -2809,8 +2809,8 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .verification-columns { align-items: start; display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .verification-columns > section:only-child { grid-column: 1 / -1; }
 .verification-charts { display: grid; gap: var(--space-4); }
-.rapid-entry.rapid-entry { border: 1px solid var(--border); }
-.rapid-entry.rapid-entry:hover { border-color: var(--ink-900); }
+:root:root:root .rapid-entry.rapid-entry { border: 1px solid var(--border); }
+:root:root:root .rapid-entry.rapid-entry:hover { border-color: var(--ink-900); }
 /* Management: every line that opens something is a button with its own outline. */
 :is(.management-control-list, .management-attention-list) { display: grid; gap: var(--space-2); }
 :root:root :is(.management-control-list, .management-attention-list) > button { border: 1px solid var(--border); border-radius: var(--radius-md); padding-inline: var(--space-3); }

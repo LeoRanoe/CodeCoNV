@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { openModule } from "./section-nav";
+import { openModule, openSection } from "./section-nav";
 
 /**
  * Word 13 and 4.2, end to end on the local fixture stack:
@@ -77,13 +77,6 @@ async function reopen(page: Page) {
   if (await page.locator(".project-selection-grid").isVisible().catch(() => false)) await page.getByRole("button", { name: new RegExp(projectName) }).first().click();
   await expect(page.locator(".sidebar, .mobile-bottom-nav").filter({ visible: true }).first()).toBeVisible();
   await page.waitForLoadState("networkidle").catch(() => undefined);
-}
-
-async function openSection(page: Page, name: RegExp) {
-  await page.locator("#main-content").locator("[role='tablist'], button[aria-haspopup='true']").first().waitFor({ timeout: 60_000 });
-  const tab = page.getByRole("tab", { name }).first();
-  if (!(await tab.isVisible().catch(() => false))) await page.locator("#main-content button[aria-haspopup='true']").first().click();
-  await page.getByRole("tab", { name }).first().click();
 }
 
 async function openManagement(page: Page, section: RegExp) {
