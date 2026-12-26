@@ -167,6 +167,15 @@ The look of the app (audit section 4) follows part 4 of the loop prompt.
 - Overdue meant two things: past the exact time on some dashboards, past the day on site on others. Between those moments one project showed 1, 2 and 3 overdue items on three dashboards. Every count now uses the day on site, as the work list already did. The reminders still go out at the exact time.
 - The layout of the forms did not change.
 
+Checked on 25 and 26 December, on this computer only:
+
+- Unit tests: 577 passed, 0 failed, 1 skipped. Database tests for the two migrations and the client portal passed.
+- Browser tests: projects, photos, portals, sign-off, reports, every button and the screen checks on laptop, phone and tablet passed, except the two below. The button test met one 502 from the local database gateway and passed when repeated.
+- `report-templates-v12` needs the example project that GitHub creates, which this computer does not have.
+- `period-report` stopped on four test records that contain field names as text (`FUNC-…`, typed during the test of 24 December). Its last checks did not run here.
+- `form-layout` differs on this computer because its test project holds a drawing with several revisions.
+- These three have to pass on GitHub, on an empty database, before the release goes live.
+
 ## Questions for the owner
 
 - The HSE incident form has the heading "HSE observation / issue". "HSE incident registration" would be clearer, but it changes an approved form. The approved heading was put back.
