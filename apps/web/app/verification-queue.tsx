@@ -281,6 +281,7 @@ export function VerificationWorkspace({
           <button className="ui-stat portal-stat" type="button" onClick={() => goTo("history")}><span className="ui-stat__icon" aria-hidden="true"><ClipboardCheck size={20} /></span><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag gecontroleerd")}</span></button>
           <button className={`ui-stat portal-stat${notAccepted ? " portal-stat--amber" : ""}`} type="button" onClick={() => goTo("history")}><span className="ui-stat__icon" aria-hidden="true"><X size={20} /></span><span className="ui-stat__value">{historyQuery.isError ? "–" : notAccepted}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></button>
         </div>
+        <div className="verification-columns">
         <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op controle")}</h2></div>
           {list(queue.all, text("Nothing to check now. Finished work comes here by itself.", "Nu niets te controleren. Werk dat klaar is, komt hier vanzelf."), 5)}
           {waiting > 5 ? <button className="ui-button ui-button--secondary ui-button--md verification-show-all" type="button" onClick={() => goTo("pending", true)}><ArrowRight size={15} aria-hidden="true" /> {text(`Show all ${waiting}`, `Toon alle ${waiting}`)}</button> : null}
@@ -293,6 +294,7 @@ export function VerificationWorkspace({
             <SplitBar parts={[{ label: text("accepted", "goedgekeurd"), count: done.length - notAccepted, tone: "green" }, { label: text("not accepted", "niet geaccepteerd"), count: notAccepted, tone: "red" }]} />
           </section> : null}
         </div> : null}
+        </div>
       </>
     );
   } else {
@@ -307,7 +309,7 @@ export function VerificationWorkspace({
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
       <SectionNav wrap label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={navSections.map((item) => ({ id: item.id, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => goTo(item.id) }))} />
-      {navSections.length < sections.length ? <button className="ui-button ui-button--quiet ui-button--md verification-all-sections" type="button" onClick={() => setAllSections(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all sections (${sections.length})`, `Toon alle onderdelen (${sections.length})`)}</button> : null}
+      {navSections.length < sections.length ? <button className="ui-button ui-button--secondary ui-button--md verification-all-sections" type="button" onClick={() => setAllSections(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all sections (${sections.length})`, `Toon alle onderdelen (${sections.length})`)}</button> : null}
       {portalQuery.isError && !["specs", "compliance", "history"].includes(section) ? <LoadError message={text("Contractor evidence could not be loaded. This list is not complete.", "Het bewijs van de aannemer kon niet worden geladen. Deze lijst is niet volledig.")} retry={() => void portalQuery.refetch()} /> : null}
       {notice ? <p className="form-helper verification-notice" role="status">{notice}</p> : null}
       <div className="portal-section">{body}

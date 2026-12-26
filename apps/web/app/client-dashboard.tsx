@@ -592,6 +592,7 @@ export function ClientDashboard({
         {charts}
 
         <div className={`overview-primary-grid${entriesState === "loading" ? " is-waiting" : ""}`}>
+          <div className="overview-column">
             <article className="overview-panel overview-activity-panel">
               <header className="overview-panel-heading">
                 <div className="overview-panel-title"><Activity size={18} aria-hidden="true" /><h2>{text("Recorded today", "Vandaag vastgelegd")}</h2></div>
@@ -609,7 +610,26 @@ export function ClientDashboard({
                   : entriesState === "loading" ? <p className="overview-inline-empty" role="status">{text("Loading…", "Laden…")}</p> : <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={retryEntries} />}
               </div>
             </article>
-
+          <article className="overview-panel overview-evidence-panel">
+            <header className="overview-panel-heading">
+              <div className="overview-panel-title"><Camera size={18} aria-hidden="true" /><h2>{text("Latest photo records", "Laatste fotoregistraties")}</h2></div>
+              <button type="button" onClick={() => openRecord("files", "")}>{text("View all", "Alles bekijken")} <ArrowRight size={14} /></button>
+            </header>
+            {/* Straight to the photo library, and to this exact picture in it, rather than
+                to the workspace home screen the reader would have to navigate out of. */}
+            <div className="overview-evidence-grid">
+              {evidencePhotos.length ? evidencePhotos.map((photo) => (
+                <button type="button" onClick={() => openRecord("files", photo.fileId)} key={photo.id}>
+                  <span className="evidence-thumbnail">
+                    <EvidenceThumbnail client={client} fileId={photo.fileId} alt={photo.title} />
+                  </span>
+                  <span><strong>{photo.title}</strong><small>{new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" }).format(new Date(photo.capturedAt))}</small></span>
+                </button>
+              )) : <button className="ui-button ui-button--quiet ui-button--md overview-evidence-empty" type="button" onClick={() => openRecord("files", "")}><Camera size={17} aria-hidden="true" /> {canAddPhotos ? text("No photos yet · Take photo", "Nog geen foto’s · Maak een foto") : text("No photos yet · Open the photo library", "Nog geen foto’s · Open de fotobibliotheek")}</button>}
+            </div>
+          </article>
+          </div>
+          <div className="overview-column">
           <article className={`overview-panel overview-priority-panel${queueReady ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
             <header className="overview-panel-heading">
               <div className="overview-panel-title"><ListChecks size={18} aria-hidden="true" /><h2>{text("Priority queue", "Prioriteitenlijst")}</h2></div>
@@ -632,28 +652,6 @@ export function ClientDashboard({
             </div>
             <button className="overview-text-link" type="button" onClick={openActions}>{text("All actions", "Alle acties")} <ArrowRight size={14} /></button>
           </article>
-        </div>
-
-        <div className="overview-secondary-grid">
-          <article className="overview-panel overview-evidence-panel">
-            <header className="overview-panel-heading">
-              <div className="overview-panel-title"><Camera size={18} aria-hidden="true" /><h2>{text("Latest photo records", "Laatste fotoregistraties")}</h2></div>
-              <button type="button" onClick={() => openRecord("files", "")}>{text("View all", "Alles bekijken")} <ArrowRight size={14} /></button>
-            </header>
-            {/* Straight to the photo library, and to this exact picture in it, rather than
-                to the workspace home screen the reader would have to navigate out of. */}
-            <div className="overview-evidence-grid">
-              {evidencePhotos.length ? evidencePhotos.map((photo) => (
-                <button type="button" onClick={() => openRecord("files", photo.fileId)} key={photo.id}>
-                  <span className="evidence-thumbnail">
-                    <EvidenceThumbnail client={client} fileId={photo.fileId} alt={photo.title} />
-                  </span>
-                  <span><strong>{photo.title}</strong><small>{new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Paramaribo" }).format(new Date(photo.capturedAt))}</small></span>
-                </button>
-              )) : <button className="ui-button ui-button--quiet ui-button--md overview-evidence-empty" type="button" onClick={() => openRecord("files", "")}><Camera size={17} aria-hidden="true" /> {canAddPhotos ? text("No photos yet · Take photo", "Nog geen foto’s · Maak een foto") : text("No photos yet · Open the photo library", "Nog geen foto’s · Open de fotobibliotheek")}</button>}
-            </div>
-          </article>
-
           <article className="overview-panel overview-site-panel">
             <header className="overview-panel-heading">
               <div className="overview-panel-title"><CloudSun size={18} aria-hidden="true" /><h2>{text("Conditions & location", "Condities & locatie")}</h2></div>
@@ -670,6 +668,7 @@ export function ClientDashboard({
               <span><small>{text("Rain", "Regen")}</small><strong>{liveWeather.precipitationMm} mm</strong></span>
             </div> : weatherError ? <p className="overview-weather-error">{text("Live weather could not be loaded. Check it on site.", "Het actuele weer kon niet worden geladen. Controleer het ter plaatse.")}</p> : null}
           </article>
+          </div>
         </div>
         </>
       )}

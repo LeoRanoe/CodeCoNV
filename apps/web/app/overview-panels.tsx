@@ -3,7 +3,7 @@
 import { AlarmClock, ArrowRight, CheckCircle2, ClipboardCheck, ClipboardX, CalendarX, FileSearch, FolderOpen, HardHat, ListChecks, Loader2, MessageSquare, ShieldAlert, ShieldCheck, TrendingUp } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type ReactElement, type ReactNode } from "react";
 import { CountBars, type BarPart } from "@/app/bars";
 import { LoadError } from "@/app/load-error";
 import { ContractorChart, PriorityChart, WorkersChart } from "@/app/overview-charts";
@@ -175,47 +175,51 @@ export function OverviewPanels({
     // The figure is bold and apart from its label, so "NCR('s)" is settled here instead of in text().
     const settled = (count: number, label: string) => settlePlurals(`${count} ${label}`).slice(`${count} `.length);
     return (
-      <button className="overview-subject" type="button" onClick={open} key={title}>
+      <button className="overview-subject" type="button" onClick={open} key={title} data-empty={!present.length || undefined}>
         <span className="overview-subject__head">{icon}<strong>{title}</strong><ArrowRight size={16} /></span>
         {present.length ? <CountBars parts={present.map(([count, label, tone]) => ({ count, label: settled(count, label), tone }))} /> : <span className="overview-subject__none">{none}</span>}
         {note ? <span className="overview-subject__note">{note}</span> : null}
       </button>
     );
   };
+  // What has something open first, so the empty tiles stand together.
+  const openFirst = (tiles: Array<ReactElement<{ "data-empty"?: boolean }> | null>) => tiles.filter((tile) => tile !== null).sort((left, right) => Number(Boolean(left.props["data-empty"])) - Number(Boolean(right.props["data-empty"])));
   const nothingOpen = text("Nothing open", "Niets open");
 
   return (
     <section className="overview-status" aria-labelledby="overview-status-title">
       <h2 id="overview-status-title">{text("Status per subject", "Stand per onderwerp")}</h2>
       <div className="overview-subjects">
-        {subject(<TrendingUp size={20} />, text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ item(s) with progress", "BOQ-post(en) met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
+        {openFirst([
+        subject(<TrendingUp size={20} />, text("Progress", "Voortgang"), () => openModule("registers"), [[summary.progress.items, text("BOQ item(s) with progress", "BOQ-post(en) met voortgang")]], text("No progress recorded", "Geen voortgang vastgelegd"),
           // The app holds no planned percentage, so it says so instead of comparing with one.
-          summary.progress.actual === null ? undefined : text(`${summary.progress.actual}% done on average, no planning in the app to compare with`, `gemiddeld ${summary.progress.actual}% gereed, geen planning in de app om mee te vergelijken`))}
-        {subject(<ShieldAlert size={20} />, text("Quality", "Kwaliteit"), () => openModule("ncr"), [
+          summary.progress.actual === null ? undefined : text(`${summary.progress.actual}% done on average, no planning in the app to compare with`, `gemiddeld ${summary.progress.actual}% gereed, geen planning in de app om mee te vergelijken`)),
+        subject(<ShieldAlert size={20} />, text("Quality", "Kwaliteit"), () => openModule("ncr"), [
           [summary.quality.openNcr, text("open NCR(s)", "open NCR('s)"), "amber"],
           [summary.quality.severe, text("critical or high NCR(s)", "kritieke of hoge NCR('s)"), "red"],
           [summary.quality.openIssues, text("open issue(s)", "open issue(s)")],
-        ], nothingOpen, summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => `${row.name}: ${row.count} NCR`).join(", ") || undefined)}
-        {subject(<HardHat size={20} />, "HSE", () => openModule("hse"), [
+        ], nothingOpen, summary.quality.byContractor.slice(0, 3).map((row: { name: string; count: number }) => `${row.name}: ${row.count} NCR`).join(", ") || undefined),
+        subject(<HardHat size={20} />, "HSE", () => openModule("hse"), [
           [summary.hse.incidents30, text("incident(s) in 30 days", "incident(en) in 30 dagen"), "red"],
           [summary.hse.openObservations, text("open observation(s)", "open observatie(s)")],
           [summary.hse.openFollowUp, text("open follow-up", "open opvolging")],
-        ], nothingOpen)}
-        {subject(<ListChecks size={20} />, text("Actions and instructions", "Acties en instructies"), () => openNav("acties"), [
+        ], nothingOpen),
+        subject(<ListChecks size={20} />, text("Actions and instructions", "Acties en instructies"), () => openNav("acties"), [
           [summary.actions.overdue, text("overdue", "te laat"), "red"],
           [summary.actions.open, text("open action(s)", "open actie(s)")],
           [summary.registers.changeOrders, text("change order(s)", "wijzigingsopdracht(en)")],
           [summary.registers.instructions, text("technical instruction(s)", "technische instructie(s)")],
-        ], nothingOpen)}
-        {subject(<ClipboardCheck size={20} />, text("Inspections", "Inspecties"), () => openModule("inspections"), [
+        ], nothingOpen),
+        subject(<ClipboardCheck size={20} />, text("Inspections", "Inspecties"), () => openModule("inspections"), [
           [summary.inspections.overdue, text("overdue", "te laat"), "red"],
           [summary.inspections.followUp, text("failed or re-inspection", "afgekeurd of herkeuring"), "amber"],
           [summary.inspections.upcoming, text("in the next 7 days", "in de komende 7 dagen")],
-        ], text("None planned this week", "Geen gepland deze week"))}
-        {permissions.can("documents.read") ? subject(<FolderOpen size={20} />, text("Documents", "Documenten"), () => openModule("documents"), [
+        ], text("None planned this week", "Geen gepland deze week")),
+        permissions.can("documents.read") ? subject(<FolderOpen size={20} />, text("Documents", "Documenten"), () => openModule("documents"), [
           [summary.documents.awaitingReview, text("waiting for review", "wacht(en) op beoordeling"), "amber"],
           [summary.documents.recentRevisions.length, text("new revision(s) in 7 days", "nieuwe revisie(s) in 7 dagen")],
-        ], text("Nothing new this week", "Niets nieuws deze week")) : null}
+        ], text("Nothing new this week", "Niets nieuws deze week")) : null,
+        ])}
       </div>
     </section>
   );

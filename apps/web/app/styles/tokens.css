@@ -24,6 +24,8 @@
   --red: #bf3d32;
   --red-soft: #fff0ee;
   --yellow: #8a5700;
+  /* The same amber as a surface: a bar. Too light for words. */
+  --yellow-fill: #c98a12;
   --yellow-soft: #fff7df;
   --green: #177960;
   --green-soft: #e4f5ef;

@@ -259,15 +259,15 @@ export function PortalApp({
     : [
       { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Client dashboard", "Dashboard"), count: clientView.openReview.length },
       { id: "status", icon: <ListChecks size={16} />, label: text("Status of the work", "Status van het werk") },
-      { id: "progress", icon: <TrendingUp size={16} />, label: text("Project progress", "Projectvoortgang"), count: clientView.progress.length },
-      { id: "reports", icon: <FileText size={16} />, label: text("Reports & publications", "Rapporten & publicaties"), count: clientView.currentPublications.length },
-      { id: "photos", icon: <Camera size={16} />, label: text("Photos & site updates", "Foto's & updates"), count: clientView.photos.length },
-      { id: "documents", icon: <FolderOpen size={16} />, label: text("Shared project documents", "Gedeelde projectdocumenten"), count: clientView.documents.length },
+      { id: "progress", more: true, icon: <TrendingUp size={16} />, label: text("Project progress", "Projectvoortgang"), count: clientView.progress.length },
+      { id: "reports", icon: <FileText size={16} />, label: text("Reports & publications", "Rapporten"), count: clientView.currentPublications.length },
+      { id: "photos", icon: <Camera size={16} />, label: text("Photos & site updates", "Foto's"), count: clientView.photos.length },
+      { id: "documents", icon: <FolderOpen size={16} />, label: text("Shared project documents", "Documenten"), count: clientView.documents.length },
       { id: "review", icon: <Eye size={16} />, label: text("Items for client review", "Ter beoordeling"), count: clientView.openReview.length },
-      { id: "issues", icon: <AlertTriangle size={16} />, label: text("Key issues & risks", "Belangrijke issues & risico's"), count: clientView.issues.length },
-      { id: "schedule", icon: <CalendarClock size={16} />, label: text("Milestones & schedule", "Mijlpalen & planning") },
-      { id: "decisions", icon: <Mail size={16} />, label: text("Correspondence & decisions", "Correspondentie & besluiten") },
-      { id: "history", icon: <Bell size={16} />, label: text("History & notifications", "Historie & meldingen"), count: unread || undefined },
+      { id: "issues", more: true, icon: <AlertTriangle size={16} />, label: text("Key issues & risks", "Belangrijke issues & risico's"), count: clientView.issues.length },
+      { id: "schedule", more: true, icon: <CalendarClock size={16} />, label: text("Milestones & schedule", "Mijlpalen & planning") },
+      { id: "decisions", more: true, icon: <Mail size={16} />, label: text("Correspondence & decisions", "Correspondentie & besluiten") },
+      { id: "history", more: true, icon: <Bell size={16} />, label: text("History & notifications", "Historie & meldingen"), count: unread || undefined },
     ];
 
   const row = (share: PortalShare) => (
@@ -294,7 +294,13 @@ export function PortalApp({
       const waiting = contractor.awaiting.filter((share) => !late.includes(share));
       body = (
         <>
-          {/* The one thing only the contractor can do comes first. */}
+          <div className="portal-stats" role="list">
+            <PortalStat icon={<MessageSquare size={20} />} value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
+            <PortalStat icon={<AlertTriangle size={20} />} value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
+            <PortalStat icon={<Undo2 size={20} />} value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
+            <PortalStat icon={<CalendarClock size={20} />} value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
+          </div>
+          {/* The one thing only the contractor can do comes before the rest. */}
           {contractor.awaiting.length
             ? <PortalPanel title={text("Needs your response", "Wacht op jouw reactie")}>{list(contractor.awaiting, "")}</PortalPanel>
             : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for you.", "Er wacht niets op jou.")}</p>}
@@ -304,12 +310,6 @@ export function PortalApp({
             { label: text("waiting for you", "wacht op jou"), count: waiting.length, tone: "amber" },
             { label: text("overdue", "te laat"), count: late.length, tone: "red" },
           ]} /></PortalPanel> : null}
-          <div className="portal-stats" role="list">
-            <PortalStat icon={<MessageSquare size={20} />} value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
-            <PortalStat icon={<AlertTriangle size={20} />} value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
-            <PortalStat icon={<Undo2 size={20} />} value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
-            <PortalStat icon={<CalendarClock size={20} />} value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
-          </div>
           {contractor.upcoming.length ? <PortalPanel title={text("Upcoming deadlines", "Komende deadlines")}>{list(contractor.upcoming, "")}</PortalPanel> : null}
         </>
       );
@@ -451,7 +451,7 @@ export function PortalApp({
         <SectionNav
           wrap
           label={mode === "contractor" ? text("Contractor portal", "Aannemersportaal") : text("Client portal", "Opdrachtgeversportaal")}
-          items={sections.map((item) => ({ id: item.id, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))}
+          items={sections.map((item) => ({ id: item.id, more: "more" in item, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))}
         />
         {linkGone && section === "dashboard" ? <p className="portal-note portal-page-note" role="status">{text("This item is no longer shared with you.", "Dit item wordt niet meer met je gedeeld.")}</p> : null}
         {staleQuery ? (
@@ -618,7 +618,7 @@ function PublicationList({ shares, language, locale, text, open }: {
     && (!period || (share.period_start ?? "").slice(0, 7) === period || (share.period_end ?? "").slice(0, 7) === period));
   const typeName = (id: string | null) => publicationTypes.find((item) => item.id === id)?.[language] ?? id ?? "";
   return (
-    <PortalPanel title={text("Reports & publications", "Rapporten & publicaties")}>
+    <PortalPanel title={text("Reports & publications", "Rapporten")}>
       <div className="portal-filters">
         <label className="form-field"><span>{text("Report type", "Rapporttype")}</span>
           <select value={type} onChange={(event) => setType(event.target.value)}>
