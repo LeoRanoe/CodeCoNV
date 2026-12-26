@@ -252,7 +252,7 @@ export function RecordsArchive({ client, projectId, data, buildings, photoLibrar
   let body: ReactNode;
   if (section === "photos") body = photoLibrary(query, openFromHere);
   else if (section === "attachments") body = attachments(openFromHere);
-  else if (section === "formlogs") body = <FormLogs data={data} buildings={buildings} parties={partiesQuery.data ?? []} openRecord={openFromHere} initialView={requestedLog ? undefined : initialView?.logs} initialForm={(formTabOrder.includes(requestedLog) ? requestedLog : "issue") as (typeof formTabOrder)[number]} />;
+  else if (section === "formlogs") body = <FormLogs client={client} data={data} buildings={buildings} parties={partiesQuery.data ?? []} openRecord={openFromHere} initialView={requestedLog ? undefined : initialView?.logs} initialForm={(formTabOrder.includes(requestedLog) ? requestedLog : "issue") as (typeof formTabOrder)[number]} />;
   else if (section === "history") {
     body = (
       <section className="ui-panel">

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ModuleIcon } from "@/app/forms/module-icon";
 import type { FormIconKey } from "@/app/forms/form-icons";
 import { MoreActions } from "@/app/forms/more-actions";
+import { SecureImage } from "@/app/media-library-workspace";
 import { RegisterExportButtons } from "@/app/register-export-buttons";
 import { downloadBlob } from "@/lib/browser/download";
 import { formTabOrder } from "@/lib/forms/record-defaults.mjs";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/records/form-logs.mjs";
 import { projectRecordDay } from "@/lib/records/record-directory.mjs";
 import type { OperationSnapshot } from "@/lib/supabase/operations";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Row = { id: string; cells: Record<string, string>; status: string; record: Record<string, unknown> };
 type FormKey = (typeof formTabOrder)[number];
@@ -60,7 +62,8 @@ const storageKey = (form: string) => `codeco.formlog.columns.${form}`;
  * filtered view. Columns can be shown, hidden, reordered and sorted; the choice is kept per user
  * on this device. A row opens the record. Drafts are not shown.
  */
-export function FormLogs({ data, buildings, parties = [], openRecord, initialForm = "issue", initialView, canSeeSensitive = false }: {
+export function FormLogs({ client, data, buildings, parties = [], openRecord, initialForm = "issue", initialView, canSeeSensitive = false }: {
+  client: SupabaseClient;
   data: OperationSnapshot;
   buildings: Array<{ id: string; name: string }>;
   parties?: Array<{ id: string; name: string }>;
@@ -253,7 +256,9 @@ export function FormLogs({ data, buildings, parties = [], openRecord, initialFor
               {rows.map((row) => (
                 <tr key={row.id}>
                   {visible.map((column, index) => {
-                    const value = formatLogCell(row.cells[column.key], locale) || "—";
+                    const picture = column.key === "thumb" ? data.files.find((file) => file.id === row.cells.thumb) : undefined;
+                    if (picture && index > 0) return <td key={column.key} className="form-log-thumb"><SecureImage client={client} file={picture} /></td>;
+                    const value = (column.key === "thumb" ? picture?.original_name : formatLogCell(row.cells[column.key], locale)) || "—";
                     return (
                       <td key={column.key} className={value.length > 24 ? "is-long" : undefined}>
                         {index === 0 ? <button className="text-link" type="button" onClick={() => openRecord(openTabFor[form] ?? "registers", row.id, { form, period, custom, status, building, discipline, contractor, author, search, extra, sort, filtersOpen })}>{value}</button> : value}

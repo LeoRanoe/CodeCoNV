@@ -161,3 +161,9 @@ test("the PDF of a register gives every column room for its longest word, on the
     assert.ok(fontSize >= 5, `letters of ${fontSize}`);
   }
 });
+
+test("the Photos log reads the category from the form, and from the old field for photos made before it", () => {
+  const photo = (id, extra) => ({ id, file_id: `file-${id}`, captured_at: `2026-11-2${id}T10:00:00Z`, ...extra });
+  const log = buildFormLog({ ...snapshot, visualCaptures: [photo("1", { category: "facade", spec: {} }), photo("2", { category: null, spec: { photo_category: "Work in progress" } })] }, "photo");
+  assert.deepEqual(log.rows.map((row) => row.cells.category), ["Work in progress", "facade"]);
+});
