@@ -36,6 +36,8 @@ async function signIn(page: Page) {
 
 async function overviewMetric(page: Page, label: string) {
   const card = page.locator(".overview-metric", { hasText: label }).first();
+  // The cards stay unseen until the list above them has its rows; text read before that is empty and would count as 0.
+  await expect(card.locator("strong")).toBeVisible({ timeout: 20_000 });
   // The card shows a dash until the project's own count has arrived.
   await expect(card.locator("strong")).toHaveText(/^\d+$/, { timeout: 20_000 });
   return Number(await card.locator("strong").innerText());

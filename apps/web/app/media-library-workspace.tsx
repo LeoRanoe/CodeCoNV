@@ -66,7 +66,7 @@ function humanSize(bytes: number) {
 /** A day report has a plain date, which is already the day in Suriname; the other records have a moment. */
 const recordDay = (value: string) => value.length > 10 ? libraryDayKey(value) : value;
 
-function SecureImage({ client, file, large = false }: { client: SupabaseClient; file: FileRecord; large?: boolean }) {
+export function SecureImage({ client, file, large = false }: { client: SupabaseClient; file: FileRecord; large?: boolean }) {
   const { text } = useLanguage();
   const [source, setSource] = useState("");
   const [failed, setFailed] = useState(false);

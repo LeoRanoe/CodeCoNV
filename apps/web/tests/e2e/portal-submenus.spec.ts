@@ -40,6 +40,9 @@ async function walk(page: Page, label: string, menus: string[]) {
   for (const menu of menus) {
     if (await trigger.isVisible().catch(() => false)) await trigger.click();
     const tab = page.getByRole("tab").filter({ hasText: menu }).first();
+    // The submenus used less often stand behind "More" on a wide screen.
+    const more = page.locator(".portal-main .section-nav-more[aria-expanded='false']");
+    if (!(await tab.isVisible()) && (await more.isVisible())) await more.click();
     await expect(tab, `${menu} is a submenu`).toBeVisible();
     await tab.click();
     if (await trigger.isVisible().catch(() => false)) await expect(trigger, "the active submenu is named on the menu button").toContainText(menu);

@@ -7,8 +7,11 @@ import type { Locator, Page } from "@playwright/test";
  */
 export async function openSection(page: Page, name: string | RegExp) {
   const visibleTab = page.getByRole("tab", { name }).filter({ visible: true });
+  const more = page.locator(".section-nav-more[aria-expanded='false']").filter({ visible: true });
   // A screen that is still loading has neither yet: wait for the tab in view or the menu bar that holds it.
-  await visibleTab.or(page.locator(".section-nav--menu .section-nav__trigger").filter({ visible: true })).first().waitFor();
+  await visibleTab.or(page.locator(".section-nav--menu .section-nav__trigger").filter({ visible: true })).or(more).first().waitFor();
+  // On a wide screen the tabs used less often stand behind "More".
+  if (!(await visibleTab.count()) && (await more.count())) await more.first().click();
   if (await visibleTab.count()) {
     await visibleTab.first().click();
     return;

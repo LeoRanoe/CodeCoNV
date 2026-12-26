@@ -172,6 +172,12 @@ test("overdue counts only items still waiting on the organisation", () => {
   assert.equal(isOverdueShare(share({ due_at: "2026-11-19T00:00:00Z", status: "closed" }), now), false);
 });
 
+test("an item is late once its day on site is over, not from the hour it was due", () => {
+  const due = share({ due_at: "2026-11-19T19:00:00Z" });
+  assert.equal(isOverdueShare(due, new Date("2026-11-20T02:59:00Z")), false, "23:59 on site, the same day");
+  assert.equal(isOverdueShare(due, new Date("2026-11-20T03:00:00Z")), true, "midnight on site");
+});
+
 test("a signature or a receipt is the whole answer when that is all that was asked", () => {
   for (const requested_action of ["sign", "acknowledge", "information"]) {
     const answered = share({ requested_action, status: "acknowledged", due_at: "2026-11-19T00:00:00Z" });

@@ -89,6 +89,7 @@ import { LiveWeatherChip } from "@/app/live-weather-chip";
 import { LocationPicker, locationBreadcrumb, type ProjectLocationOption } from "@/app/location-picker";
 import { FieldGuide } from "@/app/field-guide";
 import { OperationalWorkspace, type DailyFormRenderers } from "@/app/operational-workspace";
+import { ProjectMenu, PutAwayProjects, type ProjectOutcome } from "@/app/project-archive";
 import type { WorkspaceSearch } from "@/app/project-workspace-home";
 import type { RecordsView } from "@/app/records-archive";
 import type { ActionCenterView, ActionsPlace } from "@/app/project-action-center";
@@ -191,6 +192,7 @@ import {
   type ProjectNotification,
   type WorkspaceBuilding,
   type WorkspaceProject,
+  type PutAwayProject,
 } from "@/lib/supabase/data";
 import type { DailyReportPdfSnapshot, FormalReportSnapshot } from "@/lib/reports/daily-report-pdf";
 import type { CurrentProjectWeather } from "@/lib/weather";
@@ -1695,7 +1697,7 @@ export function CodecoSupervisionApp() {
     );
   }
 
-  if (workspaceQuery.data.projects.length === 0) {
+  if (workspaceQuery.data.projects.length === 0 && !workspaceQuery.data.putAwayProjects?.length) {
     // Only someone who may create projects can finish the setup; the database refuses anyone else.
     if (!workspaceQuery.data.manageableOrganizationIds.includes(workspaceQuery.data.organizations[0].id)) {
       return <AccessPendingScreen email={session.user.email ?? ""} checking={workspaceQuery.isFetching} checkAgain={() => void workspaceQuery.refetch()} signOut={() => void performSignOut({ discardUnsent: false })} />;
@@ -1719,9 +1721,12 @@ export function CodecoSupervisionApp() {
     );
   }
 
-  if (workspaceStage !== "cockpit") {
+  if (workspaceStage !== "cockpit" || !workspaceQuery.data.projects.length) {
     return (
       <ContextSelection
+        client={supabase}
+        putAwayProjects={workspaceQuery.data.putAwayProjects ?? []}
+        reloadProjects={() => queryClient.invalidateQueries({ queryKey: ["workspace", session.user.id] })}
         projects={workspaceQuery.data.projects}
         chooseProject={chooseProject}
         organizationName={workspaceQuery.data.organizations[0].name}
@@ -3300,7 +3305,10 @@ function ProjectSetupScreen({
 }
 
 function ContextSelection({
+  client,
   projects,
+  putAwayProjects,
+  reloadProjects,
   chooseProject,
   organizationName,
   createProject,
@@ -3314,7 +3322,10 @@ function ContextSelection({
   signOut,
   signOutDialog,
 }: {
+  client: SupabaseClient;
   projects: ProjectContext[];
+  putAwayProjects: PutAwayProject[];
+  reloadProjects: () => Promise<void>;
   chooseProject: (project: ProjectContext) => void;
   organizationName: string;
   createProject: (answers: ProjectSetupAnswers) => Promise<boolean | string>;
@@ -3333,6 +3344,12 @@ function ContextSelection({
 }) {
   const { text } = useLanguage();
   const [showProjectSetup, setShowProjectSetup] = useState(false);
+  const [outcome, setOutcome] = useState<ProjectOutcome | null>(null);
+  const shown = outcome ?? notice;
+  const changed = async (result: ProjectOutcome) => {
+    setOutcome(result);
+    if (result.tone === "success") await reloadProjects();
+  };
   return (
     <div className="context-shell">
       {signOutDialog}
@@ -3355,16 +3372,18 @@ function ContextSelection({
         </div>
 
         <section className="context-heading">
-          <div><h1>{text("My projects", "Mijn projecten")}</h1>{notice ? <p className={`access-message ${notice.tone}`} role="status">{notice.message}</p> : null}</div>
+          <div><h1>{text("My projects", "Mijn projecten")}</h1>{shown ? <p className={`access-message ${shown.tone}`} role="status">{shown.message}</p> : null}</div>
           {canCreateProject ? <button className="ui-button ui-button--primary ui-button--md" type="button" onClick={() => setShowProjectSetup(true)}><Plus size={15} /> {text("New project", "Nieuw project")}</button> : null}
         </section>
         {/* No portfolio counters here: this screen only has to answer "which project am I
             working on today?". The numbers live in the project dashboard, in context. */}
-        <section className={`project-selection-grid ${projects.length === 1 ? "single-project" : ""}`}>
+        {projects.length ? null : <p className="record-list-empty">{text("No project is running. Create a new one, or restore one below.", "Er loopt geen project. Maak een nieuw project aan of zet er hieronder een terug.")}</p>}
+        <section className="project-selection-grid" hidden={!projects.length}>
           {projects.map((project) => {
             const unsent = waiting.find((item) => item.projectId === project.id)?.count ?? 0;
             return (
-            <button className="project-selection-card" type="button" onClick={() => chooseProject(project)} key={project.id}>
+            <div className="project-selection-row" key={project.id}>
+            <button className="project-selection-card" type="button" onClick={() => chooseProject(project)}>
               <span className="selection-card-top">
                 <span className="project-code">{project.code}</span>
               </span>
@@ -3377,9 +3396,12 @@ function ContextSelection({
               <span className="selection-action">{text("Open dashboard", "Dashboard openen")} <ArrowRight size={14} /></span>
               {unsent ? <span className="selection-waiting"><AlertTriangle size={14} aria-hidden="true" /> {text(`${unsent} waiting on this device. Open the project to send ${unsent === 1 ? "it" : "them"}.`, `${unsent} ${unsent === 1 ? "wacht" : "wachten"} op dit apparaat. Open het project om ${unsent === 1 ? "het" : "ze"} te versturen.`)}</span> : null}
             </button>
+            {canCreateProject && isOnline ? <ProjectMenu client={client} project={project} unsent={unsent} changed={changed} /> : null}
+            </div>
             );
           })}
         </section>
+        {canCreateProject && putAwayProjects.length ? <PutAwayProjects client={client} projects={putAwayProjects} online={isOnline} changed={changed} /> : null}
       </main>
       {showProjectSetup ? <ProjectSetupScreen organizationName={organizationName} save={async (answers) => {
         const okay = await createProject(answers);
@@ -4402,7 +4424,7 @@ function ProjectSwitcherModal({
             ) : null}
           </div>
           <button className="ui-button ui-button--secondary ui-button--md project-switcher-overview" type="button" onClick={openProjectOverview}>
-            <LayoutDashboard size={15} /> {text("Open the project overview", "Projectoverzicht openen")}
+            <LayoutDashboard size={15} /> {text("All my projects", "Al mijn projecten")}
           </button>
         </div>
       </section>

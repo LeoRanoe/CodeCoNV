@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { daysUntilOnSite } from "@/lib/actions/action-center.mjs";
 import { pageAll } from "@/lib/supabase/page-all.mjs";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { LoadError } from "@/app/load-error";
@@ -77,14 +78,14 @@ export function RegisterReports({ client, projectId, projectName, data, parties,
       const closed = (status: string) => ["verified", "cancelled"].includes(status);
       const rows = actions
         .filter((action) => !party || action.owner_party_id === party)
-        .filter((action) => state === "all" || (state === "open" && !closed(action.status)) || (state === "overdue" && !closed(action.status) && Boolean(action.due_at) && new Date(action.due_at!) < now) || (state === "closed" && closed(action.status)))
+        .filter((action) => state === "all" || (state === "open" && !closed(action.status)) || (state === "overdue" && !closed(action.status) && Boolean(action.due_at) && daysUntilOnSite(action.due_at!, now) < 0) || (state === "closed" && closed(action.status)))
         .filter((action) => inPeriod(actionReferenceDate(action), from, to));
       return {
         head: [text("Action", "Actie"), text("Title", "Titel"), text("Kind", "Soort"), text("Responsible", "Verantwoordelijke"), text("Priority", "Prioriteit"), text("Due", "Uiterlijk"), text("Status", "Status"), text("Overdue", "Te laat")],
         rows: rows.map((action) => [action.action_number, action.title,
           ({ corrective: text("Corrective", "Corrigerend"), preventive: text("Preventive", "Preventief"), follow_up: text("Follow-up", "Vervolg") } as Record<string, string>)[action.action_category ?? "follow_up"] ?? "",
           partyName(action.owner_party_id), priorityText(action.priority, text), action.due_at ? new Date(action.due_at).toLocaleDateString(locale, { timeZone: "America/Paramaribo" }) : "",
-          statusText(action.status, text), !closed(action.status) && action.due_at && new Date(action.due_at) < now ? text("yes", "ja") : ""]),
+          statusText(action.status, text), !closed(action.status) && action.due_at && daysUntilOnSite(action.due_at, now) < 0 ? text("yes", "ja") : ""]),
       };
     }
     const revisions = new Map((documentsQuery.data?.revisions ?? []).map((revision) => [revision.id, revision]));

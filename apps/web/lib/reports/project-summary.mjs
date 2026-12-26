@@ -1,3 +1,4 @@
+import { daysUntilOnSite } from "../actions/action-center.mjs";
 import { inPeriod as inReportPeriod } from "./report-period.mjs";
 
 /**
@@ -12,7 +13,7 @@ const closedShare = new Set(["closed", "withdrawn", "superseded"]);
 const DAY = 86_400_000;
 
 function before(value, now) {
-  return Boolean(value) && new Date(value).getTime() < now.getTime();
+  return Boolean(value) && daysUntilOnSite(value, now) < 0;
 }
 
 /**

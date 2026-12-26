@@ -6,6 +6,7 @@ const resultIcons = { pass: <CheckCircle2 size={15} />, partial: <CircleDashed s
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CountBars, SplitBar } from "@/app/bars";
 import { DraftNotice } from "@/app/forms/draft-notice";
 import { LoadError } from "@/app/load-error";
 import { SectionNav } from "@/app/section-nav";
@@ -177,14 +178,14 @@ export function VerificationWorkspace({
   const today = libraryDayKey(new Date());
 
   const sections = [
-    { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Verification dashboard", "Verificatiedashboard"), count: queue.all.length },
-    { id: "work", icon: <HardHat size={16} />, label: text("Work verification", "Werkverificatie"), count: queue.work.length },
-    { id: "ncr", icon: <OctagonAlert size={16} />, label: text("NCR verification", "NCR-verificatie"), count: queue.ncr.length },
-    { id: "action", icon: <ListChecks size={16} />, label: text("Action verification", "Actieverificatie"), count: queue.action.length },
-    { id: "inspection", icon: <ClipboardList size={16} />, label: text("Inspection follow-up", "Inspectie-opvolging"), count: queue.inspection.length },
+    { id: "dashboard", icon: <LayoutDashboard size={16} />, label: text("Verification dashboard", "Overzicht"), count: queue.all.length },
+    { id: "work", icon: <HardHat size={16} />, label: text("Work verification", "Werk controleren"), count: queue.work.length },
+    { id: "ncr", icon: <OctagonAlert size={16} />, label: text("NCR verification", "NCR's controleren"), count: queue.ncr.length },
+    { id: "action", icon: <ListChecks size={16} />, label: text("Action verification", "Acties controleren"), count: queue.action.length },
+    { id: "inspection", icon: <ClipboardList size={16} />, label: text("Inspection follow-up", "Inspecties opvolgen"), count: queue.inspection.length },
     { id: "evidence", icon: <Paperclip size={16} />, label: text("Evidence review", "Bewijs beoordelen"), count: queue.evidence.length },
-    { id: "pending", icon: <ShieldCheck size={16} />, label: text("Pending verification", "Wacht op verificatie"), count: queue.all.length },
-    { id: "history", icon: <History size={16} />, label: text("Verification history", "Verificatiehistorie"), count: historyQuery.data?.verifications.length },
+    { id: "pending", icon: <ShieldCheck size={16} />, label: text("Pending verification", "Wacht op controle"), count: queue.all.length },
+    { id: "history", icon: <History size={16} />, label: text("Verification history", "Al gecontroleerd"), count: historyQuery.data?.verifications.length },
     { id: "specs", icon: <Search size={16} />, label: text("Search project documents", "Zoeken in projectdocumenten") },
     { id: "compliance", icon: <ClipboardCheck size={16} />, label: text("Start spec compliance check", "Bestekcontrole starten") },
   ];
@@ -195,6 +196,7 @@ export function VerificationWorkspace({
   useReturnToRow(section === "compliance" ? "" : place?.openedId ?? "", !loading);
 
   const nothingFound = <div className="verification-nothing-found"><p className="record-list-empty">{text(`Nothing found for “${search.trim()}”.`, `Niets gevonden voor “${search.trim()}”.`)}</p><button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => setSearch("")}><Eraser size={15} aria-hidden="true" /> {text("Clear search", "Zoekterm wissen")}</button></div>;
+  const kindNames: Record<string, string> = { work: text("Work", "Werk"), ncr: "NCR / issue", action: text("Action", "Actie"), inspection: text("Inspection", "Inspectie"), evidence: text("Contractor evidence", "Bewijs aannemer") };
   const list = (items: QueueItem[], empty: string, limit?: number) => {
     const shown = filter(items).slice(0, limit);
     // One orange button: the first record this person may check.
@@ -204,7 +206,7 @@ export function VerificationWorkspace({
         {shown.map((item) => (
           <div key={item.key} data-row-id={item.key} className="ui-list-row verification-row">
             <span className="portal-row-main">
-              <span className="ui-list-row__code">{item.code} · {({ work: text("Work", "Werk"), ncr: "NCR / issue", action: text("Action", "Actie"), inspection: text("Inspection", "Inspectie"), evidence: text("Contractor evidence", "Bewijs aannemer") } as Record<string, string>)[item.kind]}</span>
+              <span className="ui-list-row__code">{item.code} · {kindNames[item.kind]}</span>
               <span className="ui-list-row__title">{item.title}</span>
               <span className="ui-list-row__meta">{[statusOf(item, language, text), placeOf(item), partyName(item.partyId), item.since ? when(item.since, locale) : ""].filter(Boolean).join(" · ")}</span>
             </span>
@@ -214,7 +216,7 @@ export function VerificationWorkspace({
                 // Last: going to another screen starts that screen clean.
                 keepPlace?.({ section, search, openedId: item.key });
               }}><FileText size={14} /> {text("Open record", "Registratie openen")}</button> : null}
-              {canVerify(item) ? <button className={`ui-button ${item === first ? "ui-button--primary" : "ui-button--secondary"} ui-button--sm`} type="button" onClick={() => { setNotice(""); setOpenKey(item.key); }}><ClipboardCheck size={14} /> {text("Verify", "Verifiëren")}</button> : null}
+              {canVerify(item) ? <button className={`ui-button ${item === first ? "ui-button--primary" : "ui-button--secondary"} ui-button--sm`} type="button" onClick={() => { setNotice(""); setOpenKey(item.key); }}><ClipboardCheck size={14} /> {text("Verify", "Controleren")}</button> : null}
             </span>
           </div>
         ))}
@@ -225,17 +227,17 @@ export function VerificationWorkspace({
   let body: ReactNode = null;
   if (section === "specs" || section === "compliance") body = null;
   else if (loading) {
-    body = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading verification…", "Verificatie laden…")}</p>;
+    body = <p className="portal-loading" role="status"><Loader2 className="spin" size={16} /> {text("Loading verification…", "Controles laden…")}</p>;
   }
-  else if (section === "history" && historyQuery.isError) body = <LoadError message={text("The verification history could not be loaded.", "De verificatiehistorie kon niet worden geladen.")} retry={() => void historyQuery.refetch()} />;
+  else if (section === "history" && historyQuery.isError) body = <LoadError message={text("The verification history could not be loaded.", "De eerdere controles konden niet worden geladen.")} retry={() => void historyQuery.refetch()} />;
   else if (section === "history") {
     body = (
       <section className="ui-panel">
-        <div className="ui-panel__heading"><h2>{text("Verification history", "Verificatiehistorie")}</h2></div>
+        <div className="ui-panel__heading"><h2>{text("Verification history", "Al gecontroleerd")}</h2></div>
         {history.length ? (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Record", "Registratie")}</th><th>{text("Result", "Resultaat")}</th><th>{text("Verifier", "Verificateur")}</th><th>{text("Location", "Locatie")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
+              <thead><tr><th>{text("When", "Wanneer")}</th><th>{text("Record", "Registratie")}</th><th>{text("Result", "Resultaat")}</th><th>{text("Verifier", "Gecontroleerd door")}</th><th>{text("Location", "Locatie")}</th><th>{text("Comment", "Opmerking")}</th></tr></thead>
               <tbody>
                 {history.map((row) => (
                   <tr key={row.id}>
@@ -262,7 +264,7 @@ export function VerificationWorkspace({
       <>
         <div className="rapid-entries">
           <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("pending")}>
-            <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Te verifiëren werk")} <span className="rapid-entry-count">{queue.all.length}</span><ArrowRight size={16} aria-hidden="true" /></strong>
+            <strong><ShieldCheck size={20} aria-hidden="true" /> {text("Work to verify", "Werk controleren")} <span className="rapid-entry-count">{queue.all.length}</span><ArrowRight size={16} aria-hidden="true" /></strong>
             <span>{text("Is the finished work right?", "Klopt het werk dat klaar is?")}</span>
           </button>
           <button className="ui-panel rapid-entry" type="button" onClick={() => goTo("compliance")}>
@@ -274,14 +276,24 @@ export function VerificationWorkspace({
             <span>{text("Look something up in a drawing or contract.", "Zoek iets op in een tekening of contract.")}</span>
           </button>
         </div>
-        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op verificatie")}</h2></div>
+        <div className="portal-stats verification-figures">
+          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("ncr")}><span className="ui-stat__icon" aria-hidden="true"><OctagonAlert size={20} /></span><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te controleren")}</span></button>
+          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("history")}><span className="ui-stat__icon" aria-hidden="true"><ClipboardCheck size={20} /></span><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag gecontroleerd")}</span></button>
+          <button className={`ui-stat portal-stat${notAccepted ? " portal-stat--amber" : ""}`} type="button" onClick={() => goTo("history")}><span className="ui-stat__icon" aria-hidden="true"><X size={20} /></span><span className="ui-stat__value">{historyQuery.isError ? "–" : notAccepted}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></button>
+        </div>
+        <div className="verification-columns">
+        <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Waiting for verification", "Wacht op controle")}</h2></div>
           {list(queue.all, text("Nothing to check now. Finished work comes here by itself.", "Nu niets te controleren. Werk dat klaar is, komt hier vanzelf."), 5)}
           {waiting > 5 ? <button className="ui-button ui-button--secondary ui-button--md verification-show-all" type="button" onClick={() => goTo("pending", true)}><ArrowRight size={15} aria-hidden="true" /> {text(`Show all ${waiting}`, `Toon alle ${waiting}`)}</button> : null}
         </section>
-        <div className="portal-stats verification-figures">
-          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("ncr")}><span className="ui-stat__value">{queue.ncr.length}</span><span className="ui-stat__label">{text("NCRs to verify", "NCR's te verifiëren")}</span></button>
-          <button className="ui-stat portal-stat" type="button" onClick={() => goTo("history")}><span className="ui-stat__value">{historyQuery.isError ? "–" : todayDone.length}</span><span className="ui-stat__label">{text("Verified today", "Vandaag geverifieerd")}</span></button>
-          <button className={`ui-stat portal-stat${notAccepted ? " portal-stat--amber" : ""}`} type="button" onClick={() => goTo("history")}><span className="ui-stat__value">{historyQuery.isError ? "–" : notAccepted}</span><span className="ui-stat__label">{text("Not accepted (all time)", "Niet geaccepteerd (totaal)")}</span></button>
+        {queue.all.length || done.length ? <div className="verification-charts">
+          {queue.all.length ? <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("What is waiting", "Wat er wacht")}</h2></div>
+            <CountBars parts={sections.filter((item) => ["work", "ncr", "action", "inspection", "evidence"].includes(item.id)).map((item) => ({ label: kindNames[item.id], count: Number(item.count) }))} />
+          </section> : null}
+          {done.length ? <section className="ui-panel"><div className="ui-panel__heading"><h2>{text("Results so far", "Resultaten tot nu toe")}</h2></div>
+            <SplitBar parts={[{ label: text("accepted", "goedgekeurd"), count: done.length - notAccepted, tone: "green" }, { label: text("not accepted", "niet geaccepteerd"), count: notAccepted, tone: "red" }]} />
+          </section> : null}
+        </div> : null}
         </div>
       </>
     );
@@ -297,7 +309,7 @@ export function VerificationWorkspace({
         {section !== "specs" && section !== "compliance" ? <label className="document-register-search"><Search size={15} /><span className="sr-only">{text("Search", "Zoeken")}</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text("Code, title, location or company", "Code, titel, locatie of bedrijf")} /></label> : null}
       </header>
       <SectionNav wrap label={text("Rapid Verify sections", "Rapid Verify-onderdelen")} items={navSections.map((item) => ({ id: item.id, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => goTo(item.id) }))} />
-      {navSections.length < sections.length ? <button className="ui-button ui-button--quiet ui-button--md verification-all-sections" type="button" onClick={() => setAllSections(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all sections (${sections.length})`, `Toon alle onderdelen (${sections.length})`)}</button> : null}
+      {navSections.length < sections.length ? <button className="ui-button ui-button--secondary ui-button--md verification-all-sections" type="button" onClick={() => setAllSections(true)}><ChevronDown size={15} aria-hidden="true" /> {text(`Show all sections (${sections.length})`, `Toon alle onderdelen (${sections.length})`)}</button> : null}
       {portalQuery.isError && !["specs", "compliance", "history"].includes(section) ? <LoadError message={text("Contractor evidence could not be loaded. This list is not complete.", "Het bewijs van de aannemer kon niet worden geladen. Deze lijst is niet volledig.")} retry={() => void portalQuery.refetch()} /> : null}
       {notice ? <p className="form-helper verification-notice" role="status">{notice}</p> : null}
       <div className="portal-section">{body}
@@ -444,7 +456,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !busy && progress === null && close()}>
-      <aside className="modal portal-detail" role="dialog" aria-modal="true" aria-label={`${text("Verify", "Verifiëren")} ${item.code}`}>
+      <aside className="modal portal-detail" role="dialog" aria-modal="true" aria-label={`${text("Verify", "Controleren")} ${item.code}`}>
         <div className="portal-detail-head">
           <div><span className="record-number">{item.code}</span><h2>{item.title}</h2></div>
           <button className="icon-button" type="button" aria-label={text("Close", "Sluiten")} onClick={() => close()}><X size={18} /></button>
@@ -515,7 +527,7 @@ function VerifyDialog({ client, projectId, item, buildingName, defaultBuildingId
         {error ? <p className="field-warning" role="alert">{error}</p> : null}
         <div className="portal-response-actions">
           <button className="ui-button ui-button--quiet ui-button--md" type="button" onClick={() => close()}><X size={15} aria-hidden="true" /> {text("Cancel", "Annuleren")}</button>
-          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <ClipboardCheck size={15} />} {text("Record verification", "Verificatie vastleggen")}</button>
+          <button className="ui-button ui-button--primary ui-button--md" type="button" disabled={busy || progress !== null} onClick={() => void save()}>{busy ? <Loader2 className="spin" size={15} /> : <ClipboardCheck size={15} />} {text("Record verification", "Controle vastleggen")}</button>
         </div>
       </aside>
     </div>

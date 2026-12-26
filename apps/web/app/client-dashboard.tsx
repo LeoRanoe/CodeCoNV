@@ -26,6 +26,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { ProgressRing, SplitBar, type BarPart } from "@/app/bars";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { LoadError } from "@/app/load-error";
 import { ModuleIcon } from "@/app/forms/module-icon";
@@ -190,6 +191,7 @@ function MetricCard({
   label,
   value,
   detail,
+  parts,
   onClick,
   icon,
   attention = false,
@@ -199,6 +201,8 @@ function MetricCard({
   /** null while the project's own count is still on its way: a dash, never a false zero. */
   value: number | null;
   detail: string;
+  /** What the figure is made of, as a bar under it. */
+  parts?: BarPart[];
   onClick: () => void;
   /** The detail line names something that needs a decision (high priority, an NCR). */
   attention?: boolean;
@@ -208,7 +212,7 @@ function MetricCard({
       <span className="ui-stat__icon" aria-hidden="true">{icon}</span>
       <strong className="ui-stat__value">{value ?? "–"}</strong>
       <span className="ui-stat__label">{label}</span>
-      <small>{detail}</small>
+      {parts && value ? <SplitBar parts={parts} /> : <small>{detail}</small>}
     </button>
   );
 }
@@ -579,8 +583,8 @@ export function ClientDashboard({
         {attention}
 
         <div className="overview-metrics">
-          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("critical or high", "kritiek of hoog")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
-          <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
+          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={text("Nothing open", "Niets open")} parts={[{ label: text("critical or high", "kritiek of hoog"), count: openWork.urgent, tone: "red" }, { label: text("other", "overig"), count: openWork.open - openWork.urgent }]} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
+          <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={text("Nothing open", "Niets open")} parts={[{ label: "NCR", count: qualityNcr, tone: "amber" }, { label: text("other", "overig"), count: qualityOpen - qualityNcr }]} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
           <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("inspections", "")} />
           <MetricCard icon={<Camera size={22} />} label={text("Pictures", "Foto's")} value={projectCounts.data ? photoTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("files", "")} />
         </div>
@@ -588,6 +592,7 @@ export function ClientDashboard({
         {charts}
 
         <div className={`overview-primary-grid${entriesState === "loading" ? " is-waiting" : ""}`}>
+          <div className="overview-column">
             <article className="overview-panel overview-activity-panel">
               <header className="overview-panel-heading">
                 <div className="overview-panel-title"><Activity size={18} aria-hidden="true" /><h2>{text("Recorded today", "Vandaag vastgelegd")}</h2></div>
@@ -605,32 +610,6 @@ export function ClientDashboard({
                   : entriesState === "loading" ? <p className="overview-inline-empty" role="status">{text("Loading…", "Laden…")}</p> : <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={retryEntries} />}
               </div>
             </article>
-
-          <article className={`overview-panel overview-priority-panel${queueReady ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
-            <header className="overview-panel-heading">
-              <div className="overview-panel-title"><ListChecks size={18} aria-hidden="true" /><h2>{text("Priority queue", "Prioriteitenlijst")}</h2></div>
-              {queueReady && openWork.open ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
-            </header>
-            <div className="overview-progress">
-              <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady && actions.length ? `${completion}%` : "–"}</strong></div>
-              <span><i style={{ width: `${completion}%` }} /></span>
-              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : projectCounts.isError ? "–" : text("Loading…", "Laden…")}</small>
-            </div>
-            <div className={`overview-priority-list${queueReady ? "" : " is-loading"}`}>
-              {projectCounts.isError && !projectCounts.data ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={() => void projectCounts.refetch()} /> : null}
-              {(queueReady ? openWork.top : []).map((item) => (
-                <button className="ui-list-row" type="button" onClick={() => openWorkItem(item)} key={`${item.source}:${item.id}`}>
-                  <span><strong className="ui-list-row__title">{item.title}</strong><small className="ui-list-row__meta">{[item.reference, statusText(item.status, text)].filter(Boolean).join(" · ")}</small></span>
-                  <span className={`ui-status-badge ${item.priority === "critical" ? "ui-status-badge--red" : item.priority === "high" ? "ui-status-badge--amber" : ""}`}>{priorityText(item.priority, text)}</span>
-                </button>
-              ))}
-              {queueReady && !openWork.open ? <div className="overview-clear-state"><CheckCircle2 size={22} /><span><strong>{text("No open actions", "Geen open acties")}</strong></span></div> : null}
-            </div>
-            <button className="overview-text-link" type="button" onClick={openActions}>{text("All actions", "Alle acties")} <ArrowRight size={14} /></button>
-          </article>
-        </div>
-
-        <div className="overview-secondary-grid">
           <article className="overview-panel overview-evidence-panel">
             <header className="overview-panel-heading">
               <div className="overview-panel-title"><Camera size={18} aria-hidden="true" /><h2>{text("Latest photo records", "Laatste fotoregistraties")}</h2></div>
@@ -649,7 +628,30 @@ export function ClientDashboard({
               )) : <button className="ui-button ui-button--quiet ui-button--md overview-evidence-empty" type="button" onClick={() => openRecord("files", "")}><Camera size={17} aria-hidden="true" /> {canAddPhotos ? text("No photos yet · Take photo", "Nog geen foto’s · Maak een foto") : text("No photos yet · Open the photo library", "Nog geen foto’s · Open de fotobibliotheek")}</button>}
             </div>
           </article>
-
+          </div>
+          <div className="overview-column">
+          <article className={`overview-panel overview-priority-panel${queueReady ? (openWork.escalated ? " is-attention" : " is-stable") : ""}`}>
+            <header className="overview-panel-heading">
+              <div className="overview-panel-title"><ListChecks size={18} aria-hidden="true" /><h2>{text("Priority queue", "Prioriteitenlijst")}</h2></div>
+              {queueReady && openWork.open ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
+            </header>
+            <div className="overview-progress">
+              <ProgressRing percent={queueReady && actions.length ? completion : null} />
+              <span>{text("Action completion", "Actievoortgang")}</span>
+              <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : projectCounts.isError ? "–" : text("Loading…", "Laden…")}</small>
+            </div>
+            <div className={`overview-priority-list${queueReady ? "" : " is-loading"}`}>
+              {projectCounts.isError && !projectCounts.data ? <LoadError message={text("Could not load.", "Laden is niet gelukt.")} retry={() => void projectCounts.refetch()} /> : null}
+              {(queueReady ? openWork.top : []).map((item) => (
+                <button className="ui-list-row" type="button" onClick={() => openWorkItem(item)} key={`${item.source}:${item.id}`}>
+                  <span><strong className="ui-list-row__title">{item.title}</strong><small className="ui-list-row__meta">{[item.reference, statusText(item.status, text)].filter(Boolean).join(" · ")}</small></span>
+                  <span className={`ui-status-badge ${item.priority === "critical" ? "ui-status-badge--red" : item.priority === "high" ? "ui-status-badge--amber" : ""}`}>{priorityText(item.priority, text)}</span>
+                </button>
+              ))}
+              {queueReady && !openWork.open ? <div className="overview-clear-state"><CheckCircle2 size={22} /><span><strong>{text("No open actions", "Geen open acties")}</strong></span></div> : null}
+            </div>
+            <button className="overview-text-link" type="button" onClick={openActions}>{text("All actions", "Alle acties")} <ArrowRight size={14} /></button>
+          </article>
           <article className="overview-panel overview-site-panel">
             <header className="overview-panel-heading">
               <div className="overview-panel-title"><CloudSun size={18} aria-hidden="true" /><h2>{text("Conditions & location", "Condities & locatie")}</h2></div>
@@ -666,6 +668,7 @@ export function ClientDashboard({
               <span><small>{text("Rain", "Regen")}</small><strong>{liveWeather.precipitationMm} mm</strong></span>
             </div> : weatherError ? <p className="overview-weather-error">{text("Live weather could not be loaded. Check it on site.", "Het actuele weer kon niet worden geladen. Controleer het ter plaatse.")}</p> : null}
           </article>
+          </div>
         </div>
         </>
       )}
