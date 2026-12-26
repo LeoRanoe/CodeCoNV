@@ -149,7 +149,7 @@ test("Dutch screenshots of the review route for the handleiding", async ({ page 
   await openModule(page, "Rapid Verify");
   await expect(page.locator(".rapid-entries")).toBeVisible();
   await page.screenshot({ path: join(shots!, "01-rapid-verify-start.png") });
-  await page.locator(".rapid-entries").getByRole("button", { name: /Te verifiëren werk/ }).click();
+  await page.locator(".rapid-entries").getByRole("button", { name: /Werk controleren/ }).click();
   await expect(page.locator(".verification-row").first()).toBeVisible();
   await page.screenshot({ path: join(shots!, "02-te-verifieren-werk.png") });
   await openSection(page, /Bestekcontrole starten/);

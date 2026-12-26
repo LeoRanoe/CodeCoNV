@@ -24,6 +24,7 @@ import {
   PenLine,
   RefreshCw,
   TrendingUp,
+  Undo2,
   Upload,
   UserCheck,
   X,
@@ -31,6 +32,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SplitBar } from "@/app/bars";
 import { DocumentPreview } from "@/app/document-preview";
 import { DraftNotice } from "@/app/forms/draft-notice";
 import { LoadError } from "@/app/load-error";
@@ -286,17 +288,27 @@ export function PortalApp({
     body = <p className="field-warning" role="alert">{text("The portal could not be loaded. Try again.", "Het portaal kon niet worden geladen. Probeer opnieuw.")} <button className="ui-button ui-button--secondary ui-button--sm" type="button" onClick={refresh}><RefreshCw size={14} /> {text("Retry", "Opnieuw")}</button></p>;
   } else if (mode === "contractor") {
     if (section === "dashboard") {
+      // Four groups that do not overlap: late comes before waiting.
+      const tasks = shares.filter((share) => share.status !== "withdrawn");
+      const late = contractor.overdue;
+      const waiting = contractor.awaiting.filter((share) => !late.includes(share));
       body = (
         <>
           {/* The one thing only the contractor can do comes first. */}
           {contractor.awaiting.length
             ? <PortalPanel title={text("Needs your response", "Wacht op jouw reactie")}>{list(contractor.awaiting, "")}</PortalPanel>
             : <p className="overview-all-clear portal-all-clear"><CheckCircle2 size={18} /> {text("Nothing is waiting for you.", "Er wacht niets op jou.")}</p>}
+          {tasks.length ? <PortalPanel title={text("Status of your tasks", "Stand van jouw taken")}><SplitBar parts={[
+            { label: text("done", "afgerond"), count: contractor.history.length, tone: "green" },
+            { label: text("being checked by CODECO", "in controle bij CODECO"), count: tasks.length - contractor.history.length - late.length - waiting.length },
+            { label: text("waiting for you", "wacht op jou"), count: waiting.length, tone: "amber" },
+            { label: text("overdue", "te laat"), count: late.length, tone: "red" },
+          ]} /></PortalPanel> : null}
           <div className="portal-stats" role="list">
-            <PortalStat value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
-            <PortalStat value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
-            <PortalStat value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
-            <PortalStat value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
+            <PortalStat icon={<MessageSquare size={20} />} value={contractor.awaiting.length} label={text("Awaiting your response", "Wacht op jouw reactie")} />
+            <PortalStat icon={<AlertTriangle size={20} />} value={contractor.overdue.length} label={text("Overdue", "Te laat")} tone={contractor.overdue.length ? "red" : undefined} />
+            <PortalStat icon={<Undo2 size={20} />} value={contractor.returned.length} label={text("Returned", "Teruggestuurd")} tone={contractor.returned.length ? "amber" : undefined} />
+            <PortalStat icon={<CalendarClock size={20} />} value={contractor.upcoming.length} label={text("Due within 7 days", "Binnen 7 dagen")} />
           </div>
           {contractor.upcoming.length ? <PortalPanel title={text("Upcoming deadlines", "Komende deadlines")}>{list(contractor.upcoming, "")}</PortalPanel> : null}
         </>
@@ -437,6 +449,7 @@ export function PortalApp({
           </section>
         ) : null}
         <SectionNav
+          wrap
           label={mode === "contractor" ? text("Contractor portal", "Aannemersportaal") : text("Client portal", "Opdrachtgeversportaal")}
           items={sections.map((item) => ({ id: item.id, icon: item.icon, label: item.label, count: item.count, selected: section === item.id, onSelect: () => setSection(item.id) }))}
         />
@@ -506,17 +519,17 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
   return (
     <>
       <div className="portal-stats" role="list" aria-label={text("Status of the work", "Status van het werk")}>
-        <PortalStat value={openTasks.length} label={text("Contractor tasks open", "Taken aannemers open")} done={doneTasks} />
-        <PortalStat value={actions.open + actions.inProgress} label={text("Open actions", "Open acties")} done={actions.done} checking={actions.ready} />
-        <PortalStat value={findings.open + findings.ready} label={text("Open issues / NCRs", "Open issues / NCR's")} done={findings.closed} />
-        <PortalStat value={overdue} label={text("Actions and issues overdue", "Acties en issues te laat")} tone={overdue ? "red" : undefined} />
+        <PortalStat icon={<UserCheck size={20} />} value={openTasks.length} label={text("Contractor tasks open", "Taken aannemers open")} done={doneTasks} />
+        <PortalStat icon={<ListTodo size={20} />} value={actions.open + actions.inProgress} label={text("Open actions", "Open acties")} done={actions.done} checking={actions.ready} />
+        <PortalStat icon={<AlertTriangle size={20} />} value={findings.open + findings.ready} label={text("Open issues / NCRs", "Open issues / NCR's")} done={findings.closed} />
+        <PortalStat icon={<CalendarClock size={20} />} value={overdue} label={text("Actions and issues overdue", "Acties en issues te laat")} tone={overdue ? "red" : undefined} />
       </div>
       {compact ? null : (
         <div className="portal-stats" role="list" aria-label={text("Inspections", "Inspecties")}>
-          <PortalStat value={inspections.planned} label={text("Inspections planned", "Inspecties gepland")} />
-          <PortalStat value={inspections.passed} label={text("Inspections passed", "Inspecties goedgekeurd")} />
-          <PortalStat value={inspections.failed} label={text("Inspections failed", "Inspecties afgekeurd")} tone={inspections.failed ? "amber" : undefined} />
-          <PortalStat value={actions.ready + findings.ready} label={text("Ready for CODECO check", "Klaar voor controle door CODECO")} />
+          <PortalStat icon={<CalendarClock size={20} />} value={inspections.planned} label={text("Inspections planned", "Inspecties gepland")} />
+          <PortalStat icon={<CheckCircle2 size={20} />} value={inspections.passed} label={text("Inspections passed", "Inspecties goedgekeurd")} />
+          <PortalStat icon={<Eye size={20} />} value={inspections.failed} label={text("Inspections failed", "Inspecties afgekeurd")} tone={inspections.failed ? "amber" : undefined} />
+          <PortalStat icon={<ListChecks size={20} />} value={actions.ready + findings.ready} label={text("Ready for CODECO check", "Klaar voor controle door CODECO")} />
         </div>
       )}
       <PortalPanel title={compact ? text("Open contractor tasks", "Open taken van aannemers") : text("Contractor tasks", "Taken van aannemers")}>
@@ -547,15 +560,16 @@ function ProjectStatus({ client, projectId, compact = false, openAll }: { client
   );
 }
 
-function PortalStat({ value, label: name, tone, done, checking = 0 }: { value: number; label: string; tone?: "red" | "amber"; /** Finished items: adds a bar of how far the work is. */ done?: number; /** Reported ready, not finished yet; counts in the total only. */ checking?: number }) {
+function PortalStat({ icon, value, label: name, tone, done, checking = 0 }: { icon: ReactNode; value: number; label: string; tone?: "red" | "amber"; /** Finished items: adds a bar of how far the work is. */ done?: number; /** Reported ready, not finished yet; counts in the total only. */ checking?: number }) {
   const { text } = useLanguage();
   const total = value + checking + (done ?? 0);
   return (
     <div className={`ui-stat portal-stat${tone ? ` portal-stat--${tone}` : ""}`} role="listitem">
+      <span className="ui-stat__icon" aria-hidden="true">{icon}</span>
       <span className="ui-stat__value">{value}</span>
       <span className="ui-stat__label">{name}</span>
       {done !== undefined && total ? <>
-        <span className="portal-stat__bar" aria-hidden="true"><i style={{ width: `${(done / total) * 100}%` }} /></span>
+        <span className="portal-stat__bar" aria-hidden="true"><i style={{ width: `${(done / total) * 100}%` }} />{checking ? <i data-tone="amber" style={{ width: `${(checking / total) * 100}%` }} /> : null}</span>
         <small>{text(`${done} of ${total} done${checking ? ` · ${checking} being checked` : ""}`, `${done} van ${total} gereed${checking ? ` · ${checking} in controle` : ""}`)}</small>
       </> : null}
     </div>

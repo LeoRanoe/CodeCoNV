@@ -13,6 +13,8 @@ const ruleMessages: Record<string, string> = {
   "The PDF service is not connected yet": "De PDF-dienst is nog niet aangesloten. Een voorbeeld, een PDF en publiceren werken hier daarom nog niet. Word downloaden werkt wel.",
   "A final corrective measure is required before verification": "Vul eerst de definitieve correctieve maatregel in; daarna kan worden geverifieerd.",
   "A report version must be frozen before approval": "Zet eerst een rapportversie vast; daarna kan het rapport worden goedgekeurd.",
+  "Only the administrator can archive, delete or restore a project": "Alleen de beheerder kan een project archiveren, verwijderen of terugzetten.",
+  "The typed name is not the name of this project": "De naam klopt niet. Het project is niet verwijderd.",
   "Access already has the requested status": "Deze toegang heeft die status al.",
   "Administrators cannot change their own access status": "Een beheerder kan de eigen toegang niet wijzigen.",
   "An available JPEG, PNG or WebP project image is required": "Kies een beschikbare projectfoto (JPEG, PNG of WebP).",

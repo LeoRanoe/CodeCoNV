@@ -130,10 +130,10 @@ test.describe.serial("role acceptance on REVIEW-001", () => {
     await expect(s.page.locator(".sidebar").getByRole("button", { name: "Rapid Verify", exact: true })).toBeVisible();
     record("supervisor", "sidebar shows Rapid Verify", "allowed", "allowed");
     await openModule(s.page, "Rapid Verify");
-    await s.page.locator(".rapid-entries").getByRole("button", { name: /Te verifiëren werk/ }).click();
+    await s.page.locator(".rapid-entries").getByRole("button", { name: /Werk controleren/ }).click();
     const row = s.page.locator(".verification-row").filter({ hasText: T.work });
     await expect(row.locator(".ui-list-row__meta")).toContainText("Grid ROL-1");
-    await row.getByRole("button", { name: "Verifiëren" }).click();
+    await row.getByRole("button", { name: "Controleren" }).click();
     const dialog = s.page.getByRole("dialog");
     await dialog.getByRole("radio", { name: "Akkoord" }).click();
     await dialog.getByRole("button", { name: "Verificatie vastleggen" }).click();
@@ -175,10 +175,10 @@ test.describe.serial("role acceptance on REVIEW-001", () => {
     const s = await signInRole(browser, "supervisor");
     await s.projectButton.first().click();
     await openModule(s.page, "Rapid Verify");
-    await s.page.locator(".rapid-entries").getByRole("button", { name: /Te verifiëren werk/ }).click();
+    await s.page.locator(".rapid-entries").getByRole("button", { name: /Werk controleren/ }).click();
     const row = s.page.locator(".verification-row").filter({ hasText: T.contractor });
     await expect(row.first()).toBeVisible({ timeout: 30_000 });
-    await row.first().getByRole("button", { name: "Verifiëren" }).click();
+    await row.first().getByRole("button", { name: "Controleren" }).click();
     const dialog = s.page.getByRole("dialog");
     await dialog.getByRole("radio", { name: "Afgekeurd" }).click();
     await dialog.getByLabel(/Wat is niet in orde/).fill("Foto ontbreekt, lever opnieuw aan.");
@@ -218,7 +218,7 @@ test.describe.serial("role acceptance on REVIEW-001", () => {
       record(role, "modules in the sidebar", "allowed", "allowed", modules.join(" · "));
       await openModule(s.page, "Rapid Verify");
       const entries = s.page.locator(".rapid-entries");
-      await expect(entries.getByRole("button", { name: /Te verifiëren werk/ })).toBeVisible();
+      await expect(entries.getByRole("button", { name: /Werk controleren/ })).toBeVisible();
       await expect(entries.getByRole("button", { name: /Bestekcontrole starten/ })).toBeVisible();
       record(role, "both Rapid Verify entries are offered (NL)", "allowed", "allowed");
       await probe(role, "sign a spec compliance check", canSign ? "allowed" : "refused", () => s.api.rpc("record_spec_compliance_check", check(projectId, role)));

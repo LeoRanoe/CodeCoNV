@@ -77,7 +77,7 @@ test("the worklist shows the exact location of the source record and finds it by
   await signIn(page, "nl");
   const search = async (needle: string) => {
     await openModule(page, "Rapid Verify");
-    await page.locator(".rapid-entries").getByRole("button", { name: /Te verifiëren werk/ }).click();
+    await page.locator(".rapid-entries").getByRole("button", { name: /Werk controleren/ }).click();
     await page.getByRole("textbox", { name: "Zoeken" }).fill(needle);
   };
   for (const pass of ["first load", "after reload"]) {
@@ -98,7 +98,7 @@ test("the worklist shows the exact location of the source record and finds it by
   }
   // The verify dialog starts from the same place.
   await page.getByRole("textbox", { name: "Zoeken" }).fill(`B-3 ${stamp}`);
-  await page.locator(".verification-row").first().getByRole("button", { name: "Verifiëren" }).click();
+  await page.locator(".verification-row").first().getByRole("button", { name: "Controleren" }).click();
   await expect(page.getByRole("dialog").getByLabel("Locatie op de bouwplaats")).toHaveValue(`Grid B-3 ${stamp}`);
 });
 

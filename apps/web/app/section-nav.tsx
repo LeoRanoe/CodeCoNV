@@ -10,6 +10,8 @@ export type SectionNavItem = {
   /** A number or short value shown next to the name: open items, a total. */
   count?: number | string;
   icon?: ReactNode;
+  /** Used less often: behind "More" on a wide screen. The menu of a phone lists everything. */
+  more?: boolean;
   selected: boolean;
   onSelect: () => void;
 };
@@ -47,9 +49,20 @@ export function SectionNav({
   /** On a wide screen: a second row of tabs when they do not fit on one, instead of the menu. */
   wrap?: boolean;
 }) {
+  const { text } = useLanguage();
   const wide = useWideScreen();
+  const [all, setAll] = useState(false);
   if (items.length <= 3) return <SegmentedNav label={label} items={items} className={className} />;
-  if (wide && wrap) return <UnderlineNav label={label} items={items} className={`section-nav--wrap ${className}`.trim()} icons />;
+  if (wide && wrap) {
+    const shown = all ? items : items.filter((item) => !item.more || item.selected);
+    const bar = <UnderlineNav label={label} items={shown} className={`section-nav--wrap ${className}`.trim()} icons />;
+    return items.some((item) => item.more) ? (
+      <div className="section-nav-with-more">
+        {bar}
+        <button className="ui-button ui-button--secondary ui-button--md section-nav-more" type="button" aria-expanded={all} onClick={() => setAll(!all)}><ChevronDown size={16} aria-hidden="true" /> {all ? text("Less", "Minder") : text("More", "Meer")}</button>
+      </div>
+    ) : bar;
+  }
   if (wide) return <FittingNav label={label} items={items} className={className} />;
   return <MenuNav label={label} items={items} className={className} />;
 }

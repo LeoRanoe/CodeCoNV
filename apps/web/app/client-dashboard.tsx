@@ -26,6 +26,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { ProgressRing, SplitBar, type BarPart } from "@/app/bars";
 import { useProjectPermissions } from "@/lib/permissions/project-permissions";
 import { LoadError } from "@/app/load-error";
 import { ModuleIcon } from "@/app/forms/module-icon";
@@ -190,6 +191,7 @@ function MetricCard({
   label,
   value,
   detail,
+  parts,
   onClick,
   icon,
   attention = false,
@@ -199,6 +201,8 @@ function MetricCard({
   /** null while the project's own count is still on its way: a dash, never a false zero. */
   value: number | null;
   detail: string;
+  /** What the figure is made of, as a bar under it. */
+  parts?: BarPart[];
   onClick: () => void;
   /** The detail line names something that needs a decision (high priority, an NCR). */
   attention?: boolean;
@@ -208,7 +212,7 @@ function MetricCard({
       <span className="ui-stat__icon" aria-hidden="true">{icon}</span>
       <strong className="ui-stat__value">{value ?? "–"}</strong>
       <span className="ui-stat__label">{label}</span>
-      <small>{detail}</small>
+      {parts && value ? <SplitBar parts={parts} /> : <small>{detail}</small>}
     </button>
   );
 }
@@ -579,8 +583,8 @@ export function ClientDashboard({
         {attention}
 
         <div className="overview-metrics">
-          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={`${openWork.urgent} ${text("critical or high", "kritiek of hoog")}`} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
-          <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={qualityNcr ? `${qualityNcr} NCR` : text("Open", "Open")} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
+          <MetricCard icon={<ListChecks size={22} />} label={text("Open follow-up", "Open opvolging")} value={projectCounts.data && actionsLoaded ? openWork.open : null} detail={text("Nothing open", "Niets open")} parts={[{ label: text("critical or high", "kritiek of hoog"), count: openWork.urgent, tone: "red" }, { label: text("other", "overig"), count: openWork.open - openWork.urgent }]} attention={Boolean(projectCounts.data && actionsLoaded && openWork.urgent)} onClick={openActions} />
+          <MetricCard icon={<ShieldAlert size={22} />} label={text("Quality issues", "Kwaliteitspunten")} value={projectCounts.data ? qualityOpen : null} detail={text("Nothing open", "Niets open")} parts={[{ label: "NCR", count: qualityNcr, tone: "amber" }, { label: text("other", "overig"), count: qualityOpen - qualityNcr }]} attention={Boolean(projectCounts.data && qualityNcr)} onClick={() => openRecord("findings", "")} />
           <MetricCard icon={<ClipboardCheck size={22} />} label={text("Inspections", "Inspecties")} value={projectCounts.data ? inspectionTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("inspections", "")} />
           <MetricCard icon={<Camera size={22} />} label={text("Pictures", "Foto's")} value={projectCounts.data ? photoTotal : null} detail={text("In project", "In project")} onClick={() => openRecord("files", "")} />
         </div>
@@ -612,8 +616,8 @@ export function ClientDashboard({
               {queueReady && openWork.open ? <span className={`overview-health ${openWork.escalated ? "attention" : "stable"}`}>{openWork.escalated ? text("Action needed", "Actie nodig") : text("Under control", "Onder controle")}</span> : null}
             </header>
             <div className="overview-progress">
-              <div><span>{text("Action completion", "Actievoortgang")}</span><strong>{queueReady && actions.length ? `${completion}%` : "–"}</strong></div>
-              <span><i style={{ width: `${completion}%` }} /></span>
+              <ProgressRing percent={queueReady && actions.length ? completion : null} />
+              <span>{text("Action completion", "Actievoortgang")}</span>
               <small>{queueReady ? `${completedItems.length} ${text("completed", "afgerond")} · ${actions.length - completedItems.length} open` : projectCounts.isError ? "–" : text("Loading…", "Laden…")}</small>
             </div>
             <div className={`overview-priority-list${queueReady ? "" : " is-loading"}`}>

@@ -54,7 +54,7 @@ for (const language of ["en", "nl"] as const) {
     await openModule(page, "Rapid Verify");
     const entries = page.locator(".rapid-entries");
     await expect(entries).toBeVisible();
-    const work = language === "en" ? /Work to verify/ : /Te verifiëren werk/;
+    const work = language === "en" ? /Work to verify/ : /Werk controleren/;
     const spec = language === "en" ? /Start spec compliance check/ : /Bestekcontrole starten/;
     await expect(entries.getByRole("button", { name: work })).toBeVisible();
     await expect(entries.getByRole("button", { name: spec })).toBeVisible();

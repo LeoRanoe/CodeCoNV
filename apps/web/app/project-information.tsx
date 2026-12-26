@@ -112,7 +112,7 @@ export function ProjectInformationPanel({ client, projectId, canEdit }: { client
           </label>
           <label className="form-field"><span>{text("Time zone", "Tijdzone")}</span><input value={project.timezone} readOnly aria-readonly="true" /></label>
         </div>
-        <p className="form-helper">{text("The time zone is the same for every CODECO project and is not changed here. An archived project can only be reopened by the CODECO administrator.", "De tijdzone is voor elk CODECO-project hetzelfde en wordt hier niet gewijzigd. Een gearchiveerd project kan alleen de CODECO-beheerder weer openen.")}</p>
+        <p className="form-helper">{text("The time zone is the same for every CODECO project and is not changed here. The administrator changes the name, archives, deletes and restores a project under My projects.", "De tijdzone is voor elk CODECO-project hetzelfde en wordt hier niet gewijzigd. De beheerder wijzigt de naam en archiveert, verwijdert of herstelt een project bij Mijn projecten.")}</p>
         {problem ? <p className="field-warning" role="alert">{problem}</p> : null}
         {message ? <p className={message.kind === "ok" ? "form-helper" : "field-warning"} role={message.kind === "ok" ? "status" : "alert"} data-project-information-message>{message.text}</p> : null}
       </div>

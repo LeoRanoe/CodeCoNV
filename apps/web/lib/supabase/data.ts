@@ -55,6 +55,8 @@ export type WorkspaceOrganization = {
   slug: string;
 };
 
+export type PutAwayProject = { id: string; code: string; name: string; state: "completed" | "archived" | "deleted"; deletedAt: string | null };
+
 export type WorkspaceSnapshot = {
   user: User;
   profileName: string;
@@ -62,6 +64,8 @@ export type WorkspaceSnapshot = {
   projects: WorkspaceProject[];
   canBootstrapOrganization: boolean;
   manageableOrganizationIds: string[];
+  /** Finished, archived and deleted projects, for who may bring them back. Undefined in a copy saved by an older version. */
+  putAwayProjects?: PutAwayProject[];
   _offlineCached?: boolean;
   _offlineSavedAt?: string;
 };
@@ -279,9 +283,8 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
     client.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
     client
       .from("projects")
-      .select("id,organization_id,code,name,location,client_name,status")
+      .select("id,organization_id,code,name,location,client_name,status,deleted_at,deleted_code")
       .in("organization_id", organizationIds)
-      .in("status", ["draft", "active", "on_hold"])
       .order("name"),
   ]);
   fail(organizationResult.error);
@@ -296,7 +299,8 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
     }),
   );
 
-  const projectRows = projectResult.data ?? [];
+  const isPutAway = (row: { status: unknown }) => row.status === "completed" || row.status === "archived";
+  const projectRows = (projectResult.data ?? []).filter((row) => !isPutAway(row));
   const projectIds = projectRows.map((row) => row.id as string);
   const today = reportDateInSuriname();
   const todayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
@@ -462,6 +466,15 @@ export async function loadWorkspace(client: SupabaseClient): Promise<WorkspaceSn
     projects,
     canBootstrapOrganization: Boolean(bootstrapResult.data),
     manageableOrganizationIds: manageResults.filter((organizationId): organizationId is string => Boolean(organizationId)),
+    putAwayProjects: (projectResult.data ?? [])
+      .filter((row) => isPutAway(row) && manageResults.includes(row.organization_id as string))
+      .map((row) => ({
+        id: row.id as string,
+        code: String(row.deleted_code ?? row.code),
+        name: String(row.name),
+        state: row.deleted_at ? "deleted" as const : row.status as "completed" | "archived",
+        deletedAt: row.deleted_at as string | null,
+      })),
   };
 }
 
@@ -747,8 +760,9 @@ export async function createProjectWorkspace(
   fail(result.error);
   const workspace = result.data as { project_id: string; building_id: string; created: boolean };
   if (!workspace.created) {
-    const existing = await client.from("project_settings").select("configuration_status,version").eq("project_id", workspace.project_id).maybeSingle();
+    const existing = await client.from("project_settings").select("configuration_status,version,projects!inner(status)").eq("project_id", workspace.project_id).in("projects.status", ["draft", "active", "on_hold"]).maybeSingle();
     fail(existing.error);
+    // A finished or archived project does not come back in the row: its code is in use as well.
     if (projectCodeInUse(workspace.created, existing.data)) throw new Error("A project with this code already exists. Use another code");
   }
   const user = await currentUser(client);
