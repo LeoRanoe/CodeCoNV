@@ -165,7 +165,7 @@ async function refusedStart(page: Page) {
 
 test("audit 14: a refused Start the workday keeps the answers", async ({ page }) => {
   const dialog = await refusedStart(page);
-  await dialog.getByRole("button", { name: "Start daily report centrally" }).click();
+  await dialog.getByRole("button", { name: "Start the workday" }).click();
   await expect(page.locator(".toast.error")).toBeVisible();
   await expect(dialog.getByLabel("Expected workforce")).toHaveValue("12");
   await expect(dialog.getByLabel("Temperature")).toHaveValue("30");
@@ -174,7 +174,7 @@ test("audit 14: a refused Start the workday keeps the answers", async ({ page })
 test("audit 24: a refusal is shown as an error and stays until it is closed", async ({ page }) => {
   const dialog = await refusedStart(page);
   await page.clock.install();
-  await dialog.getByRole("button", { name: "Start daily report centrally" }).click();
+  await dialog.getByRole("button", { name: "Start the workday" }).click();
   const toast = page.locator(".toast.error[role='alert']");
   await expect(toast).toBeVisible();
   await page.clock.fastForward(10_000);
