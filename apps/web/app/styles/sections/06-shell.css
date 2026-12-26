@@ -26,19 +26,8 @@
     padding-top: var(--space-7);
   }
 
-  .project-selection-grid,
-  .project-selection-grid.single-project .project-selection-card {
+  .project-selection-grid {
     grid-template-columns: 1fr;
-  }
-
-  .project-selection-grid.single-project .selection-card-top,
-  .project-selection-grid.single-project .selection-copy,
-  .project-selection-grid.single-project .selection-meta,
-  .project-selection-grid.single-project .selection-action {
-    grid-column: 1;
-    grid-row: auto;
-    margin-left: 0;
-    margin-right: 0;
   }
 
   .app-shell {

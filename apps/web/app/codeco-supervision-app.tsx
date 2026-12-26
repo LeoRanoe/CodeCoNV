@@ -3378,7 +3378,7 @@ function ContextSelection({
         {/* No portfolio counters here: this screen only has to answer "which project am I
             working on today?". The numbers live in the project dashboard, in context. */}
         {projects.length ? null : <p className="record-list-empty">{text("No project is running. Create a new one, or restore one below.", "Er loopt geen project. Maak een nieuw project aan of zet er hieronder een terug.")}</p>}
-        <section className={`project-selection-grid ${projects.length === 1 ? "single-project" : ""}`} hidden={!projects.length}>
+        <section className="project-selection-grid" hidden={!projects.length}>
           {projects.map((project) => {
             const unsent = waiting.find((item) => item.projectId === project.id)?.count ?? 0;
             return (

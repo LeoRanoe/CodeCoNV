@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- The administrator archives, deletes and brings back a project; nothing recorded is erased.
-select plan(24);
+select plan(26);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at)
 values ('00000000-0000-0000-0000-0000000075a1', 'authenticated', 'authenticated', 'admin75@example.test', now(), now()),
@@ -57,6 +57,9 @@ select is((select status from public.projects where id = (select project_id from
 select is((select count(*)::integer from public.project_memberships where project_id = (select project_id from ids) and status = 'active'), 2, 'archiving leaves the access of its members');
 select is((select public.restore_project(project_id) from ids), 'OLD-75', 'reopening keeps the code');
 select is((select status from public.projects where id = (select project_id from ids)), 'active', 'and it is active again');
+
+select lives_ok($$ update public.projects set status = 'completed' where id = (select project_id from ids) $$, 'a project is marked as completed');
+select is((select public.restore_project(project_id) from ids), 'OLD-75', 'a completed project can be opened again');
 
 -- 3. Delete
 select throws_ok($$ select public.delete_project(project_id, 'Another project') from ids $$, '23514', null, 'deleting asks for the name of the project');

@@ -2828,6 +2828,9 @@ button.media-origin-chip:hover { background: var(--ink-50); }
 .project-selection-row:hover { border-color: var(--ink-900); }
 .project-selection-row > .project-selection-card.project-selection-card:hover { background: transparent; }
 .project-menu { border: 0; margin: 0; min-inline-size: 0; padding: var(--space-3) var(--space-4) var(--space-3) 0; }
+/* The window to start a project had no space along its sides. */
+.modal.project-setup-card { padding: clamp(var(--space-4), 3vw, var(--space-8)); }
+.report-templates-v12 ~ .ui-panel { margin-block-start: var(--space-4); }
 .put-away-projects { background: var(--paper); border-radius: var(--radius-card); margin-block-start: var(--space-5); padding: var(--space-2) var(--space-4); }
 .put-away-projects > summary { cursor: pointer; font-weight: var(--weight-semibold); min-block-size: 44px; padding-block: var(--space-3); }
 .put-away-projects > ul { list-style: none; margin: 0; padding: 0; }
@@ -2846,6 +2849,10 @@ button.media-origin-chip:hover { background: var(--ink-50); }
   .project-overview .overview-evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .project-overview .overview-evidence-grid .evidence-thumbnail { height: 120px; }
   .portal-stats.portal-stats > .portal-stat { padding: var(--space-3); }
+  /* Three figures do not fit beside each other on a phone: one line each. */
+  .verification-figures.verification-figures.portal-stats { gap: var(--space-2); grid-template-columns: minmax(0, 1fr); }
+  .verification-figures.portal-stats.portal-stats > .portal-stat { align-items: center; grid-template-columns: auto auto minmax(0, 1fr); }
+  .verification-figures .portal-stat > .ui-stat__icon { grid-row: auto; }
   .project-selection-row { grid-template-columns: minmax(0, 1fr); }
   .project-menu { padding: 0 var(--space-4) var(--space-4); }
 }

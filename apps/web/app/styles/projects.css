@@ -9,8 +9,7 @@
   overflow: hidden;
 }
 
-.project-selection-grid .project-selection-card,
-.project-selection-grid.single-project .project-selection-card {
+.project-selection-grid .project-selection-card {
   align-items: center;
   background: var(--paper);
   border: 0;
@@ -31,10 +30,7 @@
 .project-selection-card .selection-card-top,
 .project-selection-card .selection-copy,
 .project-selection-card .selection-meta,
-.project-selection-card .selection-action,
-.project-selection-grid.single-project .selection-copy,
-.project-selection-grid.single-project .selection-meta,
-.project-selection-grid.single-project .selection-action {
+.project-selection-card .selection-action {
   align-self: center;
   grid-column: auto;
   grid-row: auto;
@@ -58,8 +54,7 @@
 .project-selection-card .selection-action { color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 
 @media (max-width: 640px) {
-  .project-selection-grid .project-selection-card,
-  .project-selection-grid.single-project .project-selection-card {
+  .project-selection-grid .project-selection-card {
     align-items: start;
     gap: var(--space-2);
     grid-template-columns: minmax(0, 1fr) auto;
@@ -76,7 +71,6 @@
 .context-user > .context-user-name small { color: var(--muted); font-size: var(--text-xs); }
 .context-topbar .ui-button--quiet { color: var(--text); }
 .context-topbar .ui-button--quiet:hover { background: var(--ink-50); }
-.project-selection-grid .project-selection-card,
-.project-selection-grid.single-project .project-selection-card { min-height: 88px; }
+.project-selection-grid .project-selection-card { min-height: 88px; }
 .project-selection-card .selection-copy strong { font-size: var(--text-lg); }
 .project-selection-card .selection-action { font-size: var(--text-md); }
