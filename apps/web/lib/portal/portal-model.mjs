@@ -3,6 +3,7 @@
  * an item stands in, which step the portal user may take next, and the words for every state.
  * The database decides; these rules only keep the screen from offering a step it will refuse.
  */
+import { daysUntilOnSite } from "../actions/action-center.mjs";
 
 export const shareStatusLabels = Object.freeze({
   assigned: { en: "Awaiting response", nl: "Wacht op reactie", tone: "amber" },
@@ -123,7 +124,7 @@ function answeredByReceipt(share) {
 
 /** Late only while the portal party has to act: what waits on CODECO is not late at the party. */
 export function isOverdueShare(share, now = new Date()) {
-  return Boolean(share.due_at) && awaitsParty(share) && new Date(share.due_at).getTime() < now.getTime();
+  return Boolean(share.due_at) && awaitsParty(share) && daysUntilOnSite(share.due_at, now) < 0;
 }
 
 /** Published, or shared with the client for information: nobody waits for an answer. */

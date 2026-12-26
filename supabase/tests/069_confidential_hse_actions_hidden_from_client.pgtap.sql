@@ -6,7 +6,7 @@ truncate public.organizations, auth.users cascade;
 set local client_min_messages = notice;
 
 -- The client portal does not show an action that follows from a confidential HSE record; the contractor and CODECO still see it.
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
   ('00000000-0000-0000-0000-0000000069a1', 'authenticated', 'authenticated', 'admin69@example.test', now(), now()),
@@ -103,6 +103,17 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000069a1","r
 set local role authenticated;
 select is((select count(*) from public.portal_shares), 6::bigint, 'an administrator still sees every share');
 select is(jsonb_array_length(public.portal_project_status((select project_id from ids)) -> 'contractorTasks'), 4, 'and every contractor task');
+reset role;
+
+-- Late means that the day on site is over: earlier today is not late, yesterday is.
+update public.actions set due_at = date_trunc('day', now() at time zone 'America/Paramaribo') at time zone 'America/Paramaribo'
+where id = '00000000-0000-0000-0000-0000000069f1';
+set local role authenticated;
+select is(public.portal_project_status((select project_id from ids)) #>> '{actions,overdue}', '0', 'an action of today is not overdue');
+reset role;
+update public.actions set due_at = due_at - interval '1 minute' where id = '00000000-0000-0000-0000-0000000069f1';
+set local role authenticated;
+select is(public.portal_project_status((select project_id from ids)) #>> '{actions,overdue}', '1', 'an action of yesterday is');
 reset role;
 
 select * from finish();
