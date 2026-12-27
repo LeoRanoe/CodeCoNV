@@ -58,6 +58,11 @@ test("a free-text field without its own microphone can be dictated", async ({ pa
   await microphone.click();
   await expect(field).toHaveValue(/bekisting klaar, formwork ready/);
   await expect(field).toBeFocused();
+  // The description has its own microphone in the row below it, so no second one appears over it.
+  const description = page.locator("[data-sheet-form='hse'] [data-sheet-slot='description']");
+  await description.locator("textarea").click();
+  await expect(description.locator(".dictate-button")).toHaveCount(1);
+  await expect(page.locator(".dictation-layer")).toHaveCount(0);
   // The microphone leaves with the focus.
   await page.locator("main h1, main h2").first().click();
   await expect(page.locator(".dictation-layer")).toHaveCount(0);
