@@ -17,8 +17,8 @@ export function isFreeTextField(element: Element | null): element is FreeTextFie
   return !element.closest(".access-form, [data-no-dictation]") && !/latitude|longitude|code|email|password/i.test(element.name || element.id || "");
 }
 
-/** The field already has its own microphone beside it. */
-const hasOwnMicrophone = (field: FreeTextField) => Boolean(field.parentElement?.querySelector(":scope > .dictate-button"));
+/** The field already has its own microphone beside it, or in the row below it. */
+const hasOwnMicrophone = (field: FreeTextField) => Boolean(field.parentElement?.querySelector(":scope > .dictate-button, :scope > .record-field-foot > .dictate-button"));
 
 /** The text does not run under the microphone while it is shown; the field's own padding returns after. */
 function makeRoomForMicrophone(element: FreeTextField) {

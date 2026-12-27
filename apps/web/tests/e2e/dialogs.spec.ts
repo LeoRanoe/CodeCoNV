@@ -159,4 +159,24 @@ test.describe("every dialog", () => {
     await expect(page.locator(dialogSelector)).toHaveCount(0);
     await expect(workforce).toBeVisible();
   });
+
+  test("an invitation is sent from the check step, not by the last Continue", async ({ page }) => {
+    let sent = 0;
+    await page.route("**/api/admin/users", (route) => {
+      if (route.request().method() === "POST") { sent += 1; return route.abort(); }
+      return route.continue();
+    });
+    await activate(page, openers.find((opener) => opener.name === "team and access")!);
+    const dialog = page.locator(dialogSelector).last();
+    await dialog.getByLabel(/Full name/).fill("Example Person");
+    await dialog.getByLabel(/Business email/).fill("invite-check@example.com");
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await dialog.getByLabel(/^Role/).selectOption({ label: await dialog.locator("option", { hasText: /^Supervisor/ }).first().innerText() });
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await expect(dialog.locator(".invite-summary")).toContainText("invite-check@example.com");
+    await page.waitForTimeout(500);
+    expect(sent, "nothing is sent before the check").toBe(0);
+    await dialog.getByRole("button", { name: "Send invitation" }).click();
+    await expect.poll(() => sent).toBe(1);
+  });
 });
