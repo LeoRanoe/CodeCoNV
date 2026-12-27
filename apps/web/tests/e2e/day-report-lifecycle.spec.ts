@@ -86,7 +86,7 @@ test("a two-building day is started, closed, submitted, approved, frozen, signed
     await dialog(page).getByLabel(question).selectOption("no");
   }
   for (const question of ["Work permit", "Approved working drawing"]) await dialog(page).getByLabel(question).selectOption("not_required");
-  await dialog(page).getByRole("button", { name: "Start daily report centrally" }).click();
+  await dialog(page).getByRole("button", { name: "Start the workday" }).click();
   await expect(page.getByRole("button", { name: "Start today" })).toHaveCount(0);
 
   // 2. Workforce per building, on the Workforce page itself — not a pop-up.

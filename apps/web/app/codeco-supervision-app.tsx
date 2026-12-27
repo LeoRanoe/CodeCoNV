@@ -3650,7 +3650,7 @@ function ProjectStartForm({
           <div className="project-start-submit">
             <FormErrors errors={errors} />
             <span><ShieldCheck size={15} /> {text("This needs a connection.", "Hiervoor is verbinding nodig.")}</span>
-            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy}>{text("Start daily report centrally", "Werkdag starten")} {busy ? <Loader2 className="spin" size={15} /> : <ArrowRight size={15} />}</button>
+            <button className="ui-button ui-button--primary ui-button--md" type="submit" disabled={busy}>{text("Start the workday", "Werkdag starten")} {busy ? <Loader2 className="spin" size={15} /> : <ArrowRight size={15} />}</button>
           </div>
         </form>
 

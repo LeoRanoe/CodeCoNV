@@ -119,7 +119,7 @@ export function FieldGuide({ canManage, onOpenDestination, onNavigateGuide, auto
       steps: [
         text("Check the project and building at the top of the screen.", "Controleer bovenaan het project en het gebouw."),
         text("On Overview, tap Start today. The weather loads by itself; check it and change it if it differs on site.", "Tik bij Overzicht op Werkdag starten. Het weer wordt vanzelf geladen; controleer het en pas het aan als het op de bouw anders is."),
-        text("Fill in the working hours, the number of workers expected and the plan for today. Then tap Start daily report centrally.", "Vul de werktijden, het verwachte aantal mensen en de planning voor vandaag in. Tik daarna op Werkdag starten."),
+        text("Fill in the working hours, the number of workers expected and the plan for today. Then tap Start the workday.", "Vul de werktijden, het verwachte aantal mensen en de planning voor vandaag in. Tik daarna op Werkdag starten."),
       ],
       action: text("Open overview", "Open overzicht"),
       open: () => openTask("today"),

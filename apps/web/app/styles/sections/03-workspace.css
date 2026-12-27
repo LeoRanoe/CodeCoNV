@@ -327,15 +327,14 @@
   justify-content: space-between;
   gap: 14px;
   padding: 17px 19px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--ink-950);
-  color: var(--paper);
+  background: var(--ink-50);
 }
 
 .project-start-submit { flex-wrap: wrap; }
 
 .project-start-submit > .field-error {
-  color: var(--paper);
   flex: 1 1 100%;
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
